@@ -525,6 +525,20 @@ def corpus(directory: Path):
     signed_case("build-signed: a libxposed JVM module missing an input", signed_module, signed_module_request, "negative",
                 [dex, branding, transport], {digest: data for digest, data in signed_closure.items() if data != library})
 
+    # Issue #160 (ADR-436): a libxposed module whose jvm-ldc string holds a non-ASCII character. The reference accepts
+    # printable ASCII only, so the case has no reference outcome; the native compiler builds it.
+    from xax_construct import construct
+
+    readers = ["jvm:Lio/github/libxposed/api/XposedInterface;", "jvm:Lio/github/libxposed/api/XposedModuleInterface$PackageReadyParam;"]
+    printed = construct({"format": "xax-construct-v1", "platform": "android-libxposed",
+                         "functions": [{"name": "main", "params": readers, "returns": [], "blocks": [{"params": readers, "nodes": [
+                             ["call.foreign", [], ["jvm:Ljava/io/PrintStream;"], {"entity": {"jvm": ["jvm-getstatic", "java/lang/System", "out:Ljava/io/PrintStream;"]}}],
+                             ["call.foreign", [], ["jvm:Ljava/lang/String;"], {"entity": {"jvm": ["jvm-ldc", "java/lang/String", "↓ down"]}}],
+                             ["call.foreign", ["n0", "n1"], [], {"entity": {"jvm": ["jvm-invokevirtual", "java/io/PrintStream", "println(Ljava/lang/String;)V"]}}]],
+                             "end": ["ret", []]}]}],
+                         "package": {"name": "repro", "entries": {"app": "main"}, "release": "app",
+                                     "android": {"package": "org.example.repro", "module_class": "org.example.Repro", "scopes": ["system"], "version_code": 1}}})
+    cases.append(("build: a libxposed module with a non-ASCII jvm-ldc string", "positive", "build", {"store": printed.reader.data}, ["artifact", "provenance"], None))
     cases.append(("verify: a store past the driver's capacity", "negative", "verify", {"store": bytes(65 << 20)}, ["out"], None))
     cases.append(("unknown command", "negative", "compile", {"store": status.data}, ["out"], None))
     return cases
