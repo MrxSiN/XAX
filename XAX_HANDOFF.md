@@ -3754,3 +3754,49 @@ bytes), Windows `c6ea725a…` (34,075,136). Supersedes the "Next" items 1 of the
   0045 is on main. Do the speed section's Next items 2-4 (suite scheduling and a -n 4 measurement, the ledger `after`
   command and checkpointed/parallel replay, the V1 bench change, evolve.sh docs), then cut release/0046 with ADR-431
   (3)'s store batches and the driver sub-batches."
+
+## Release 0046: release-speed tooling, ADR-431 (3), #160; the large items move to 0047 — 2026-11-29
+
+`main` = `e0a5e8d` before the release PR; `release/0046` = `39d31e8` (rotation PR #262). Supersedes the "Next" lists of "Release process speed and size…" and
+"Release 0045 on `main`…" above. The owner's standing rule (2026-11-28, `design-choices-delegated`): decide, do not ask.
+
+- **Tooling on `main`** (ADR-433):
+  - #253 suite scheduling: driver-sized test files in one xdist group, class state dropped after its class. MEASURED
+    (WSL 2, `-n 4`): 4,092 s, against 3 h 44 min at `-n 2` for 0045; the 9 known failures; the 336
+    `test_xax_x86_64_views` subtests pass with no ENOMEM.
+  - #255 `xax_ledger after`, `evolve.sh replay --from <blob>` and `--jobs <n>`. EXECUTED: `--from` 0044's LEDGER, 87 s;
+    `--jobs 4` of all 256, 5,727 s (one worker holds a 92-transaction chain); both print 0045's record line.
+  - #257 V1 bench: the corpus against the reference only (1,225 s, was 18,211 s); `linux_x86_64_status` reads the
+    generations and replay from the V2 record (a `compiler/reference` change outside the ADR-431 one; the prompt's
+    Phase A item 4 named it).
+  - #258 `evidence/run.sh` passes `XAX_REPLAY` to the replay; #251 one driver blob per PR; #256 the ADR-423 option 3
+    design note (not adopted).
+- **Release 0046 sub-batches** (into `release/0046`):
+  - #259 ADR-431 (3) finished: `0046-aarch64-android-leaf-inlining-aarch64` (F127) and `-android` (F416, the same
+    function object `db8ee4b5…`), and the reference inlining again; `test_xax_selfhost_android_bundle` passes.
+  - #260 #160 (ADR-436): `0046-jvm-ldc-utf8` on F940. C1 = C2 `20ff5f40…`; corpus differential 198 of 199 the same (the
+    new case: seed declines, C2 builds); hanoi -O0 Windows builds (551 s) and matches; "↓ down" APK builds, `dexdump`
+    reads it. Limit: supplementary characters still decline.
+  - #261 main merged in.
+- **Decided, not done in 0046 (owner, 2026-11-29: "ship 0046 soon"):** #244 (ADR-434 accepted, PR #254 open with its
+  spec text), #243 (ADR-435 drafted, 0047), #213, #51, #47 points 1-3 (BBC#4 is already closed), MAP_NORESERVE, arena
+  page return, skip-verify on replay (checkpointed replay already 87 s). Maps of the driver code they touch are in the
+  issue comments.
+- **Rotation:** EXECUTED (WSL 2, unattended, `/root/work/chain46.sh` = `rel46.sh` then `rel46b.sh`, from 01:42): check, build 23.5 min,
+  confirm 11 + 12 min, reference snapshot 4 min, V2 evidence 77 min (`XAX_REPLAY="--jobs 4"`: `replay 0 replayed 259 of 259
+  LEDGER=1a37e9ba… xaxc=68948924…`), `validated 0046 evidence=d1b2f73d…`, B0-B6; seeds Linux `20ff5f40…` (34,020,943
+  bytes), Windows `0bdc77db…` (34,075,648). BBC: one `rebuild.sh` transaction (362 s), `bbc.exe` `831aa40e…` (38,411,264
+  bytes, the binary the #160 hanoi check used), pin equal to 0039-0045, native check on the Pixel 8 Pro 372 of 372, 488
+  runs, 0 mismatches, 5 of 5 (189 s); Pixel (sailfish) NOT RUN, not connected. Python-free seed 437 s, V1 (corpus-only)
+  528 s. Full suite `-n 4` 3,810 s: 1,687 passed, the 9 known failures, 345 skipped. Machine time 13,358 s (3 h 43 min, `chain46.sh`) against the 6.5 h estimate (13.5 h for 0045).
+- **Calls made without asking** (the owner's rule and "run autonomously", 2026-11-29): the evidence run replayed from
+  genesis on four workers (`--jobs 4`) rather than from 0045's LEDGER, the first release with the new tooling; ADR-434
+  accepted and ADR-435 set for 0047 under the owner's delegation (PR #254 stays open: its spec text describes the 0047
+  batch); skip-verify on replay deferred; BBC#4 needed nothing (closed since release 0037); the sailfish BBC check not
+  run (not connected); the release C1 is the sub-batch check's C1 (`20ff5f40…`, the same request).
+- **Next (release 0047):** #244 (ADR-434's batch: the JVM program scans its object table, which holds every snapshot object,
+  for `jvm-export-v1` TARGETs; F854 class name, F145 method names), #213 (classifier F589 route plus an exports-only mode of the Android
+  program), #51 on it, #47 points 1-3 last, #243 after #244; then MAP_NORESERVE and arena page return.
+- **Continuation prompt:** "Continue XAX release 0047: read the last XAX_HANDOFF.md section. Cut release/0047 from
+  main and do #244, #213, #51, #47 (1-3) and #243 in that order, one driver sub-batch each with C1 = C2, the corpus
+  differential and hanoi -O0 on Windows."
