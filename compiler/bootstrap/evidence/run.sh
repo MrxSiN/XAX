@@ -3,6 +3,8 @@
 # section 4). It writes <out>/record and keeps every output it hashed under <out>. `quick` skips the ledger replay
 # (its line then reads `replay not-run`). The logic is the XAX program xax_evidence.xax; this script only runs xaxc,
 # that program and the ledger script, and writes their results as lines. XAXC names the seed (default: the pinned one).
+# XAX_REPLAY passes options to `evolve.sh replay` (`--jobs <n>`; `--from <LEDGER blob>` for a checkpointed replay,
+# whose `checkpoint` line stays in replay.log beside the record).
 set -u
 [ $# -ge 1 ] || { echo "usage: run.sh <out> [quick]" >&2; exit 3; }
 here=$(cd "$(dirname "$0")" && pwd)
@@ -77,7 +79,8 @@ if [ "${2:-}" = quick ] || [ ! -f "$out/C1" ]; then
     echo "replay not-run" >> "$rec"
 else
     chmod 755 "$out/C1"
-    XAXC=$out/C1 sh evolution/evolve.sh replay > "$out/replay.log" 2>&1
+    # shellcheck disable=SC2086 # XAX_REPLAY: evolve.sh replay options (--jobs <n>, --from <blob>, ADR-433)
+    XAXC=$out/C1 sh evolution/evolve.sh replay ${XAX_REPLAY:-} > "$out/replay.log" 2>&1
     echo "replay $? $(tail -n 1 "$out/replay.log")" >> "$rec"
 fi
 echo "end" >> "$rec"
