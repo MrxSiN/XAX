@@ -1385,7 +1385,7 @@ Objects and arrays use further ABIs (ADR-162):
 - `jvm-new`: library is the class; name is `<init>(descriptor)V`; the result is `L<class>;`.
 - `jvm-newarray`: library is the element descriptor; the input is a 32-bit length; the result is `[<element>`.
 - `jvm-arrayload`, `jvm-arraystore`, `jvm-arraylength`: library is the array descriptor; inputs are the array and an index, plus the value for a store.
-- `jvm-ldc`: library is `java/lang/String`; name is the printable-ASCII literal.
+- `jvm-ldc`: library is `java/lang/String`; name is the literal, as UTF-8: printable ASCII and characters U+0080 to U+FFFF, without control characters (ADR-436). It is written to the constant pool as modified UTF-8, which for these characters is the same bytes; a supplementary character (four UTF-8 bytes) is not supported yet. The native compiler implements this; the Python reference still accepts printable ASCII only.
 - `jvm-checkcast`: library is the target class or array descriptor; the input is one reference.
 - `jvm-getfield`, `jvm-putfield` (ADR-163): library is the class; name is `field:descriptor`; inputs are the object, plus the value for a store; a read results in the field's type.
 - `jvm-instanceof` (ADR-163): library is the class or array descriptor; the input is one reference; the result is `bits 1`.
