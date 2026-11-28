@@ -808,7 +808,7 @@ Outputs: fds 1 and 2 through `linux.write`. Termination: only an explicit `exit_
 
 ## 20. JVM slice (`jvm-classfile-v1`, ADR-112, 2026-10-03)
 
-The JVM is a target; no Java semantics enter the kernel. One class file (major version 61) holds every reachable function as a `public static` method and is packaged in a stored, byte-deterministic JAR.
+The JVM is a target; no Java semantics enter the kernel. One class file (major version 61) holds every reachable function as a `public static` method and is packaged in a stored, byte-deterministic JAR. A library JAR's module may name its class and methods with `jvm-export-v1` members (ADR-434, proposed): `jvm-export-v1`, `uleb(len) class`, `uleb(len) method`, the function's CID. The class name is a binary internal name (segments of ASCII letters, digits, `_` and `$`, not starting with a digit, joined by `/`), the method an ASCII Java identifier other than `<init>` and `<clinit>`; rejections are `XAX.JVM.EXPORT` (`JVM-EXPORT-CARRIER`, `-NAME`, `-CLASS`, `-DUPLICATE`, `-ENTRY`, `-TARGET`).
 
 ### 20.1 Member declarations
 
