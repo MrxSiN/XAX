@@ -28,10 +28,10 @@
   "generations": "the V2 record of the latest validated release",
   "compiler": {
     "store": "xax_compiler_driver_general.xax",
-    "store_sha256": "d1560447da8a6cdf644830fac0cf9f195f478e2e645df923dbb21d47a3ecca16",
-    "semantic_root": "2004f04c6d09b70044cf7ccc9813a2389b82b715f32f825b983fffb4743c34dd",
-    "request_store_sha256": "a6c3db8a2e99e2bae7f42addc47642ab6ec3f5495cb1af5f4196ba93b94b1de4",
-    "request_root": "a0310a0fb42b75dfb6784ccdce8bd2b0db89271366934435baa7f0334395c5b6",
+    "store_sha256": "373f19d32726ca609ad847489d3f79afd6a46f77f79e6c45e34040684b5c0c59",
+    "semantic_root": "2566655b33d441bb2226b321e76af69a854b1f731532466857fc037b85960417",
+    "request_store_sha256": "aa8b705ac52f580ef52cbe4496f5b7d0ad8665652be8532462de87f874361124",
+    "request_root": "d7fe76b08a5c91da4a9b70e6175c26a1ab9e2c733a667563f019d9aa265da147",
     "target_root": "28f1deec106cba698ccec0c1124346f2bef9199319cf928f5377975640f0c632",
     "resolver_identity": "xax-driver-resolver-v1",
     "policy_root": "15264515d69f8d9ed3287f17674e1d0e87809fd366832b905d9423121ec62540",
@@ -39,14 +39,14 @@
   },
   "seed": {
     "kind": "the pinned seed bootstrap/seed/xaxc-linux-x86_64 (ADR-286), checked against SEED_SHA256 (ADR-382)",
-    "sha256": "2707127d6b81c87f806bdb73837d6d341c78cea238abfe9899acc728b371f76a",
-    "bytes": 34020447,
+    "sha256": "20ff5f4034c8e51a5d0203bf2eb90465ee8e9f0f3e8c1fc379083e6025bccd3f",
+    "bytes": 34020943,
     "requires_python": false,
-    "host_s_nonsemantic": 0.6
+    "host_s_nonsemantic": 0.1
   },
   "references": {
-    "python_resolver_snapshot_sha256": "8254113343989ddaff5cf96ec73d8897f133ab5a87c7d83b0ac180f95f693591",
-    "python_resolve_s_nonsemantic": 487.1
+    "python_resolver_snapshot_sha256": "cbacd342060009abf6b06885437d8d100b53318904674b9cc90657b83d68ed7f",
+    "python_resolve_s_nonsemantic": 227.6
   },
   "executables_have_interpreter": {
     "C0": false
@@ -3158,13 +3158,13 @@
         "C0": [
           "image",
           "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-          "f9f62f013e2174a57943221f29de29f93422bac4c599cb6808351f47a063eb94"
+          "65967e993c904f11aae73cb5c73612e758bf5c5d9e48462fd4d8f767b40252e8"
         ]
       },
       "reference": [
         "image",
         "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-        "f9f62f013e2174a57943221f29de29f93422bac4c599cb6808351f47a063eb94"
+        "65967e993c904f11aae73cb5c73612e758bf5c5d9e48462fd4d8f767b40252e8"
       ]
     },
     {
@@ -3175,13 +3175,13 @@
         "C0": [
           "image",
           "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-          "0ea249b209cfc2ac5dd866d49f62ab75c29f14a338e811085335a53ac111fc59"
+          "2f22bfa5137419f6d1df20ca36519eb26a3e1440474d5dd522430ea87e5bf655"
         ]
       },
       "reference": [
         "image",
         "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-        "0ea249b209cfc2ac5dd866d49f62ab75c29f14a338e811085335a53ac111fc59"
+        "2f22bfa5137419f6d1df20ca36519eb26a3e1440474d5dd522430ea87e5bf655"
       ]
     },
     {
@@ -3200,6 +3200,19 @@
         "XAX.BUILD.INPUT_CLOSURE",
         "BUILD-EXTERNAL-COMPLETE"
       ]
+    },
+    {
+      "case": "build: a libxposed module with a non-ASCII jvm-ldc string",
+      "kind": "positive",
+      "command": "build",
+      "outcomes": {
+        "C0": [
+          "image",
+          "bec47abe397e72710eb90d66d0d2128ddbd945b025e32491052d5dacfe54eb26",
+          "4c14869c5267c055c9f6da4378b88aaeb195bcae7fb232c574bc051369976eb0"
+        ]
+      },
+      "reference": null
     },
     {
       "case": "verify: a store past the driver's capacity",
@@ -3250,7 +3263,7 @@
     "verification:hash": {
       "component": "verification:hash",
       "store_verification": "memoized",
-      "record": "verified-hash-56d39d78fbe143e153889b3f2428b5c3130d02eaef2d3c93b81ddbe97cf5444e.bin"
+      "record": "verified-hash-c8f26b09f1849962a13428fb94294412d28b321f28c2f35cef44b8d436c751d2.bin"
     },
     "blake3-hash": {
       "component": "blake3-hash",
@@ -3264,7 +3277,7 @@
     "verification:store-decoder": {
       "component": "verification:store-decoder",
       "store_verification": "memoized",
-      "record": "verified-store-decoder-46fe738b2de09777a5546e8beeec6c9150b73ba8dde0add30a54e29b1dd58f13.bin"
+      "record": "verified-store-decoder-1c4154b7926b85687ca8a3eb62ba1d848201246bc1d0b4e683a22e0ce5bae27f.bin"
     },
     "store-decoder": {
       "component": "store-decoder",
@@ -3278,7 +3291,7 @@
     "verification:store-writer": {
       "component": "verification:store-writer",
       "store_verification": "memoized",
-      "record": "verified-store-writer-f5af4d86b6574e86fa900f2740244cce7b7636d8b447e1c729e6ce4a310fc8f9.bin"
+      "record": "verified-store-writer-252fbb84092376d08001ed32f8106bef3c76d6eb1bc0aa4ab1b75eed57649504.bin"
     },
     "store-writer": {
       "component": "store-writer",
@@ -3292,7 +3305,7 @@
     "verification:graph-decoder": {
       "component": "verification:graph-decoder",
       "store_verification": "memoized",
-      "record": "verified-graph-decoder-0f84f3861d2b55903769b6f860be05efee7751ff67256a328b83d4db0cb18283.bin"
+      "record": "verified-graph-decoder-6963c26d88da33e487c10ee5b3c8af9ff061385fd6e78b2498d211c809fa3a25.bin"
     },
     "graph-decoder": {
       "component": "graph-decoder",
@@ -3306,7 +3319,7 @@
     "verification:cfg": {
       "component": "verification:cfg",
       "store_verification": "memoized",
-      "record": "verified-cfg-9335eb9455069f501051ea8a588bb90f97322649c08db615e50535acdc3d411e.bin"
+      "record": "verified-cfg-06526960e11d0ca75ab132233b06c60a4e875302e16a227a501f3b6749fee18a.bin"
     },
     "cfg": {
       "component": "cfg",
@@ -3320,7 +3333,7 @@
     "verification:typing": {
       "component": "verification:typing",
       "store_verification": "memoized",
-      "record": "verified-typing-2c09c3834cb70efdca35027e46523b16c286d21e9887b27b88362d16960ff89e.bin"
+      "record": "verified-typing-5f946d26f2248a8981d9397ac419c95f24b1e19d8f3e78928d4b901b41a131c2.bin"
     },
     "typing": {
       "component": "typing",
@@ -3334,7 +3347,7 @@
     "verification:store-verifier": {
       "component": "verification:store-verifier",
       "store_verification": "memoized",
-      "record": "verified-store-verifier-a566931fcabf8cb5b903726d10b6fc52168ba56c97bd04b6021b1db171464bc2.bin"
+      "record": "verified-store-verifier-c7bed0a6826839f29fafa2ad8c5f1fe9212b3646f5ba7a59b447293a56e79ef6.bin"
     },
     "store-verifier": {
       "component": "store-verifier",
@@ -3344,12 +3357,12 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null,
-      "declined_inputs": 58301
+      "declined_inputs": 58311
     },
     "verification:xax_x86_64_general": {
       "component": "verification:xax_x86_64_general",
       "store_verification": "memoized",
-      "record": "verified-xax_x86_64_general-1242fa34dc6f38067ea8704d16f0544e197e44d2dfd651e6417b0c4569315d7d.bin"
+      "record": "verified-xax_x86_64_general-1e6f4782c39ac74bc7f6659c3645c1600b6bad929d4371b7b654a63754f723d4.bin"
     },
     "x86-64-general-frontend": {
       "component": "x86-64-general-frontend",
@@ -3363,7 +3376,7 @@
     "verification:riscv64-encoder": {
       "component": "verification:riscv64-encoder",
       "store_verification": "memoized",
-      "record": "verified-riscv64-encoder-c11026478e5b4af2810bd1938e8480e5909186c65f75b893ae9b72bee1da53d4.bin"
+      "record": "verified-riscv64-encoder-8a814888c5d73e1a59788f2f693d979df8fc9197b8b39effd26bad17c023cb3c.bin"
     },
     "riscv64-encoder": {
       "component": "riscv64-encoder",
@@ -3377,7 +3390,7 @@
     "verification:xax_riscv64_backend": {
       "component": "verification:xax_riscv64_backend",
       "store_verification": "memoized",
-      "record": "verified-xax_riscv64_backend-34e1a613b461e2a4fe01ffd3c8ad49e63858ba44d73c7bff39eed2beafff3c62.bin"
+      "record": "verified-xax_riscv64_backend-15c56f6c623e31d51984c9761b637e1e3920f4ea54e718b0bcb03f838d42311a.bin"
     },
     "riscv64-backend": {
       "component": "riscv64-backend",
@@ -3391,12 +3404,12 @@
     "verification:xax_aarch64_general": {
       "component": "verification:xax_aarch64_general",
       "store_verification": "memoized",
-      "record": "verified-xax_aarch64_general-3490796a1ff9dd84ecd05a9c8e53d60d0dfd6f783d86315440b9beaf75dd2a72.bin"
+      "record": "verified-xax_aarch64_general-93489dd56e99901b929f3e2cd91d59c7f0620a90a58168b1fcddef338bdffa7c.bin"
     },
     "aarch64-general": {
       "component": "aarch64-general",
-      "semantic_root": "aa3cf10087b5bd0efbb316df19fb6fbc5036e19c23e428586fa67111d28943b7",
-      "native_artifact_digest": "082b201dc753548058e961e55531e13c46afb9826c3f82ae5dd9cfd2512084e8",
+      "semantic_root": "fc7225b0fb852e64e636841abd74e3e767b2c51bbae8ea1657c2104c7d09c0b7",
+      "native_artifact_digest": "5dcae2a79bb2a13a7f4dbb6516426adb443644ffaf207fae46aa644f267d3554",
       "requested_authority": "xax",
       "actual_authority": "xax",
       "fallback_occurred": false,
@@ -3405,7 +3418,7 @@
     "verification:xax_android_elf": {
       "component": "verification:xax_android_elf",
       "store_verification": "memoized",
-      "record": "verified-xax_android_elf-8e3d18e16d4ac676fa667ade5f7dcb43e1fe5c445312e5c3eaf7228f3c1eea65.bin"
+      "record": "verified-xax_android_elf-17e9129dc4837a1a9856f90b5a95287422ae617475266260f42fea4f20fbe7ff.bin"
     },
     "android-elf": {
       "component": "android-elf",
@@ -3419,7 +3432,7 @@
     "verification:xax_dex_bridge": {
       "component": "verification:xax_dex_bridge",
       "store_verification": "memoized",
-      "record": "verified-xax_dex_bridge-231d71a558ca3e66f7d7ce01003efae4c03cd9afd7e39b93ebec2eaa7459e627.bin"
+      "record": "verified-xax_dex_bridge-95139d432355905a921f6dafca23355261b72460997dfe07b21768630c69847b.bin"
     },
     "dex-bridge": {
       "component": "dex-bridge",
@@ -3433,7 +3446,7 @@
     "verification:xax_android_rules": {
       "component": "verification:xax_android_rules",
       "store_verification": "memoized",
-      "record": "verified-xax_android_rules-532a8753b219fa04ebd7980d2d0394235b037936def679ee3d71aba7d617688b.bin"
+      "record": "verified-xax_android_rules-6db44c4d2a045fee08cca818e4da07b6f4ff15bef55cfacf47cb29b6ee386537.bin"
     },
     "android-rules": {
       "component": "android-rules",
@@ -3447,7 +3460,7 @@
     "verification:xax_android_resources": {
       "component": "verification:xax_android_resources",
       "store_verification": "memoized",
-      "record": "verified-xax_android_resources-ca7d0152e9b93a65994ea9f8d10a4dd4cac36972b4f4dad9cd061c7207ccb252.bin"
+      "record": "verified-xax_android_resources-5a7905245eb963f038d29145fc2b1a0f9c1238ee74b0aa474537baa679ecc11d.bin"
     },
     "android-resources": {
       "component": "android-resources",
@@ -3461,7 +3474,7 @@
     "verification:xax_apk_container": {
       "component": "verification:xax_apk_container",
       "store_verification": "memoized",
-      "record": "verified-xax_apk_container-4f2061f8650dba8c41a930a49704530d2eb13cfb5eb4c17437f806e221547bfd.bin"
+      "record": "verified-xax_apk_container-ef9b8d398cd438b778e254209e7126b641dc49b72fc4c3388c44623525e804f1.bin"
     },
     "apk-container": {
       "component": "apk-container",
@@ -3475,7 +3488,7 @@
     "verification:xax_dex_jvm": {
       "component": "verification:xax_dex_jvm",
       "store_verification": "memoized",
-      "record": "verified-xax_dex_jvm-5c071a4f8675ecea69882b5ad165f308ab94e7074d8b5fdf0bba1b0dba23599d.bin"
+      "record": "verified-xax_dex_jvm-1d04c24662fcce7b97539c3faa8b69ae2b2309e0821652aa70a36887032df4f3.bin"
     },
     "dex-jvm": {
       "component": "dex-jvm",
@@ -3489,7 +3502,7 @@
     "verification:xax_dex_writer": {
       "component": "verification:xax_dex_writer",
       "store_verification": "memoized",
-      "record": "verified-xax_dex_writer-f2a7c6a586749f02e6ce6ccfd9517bd0a4bb9739d6774e7f66b67c7dbc79cce2.bin"
+      "record": "verified-xax_dex_writer-694914e68681cb02253c36bf4a5d88b4bfdd5d8cff8052a25eb4ea4d04362ec7.bin"
     },
     "dex-writer": {
       "component": "dex-writer",
