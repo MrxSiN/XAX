@@ -3829,9 +3829,23 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
   - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart. NOT RUN: the suite at 30 GB.
 - **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
   unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
-  measured need yet). Next, in order: skip verifying a store whose hash a `verify` by the same compiler already
-  accepted (`generate.sh` alone verifies the 64 MB request 7 times); then an ADR for `rotate.sh build` accepting the
+  measured need yet). Skip-verify is now second; see the next item. Then an ADR for `rotate.sh build` accepting the
   last sub-batch's C1 = C2 instead of rebuilding it (11 min).
+- **Found: loading a large store is quadratic** (MEASURED, WSL 2, seed `20ff5f40…`, the 64,223,100-byte driver: 15,413
+  objects, 83,364 references). `verify` 40.3 s, `edit` with an empty selector 41.0 s and a one-function view 38.7 s,
+  all 1.6 GB peak, so a view pays a whole verify. Sampling the instruction pointer once a second (gdb attach; the image
+  has no symbols): from 2 s to 17 s every sample is in one loop at `0x16e9898`-`0x16ea36c`, then 17-40 s the samples
+  spread over many functions (the checks). The loop is, by its disassembly, for each reference (index at `rsp+0x130`,
+  count `rsp+0x128`) a scan of the whole object table (index `rsp+0x140`, count `rsp+0xd0`) comparing 32-byte CIDs
+  byte by byte with no early exit, storing the match or `0xffffffff` into a table capped at `0x8000000` entries:
+  O(references × objects). `resolve` of the request spends 13 of 43 samples there too, so every command that loads the
+  driver, the request or a snapshot pays about 16 s of it. Fix: resolve references against the object table sorted
+  by CID (`XAX_SPEC.md` §767 and §775: records and the store index are CID-sorted, so a binary search needs no
+  sort) instead of a linear scan; the results are the same indexes, so no output changes and no trust model changes. Expected: about 40 % off every
+  driver `edit`, view, `verify`, `resolve` and `build` (replay, `generate.sh`, the evidence's six builds, authoring).
+  NOT DONE: it is a driver transaction, and release 0047's sub-batches are open in another session; it goes after
+  them. Which `F<n>` holds the loop is not yet known (the constants it uses are shared by hundreds of graphs; a
+  code-offset map of the build, or views of the store-loading functions, will tell).
 - **Release 0047 chain** (scratch, WSL): `/root/work/rel47.sh` with `bbcexe47.sh`: every step resumable (a `done.<step>`
   file), timed with its peak RSS, and overlapped: build ∥ evidence (`XAXC` = the sub-batch C1, `--from` 0046's
   LEDGER) ∥ reference snapshot ∥ BBC rebuild; then both confirms ∥ `bbc.exe` and pin ∥ Python-free seed; then V1,
