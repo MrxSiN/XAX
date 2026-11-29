@@ -5,12 +5,14 @@ A test file in ``DRIVER_SIZED`` reads a 30-74 MB store (the general driver, its 
 ``bbc.xax``) into the Python reference's ``StoreReader``; a worker then holds several GB. With ``-n N`` the default
 ``load`` distribution becomes ``loadgroup``, so those files run on one worker, one after another, and the others
 spread over the rest. ``setUpClass`` results (readers, corpora, images) stay referenced by their class object for the
-whole session; they are dropped once the class's last test has run.
+whole session; they are dropped once the class's last test has run, and the reference compiler's parse caches once a
+file's last test has run.
 """
 
 from __future__ import annotations
 
 import gc
+import sys
 from pathlib import Path
 
 import pytest
@@ -68,11 +70,28 @@ def pytest_runtest_setup(item):
         _CLASS_STATE.setdefault(item.cls, frozenset(vars(item.cls)))
 
 
+# The reference compiler's parse caches: pure functions of a graph's CID (``_parse_graph``), kept for the worker's
+# whole life otherwise. A Python verify of xax_x86_64_general.xax leaves 839 MB held, 367 MB once these are cleared
+# (2026-11-29). Other module state there (the XAX verdict sets) is left alone: it decides which checks run.
+PARSE_CACHES = ("_PARSED_GRAPHS", "_MEMBER_GRAPHS")
+
+
+def drop_parse_caches() -> None:
+    compiler = sys.modules.get("xax_compiler")
+    for name in PARSE_CACHES if compiler is not None else ():
+        getattr(compiler, name).clear()
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_runtest_teardown(item, nextitem):
-    cls = item.cls
-    if cls is None or (nextitem is not None and nextitem.cls is cls):
-        return
-    for name in set(vars(cls)) - _CLASS_STATE.pop(cls, frozenset(vars(cls))):
-        delattr(cls, name)
-    gc.collect()
+    cls, dropped = item.cls, False
+    if cls is not None and (nextitem is None or nextitem.cls is not cls):
+        for name in set(vars(cls)) - _CLASS_STATE.pop(cls, frozenset(vars(cls))):
+            delattr(cls, name)
+        dropped = True
+    # a test file may build on its own earlier tests' caches, but under xdist never on another file's
+    if nextitem is None or nextitem.path != item.path:
+        drop_parse_caches()
+        dropped = True
+    if dropped:
+        gc.collect()
