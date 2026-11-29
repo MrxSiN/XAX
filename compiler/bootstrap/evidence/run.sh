@@ -44,6 +44,16 @@ cases() {  # cases <tag> <context> <compiler> <plan>: one line per case
     echo "request $("$t" sha "$request")"
 } > "$rec"
 
+# The seed with an empty environment (nothing, Python included, can be found on a PATH), twice. Both runs are
+# independent of the generations, so they run beside them; their lines follow `fixedpoint` as before.
+for k in 1 2; do
+    (
+        env -i "$seed" resolve "$request" "$out/E$k.snapshot" >/dev/null 2>&1; rs=$?
+        env -i "$seed" build "$out/E$k.snapshot" "$out/E$k" "$out/E$k.provenance" >/dev/null 2>&1; bs=$?
+        echo "$rs $bs" > "$out/E$k.status"
+    ) &
+done
+
 prev=$seed n=1 fixed=none contexts="C0:$seed"
 while :; do
     "$prev" resolve "$request" "$out/S$n" >/dev/null 2>&1; rs=$?
@@ -59,10 +69,9 @@ while :; do
 done
 echo "fixedpoint $fixed" >> "$rec"
 
-for k in 1 2; do  # the seed with an empty environment: nothing, Python included, can be found on a PATH
-    env -i "$seed" resolve "$request" "$out/E$k.snapshot" >/dev/null 2>&1; rs=$?
-    env -i "$seed" build "$out/E$k.snapshot" "$out/E$k" "$out/E$k.provenance" >/dev/null 2>&1; bs=$?
-    echo "empty $k $rs $bs $("$t" sha "$out/E$k")" >> "$rec"
+wait
+for k in 1 2; do
+    echo "empty $k $(cat "$out/E$k.status") $("$t" sha "$out/E$k")" >> "$rec"
 done
 
 for context in $contexts; do
