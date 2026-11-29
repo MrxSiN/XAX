@@ -3831,6 +3831,13 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
     passed, 0 failed, 338 skipped, 565,018 subtests (0046: 3,810 s, 1,687 passed, 9 failed, 345 skipped). Peak 29.7 GB
     used and 1.7 GB swap (0046: 19.6 GB and 8-12 GB swap); the suite fills what it is given, so less memory per
     test, not more workers, is the next suite saving.
+  - Suite memory (`eb73c45`..`a2a0ca5`). Per-test RSS (a scratch pytest plugin, not committed) showed the peak is a few
+    heavy tests at once, not workers sharing stores. `test_native_large_image` (2,602 s in the suite, 12.9 GB) now has
+    the pinned seed build its program: 682 s, 5.0 GB. The reference compiler's parse caches are dropped after each
+    file. The driver-sized xdist group (#253) never took effect under pytest 9 (xdist sets `item._nodeid`, which pytest
+    9 no longer reads); made to work, it gave one worker 4,139 s and no lower peak, so it is removed. Full suite `-n 4`
+    at `a2a0ca5`, EXECUTED: 3,569 s, 1,702 passed, 0 failed, peak 22.4 GB used, no swap (was 29.7 GB). Next heaviest:
+    `test_xax_selfhost_driver::test_every_committed_store` (1,246 s, 7.4 GB) and the two fixed-point builds (7.3 GB).
 - **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
   unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
   measured need yet). Skip-verify is now second; see the next item.
