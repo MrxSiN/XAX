@@ -3837,7 +3837,10 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
     file. The driver-sized xdist group (#253) never took effect under pytest 9 (xdist sets `item._nodeid`, which pytest
     9 no longer reads); made to work, it gave one worker 4,139 s and no lower peak, so it is removed. Full suite `-n 4`
     at `a2a0ca5`, EXECUTED: 3,569 s, 1,702 passed, 0 failed, peak 22.4 GB used, no swap (was 29.7 GB). Next heaviest:
-    `test_xax_selfhost_driver::test_every_committed_store` (1,246 s, 7.4 GB) and the two fixed-point builds (7.3 GB).
+    `test_xax_selfhost_driver::test_every_committed_store` (1,246 s, 7.4 GB): it compiled every store with the Python
+    reference before skipping the ones listing the growable operations; now after the skip (`6fb0fc3`): 564 s, 2.4 GB
+    alone, the same 29 subtests. The fixed-point tests stay as they are: their Python is the reference resolver's
+    independent snapshot. NOT RUN: the full suite after `6fb0fc3`.
 - **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
   unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
   measured need yet). Skip-verify is now second; see the next item.
