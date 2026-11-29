@@ -14,7 +14,8 @@ Decision: ADR-439.
 ## The export
 
 [bbc-android-arm64-jni.xax](bbc-android-arm64-jni.xax) is the host request, with the standard host's placeholder
-decision and the symbol `Java_xax_bfc_Policy_run`. Its export:
+decision and the symbol `Java_xax_bfc_Policy_run`: a package with two modules, `bfc_jni_abi_v1` (the build entry)
+and the JNI module (the glue function and its export). Its export:
 
 1. reserves the decision's three 2,147,246,080-byte views (input, output, tape) with `calloc`: zeroed, and Android
    commits only the pages a program touches;
@@ -26,12 +27,22 @@ Nothing persists between calls, and calls on different threads are independent. 
 load (a target operation, lowered on the AArch64 frame path since ledger `0048-frame-target-op`) in a function of its
 own, and the indirect call in a helper without views, because the frame path declines indirect calls (ADR-438).
 
+## Building one
+
+```text
+bbc bind android-arm64-jni:Java_<class>_<method> [-O0|-O1] < program.bf > program.edit
+xaxc edit bbc-android-arm64-jni.xax program.edit bound.xax
+xaxc resolve bound.xax snapshot.xax
+xaxc build snapshot.xax libprogram.so provenance
+```
+
+The symbol is the JNI name of the Java method (`Java_` + the class with `_` for `.` + `_` + the method), 1 to 50
+bytes. BBC writes the program's glue, export symbol and module itself ([transactions/jni](transactions/jni/README.md)).
+
 ## Limits
 
-- BBC has no JNI target yet. An export symbol names its function's CID, so binding a program needs that symbol
-  recomputed, as BBC's `frame_io` does for the callback form; until BBC does it, a library is made by binding a
-  standard record and adding the export (the evidence's method).
-- The symbol is one name per library. Two policies in one app are two libraries with two symbols.
+- `bbc compile android-arm64-jni:<symbol>` exits 3 for now: use `bind` and the three `xaxc` steps.
+- The symbol is one name per library, at most 50 bytes. Two policies in one app are two libraries with two symbols.
 - Input and output are copied; a direct `ByteBuffer` cannot be a view (a JNI address has no allocation behind it).
 - A tape kept between calls (#47's persistent prefix) needs the callback form from a C caller (CALLBACKS.md).
 

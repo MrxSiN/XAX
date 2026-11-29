@@ -4,7 +4,7 @@
   "issues": ["#51"],
   "decision": "ADR-439",
   "stores": {
-    "bbc-android-arm64-jni.xax": "e207cb3c5c450a60a7eee10bf32144636f34062dd90a15168bc25e341b54301f"
+    "bbc-android-arm64-jni.xax": "10397ab2fe04f85728011db2bff186f1905cce5c4c091d1e153b36af3569a18f"
   },
   "tools": {
     "xaxc candidate (Windows, the release 0048 driver after ledger 0048-frame-target-op)": "9f04325a8162accc5070a0f61939e90ecaa1c73c5a2b5c28d0ce83524bb180d8",
@@ -20,6 +20,10 @@
     {"status": "EXECUTED", "what": "v5, calloc(1, 2147246080) into a heap view, GetByteArrayRegion into it, a checked load of byte 0", "outcome": "300042 and 1007 (byte 0 plus 1000 x length) on both phones"},
     {"status": "EXECUTED", "what": "the JNI export over decisions from bbc bind android-arm64 -O1 (applied to bbc-android-arm64.xax by xaxc edit), built by the candidate, run(byte[]) on both phones", "outcome": ",[+.,] on abc: bcd; ,[.,] on 'Hello, JNI': the same 10 bytes; a Hello World program: 'Hello World!'; +.< (tape edge after one write): an empty array; each called four times in one process"},
     {"status": "EXECUTED", "what": "bbc-android-arm64-jni.xax (placeholder decision): xaxc verify with the seed; xaxc build", "outcome": "verify 0; candidate builds, seed declines (exit 2)"},
-    {"status": "NOT RUN", "what": "a BBC target that binds a program into this host (bbc compile android-arm64-jni)", "outcome": "not implemented: the export symbol has to be recomputed per program (JNI.md, Limits)"}
+    {"status": "EXECUTED", "what": "bbc.exe from BBC's request with transactions/jni (after the 0048 store batches): bind android-arm64 -O1, windows-x86_64 -O1 and android-arm64-io -O1 of ,[+.,] against the bbc.exe before it", "outcome": "byte-identical records"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-jni:Java_xax_probe_Bf_run -O1 of ,[+.,], applied by xaxc edit to bbc-android-arm64-jni.xax, against a reference framing (the reference applier, the export symbol and module recomputed)", "outcome": "the same bound store, byte for byte"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-jni, xaxc edit, resolve, build (the candidate), run(byte[]) on the Pixel 8 Pro: four programs x O0/O1", "outcome": "abc -> bcd; the echo; Hello World!; an empty array after the tape edge: 8 of 8"},
+    {"status": "NOT RUN", "what": "the same on the original Pixel (sailfish)", "outcome": "the phone was not reachable over adb"},
+    {"status": "EXECUTED", "what": "bbc compile android-arm64-jni:<symbol>", "outcome": "exits 3 (input, output or driver failure); not diagnosed"}
   ]
 }

@@ -3941,3 +3941,26 @@ overnight under the owner's "decide, do not ask" rule; the calls made are listed
 - **Continuation prompt:** "Continue XAX release 0048: read the last XAX_HANDOFF.md section and
   D:\GitHub\scratch48\NOTES.md. Land BBC's android-arm64-jni target (Next 1), then the rest of the Next list, one
   driver sub-batch each with C1 = C2, the corpus differential and hanoi -O0 on Windows."
+
+## BBC's JNI target: bind works, compile exits 3 — 2026-11-30
+
+Supersedes item 1 of the "Next" list in "Release 0048 in progress…" above.
+
+- **Done (MrxSiN/XAX#281, stacked on #280):** `bbc bind android-arm64-jni:<symbol>` writes a record that binds into
+  `bbc-android-arm64-jni.xax` (now a request store with two modules, like the callback hosts). `frame_jni` re-emits
+  the glue graph and function from templates (the reference indexes shift with the decision CID's sorted position),
+  the export symbol and the module. EXECUTED: the bound store equals a reference framing's byte for byte; four
+  programs x O0/O1 run on the Pixel 8 Pro through `run(byte[])`; the other targets' records are byte-identical. The
+  sailfish was not reachable (NOT RUN).
+- **Open:** `bbc compile android-arm64-jni:<symbol>` exits 3 ("input, output or native XAX driver failure") at once,
+  with the host file beside `bbc.exe`. The host name, parse and framing patches read right; not diagnosed. Next step:
+  find where compile fails (for example a diagnostic build that exits with a distinct code at each stage, as the 0047
+  session did for `bind`).
+- **The batches** (`transactions/jni/`) are rooted at BBC's stores after 0048's driver transactions, so the rotation's
+  BBC step applies them last. Their generators are scratch (`D:\GitHub\scratch48\jni`: `fjtpl.py` templates,
+  `fjn.py` frame_jni, `pjni.py` bind/compile, `bbcj.sh`); regenerate them if a driver transaction changes BBC's
+  bind or compile first.
+- **Continuation prompt:** "Continue XAX release 0048: read the last two XAX_HANDOFF.md sections and
+  D:\GitHub\scratch48\NOTES.md. Diagnose `bbc compile android-arm64-jni` (exit 3), then the rest of the 0048 Next list
+  (#243, #268, #266, #269, the #267 liveness budget, the usage message), one driver sub-batch each with C1 = C2, the
+  corpus differential and hanoi -O0 on Windows."
