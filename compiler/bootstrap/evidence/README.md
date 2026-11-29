@@ -91,7 +91,9 @@ empty <k> <resolve status> <build status> <artifact SHA-256>       the seed with
 context <C<n>> <compiler SHA-256>        one per distinct compiler: the seed and each generation before the fixed point
 outcome <context> <case> <status> <output 0> <output 1> <code> <rule>
 repeat <context>-r <case> ...            the first ten cases again (the flakiness probe)
-replay <status> <evolve.sh replay's last line>    C1 replays the ledger; "replay not-run" with quick
+replay <status> <evolve.sh replay's last line>    C1 replays the ledger; "replay not-run" with quick; a checkpointed
+                                         replay (XAX_REPLAY="--from <blob>", ADR-433 (2)) ends in from=<blob>, the
+                                         `ledger` of a validated release's record
 end
 ```
 

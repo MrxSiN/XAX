@@ -3800,3 +3800,75 @@ bytes), Windows `c6ea725a…` (34,075,136). Supersedes the "Next" items 1 of the
 - **Continuation prompt:** "Continue XAX release 0047: read the last XAX_HANDOFF.md section. Cut release/0047 from
   main and do #244, #213, #51, #47 (1-3) and #243 in that order, one driver sub-batch each with C1 = C2, the corpus
   differential and hanoi -O0 on Windows."
+
+## Release speed audit of 0046, and the 0047 quick wins — 2026-11-29
+
+Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
+
+- **Where 0046's 13,358 s went** (from `/root/work/logs/rel0046*.log` and the step directories' timestamps):
+  build 23.5 min (Linux 11, of which the sub-batch had already computed the same C1 and C2; Windows 12.4, of which
+  `generate.sh` 5.8); confirm 10.9 + 12.1 min (`generate.sh` again on the same input, 4.2); reference snapshot 4;
+  V2 evidence 77.7 (**the replay 65**, generation 1 3.7, the empty-environment builds 7.3, corpus 1.6); BBC rebuild 6,
+  `bbc.exe` 4.1, pin 4.1; Python-free seed 7.3; V1 8.8; suite 63.5. Every step ran after the previous one. The
+  candidate rebuilds the request six times (build C2, confirm C1 and C2, generation 1, both empty runs).
+- **Measured** (EXECUTED, WSL 2): one seed build of the request snapshot 3 min 29 s at 100 % of one core, 3.0 GB peak
+  RSS; resolve 50 s, 1.7 GB. The suite (`suite46.mem`) ran at 19.6 GB used with 8-12 GB swap: memory-bound. The host
+  (ROG Zephyrus G15, Ryzen 9 5900HS 8C/16T, 39.4 GB, already its maximum) gave WSL the default half.
+- **Done on branch `release-speed-0047`:**
+  - `evolve.sh replay --from` ends its last line in `from=<blob>`, so the V2 record (which keeps only that line) tells a
+    checkpointed replay from a full one; `levels` and the reference evaluator read it unchanged (EXECUTED: B0-B6 1 on
+    0046's record with the word added). `run.sh` refuses a `--from` blob that is not the `ledger` of a record validated
+    in RELEASES (EXECUTED: 0046's blob accepted, `deadbeef` refused). `CheckpointReplayTests` and the replay test pass.
+  - `run.sh` runs both empty-environment builds beside the generations: `run.sh quick` 865 s → 408 s, the record's
+    header, generation, empty, context, outcome and repeat lines equal 0046's (EXECUTED).
+  - The 9 known failures: 8 were the `/root/work/bin` Windows-JBR java wrappers (`-cp a:b` not converted, CRLF
+    output); with Ubuntu's `openjdk-21-jdk-headless` in WSL all 8 pass (the wrappers moved to `/root/work/bin-win`).
+    The ninth is stale evidence: the `xax_selfhost_typing` entries of `selfhost_closure_evidence.json` and
+    `selfhost_x86_64_evidence.json` predate ledgers 0036 and 0038. Both rerun with `--write` (EXECUTED, native:
+    8,414 s and 5.1 GB peak, 1,609 s); every gen1 image still equals the bootstrap's; `test_audit_remediation` passes.
+  - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart.
+  - Full suite `-n 4` on this branch (`573763a`, `XAX_REQUIRE_NATIVE=1`, WSL 2 at 30 GB), EXECUTED: 3,550 s, 1,702
+    passed, 0 failed, 338 skipped, 565,018 subtests (0046: 3,810 s, 1,687 passed, 9 failed, 345 skipped). Peak 29.7 GB
+    used and 1.7 GB swap (0046: 19.6 GB and 8-12 GB swap); the suite fills what it is given, so less memory per
+    test, not more workers, is the next suite saving.
+  - Suite memory (`eb73c45`..`a2a0ca5`). Per-test RSS (a scratch pytest plugin, not committed) showed the peak is a few
+    heavy tests at once, not workers sharing stores. `test_native_large_image` (2,602 s in the suite, 12.9 GB) now has
+    the pinned seed build its program: 682 s, 5.0 GB. The reference compiler's parse caches are dropped after each
+    file. The driver-sized xdist group (#253) never took effect under pytest 9 (xdist sets `item._nodeid`, which pytest
+    9 no longer reads); made to work, it gave one worker 4,139 s and no lower peak, so it is removed. Full suite `-n 4`
+    at `a2a0ca5`, EXECUTED: 3,569 s, 1,702 passed, 0 failed, peak 22.4 GB used, no swap (was 29.7 GB). Next heaviest:
+    `test_xax_selfhost_driver::test_every_committed_store` (1,246 s, 7.4 GB): it compiled every store with the Python
+    reference before skipping the ones listing the growable operations; now after the skip (`6fb0fc3`): 564 s, 2.4 GB
+    alone, the same 29 subtests. The fixed-point tests stay as they are: their Python is the reference resolver's
+    independent snapshot. NOT RUN: the full suite after `6fb0fc3`.
+- **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
+  unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
+  measured need yet). Skip-verify is now second; see the next item.
+- **C1 reuse: not adopted; `rotate.sh build` overlaps instead.** Taking the last sub-batch's C1 into the release would
+  drop the one step that ties the candidate to the pinned seed (nothing committed records that sub-batch build, and a
+  fixed point alone does not show where a binary came from). Instead `build` runs `generate.sh` beside the Linux
+  generations and cross-builds the Windows seed with generation 1's artifact beside generation 2, kept only when that
+  artifact is the fixed point: the same outputs, no claim changed, no ADR needed. EXECUTED: with the 0045 seed swapped
+  in, `build --dry` gave both 0046 pins in 571 s (release 0046's `build`: 1,413 s); with the pinned seed, 547 s.
+- **Found: loading a large store is quadratic** (MEASURED, WSL 2, seed `20ff5f40…`, the 64,223,100-byte driver: 15,413
+  objects, 83,364 references). `verify` 40.3 s, `edit` with an empty selector 41.0 s and a one-function view 38.7 s,
+  all 1.6 GB peak, so a view pays a whole verify. Sampling the instruction pointer once a second (gdb attach; the image
+  has no symbols): from 2 s to 17 s every sample is in one loop at `0x16e9898`-`0x16ea36c`, then 17-40 s the samples
+  spread over many functions (the checks). The loop is, by its disassembly, for each reference (index at `rsp+0x130`,
+  count `rsp+0x128`) a scan of the whole object table (index `rsp+0x140`, count `rsp+0xd0`) comparing 32-byte CIDs
+  byte by byte with no early exit, storing the match or `0xffffffff` into a table capped at `0x8000000` entries:
+  O(references × objects). `resolve` of the request spends 13 of 43 samples there too, so every command that loads the
+  driver, the request or a snapshot pays about 16 s of it. Fix: resolve references against the object table sorted
+  by CID (`XAX_SPEC.md` §767 and §775: records and the store index are CID-sorted, so a binary search needs no
+  sort) instead of a linear scan; the results are the same indexes, so no output changes and no trust model changes. Expected: about 40 % off every
+  driver `edit`, view, `verify`, `resolve` and `build` (replay, `generate.sh`, the evidence's six builds, authoring).
+  NOT DONE: it is a driver transaction. Located by the 0047 session (2026-11-29, driver root `2566655b`): driver main F595, inlined
+  five times; blocks B400-B411 (B403 `j < n && found == n`, B404 the 32 one-byte compares of the reference CID against
+  object j's, B408 `j + 1`), and the copies B420/B421, B441/B442, B1316/B1317, B1435/B1436. Fix: a binary search over
+  j (the records are CID-sorted), comparing from byte 0. Moved to release 0048; main changes, so BBC needs its own
+  batch too.
+- **Release 0047 chain** (scratch, WSL): `/root/work/rel47.sh` with `bbcexe47.sh`: every step resumable (a `done.<step>`
+  file), timed with its peak RSS, and overlapped: build ∥ evidence (`XAXC` = the sub-batch C1, `--from` 0046's
+  LEDGER) ∥ reference snapshot ∥ BBC rebuild; then both confirms ∥ `bbc.exe` and pin ∥ Python-free seed; then V1,
+  validate, commits, the suite alone. `/root/work/bbc47.sh <repo> <work>` (the BBC rebuild of 0047's driver
+  transactions) is still to be written once they are known. Estimate: about 100-120 min.
