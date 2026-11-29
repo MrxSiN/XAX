@@ -567,6 +567,24 @@ def corpus(directory: Path):
                   ["artifact", "provenance"], None))
     cases.append(("build: jvm-export-v1 members naming two classes", "negative", "build", {"store": exported((b"pkg/XaxPolicy", b"pkg/Other"))},
                   ["artifact", "provenance"], None))
+    # Issue #213 (ADR-437): a native image on an Android shared target is the shared object of the module's JNI exports.
+    # No reference outcome (the reference has no lowering identity for it).
+    def jni_library():
+        b64, b32 = X.bits_type(64), X.bits_type(32)
+        graph = GraphBuilder()
+        block = graph.block(b64, b64)
+        block.ret(block.const(b32, 7))
+        run = graph.function((b64, b64), (b32,))
+        export = X.android_export_symbol(run, b"Java_xax_bench_Native_run")
+        module = X.object_with_refs(X.Kind.MODULE, (run, export))
+        app = package(b"app", (module,), build_entries=((b"lib", run),))
+        target, profile, policy = X.android_arm64_shared_target(), build_profile(), trust_policy()
+        request = build_request(app, b"lib", target, profile, requested_artifacts=(ArtifactKind.NATIVE_IMAGE,))
+        objects = (*graph.objects.values(), export, module, app, target, profile, policy, request)
+        return snapshot_store(resolve_packages(request, objects, policy, b"resolver-v1"), objects).data
+
+    cases.append(("build: a JNI shared object as a native image on an Android target", "positive", "build", {"store": jni_library()},
+                  ["artifact", "provenance"], None))
     cases.append(("verify: a store past the driver's capacity", "negative", "verify", {"store": bytes(65 << 20)}, ["out"], None))
     cases.append(("unknown command", "negative", "compile", {"store": status.data}, ["out"], None))
     return cases
