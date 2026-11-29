@@ -3862,9 +3862,11 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
   by CID (`XAX_SPEC.md` §767 and §775: records and the store index are CID-sorted, so a binary search needs no
   sort) instead of a linear scan; the results are the same indexes, so no output changes and no trust model changes. Expected: about 40 % off every
   driver `edit`, view, `verify`, `resolve` and `build` (replay, `generate.sh`, the evidence's six builds, authoring).
-  NOT DONE: it is a driver transaction, and release 0047's sub-batches are open in another session; it goes after
-  them. Which `F<n>` holds the loop is not yet known (the constants it uses are shared by hundreds of graphs; a
-  code-offset map of the build, or views of the store-loading functions, will tell).
+  NOT DONE: it is a driver transaction. Located by the 0047 session (2026-11-29, driver root `2566655b`): driver main F595, inlined
+  five times; blocks B400-B411 (B403 `j < n && found == n`, B404 the 32 one-byte compares of the reference CID against
+  object j's, B408 `j + 1`), and the copies B420/B421, B441/B442, B1316/B1317, B1435/B1436. Fix: a binary search over
+  j (the records are CID-sorted), comparing from byte 0. Moved to release 0048; main changes, so BBC needs its own
+  batch too.
 - **Release 0047 chain** (scratch, WSL): `/root/work/rel47.sh` with `bbcexe47.sh`: every step resumable (a `done.<step>`
   file), timed with its peak RSS, and overlapped: build ∥ evidence (`XAXC` = the sub-batch C1, `--from` 0046's
   LEDGER) ∥ reference snapshot ∥ BBC rebuild; then both confirms ∥ `bbc.exe` and pin ∥ Python-free seed; then V1,
