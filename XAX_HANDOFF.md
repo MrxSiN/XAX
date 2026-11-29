@@ -3826,7 +3826,11 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
     The ninth is stale evidence: the `xax_selfhost_typing` entries of `selfhost_closure_evidence.json` and
     `selfhost_x86_64_evidence.json` predate ledgers 0036 and 0038. Both rerun with `--write` (EXECUTED, native:
     8,414 s and 5.1 GB peak, 1,609 s); every gen1 image still equals the bootstrap's; `test_audit_remediation` passes.
-  - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart. NOT RUN: the suite at 30 GB.
+  - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart.
+  - Full suite `-n 4` on this branch (`573763a`, `XAX_REQUIRE_NATIVE=1`, WSL 2 at 30 GB), EXECUTED: 3,550 s, 1,702
+    passed, 0 failed, 338 skipped, 565,018 subtests (0046: 3,810 s, 1,687 passed, 9 failed, 345 skipped). Peak 29.7 GB
+    used and 1.7 GB swap (0046: 19.6 GB and 8-12 GB swap); the suite fills what it is given, so less memory per
+    test, not more workers, is the next suite saving.
 - **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
   unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
   measured need yet). Skip-verify is now second; see the next item.
