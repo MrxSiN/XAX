@@ -3800,3 +3800,40 @@ bytes), Windows `c6ea725a…` (34,075,136). Supersedes the "Next" items 1 of the
 - **Continuation prompt:** "Continue XAX release 0047: read the last XAX_HANDOFF.md section. Cut release/0047 from
   main and do #244, #213, #51, #47 (1-3) and #243 in that order, one driver sub-batch each with C1 = C2, the corpus
   differential and hanoi -O0 on Windows."
+
+## Release speed audit of 0046, and the 0047 quick wins — 2026-11-29
+
+Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
+
+- **Where 0046's 13,358 s went** (from `/root/work/logs/rel0046*.log` and the step directories' timestamps):
+  build 23.5 min (Linux 11, of which the sub-batch had already computed the same C1 and C2; Windows 12.4, of which
+  `generate.sh` 5.8); confirm 10.9 + 12.1 min (`generate.sh` again on the same input, 4.2); reference snapshot 4;
+  V2 evidence 77.7 (**the replay 65**, generation 1 3.7, the empty-environment builds 7.3, corpus 1.6); BBC rebuild 6,
+  `bbc.exe` 4.1, pin 4.1; Python-free seed 7.3; V1 8.8; suite 63.5. Every step ran after the previous one. The
+  candidate rebuilds the request six times (build C2, confirm C1 and C2, generation 1, both empty runs).
+- **Measured** (EXECUTED, WSL 2): one seed build of the request snapshot 3 min 29 s at 100 % of one core, 3.0 GB peak
+  RSS; resolve 50 s, 1.7 GB. The suite (`suite46.mem`) ran at 19.6 GB used with 8-12 GB swap: memory-bound. The host
+  (ROG Zephyrus G15, Ryzen 9 5900HS 8C/16T, 39.4 GB, already its maximum) gave WSL the default half.
+- **Done on branch `release-speed-0047`:**
+  - `evolve.sh replay --from` ends its last line in `from=<blob>`, so the V2 record (which keeps only that line) tells a
+    checkpointed replay from a full one; `levels` and the reference evaluator read it unchanged (EXECUTED: B0-B6 1 on
+    0046's record with the word added). `run.sh` refuses a `--from` blob that is not the `ledger` of a record validated
+    in RELEASES (EXECUTED: 0046's blob accepted, `deadbeef` refused). `CheckpointReplayTests` and the replay test pass.
+  - `run.sh` runs both empty-environment builds beside the generations: `run.sh quick` 865 s → 408 s, the record's
+    header, generation, empty, context, outcome and repeat lines equal 0046's (EXECUTED).
+  - The 9 known failures: 8 were the `/root/work/bin` Windows-JBR java wrappers (`-cp a:b` not converted, CRLF
+    output); with Ubuntu's `openjdk-21-jdk-headless` in WSL all 8 pass (the wrappers moved to `/root/work/bin-win`).
+    The ninth is stale evidence: the `xax_selfhost_typing` entries of `selfhost_closure_evidence.json` and
+    `selfhost_x86_64_evidence.json` predate ledgers 0036 and 0038. Both rerun with `--write` (EXECUTED, native:
+    8,414 s and 5.1 GB peak, 1,609 s); every gen1 image still equals the bootstrap's; `test_audit_remediation` passes.
+  - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart. NOT RUN: the suite at 30 GB.
+- **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
+  unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
+  measured need yet). Next, in order: skip verifying a store whose hash a `verify` by the same compiler already
+  accepted (`generate.sh` alone verifies the 64 MB request 7 times); then an ADR for `rotate.sh build` accepting the
+  last sub-batch's C1 = C2 instead of rebuilding it (11 min).
+- **Release 0047 chain** (scratch, WSL): `/root/work/rel47.sh` with `bbcexe47.sh`: every step resumable (a `done.<step>`
+  file), timed with its peak RSS, and overlapped: build ∥ evidence (`XAXC` = the sub-batch C1, `--from` 0046's
+  LEDGER) ∥ reference snapshot ∥ BBC rebuild; then both confirms ∥ `bbc.exe` and pin ∥ Python-free seed; then V1,
+  validate, commits, the suite alone. `/root/work/bbc47.sh <repo> <work>` (the BBC rebuild of 0047's driver
+  transactions) is still to be written once they are known. Estimate: about 100-120 min.
