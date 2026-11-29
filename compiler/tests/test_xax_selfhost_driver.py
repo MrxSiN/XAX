@@ -122,7 +122,6 @@ class DriverTests(unittest.TestCase):
         for path in sorted(glob.glob(str(BOOTSTRAP / "*.xax"))):
             data = Path(path).read_bytes()
             with self.subTest(store=Path(path).name):
-                expected = _reference(data, target)
                 outcome = self.run_driver(data)
                 if _lists_growable_operations(data):
                     # ADR-371: these stores hold targets listing operations 77 and 78. This driver, frozen before
@@ -134,7 +133,8 @@ class DriverTests(unittest.TestCase):
                     self.assertIn(outcome[1].rule, ("TARGET-OPERATIONS-CANONICAL", "GRAPH-VALUE-TAG", "FOREIGN-CALL-ABI", "MEMORY-CHECKED-OFFSET-BITS"))
                     if outcome[1].rule == "FOREIGN-CALL-ABI":
                         self.assertEqual(outcome[1].actual, "xax-host-v1")
-                    continue
+                    continue  # no reference outcome needed: its Python compile of these stores is the test's costliest part
+                expected = _reference(data, target)
                 self.assertEqual(outcome, expected)
                 outcomes.add(expected[0])
         self.assertEqual(outcomes, {"image", "rejected"})

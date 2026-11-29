@@ -21,7 +21,8 @@
 # ADR-433 (2): `--from <blob>` replays only the transactions after an earlier LEDGER (the git blob a validated
 # release's record names; `xax_ledger after`, so it must be a byte prefix of the committed LEDGER ending at a line
 # end). The prefix's transactions count as replayed, since that record proves them: the last line is the one a full
-# replay prints, after a line `checkpoint <blob> <k> earlier transactions not replayed`. `--jobs <n>` (default 1)
+# replay prints plus ` from=<blob>` (so a record that keeps only that line still says it was checkpointed), after a
+# line `checkpoint <blob> <k> earlier transactions not replayed`. `--jobs <n>` (default 1)
 # replays on n workers: a transaction whose earlier store only an earlier replayed result holds stays on its
 # predecessor's worker; results print in ledger order once all are done (with one worker, as each is done).
 #
@@ -181,7 +182,7 @@ replay() {
     if grep -q '^[0-9]* FAIL ' "$work/results"; then status=1; fi
     [ "$total" -gt 0 ] || { echo "FAIL no transaction${only:+ for $only}" >&2; status=1; }
     [ -z "$from" ] || echo "checkpoint $from $proven earlier transactions not replayed"
-    echo "replayed $replayed of $total LEDGER=$(ledger blob "$here/LEDGER") xaxc=$(ledger blob "$xaxc")"
+    echo "replayed $replayed of $total LEDGER=$(ledger blob "$here/LEDGER") xaxc=$(ledger blob "$xaxc")${from:+ from=$from}"
     return $status
 }
 
