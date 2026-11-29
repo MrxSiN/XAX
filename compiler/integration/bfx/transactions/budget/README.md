@@ -50,3 +50,27 @@ The changed nodes are step 1's, with step 1's values as the old ones; the handle
 No source can now have more commands than the budget, but "too big beats a bracket error" still holds: a source over
 1 MiB fails the frame's declared-capacity check (status 3), which comes before the bracket check. The overflow cases
 are therefore 1,048,577-byte sources.
+
+## Step 3: 33,554,432, a 32 MiB source (issue #265, 2026-11-29)
+
+BBC#15 compiles `g29-main.bf` (19,487,037 bytes, 19,220,297 commands). N becomes 33,554,432 (2^25) and the source
+limit with it, so the work views grow too: source/work, output/work and tape/work are W = N + 65,536 = 33,619,968
+bytes (were 1,114,112), the record view N + 10 = 33,554,442, the decoder scratch 8N = 268,435,456. Three new view
+types and the three `VirtualFree` declarations that name the old ones are supplied.
+
+| Batch | Store | Parent root |
+|---|---|---|
+| `0047-bfx-budget-32m-compile.batch` | `../../compile.xax` | step 2's result |
+| `0047-bfx-budget-32m-bbc.batch` | `../../bbc.xax` | release 0046's |
+| `0047-bfx-budget-32m-request.batch` | `../../bbc_request.xax` | release 0046's |
+
+The batches were written by a scratch generator from each store's views: every function that names a changed view
+type, every caller up to the coordinator's top (BBC's F452, `compile.xax`'s F1), each redefined under a new name, and
+only the top replaced, as in steps 1 and 2. Constants and `heap.view` sizes scale by one rule: 1,114,112 to W,
+1,114,111 to W - 1, 1,048,576 to N (the frame's declared-capacity check, the stdin and read caps, the O1
+pre-optimization total), N + 3, N + 5 and N + 10 to the same offsets of the new N, and the decoder's 4N and 8N. The
+`bbc.xax` and request batches have the same body. Nothing else of the old functions or types stays in the stores.
+
+The buffers are committed as before (`MEM_COMMIT | MEM_RESERVE`); Windows backs them with demand-zero pages, so a
+small program touches no more memory than before. EXECUTED (Windows 11): ten `bbc check` runs of a 10-byte program
+take 376 ms with the new `bbc.exe` and 333 ms with release 0046's, with the same peak working set (11.2 MB).

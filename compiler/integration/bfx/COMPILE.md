@@ -9,14 +9,14 @@ public source workflow. The BFX wire format and shared strict decoder are unchan
 ## Typed interface
 
 Four distinct initialized writable borrowed views, in order:
-source/work 1,114,112; record 65,546; output/work 1,114,112;
-tape/work 1,114,112 bytes. Pointer/view/memory tokens accompany each pointer.
+source/work 33,619,968; record 33,554,442; output/work 33,619,968;
+tape/work 33,619,968 bytes (since issue #265; see the last section). Pointer/view/memory tokens accompany each pointer.
 Raw pointers alone establish none of the ownership or lifetime preconditions.
 
 Set source/work u32 actual frame length at offset 0 and u32 optimization level
 at offset 4. At offset 65,531 place `source_length:u32le || source || 01`.
 The declared length counts binary bytes, including NUL and FF. Actual length
-must equal declared length plus five. The maximum source is 1,048,576 bytes.
+must equal declared length plus five. The maximum source is 33,554,432 bytes (issue #265; 1,048,576 before).
 The coordinator validates the complete frame before moving its source bytes
 one byte right, in reverse order, for the private chunk ABI.
 
@@ -677,3 +677,19 @@ Checks (EXECUTED, Windows 11; `bbc.exe` `31c90bae…`, 5,912,192 bytes, from the
   unmatched `]` or `[` exits 1.
 - ThreadsHideAds' six programs give the same O0 and O1 instruction counts as in the section above.
 - `tools/check.py`: 93 programs, 372 of 372 compiles, 488 runs, 0 mismatches, 5 of 5 error paths.
+
+## The command budget is 33,554,432, a 32 MiB source — 2026-11-29
+
+Issue #265 (BBC#15). The budget N and the source limit are 33,554,432, the work views N + 65,536, the record view
+N + 10, the decoder scratch 8N ([transactions/budget/README.md](transactions/budget/README.md), step 3). The standalone
+stores keep their earlier limits, as before. `bbc compile` of a program this large still meets OI-54.
+
+Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes, built by the release 0046 Windows seed from the new
+`bbc_request.xax` in 263 s):
+
+- `g29-main.bf` (19,487,037 bytes): `check` exits 0 (566 s; release 0046's `bbc.exe` stops at once with "resource
+  limit exceeded"); `emit-bfx -O0` exits 0 (406 s; `info`: 19,220,297 instructions) and `-O1` exits 0 (565 s; 1,267,855
+  instructions).
+- BBC's fixtures through the pin-check script (capacity cases, depth 512, ThreadsHideAds' six programs): every value
+  equals release 0046's except the two overflow cases, which hold 1,048,577 commands and a bracket error: they now fit,
+  so they exit 1 (brackets) instead of 2 (capacity). BBC moves those fixtures to the new edge.
