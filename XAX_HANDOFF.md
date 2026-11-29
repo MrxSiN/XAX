@@ -3829,8 +3829,13 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
   - `C:\Users\SiN\.wslconfig`: `memory=30GB`, applied by a WSL restart. NOT RUN: the suite at 30 GB.
 - **Not adopted, with the reason:** a cache for tool builds (the evidence and ledger tools build in under a second); a
   unified artifact store, a persistent compiler worker, incremental compilation, segmented genesis audits (no
-  measured need yet). Skip-verify is now second; see the next item. Then an ADR for `rotate.sh build` accepting the
-  last sub-batch's C1 = C2 instead of rebuilding it (11 min).
+  measured need yet). Skip-verify is now second; see the next item.
+- **C1 reuse: not adopted; `rotate.sh build` overlaps instead.** Taking the last sub-batch's C1 into the release would
+  drop the one step that ties the candidate to the pinned seed (nothing committed records that sub-batch build, and a
+  fixed point alone does not show where a binary came from). Instead `build` runs `generate.sh` beside the Linux
+  generations and cross-builds the Windows seed with generation 1's artifact beside generation 2, kept only when that
+  artifact is the fixed point: the same outputs, no claim changed, no ADR needed. EXECUTED: with the 0045 seed swapped
+  in, `build --dry` gave both 0046 pins in 571 s (release 0046's `build`: 1,413 s); with the pinned seed, 547 s.
 - **Found: loading a large store is quadratic** (MEASURED, WSL 2, seed `20ff5f40…`, the 64,223,100-byte driver: 15,413
   objects, 83,364 references). `verify` 40.3 s, `edit` with an empty selector 41.0 s and a one-function view 38.7 s,
   all 1.6 GB peak, so a view pays a whole verify. Sampling the instruction pointer once a second (gdb attach; the image
