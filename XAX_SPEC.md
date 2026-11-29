@@ -1491,6 +1491,8 @@ package. This does not add Android, JNI, libxposed, or ELF operations to the XAX
 semantic kernel. Generic function-address, bounded indirect-call, and explicit
 foreign-call operations are used with target/package contracts.
 
+A `NATIVE_IMAGE` request on an `android-arm64-v8a-shared-*` target builds the shared object alone: its dynamic exports are the modules' `android-export-v1` members and its provenance names `ANDROID_SHARED_NATIVE_IMAGE_LOWERING_IDENTITY_V1` (ADR-437; native compiler only).
+
 Android C-ABI exports and foreign imports are content-addressed target/build
 carriers with exact names, ABI identities, function/type identities, and (for
 imports) exact library identity. Exported symbols are explicit; no XAX function

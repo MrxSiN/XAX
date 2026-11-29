@@ -135,3 +135,12 @@ BBC's own native batches, applied by the 0044 candidate's `xaxc edit` and accept
   2. the type replace and the fifth variant's 8 GiB form, as the production batch does for main;
   3. each other variant's 8 GiB form in place of its stub, its callees named by the CIDs the second batch gave them
      (read from the fifth variant's new view, call by call).
+
+## Release 0047: one transaction that names the production entry (2026-11-29)
+
+Six of release 0047's seven driver transactions follow with `rebuild.sh`. `0047-android-shared-3` changes main: the
+Android program's mode word gets bit 2 of `SG_SIGNED` on both calls, and signing needs `SG_SIGNED` = 1. BBC holds
+that code in one of its entry variants (the build path; the variant that reads `SG_SIGNED`). Its block labels are
+main's (`B1621`, `B1699`, `B1755`) but its node labels and type handles differ, so BBC got its own native batch for
+it: the same three edits at that variant's nodes (`N35946`, `N36795`, `N37610`-`N37612`; the work view is `T12`, the
+bits-1 type `T20`). It was applied by `xaxc edit` and accepted by `xaxc verify` on both `bbc.xax` and its request.
