@@ -78,9 +78,6 @@ committed); their placeholder decision is `imp_io`'s decision for `,.`, so the h
 - BBC's usage message does not list the two targets yet.
 - The liveness budget of #267 is not implemented; `limits` is reserved for it.
 - Cells are 8-bit and wrap (#266 adds 32-bit cells).
-- `bbc compile android-arm64-io` needs the release 0047 driver inside `bbc.xax` (ledger `0047-android-shared-*`,
-  ADR-437); until BBC's stores take it at rotation, `bbc bind android-arm64-io` plus `xaxc edit`, `resolve` and
-  `build` with the 0047 driver builds the shared object.
 - hanoi at -O1 does not build as an Android shared object in either decision form; its DLL builds.
 
 ## Evidence

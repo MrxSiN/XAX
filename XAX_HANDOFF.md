@@ -3872,3 +3872,34 @@ Adds to "Release 0046…" above; its Next list (the 0047 work) still applies.
   LEDGER) ∥ reference snapshot ∥ BBC rebuild; then both confirms ∥ `bbc.exe` and pin ∥ Python-free seed; then V1,
   validate, commits, the suite alone. `/root/work/bbc47.sh <repo> <work>` (the BBC rebuild of 0047's driver
   transactions) is still to be written once they are known. Estimate: about 100-120 min.
+
+## Release 0047 rotated and validated; BBC's stores follow it — 2026-11-30
+
+Supersedes the "Next" list of "Release 0046…" above. Release 0047 holds #244 and #213 (#271, `0047-jvm-export-*`),
+the Android shared object (#272, ADR-437), BBC's 256 MiB command budget (#274, #275, issue #265) and the callback
+decisions (#276, ADR-438, issues #47 and #267).
+
+- **Rotation:** EXECUTED (WSL 2, unattended, `/root/work/rel47.sh` then `rel47b.sh`, from 20:37 on 2026-11-29 to
+  00:44): check, build 19 min, both confirms 29 min, reference snapshot 5 min, V2 evidence 82 min; validated at 22:52
+  (`evidence=31b1519d…`, B0-B6 hold). Seeds: Linux `68e232c7…`, Windows `62bad063…` (34,156,032 bytes). Then BBC's
+  stores (`bbc.xax` `c8d9fed0…`, `bbc_request.xax` `092b389a…`: six `rebuild.sh` transactions from main's pre-0047
+  driver, then `0047-android-shared-3` with its handles remapped by CID), `bbc.exe` `9620f322…` (38,774,784 bytes,
+  311 s), Python-free seed 799 s, V1 926 s.
+- **Suite** (`-n 4`, `XAX_REQUIRE_NATIVE=1`), EXECUTED: 4,139 s, 1,701 passed, 1 failed, 345 skipped. The failure:
+  `release/0047` predates `2c3096e` on `main` (the self-host closure records for the committed typing store); merging
+  `main` into the rotation (`ef1380c`) takes it, and `test_audit_remediation` and the files the merge touched pass.
+- **Callbacks:** `bbc compile android-arm64-io` with the rotated stores (the same `bbc.exe`), EXECUTED on both phones:
+  13 programs × O0/O1, 2,808 calls, 0 mismatches (`callbacks_evidence.json`).
+- **BBC pin:** the capacity fixtures and ThreadsHideAds through the new `bbc.exe`, EXECUTED (Windows 11): every result
+  equals 0039-0046's except the two 1,048,577-command overflow cases, which now exit 1 (their bracket error) instead
+  of 2, as the 256 MiB budget predicts. A fixture at the new edge (268,435,457 commands) is NOT RUN (about two hours of
+  `check`). Pinned in BBC's own PR.
+- **Next (release 0048):**
+  1. The store-load binary search (driver main F595, blocks above in "Release speed audit…"; BBC needs its own batch
+     too). Expected about 40 % off every driver `edit`, `verify`, `resolve` and `build`.
+  2. #51, then #243 (ADR-435), #268, #266 (32-bit cells; BBC#15 has the design), #269.
+  3. The #267 liveness budget in the callback form (`limits` is reserved for it; status 3 today).
+  4. BBC's usage message lists the two callback targets.
+- **Continuation prompt:** "Continue XAX: read the last
+  XAX_HANDOFF.md section. Cut release/0048 from main and do its Next list in order, one driver sub-batch each with
+  C1 = C2, the corpus differential and hanoi -O0 on Windows."
