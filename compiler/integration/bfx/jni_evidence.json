@@ -1,0 +1,25 @@
+{
+  "schema": "xax-bfx-jni-evidence-v1",
+  "date": "2026-11-30",
+  "issues": ["#51"],
+  "decision": "ADR-439",
+  "stores": {
+    "bbc-android-arm64-jni.xax": "e207cb3c5c450a60a7eee10bf32144636f34062dd90a15168bc25e341b54301f"
+  },
+  "tools": {
+    "xaxc candidate (Windows, the release 0048 driver after ledger 0048-frame-target-op)": "9f04325a8162accc5070a0f61939e90ecaa1c73c5a2b5c28d0ce83524bb180d8",
+    "xaxc seed (release 0047)": "62bad063ce13866390f1de09192206b76b62100102481f390e296cc37c5de834",
+    "bbc.exe (release 0048 stores with 0048-store-load-binary-search)": "0378e1e250302c90f68785f17f7398e63dea34f9c2e73cc34f1b431c84925a40"
+  },
+  "host": "Windows 11 Pro x86-64; Pixel 8 Pro (husky, Android 17) and Pixel (sailfish), adb over TLS, app_process with a D8-converted Java class",
+  "results": [
+    {"status": "EXECUTED", "what": "one-function programs on android-arm64-v8a-shared-v4 and -v5 with a JNIEnv function-table load (GetDirectBufferCapacity)", "outcome": "the seed declines (exit 2); on v3 it builds and returns 1234 on the Pixel 8 Pro"},
+    {"status": "EXECUTED", "what": "the same on v5 with the candidate: the table loads in their own function, call.indirect in a helper", "outcome": "builds; cap() = 1234 on both phones"},
+    {"status": "EXECUTED", "what": "v5, a JNI reference word (target operation 11) of an Object argument", "outcome": "seed exit 2; candidate builds; a nonzero word on both phones"},
+    {"status": "EXECUTED", "what": "v5, GetArrayLength of a 777-byte array", "outcome": "777 on the Pixel 8 Pro"},
+    {"status": "EXECUTED", "what": "v5, calloc(1, 2147246080) into a heap view, GetByteArrayRegion into it, a checked load of byte 0", "outcome": "300042 and 1007 (byte 0 plus 1000 x length) on both phones"},
+    {"status": "EXECUTED", "what": "the JNI export over decisions from bbc bind android-arm64 -O1 (applied to bbc-android-arm64.xax by xaxc edit), built by the candidate, run(byte[]) on both phones", "outcome": ",[+.,] on abc: bcd; ,[.,] on 'Hello, JNI': the same 10 bytes; a Hello World program: 'Hello World!'; +.< (tape edge after one write): an empty array; each called four times in one process"},
+    {"status": "EXECUTED", "what": "bbc-android-arm64-jni.xax (placeholder decision): xaxc verify with the seed; xaxc build", "outcome": "verify 0; candidate builds, seed declines (exit 2)"},
+    {"status": "NOT RUN", "what": "a BBC target that binds a program into this host (bbc compile android-arm64-jni)", "outcome": "not implemented: the export symbol has to be recomputed per program (JNI.md, Limits)"}
+  ]
+}

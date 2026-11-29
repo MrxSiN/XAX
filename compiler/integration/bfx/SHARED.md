@@ -18,6 +18,7 @@ packed-length migration ([PACKED_LENGTHS.md](PACKED_LENGTHS.md)) did not change 
 
 A shared object whose policy calls its host for every `,` and `.` (no input or output cap, a tape the host keeps)
 is the callback form, built by `bbc compile android-arm64-io`: [CALLBACKS.md](CALLBACKS.md).
+A Java caller's `native byte[] run(byte[])` (a `Java_<class>_<method>` export) is the JNI form: [JNI.md](JNI.md).
 
 ## ABI
 
