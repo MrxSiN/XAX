@@ -708,3 +708,10 @@ Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes from the new `bbc_reque
   at the new edge was NOT RUN (at this rate about two hours).
 - BBC's fixtures: the same as for the 32 MiB step (only the two old-edge overflow cases change, to exit 1).
 - A 10-byte program commits 11 MB per run (410 MB with the 32 MiB step's committed buffers).
+
+## Callback targets — 2026-11-29
+
+`bbc compile` and `bbc bind` take two more targets, `android-arm64-io` and `windows-x86_64-io`, which build a
+decision that calls its host for every `,` and `.` (issues #47 and #267). The existing targets give byte-identical
+records and executables. Interface, transactions and evidence: [CALLBACKS.md](CALLBACKS.md). BBC's usage message
+still lists only the two original targets.

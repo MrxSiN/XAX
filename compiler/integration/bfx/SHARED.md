@@ -16,6 +16,9 @@ the caller's 65,536-byte tape, so those records do not bind here. Migrating it c
 C ABI (the host must own a lazily committed tape and zero it between calls). The 2026-10-31
 packed-length migration ([PACKED_LENGTHS.md](PACKED_LENGTHS.md)) did not change this store.
 
+A shared object whose policy calls its host for every `,` and `.` (no input or output cap, a tape the host keeps)
+is the callback form, built by `bbc compile android-arm64-io`: [CALLBACKS.md](CALLBACKS.md).
+
 ## ABI
 
 ```text

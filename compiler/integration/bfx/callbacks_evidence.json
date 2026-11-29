@@ -1,0 +1,27 @@
+{
+  "schema": "xax-bfx-callbacks-evidence-v1",
+  "date": "2026-11-29",
+  "issues": ["#47", "#267"],
+  "decision": "ADR-438",
+  "stores": {
+    "bbc.xax": "1b4b9cf7b6cd19ddbdbab7d159e38690d1191f03df8abce7fe2b9c604ec85f8b",
+    "bbc_request.xax": "3cbac77231a371068b416e39fd96e5b60db36b1f1271d35734643e6bcbda62f8",
+    "bbc-android-arm64-io.xax": "a2ee40fd5eb985cf15d0beb17eb1e5454e28cfec171fc939b91ed57c11c4e5ef",
+    "bbc-windows-x86_64-io.xax": "bbf3d34069197950795f4af7944c41a29123f9661d3ef783369a9b6acf12cd65"
+  },
+  "tools": {
+    "bbc.exe (built by the driver below from bbc_request.xax)": "990c13fd35910d6835f7fe16ef5d87d8a1ea8f88d79b222a2097391747ec141b",
+    "xaxc driver (release 0047 candidate with ledger 0047-android-shared-*)": "62bad063ce13866390f1de09192206b76b62100102481f390e296cc37c5de834"
+  },
+  "host": "Windows 11 Pro x86-64; Pixel 8 Pro (husky, Android 17) and Pixel (sailfish), adb over TLS",
+  "results": [
+    {"status": "EXECUTED", "what": "imp_io's decision store for 15 programs x O0/O1 against an independent reference transform of the existing importer's store", "outcome": "29 of 30 byte-identical; hanoi O0 NOT RUN (the reference transform ran out of memory)"},
+    {"status": "EXECUTED", "what": "bbc compile windows-x86_64-io, 11 programs x O0/O1, DLLs called with a Win64 C callback (Python ctypes) against a reference interpreter: inputs with end of input, values above 255 and refused writes", "outcome": "1,188 calls, 0 mismatches"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-io, then xaxc edit/resolve/build, 13 programs x O0/O1, the shared objects called from an NDK C harness on both phones", "outcome": "2,808 calls, 0 mismatches"},
+    {"status": "EXECUTED", "what": "the same tape passed to three calls of +.", "outcome": "outputs 1, 2, 3 (the decision keeps the tape)"},
+    {"status": "EXECUTED", "what": "bfc_io_abi_v1; limits with a 32-bit half above 2,147,246,079", "outcome": "1; status 3"},
+    {"status": "EXECUTED", "what": "bind and compile of io.bf on android-arm64 and windows-x86_64 at O0/O1 against the previous bbc.exe", "outcome": "byte-identical records and executables"},
+    {"status": "NOT RUN", "what": "bbc compile android-arm64-io", "outcome": "exits 5: the driver inside bbc.xax predates ledger 0047-android-shared-*; BBC's stores take it at the 0047 rotation"},
+    {"status": "NOT RUN", "what": "hanoi -O1 as an Android shared object", "outcome": "declines in both decision forms (a limit of the shared target); its DLL builds"}
+  ]
+}
