@@ -50,3 +50,49 @@ The changed nodes are step 1's, with step 1's values as the old ones; the handle
 No source can now have more commands than the budget, but "too big beats a bracket error" still holds: a source over
 1 MiB fails the frame's declared-capacity check (status 3), which comes before the bracket check. The overflow cases
 are therefore 1,048,577-byte sources.
+
+## Step 3: 33,554,432, a 32 MiB source (issue #265, 2026-11-29)
+
+BBC#15 compiles `g29-main.bf` (19,487,037 bytes, 19,220,297 commands). N becomes 33,554,432 (2^25) and the source
+limit with it, so the work views grow too: source/work, output/work and tape/work are W = N + 65,536 = 33,619,968
+bytes (were 1,114,112), the record view N + 10 = 33,554,442, the decoder scratch 8N = 268,435,456. Three new view
+types and the three `VirtualFree` declarations that name the old ones are supplied.
+
+| Batch | Store | Parent root |
+|---|---|---|
+| `0047-bfx-budget-32m-compile.batch` | `../../compile.xax` | step 2's result |
+| `0047-bfx-budget-32m-bbc.batch` | `../../bbc.xax` | release 0046's |
+| `0047-bfx-budget-32m-request.batch` | `../../bbc_request.xax` | release 0046's |
+
+The batches were written by a scratch generator from each store's views: every function that names a changed view
+type, every caller up to the coordinator's top (BBC's F452, `compile.xax`'s F1), each redefined under a new name, and
+only the top replaced, as in steps 1 and 2. Constants and `heap.view` sizes scale by one rule: 1,114,112 to W,
+1,114,111 to W - 1, 1,048,576 to N (the frame's declared-capacity check, the stdin and read caps, the O1
+pre-optimization total), N + 3, N + 5 and N + 10 to the same offsets of the new N, and the decoder's 4N and 8N. The
+`bbc.xax` and request batches have the same body. Nothing else of the old functions or types stays in the stores.
+
+The buffers are committed as before (`MEM_COMMIT | MEM_RESERVE`); Windows backs them with demand-zero pages, so a
+small program touches no more memory than before. EXECUTED (Windows 11): ten `bbc check` runs of a 10-byte program
+take 376 ms with the new `bbc.exe` and 333 ms with release 0046's, with the same peak working set (11.2 MB).
+
+## Step 4: 268,435,456, a 256 MiB source, and buffers reserved (issue #265, 2026-11-29)
+
+The owner chose 256 MiB to leave room for larger programs. N = 2^28: the work views are N + 65,536 = 268,500,992
+bytes, the record view N + 10, the decoder scratch 8N = 2^31 (2,147,483,648 is the largest extent the x86-64 backend's
+signed 32-bit checked bounds encode; DYNAMIC_TAPE.md). The scale rule is step 3's, from 2^25 to 2^28. The importer
+(BBC's F676 here) gets its view types only: its 2^27 and 2^28 constants are words of the tables it writes.
+
+| Batch | Store | Parent root |
+|---|---|---|
+| `0047-bfx-budget-256m-compile.batch` | `../../compile.xax` | step 3's result |
+| `0047-bfx-budget-256m-bbc.batch` | `../../bbc.xax` | step 3's result |
+| `0047-bfx-budget-256m-request.batch` | `../../bbc_request.xax` | step 3's result |
+
+At this size committing every buffer up front would cost about 3 GiB of commit charge per run, so the three hosts
+now reserve the five large buffers (`VirtualAlloc` with `MEM_RESERVE`, `PAGE_NOACCESS`; was `MEM_COMMIT |
+MEM_RESERVE`, `PAGE_READWRITE`). BBC's entry already registers the commit-on-touch vectored exception handler that
+the dynamic tape uses; it commits the touched 1 MiB slice of a reserved `PAGE_NOACCESS` private region. `ReadFile`
+never writes these buffers: stdin goes through the hosts' committed 65,536-byte staging view and is copied from there.
+
+EXECUTED (Windows 11; `bbc.exe` built by the release 0046 Windows seed from this request, 259 s): ten `bbc check` runs
+of a 10-byte program commit at most 11,083,776 bytes (step 3's build: 410,492,928) with the same 11.2 MB working set.

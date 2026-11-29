@@ -36,6 +36,8 @@ output capacity << 32` ([PACKED_LENGTHS.md](PACKED_LENGTHS.md); two u32 values b
 The importer still avoids the general ARM64 large-composite return defect by
 using checked scratch outputs and small results.
 
+The callback form (`bbc`'s `-io` targets) has its own importer and interface: [CALLBACKS.md](CALLBACKS.md).
+
 ## Build configuration
 
 Fully verify every source store and emitted decision before lowering. Generic

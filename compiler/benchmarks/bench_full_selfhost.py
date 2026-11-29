@@ -539,6 +539,52 @@ def corpus(directory: Path):
                          "package": {"name": "repro", "entries": {"app": "main"}, "release": "app",
                                      "android": {"package": "org.example.repro", "module_class": "org.example.Repro", "scopes": ["system"], "version_code": 1}}})
     cases.append(("build: a libxposed module with a non-ASCII jvm-ldc string", "positive", "build", {"store": printed.reader.data}, ["artifact", "provenance"], None))
+    # Issue #244 (ADR-434): a JVM library JAR whose jvm-export-v1 members name its class and two methods, one of them not
+    # reachable from the entry; and the same module with two class names. No reference outcome (the reference has no
+    # exports); the native compiler builds the first and rejects the second with JVM-EXPORT-CLASS.
+    from xax_compiler import uleb
+    from xax_graph_builder import GraphBuilder
+
+    def exported(classes):
+        b32 = X.bits_type(32)
+        made = []
+        for body in (lambda b, x: b.op1(X.Operation.ADD_WRAP, (x, b.const(b32, 1)), b32), lambda b, x: b.op1(X.Operation.MUL_WRAP, (x, b.const(b32, 3)), b32)):
+            graph = GraphBuilder()
+            block = graph.block(b32)
+            block.ret(body(block, block.params[0]))
+            made.append((graph.function((b32,), (b32,)), tuple(graph.objects.values())))
+        (plus, plus_objects), (triple, triple_objects) = made
+        members = tuple(X.target(b"jvm-export-v1" + uleb(len(c)) + c + uleb(len(m)) + m + f.cid)
+                        for c, m, f in zip(classes, (b"plusOne", b"triple"), (plus, triple)))
+        module = X.object_with_refs(X.Kind.MODULE, (plus, triple, *members))
+        app = package(b"app", (module,), build_entries=((b"lib", plus),))
+        target, profile, policy = X.jvm_classfile_target(), build_profile(), trust_policy()
+        request = build_request(app, b"lib", target, profile, requested_artifacts=(ArtifactKind.JVM_LIBRARY_JAR,))
+        objects = (*plus_objects, *triple_objects, *members, module, app, target, profile, policy, request)
+        return snapshot_store(resolve_packages(request, objects, policy, b"resolver-v1"), objects).data
+
+    cases.append(("build: a JVM library JAR with jvm-export-v1 names", "positive", "build", {"store": exported((b"pkg/XaxPolicy",) * 2)},
+                  ["artifact", "provenance"], None))
+    cases.append(("build: jvm-export-v1 members naming two classes", "negative", "build", {"store": exported((b"pkg/XaxPolicy", b"pkg/Other"))},
+                  ["artifact", "provenance"], None))
+    # Issue #213 (ADR-437): a native image on an Android shared target is the shared object of the module's JNI exports.
+    # No reference outcome (the reference has no lowering identity for it).
+    def jni_library():
+        b64, b32 = X.bits_type(64), X.bits_type(32)
+        graph = GraphBuilder()
+        block = graph.block(b64, b64)
+        block.ret(block.const(b32, 7))
+        run = graph.function((b64, b64), (b32,))
+        export = X.android_export_symbol(run, b"Java_xax_bench_Native_run")
+        module = X.object_with_refs(X.Kind.MODULE, (run, export))
+        app = package(b"app", (module,), build_entries=((b"lib", run),))
+        target, profile, policy = X.android_arm64_shared_target(), build_profile(), trust_policy()
+        request = build_request(app, b"lib", target, profile, requested_artifacts=(ArtifactKind.NATIVE_IMAGE,))
+        objects = (*graph.objects.values(), export, module, app, target, profile, policy, request)
+        return snapshot_store(resolve_packages(request, objects, policy, b"resolver-v1"), objects).data
+
+    cases.append(("build: a JNI shared object as a native image on an Android target", "positive", "build", {"store": jni_library()},
+                  ["artifact", "provenance"], None))
     cases.append(("verify: a store past the driver's capacity", "negative", "verify", {"store": bytes(65 << 20)}, ["out"], None))
     cases.append(("unknown command", "negative", "compile", {"store": status.data}, ["out"], None))
     return cases
