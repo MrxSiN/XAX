@@ -9,14 +9,14 @@ public source workflow. The BFX wire format and shared strict decoder are unchan
 ## Typed interface
 
 Four distinct initialized writable borrowed views, in order:
-source/work 33,619,968; record 33,554,442; output/work 33,619,968;
-tape/work 33,619,968 bytes (since issue #265; see the last section). Pointer/view/memory tokens accompany each pointer.
+source/work 268,500,992; record 268,435,466; output/work 268,500,992;
+tape/work 268,500,992 bytes, reserved and committed on touch (since issue #265; see the last section). Pointer/view/memory tokens accompany each pointer.
 Raw pointers alone establish none of the ownership or lifetime preconditions.
 
 Set source/work u32 actual frame length at offset 0 and u32 optimization level
 at offset 4. At offset 65,531 place `source_length:u32le || source || 01`.
 The declared length counts binary bytes, including NUL and FF. Actual length
-must equal declared length plus five. The maximum source is 33,554,432 bytes (issue #265; 1,048,576 before).
+must equal declared length plus five. The maximum source is 268,435,456 bytes (issue #265; 1,048,576 before).
 The coordinator validates the complete frame before moving its source bytes
 one byte right, in reverse order, for the private chunk ABI.
 
@@ -693,3 +693,18 @@ Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes, built by the release 0
 - BBC's fixtures through the pin-check script (capacity cases, depth 512, ThreadsHideAds' six programs): every value
   equals release 0046's except the two overflow cases, which hold 1,048,577 commands and a bracket error: they now fit,
   so they exit 1 (brackets) instead of 2 (capacity). BBC moves those fixtures to the new edge.
+
+## The command budget is 268,435,456, a 256 MiB source — 2026-11-29
+
+Supersedes the 32 MiB step the same day, on the owner's choice. N = 2^28; the hosts reserve the large buffers and the
+commit-on-touch handler commits what a run touches ([transactions/budget/README.md](transactions/budget/README.md),
+step 4).
+
+Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes from the new `bbc_request.xax`):
+
+- `g29-main.bf`: `check` exits 0 (500 s); `emit-bfx -O0` and `-O1` exit 0 with records byte-identical to the 32 MiB
+  build's (19,220,297 and 1,267,855 instructions).
+- 41,943,040 `+` (40 MiB, over the 32 MiB step's limit): `check` exits 0 (1,089 s); the 32 MiB build exits 2. A source
+  at the new edge was NOT RUN (at this rate about two hours).
+- BBC's fixtures: the same as for the 32 MiB step (only the two old-edge overflow cases change, to exit 1).
+- A 10-byte program commits 11 MB per run (410 MB with the 32 MiB step's committed buffers).

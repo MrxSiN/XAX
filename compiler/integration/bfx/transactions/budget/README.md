@@ -74,3 +74,25 @@ pre-optimization total), N + 3, N + 5 and N + 10 to the same offsets of the new 
 The buffers are committed as before (`MEM_COMMIT | MEM_RESERVE`); Windows backs them with demand-zero pages, so a
 small program touches no more memory than before. EXECUTED (Windows 11): ten `bbc check` runs of a 10-byte program
 take 376 ms with the new `bbc.exe` and 333 ms with release 0046's, with the same peak working set (11.2 MB).
+
+## Step 4: 268,435,456, a 256 MiB source, and buffers reserved (issue #265, 2026-11-29)
+
+The owner chose 256 MiB to leave room for larger programs. N = 2^28: the work views are N + 65,536 = 268,500,992
+bytes, the record view N + 10, the decoder scratch 8N = 2^31 (2,147,483,648 is the largest extent the x86-64 backend's
+signed 32-bit checked bounds encode; DYNAMIC_TAPE.md). The scale rule is step 3's, from 2^25 to 2^28. The importer
+(BBC's F676 here) gets its view types only: its 2^27 and 2^28 constants are words of the tables it writes.
+
+| Batch | Store | Parent root |
+|---|---|---|
+| `0047-bfx-budget-256m-compile.batch` | `../../compile.xax` | step 3's result |
+| `0047-bfx-budget-256m-bbc.batch` | `../../bbc.xax` | step 3's result |
+| `0047-bfx-budget-256m-request.batch` | `../../bbc_request.xax` | step 3's result |
+
+At this size committing every buffer up front would cost about 3 GiB of commit charge per run, so the three hosts
+now reserve the five large buffers (`VirtualAlloc` with `MEM_RESERVE`, `PAGE_NOACCESS`; was `MEM_COMMIT |
+MEM_RESERVE`, `PAGE_READWRITE`). BBC's entry already registers the commit-on-touch vectored exception handler that
+the dynamic tape uses; it commits the touched 1 MiB slice of a reserved `PAGE_NOACCESS` private region. `ReadFile`
+never writes these buffers: stdin goes through the hosts' committed 65,536-byte staging view and is copied from there.
+
+EXECUTED (Windows 11; `bbc.exe` built by the release 0046 Windows seed from this request, 259 s): ten `bbc check` runs
+of a 10-byte program commit at most 11,083,776 bytes (step 3's build: 410,492,928) with the same 11.2 MB working set.
