@@ -43,7 +43,8 @@ r=rot
 winpath() { if command -v wslpath >/dev/null 2>&1; then wslpath -w "$1"; else printf %s "$1"; fi; }
 candidate() { "$r" state "$bootstrap" | sed -n 's/^candidate //p'; }
 
-selfbuild() {  # selfbuild <compiler> <request> <out> <win>: generations to the first fixed point (at most 3); prints its path
+selfbuild() {  # selfbuild <compiler> <request> <out> <win> [<hook>]: generations to the first fixed point (at most 3);
+    # prints its path. <hook> runs with generation 1's artifact as soon as it exists.
     prev=$1 n=1
     while :; do
         if [ "$4" = win ]; then
@@ -52,6 +53,7 @@ selfbuild() {  # selfbuild <compiler> <request> <out> <win>: generations to the 
             "$prev" resolve "$2" "$3/S$n" && "$prev" build "$3/S$n" "$3/C$n" "$3/P$n"
         fi >&2 || return 1
         chmod 755 "$3/C$n"
+        [ $n -ne 1 ] || [ -z "${5:-}" ] || "$5" "$3/C1" || return 1
         echo "generation $n $("$r" id "$prev") $("$r" id "$3/C$n")" >> "$3/generations"
         if cmp -s "$prev" "$3/C$n"; then echo "$prev"; return 0; fi
         [ $n -lt 3 ] || return 1
@@ -77,10 +79,28 @@ build)
     sh "$bootstrap/evolution/request-tool/request.sh" "$bootstrap/xax_compiler_driver_general.xax" \
         "$bootstrap/evolution/request-tool/x86_64-linux-elf-exec-v1.target" "$out/request.xax" || die "deriving the request failed"
     cmp -s "$out/request.xax" "$here/xax_compiler_request.xax" || die "the committed request is not the driver's derivation"
-    fixed=$(selfbuild "$seed" "$out/request.xax" "$out/linux" linux) || die "no fixed point within three generations"
-    sh "$bootstrap/windows/generator/generate.sh" "$out/request.xax" "$out/windows/request.xax" || die "generating the Windows request failed"
-    "$fixed" resolve "$out/windows/request.xax" "$out/windows/snapshot.xax" \
-        && "$fixed" build "$out/windows/snapshot.xax" "$out/windows/xaxc-windows-x86_64.exe" "$out/windows/provenance" || die "cross-building Windows failed"
+    # The Windows request needs only the request, so it is generated beside the Linux generations. The Windows seed is
+    # cross-built by generation 1's artifact beside generation 2 and kept when that artifact is the fixed point (the
+    # usual case: the last sub-batch already found C1 = C2); otherwise the fixed point cross-builds it again. Every
+    # result is the one the serial order gives.
+    sh "$bootstrap/windows/generator/generate.sh" "$out/request.xax" "$out/windows/request.xax" >&2 & generator=$! cross=
+    crossbuild() {  # crossbuild <compiler>: the Windows seed from the generated Windows request
+        "$1" resolve "$out/windows/request.xax" "$out/windows/snapshot.xax" \
+            && "$1" build "$out/windows/snapshot.xax" "$out/windows/xaxc-windows-x86_64.exe" "$out/windows/provenance"
+    }
+    early() {  # early <generation 1 artifact>: once the Windows request exists, cross-build with it in the background
+        wait "$generator" || return 1
+        generator=
+        crossbuild "$1" >&2 & cross=$!
+    }
+    # a redirect, not $(...), so the background jobs stay this shell's
+    selfbuild "$seed" "$out/request.xax" "$out/linux" linux early > "$out/linux/fixed" || {
+        [ -z "$generator" ] || wait "$generator"; [ -z "$cross" ] || wait "$cross"
+        die "no fixed point within three generations, or generating the Windows request failed"; }
+    fixed=$(cat "$out/linux/fixed")
+    if [ -n "$cross" ] && wait "$cross" && cmp -s "$fixed" "$out/linux/C1"; then :
+    else crossbuild "$fixed" || die "cross-building Windows failed"
+    fi
     linux=$("$r" id "$fixed") windows=$("$r" id "$out/windows/xaxc-windows-x86_64.exe")
     echo "x86_64-linux-elf-exec-v1 $linux"
     echo "x86_64-windows-pe-v1 $windows"

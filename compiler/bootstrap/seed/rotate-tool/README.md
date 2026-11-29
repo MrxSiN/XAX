@@ -50,7 +50,12 @@ How it was made, without a generator of its logic:
 - `build <n>`: derive the request (`request.sh`, which must equal the committed one), rebuild from the pinned seed
   to the first fixed point (at most three generations), cross-build the Windows seed with the fixed-point compiler
   from `generate.sh`'s request, install both seeds and append the `candidate` line. `build --dry` compares the
-  rebuilt seeds with the pins instead and writes nothing.
+  rebuilt seeds with the pins instead and writes nothing. `generate.sh` runs beside the generations (it needs only
+  the request), and generation 1's artifact cross-builds the Windows seed beside generation 2; that seed is kept
+  when generation 1 is the fixed point, else the fixed point cross-builds it again, so the outputs are the serial
+  order's. EXECUTED (WSL 2, 2026-11-29, ledger of release 0046): `build --dry` with the 0045 seed in place of the
+  pinned one (generation 1 is `20ff5f40…`, generation 2 equals it, the early Windows seed is kept) gave both 0046
+  pins in 571 s, against 1,413 s for release 0046's serial `build`; with the pinned seed it took 547 s.
 - `confirm <target>`: the candidate seed of that host rebuilds itself, and its rebuild rebuilds it again; both must
   be the seed byte for byte. It writes `../../evidence/confirm/<n>-<target>.txt` and appends the `confirmed` line.
   The Windows seed runs natively, through WSL interop with `wslpath -w` paths when run in WSL; when it cannot run,

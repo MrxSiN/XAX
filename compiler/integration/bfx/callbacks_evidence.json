@@ -21,7 +21,7 @@
     {"status": "EXECUTED", "what": "the same tape passed to three calls of +.", "outcome": "outputs 1, 2, 3 (the decision keeps the tape)"},
     {"status": "EXECUTED", "what": "bfc_io_abi_v1; limits with a 32-bit half above 2,147,246,079", "outcome": "1; status 3"},
     {"status": "EXECUTED", "what": "bind and compile of io.bf on android-arm64 and windows-x86_64 at O0/O1 against the previous bbc.exe", "outcome": "byte-identical records and executables"},
-    {"status": "NOT RUN", "what": "bbc compile android-arm64-io", "outcome": "exits 5: the driver inside bbc.xax predates ledger 0047-android-shared-*; BBC's stores take it at the 0047 rotation"},
+    {"status": "EXECUTED", "date": "2026-11-29", "what": "bbc compile android-arm64-io with the release 0047 stores (bbc.xax c8d9fed0a3845f2f91c2fc1bea85d0b41006e5b603c842b26e948a5eec9faa3e, bbc_request.xax 092b389aca9a1025a68cf16b61ae0f1a6d81fa98cda6680c83e3147f258f3740; bbc.exe 9620f322d8133dd24ad60339d3340c56283afe6f3fe7e0cb8bfad6407f84c3e1), 13 programs x O0/O1, the shared objects called from the NDK C harness on both phones", "outcome": "2,808 calls, 0 mismatches"},
     {"status": "NOT RUN", "what": "hanoi -O1 as an Android shared object", "outcome": "declines in both decision forms (a limit of the shared target); its DLL builds"}
   ]
 }
