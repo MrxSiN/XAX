@@ -37,10 +37,27 @@ def pytest_configure(config):
         config.option.dist = "loadgroup"
 
 
-def pytest_collection_modifyitems(items):
+GROUP = "driver-sized"
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_collection_modifyitems(config, items):
+    # LoadGroupScheduling groups by the `@<group>` suffix of a node id, which xdist's worker adds by assigning
+    # `item._nodeid`. Since pytest 9 a node id is read from `item._id` (a NodeId), so that assignment does nothing and
+    # no test is grouped, even with --dist loadgroup (2026-11-29, pytest 9.2.0 and pytest-xdist 3.8.0: the
+    # driver-sized files ran on three of four workers). The worker adds the suffix here instead.
+    if not hasattr(config, "workerinput"):
+        return
     for item in items:
         if driver_sized(item.path):
-            item.add_marker(pytest.mark.xdist_group("driver-sized"))
+            item.add_marker(pytest.mark.xdist_group(GROUP))
+            if "@" not in item.nodeid:
+                suffixed = f"{item.nodeid}@{GROUP}"
+                if hasattr(item, "_id"):
+                    from _pytest.nodeid import NodeId  # pytest 9's private node id; there is no public setter
+                    item._id = NodeId.parse(suffixed)
+                else:
+                    item._nodeid = suffixed
 
 
 _CLASS_STATE: dict[type, frozenset[str]] = {}
