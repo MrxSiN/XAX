@@ -4,7 +4,7 @@
 # (its line then reads `replay not-run`). The logic is the XAX program xax_evidence.xax; this script only runs xaxc,
 # that program and the ledger script, and writes their results as lines. XAXC names the seed (default: the pinned one).
 # XAX_REPLAY passes options to `evolve.sh replay` (`--jobs <n>`; `--from <LEDGER blob>` for a checkpointed replay,
-# whose `checkpoint` line stays in replay.log beside the record).
+# whose replay line then ends in `from=<blob>`; the blob must be the `ledger` of a validated release's record).
 set -u
 [ $# -ge 1 ] || { echo "usage: run.sh <out> [quick]" >&2; exit 3; }
 here=$(cd "$(dirname "$0")" && pwd)
@@ -79,6 +79,15 @@ if [ "${2:-}" = quick ] || [ ! -f "$out/C1" ]; then
     echo "replay not-run" >> "$rec"
 else
     chmod 755 "$out/C1"
+    # A checkpoint must be the LEDGER of a validated release's record (the record that proves its transactions).
+    from=$(echo " ${XAX_REPLAY:-} " | sed -n 's/.* --from \([^ ]*\) .*/\1/p')
+    if [ -n "$from" ]; then
+        valid=
+        for r in "$here"/records/*.record; do
+            grep -qx "ledger $from" "$r" && grep -q "^validated .* evidence=$("$t" sha "$r")\$" RELEASES && valid=$r
+        done
+        [ -n "$valid" ] || { echo "run.sh: --from $from is not the LEDGER of a validated release's record" >&2; exit 3; }
+    fi
     # shellcheck disable=SC2086 # XAX_REPLAY: evolve.sh replay options (--jobs <n>, --from <blob>, ADR-433)
     XAXC=$out/C1 sh evolution/evolve.sh replay ${XAX_REPLAY:-} > "$out/replay.log" 2>&1
     echo "replay $? $(tail -n 1 "$out/replay.log")" >> "$rec"

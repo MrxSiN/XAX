@@ -191,7 +191,7 @@ class CheckpointReplayTests(unittest.TestCase):
             runs[name] = run.stdout.splitlines()
         self.assertRegex(runs["serial"][-1], rf"^replayed 7 of 7 LEDGER=[0-9a-f]{{40}} xaxc=[0-9a-f]{{40}}$")
         self.assertEqual(runs["parallel"], runs["serial"])
-        self.assertEqual(runs["checkpoint"][-1], runs["serial"][-1])
+        self.assertEqual(runs["checkpoint"][-1], f"{runs['serial'][-1]} from={earlier}")
         self.assertRegex(runs["checkpoint"][-2], rf"^checkpoint {earlier} [1-6] earlier transactions not replayed$")
         self.assertLess(len(runs["checkpoint"]), len(runs["serial"]) + 1)
 
