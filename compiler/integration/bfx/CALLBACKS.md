@@ -1,4 +1,4 @@
-# BFX callback decisions (release 0047)
+# BFX callback decisions (release 0047; liveness budget release 0048)
 
 A callback decision calls its host for every `,` and `.` while it runs, instead of taking all its input up front and
 returning its output at the end. `bbc` builds one for two new targets:
@@ -13,7 +13,8 @@ bbc compile <android-arm64-io|windows-x86_64-io> [-O0|-O1] <output> < program.bf
 bbc bind    <android-arm64-io|windows-x86_64-io> [-O0|-O1] < program.bf > program.edit
 ```
 
-The existing targets, the importer they use and every decision they produce are unchanged. Decision: ADR-438.
+The existing targets, the importer they use and every decision they produce are unchanged. Decision: ADR-438
+(its 0048 amendment adds the liveness budget).
 
 ## C interface
 
@@ -35,15 +36,22 @@ AAPCS64 on Android, Win64 on Windows; all four arguments travel in registers.
 | 0 | The program ended |
 | 1 | The tape pointer left the tape (first crossing, as in the other decisions) |
 | 2 | The host refused a write |
-| 3 | A 32-bit half of `limits` is above 2,147,246,079 (pass 0: `limits` is reserved for the liveness budget) |
+| 3 | A 32-bit half of `limits` is above 2,147,246,079 |
 | 4 | The host ended the input |
 | 5 | The host returned a read value outside 0 to 255 and other than -1 |
+| 6 | The liveness budget ran out: more than N loop-body entries since the last read (release 0048) |
 
 - `tape` must be a zero-filled, writable 2,147,246,080-byte region (the decision's view; a lazily committed
   reservation costs only the pages a program touches: `mmap` with `MAP_NORESERVE` on Android, `MEM_RESERVE` plus
   commit on Windows). The decision does **not** clear it: cells a host keeps between calls stay as they are, so a
   persistent tape prefix is the host's choice, and the host clears the rest. After a nonzero status the tape is
   unspecified.
+- `limits`: the low 32 bits are the liveness budget N, the high 32 bits are reserved (pass 0). N = 0 means no
+  budget. Otherwise the decision allows at most N loop-body entries between two reads and returns status 6 at the
+  next one: the first entry counts, every jump back into the body counts, and each `,` that reads a byte starts the
+  count again from 0. A folded group counts none: BBC's -O1 writes a clear loop as CLEAR and a multiply loop as
+  `[`, then only ADD, MUL, CHECK and MOVE, then CLEAR, then `]` (its body runs at most once); -O0 folds nothing, so
+  every loop counts there. The G29 host uses N = 100,000.
 - Calls are synchronous on the caller's thread; the decision keeps no state outside the tape.
 - `ctx` is passed to `io` unchanged.
 
@@ -60,6 +68,14 @@ framing `frame_io` for the two targets (`bbc` stores the target as 2 or 3 where 
   the importer's fixed references, so no existing reference index moves. A program without `,` or `.` does not
   reference the helper (a flag the pre-pass sets).
 - The tape reset loop starts at 65,536, so it never runs.
+- The liveness budget (release 0048): the decision blocks' second parameter, the input position the callback form
+  never used, is the loop-entry count (0 on entry). The pre-pass gives each `[` one more block, its check block,
+  right after its test block; both bracket tests enter the body through it. A check block adds 1 to the count and
+  goes to block 3 when the count before the entry is above N - 1 (unsigned, so N = 0 never faults), else to the
+  body; a folded group's check block only jumps to the body. A helper, `fold`, scans the `[`'s body in the record
+  to tell the two apart. A `,` that stored its byte passes 0 as the count. Block 3, the `limits` status, returns
+  3 + 3 x its second parameter: B0 passes 0 (status 3) and a check block 1 (status 6), so B0, its constants and
+  the reference indexes are unchanged; the blocks after a `[` move up by one per earlier `[`.
 - A host request is a package with two modules: `bfc_io_abi_v1` (the build entry) and the decision with its
   `bfc_io_v1` export. `frame_io` writes one `REPLACE_REFERENCE` of the second module, with the export symbol and
   module objects it hashes (an export symbol names its function's CID in its body, so it is rebuilt per program).
@@ -69,15 +85,17 @@ framing `frame_io` for the two targets (`bbc` stores the target as 2 or 3 where 
 [transactions/callbacks/](transactions/callbacks/): one batch per store (`bbc.xax`, `bbc_request.xax`; they differ
 only in the root line). Each defines `imp_io`, `frame_io`, `imp_sel`, `frame_sel` and the changed `compile` (F1063)
 and `bind` (F97), and replaces those two. Apply with `xaxc edit <store> <batch> <out>`, then `xaxc verify <out>`.
+The two `0048-bfx-liveness-*` batches (release 0048) define `@fold` and the budget importer `@imp_io2` and replace
+`imp_io` (F244); their parents are BBC's stores after `transactions/jni/`.
 
 The host requests were made once with the generic `xax_build` constructors from a short external script (not
 committed); their placeholder decision is `imp_io`'s decision for `,.`, so the helper is reachable before binding.
 
 ## Limits
 
-- The liveness budget of #267 is not implemented; `limits` is reserved for it.
 - Cells are 8-bit and wrap (#266 adds 32-bit cells).
 - hanoi at -O1 does not build as an Android shared object in either decision form; its DLL builds.
+- hanoi at -O0 declines as a callback DLL (exit 5), with and without the liveness budget (EXECUTED 2026-11-30).
 
 ## Evidence
 
