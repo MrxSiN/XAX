@@ -4054,3 +4054,22 @@ Supersedes item 2 of the "Next" list in "Callback decisions get #267's liveness 
   DLL or a deferring ADR), then the rotation. The phones for item 1 when they answer (`lb/pdf.py`).
 - **Continuation prompt:** "Continue XAX release 0048: read the last XAX_HANDOFF.md section and
   D:\GitHub\scratch48\NOTES.md, then do its Next list in order, one sub-batch per branch and PR."
+
+## Release 0048 narrowed: #266, #243 and #269 move to 0049 — 2026-11-30
+
+Supersedes the "Next" list of "#268 answered by the callback DLL…" above. The owner asked to release 0048 now.
+
+- **In 0048:** the store-load search (MrxSiN/XAX#279), JNI calls on v5 and the JNI form (#280, ADR-439), BBC's
+  `android-arm64-jni` target (#281), the #267 liveness budget (#282), #268's DLL ABI (#283).
+- **Moved to 0049:** #266 (BFX 03, int32 cells), #243 (ADR-435 JVM class carrier), #269 (32-bit x86).
+  #266 is half done in scratch (`D:\GitHub\scratch48\NOTES.md`, last section): format 03 in the decoder,
+  compile_bfx and both importers works (72 of 72 byte-profile cases identical); the int32 importer edit does not
+  verify yet; the `--cells int32` CLI is designed, not written.
+- **Next (0048):**
+  1. Merge the stack in order: #279, #280, #281, #282, #283 (each into its base, then `release/0048`).
+  2. The rotation (compiler/AGENTS.md "Seeds, releases and bootstrap levels", `/root/work/rel47.sh` pattern). BBC's
+     step: the five store-search variant batches, `rebuild.sh` with `0048-frame-target-op`, then
+     `transactions/jni/`, then `transactions/callbacks/0048-bfx-liveness-*`. Then `bbc.exe`, the Python-free seed,
+     V1, validate, `status.sh write`, the full suite with `XAX_REQUIRE_NATIVE=1 -n 4`, the `release/0048` -> `main`
+     PR and BBC's pin PR.
+  3. After the release merges: close #51 and #47 (owner's call), and run `lb/pdf.py` on the phones (#267 Android).
