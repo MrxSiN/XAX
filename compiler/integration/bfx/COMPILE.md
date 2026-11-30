@@ -714,4 +714,25 @@ Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes from the new `bbc_reque
 `bbc compile` and `bbc bind` take two more targets, `android-arm64-io` and `windows-x86_64-io`, which build a
 decision that calls its host for every `,` and `.` (issues #47 and #267). The existing targets give byte-identical
 records and executables. Interface, transactions and evidence: [CALLBACKS.md](CALLBACKS.md). BBC's usage message
-still lists only the two original targets.
+still lists only the two original targets (see the next section).
+
+## JNI target and the usage message — 2026-11-30
+
+`bbc compile` and `bbc bind` take `android-arm64-jni:<symbol>`, a shared object whose export is the Java method
+`<symbol>` ([JNI.md](JNI.md), ADR-439). The usage message names all five targets:
+
+```text
+Usage: bbc compile <target> [-O0|-O1] <output> < program.bf
+       bbc bind <target> [-O0|-O1] < program.bf > program.edit
+       bbc emit-bfx [-O0|-O1] | check | info; raw stdin
+Targets: android-arm64, windows-x86_64, android-arm64-io, windows-x86_64-io, android-arm64-jni:<symbol>
+```
+
+## Windows DLL for a host (#268) — 2026-11-30
+
+The Windows output a host links is 0047's `windows-x86_64-io` DLL: `bfc_io_v1` with the Win64 host callback, and
+the ABI (calling convention, tape ownership and lazily committed views, threads, unwinding) in
+[CALLBACKS.md, "Linking it into a Windows host"](CALLBACKS.md#linking-it-into-a-windows-host-268). No plain-form
+DLL and no COFF object or static library are built: the callback form covers the whole-input form, and BBC#15's x64
+binaries both load a DLL. The liveness budget of #267 is in the same DLL since release 0048 (status 6).
+

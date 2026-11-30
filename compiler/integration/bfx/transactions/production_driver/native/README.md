@@ -144,3 +144,13 @@ that code in one of its entry variants (the build path; the variant that reads `
 main's (`B1621`, `B1699`, `B1755`) but its node labels and type handles differ, so BBC got its own native batch for
 it: the same three edits at that variant's nodes (`N35946`, `N36795`, `N37610`-`N37612`; the work view is `T12`, the
 bits-1 type `T20`). It was applied by `xaxc edit` and accepted by `xaxc verify` on both `bbc.xax` and its request.
+
+## Release 0048: the store-load binary search names the production entry (2026-11-30)
+
+`0048-store-load-binary-search` rewrites the five inlined reference-resolution loops of main (blocks `B403`/`B404`,
+`B420`/`B421`, `B441`/`B442`, `B1316`/`B1317`, `B1435`/`B1436`) and adds the helper `cidcmp` (`e5ad5933…`). All five
+of BBC's entry variants hold those loops at the same block labels, so each gets the same rewrite at its own nodes:
+one batch per variant (a batch with two variants passes the edit engine's text capacity, `DRIVER-FILE-CAPACITY`),
+applied in order, the first also defining `cidcmp` and the later four naming it by CID; callees are named by CID, as
+`rebuild.sh` does. All five apply with `xaxc edit` and the result passes `xaxc verify`, on `bbc.xax` and on its
+request.
