@@ -1,0 +1,35 @@
+{
+  "schema": "xax-bfx-jni-evidence-v1",
+  "date": "2026-11-30",
+  "issues": ["#51"],
+  "decision": "ADR-439",
+  "stores": {
+    "bbc-android-arm64-jni.xax": "10397ab2fe04f85728011db2bff186f1905cce5c4c091d1e153b36af3569a18f"
+  },
+  "tools": {
+    "xaxc candidate (Windows, the release 0048 driver after ledger 0048-frame-target-op)": "9f04325a8162accc5070a0f61939e90ecaa1c73c5a2b5c28d0ce83524bb180d8",
+    "xaxc seed (release 0047)": "62bad063ce13866390f1de09192206b76b62100102481f390e296cc37c5de834",
+    "bbc.exe (release 0048 stores with 0048-store-load-binary-search)": "0378e1e250302c90f68785f17f7398e63dea34f9c2e73cc34f1b431c84925a40",
+    "bbc.exe (release 0048 stores with transactions/jni regenerated: @edit_arg, @usage_err)": "6e6202659ecf9d5f77a59a0f5a8984b38b5664155f8c6ab7299ea5aab2d2e99b"
+  },
+  "host": "Windows 11 Pro x86-64; Pixel 8 Pro (husky, Android 17) and Pixel (sailfish), adb over TLS, app_process with a D8-converted Java class",
+  "results": [
+    {"status": "EXECUTED", "what": "one-function programs on android-arm64-v8a-shared-v4 and -v5 with a JNIEnv function-table load (GetDirectBufferCapacity)", "outcome": "the seed declines (exit 2); on v3 it builds and returns 1234 on the Pixel 8 Pro"},
+    {"status": "EXECUTED", "what": "the same on v5 with the candidate: the table loads in their own function, call.indirect in a helper", "outcome": "builds; cap() = 1234 on both phones"},
+    {"status": "EXECUTED", "what": "v5, a JNI reference word (target operation 11) of an Object argument", "outcome": "seed exit 2; candidate builds; a nonzero word on both phones"},
+    {"status": "EXECUTED", "what": "v5, GetArrayLength of a 777-byte array", "outcome": "777 on the Pixel 8 Pro"},
+    {"status": "EXECUTED", "what": "v5, calloc(1, 2147246080) into a heap view, GetByteArrayRegion into it, a checked load of byte 0", "outcome": "300042 and 1007 (byte 0 plus 1000 x length) on both phones"},
+    {"status": "EXECUTED", "what": "the JNI export over decisions from bbc bind android-arm64 -O1 (applied to bbc-android-arm64.xax by xaxc edit), built by the candidate, run(byte[]) on both phones", "outcome": ",[+.,] on abc: bcd; ,[.,] on 'Hello, JNI': the same 10 bytes; a Hello World program: 'Hello World!'; +.< (tape edge after one write): an empty array; each called four times in one process"},
+    {"status": "EXECUTED", "what": "bbc-android-arm64-jni.xax (placeholder decision): xaxc verify with the seed; xaxc build", "outcome": "verify 0; candidate builds, seed declines (exit 2)"},
+    {"status": "EXECUTED", "what": "bbc.exe from BBC's request with transactions/jni (after the 0048 store batches): bind android-arm64 -O1, windows-x86_64 -O1 and android-arm64-io -O1 of ,[+.,] against the bbc.exe before it", "outcome": "byte-identical records"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-jni:Java_xax_probe_Bf_run -O1 of ,[+.,], applied by xaxc edit to bbc-android-arm64-jni.xax, against a reference framing (the reference applier, the export symbol and module recomputed)", "outcome": "the same bound store, byte for byte"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-jni, xaxc edit, resolve, build (the candidate), run(byte[]) on the Pixel 8 Pro: four programs x O0/O1", "outcome": "abc -> bcd; the echo; Hello World!; an empty array after the tape edge: 8 of 8"},
+    {"status": "NOT RUN", "what": "the same on the original Pixel (sailfish)", "outcome": "the phone was not reachable over adb"},
+    {"status": "EXECUTED", "what": "bbc compile android-arm64-jni:<symbol>", "outcome": "exits 3 (input, output or driver failure); not diagnosed"},
+    {"status": "EXECUTED", "what": "bbc compile android-arm64-jni:<symbol>, diagnosed under gdb (WinLibs) on bbc.exe", "outcome": "the record is written and equals bind's; the in-process edit step's argument helper (@L_e726006e) takes the target only below 32 bytes, so the host path was empty and the step failed before opening a file (exit 3)"},
+    {"status": "EXECUTED", "what": "bbc compile android-arm64-jni:Java_xax_probe_Bf_run with the helper replaced (@edit_arg), four programs x O0/O1, run(byte[]) on the Pixel 8 Pro", "outcome": "8 of 8: abc -> bcd; the echo; Hello World!; an empty array after the tape edge. -O1 hello: library and snapshot byte-identical to bind, xaxc edit, resolve, build"},
+    {"status": "EXECUTED", "what": "the bbc.exe from the regenerated batches (also @usage_err and the new usage text) against the bbc.exe of the first JNI batches: bind for five targets and compile for four, four programs x O0/O1", "outcome": "72 of 72 byte-identical records and executables (exit codes equal)"},
+    {"status": "EXECUTED", "what": "that bbc.exe: compile android-arm64-jni of the four programs x O0/O1 against the phone-tested build", "outcome": "8 of 8 libraries byte-identical; the usage message (bbc foo, compile and bind with -O9) lists the five targets"},
+    {"status": "NOT RUN", "what": "that bbc.exe's libraries on the phones", "outcome": "neither phone was connected over adb; the libraries equal the phone-tested ones byte for byte"}
+  ]
+}
