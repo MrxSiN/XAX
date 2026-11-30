@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0047.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0047's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,101,215 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0048.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0048's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,171,855 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -4073,3 +4073,29 @@ Supersedes the "Next" list of "#268 answered by the callback DLL…" above. The 
      V1, validate, `status.sh write`, the full suite with `XAX_REQUIRE_NATIVE=1 -n 4`, the `release/0048` -> `main`
      PR and BBC's pin PR.
   3. After the release merges: close #51 and #47 (owner's call), and run `lb/pdf.py` on the phones (#267 Android).
+
+## Release 0048 rotated and validated; BBC follows it — 2026-11-30
+
+Supersedes the "Next" list of "Release 0048 narrowed…" above.
+
+- **Rotation (EXECUTED, WSL 2, `/root/work/chain48.sh`, 2 h 22 min):** `rotate.sh build 0048` from the candidate C1
+  (C1 = C2) gave Linux `1eb0eb59…` (34,171,855 bytes) and Windows `9f04325a…` (34,226,688); `confirm` passed on both
+  targets; the evidence run replayed 268 of 268 ledger transactions; `validated 0048 evidence=55ffb5e4…`, B0-B6 hold;
+  `status.sh write` updated the status blocks.
+- **BBC (EXECUTED):** `bbc.xax` `6ab6277a…` and `bbc_request.xax` `3afc86df…` (the five store-search variant batches,
+  `rebuild.sh` with `0048-frame-target-op`, `transactions/jni/`, `transactions/callbacks/0048-bfx-liveness-*`; both
+  verify). The 0048 Windows seed builds `bbc.exe` `09ec9040…` (38,917,632 bytes, 220 s), byte-identical to the one the
+  #267 evidence used. BBC's pin fixtures: the same as 0047 (only the two old-edge overflow cases changed, in 0047);
+  ThreadsHideAds' six programs match at O0 and O1.
+- **V1 records** regenerated with `XAX_REQUIRE_NATIVE=1` (python-free seed 372 s, full self-host 483 s).
+- **Full suite (EXECUTED):** `XAX_REQUIRE_NATIVE=1 pytest -n 4`: 1,702 passed, 347 skipped, 0 failed (42 min 50 s).
+- **NOT RUN:** the native BBC check on the phones (neither answered adb), the #267 Android runs (`lb/pdf.py`).
+- **Next:**
+  1. Merge `release/0048` into `main`; BBC's 0048 pin PR follows (stacked on MrxSiN/BBC#19).
+  2. Close #51 (done) and decide #47 (C callers since 0047, Java callers through the JNI form; a JNI front for the
+     callback form is not built).
+  3. Release 0049: #266 (BFX 03 and int32 cells; half done, `D:\GitHub\scratch48\NOTES.md`), #243, #269, and the phone
+     runs for #267.
+- **Continuation prompt:** "Start XAX release 0049: read AGENTS.md, compiler/AGENTS.md, the last XAX_HANDOFF.md section
+  and the last section of D:\GitHub\scratch48\NOTES.md. Cut release/0049 from main, then finish #266 (the int32 importer
+  edit in scratch48/lb/ei32.py does not verify yet; then the --cells int32 CLI and BBC's fixtures PR), then #243 and #269."
