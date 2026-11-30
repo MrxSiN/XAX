@@ -7,7 +7,8 @@
 
 The parents are BBC's stores after release 0048's driver transactions (the five store-search variant batches, then
 `rebuild.sh` with `0048-frame-target-op`), so these batches go last in the rotation's BBC step. Both define
-`@frame_jni`, `@imp_sel2`, `@frame_sel2`, `@bind2` and `@compile2`, and replace `bind` and `compile`; every other entity
+`@frame_jni`, `@imp_sel2`, `@frame_sel2`, `@bind2`, `@compile2`, `@edit_arg` and `@usage_err`, and replace `bind`,
+`compile`, the `edit` step's argument helper and the layer's usage-error writer; every other entity
 is a CID. Apply with `xaxc edit <store> <batch> <out>`, then `xaxc verify <out>`.
 
 - `bind` and `compile` accept the target `android-arm64-jni:<symbol>` (the Java symbol, 1 to 50 bytes): the flag word
@@ -21,5 +22,10 @@ is a CID. Apply with `xaxc edit <store> <batch> <out>`, then `xaxc verify <out>`
   new module)`.
 
 The existing targets give byte-identical records (checked for `android-arm64`, `windows-x86_64` and
-`android-arm64-io`). `compile android-arm64-jni:<symbol>` does not work yet (exit 3); `bind` does: see
-[JNI.md](../../JNI.md).
+`android-arm64-io`).
+
+They also replace the argument helper of `compile`'s in-process `edit` step (`@edit_arg`, the BBC layer's
+`@L_e726006e`): it names the host `<dir>bbc-<target>.xax` from the target argument, which it takes only below 32
+bytes, so `android-arm64-jni:<symbol>` gave an empty host path and `compile` exited 3. The target is now cut at a `:`
+in byte 17. The usage message lists the five targets in its three copies: `compile`'s usage and usage-error
+messages, and the layer's `@L_790702f4` (`@usage_err`), which `compile` with a bad argument prints. See [JNI.md](../../JNI.md).

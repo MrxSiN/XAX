@@ -714,4 +714,16 @@ Checks (EXECUTED, Windows 11; `bbc.exe` 38,411,264 bytes from the new `bbc_reque
 `bbc compile` and `bbc bind` take two more targets, `android-arm64-io` and `windows-x86_64-io`, which build a
 decision that calls its host for every `,` and `.` (issues #47 and #267). The existing targets give byte-identical
 records and executables. Interface, transactions and evidence: [CALLBACKS.md](CALLBACKS.md). BBC's usage message
-still lists only the two original targets.
+still lists only the two original targets (see the next section).
+
+## JNI target and the usage message — 2026-11-30
+
+`bbc compile` and `bbc bind` take `android-arm64-jni:<symbol>`, a shared object whose export is the Java method
+`<symbol>` ([JNI.md](JNI.md), ADR-439). The usage message names all five targets:
+
+```text
+Usage: bbc compile <target> [-O0|-O1] <output> < program.bf
+       bbc bind <target> [-O0|-O1] < program.bf > program.edit
+       bbc emit-bfx [-O0|-O1] | check | info; raw stdin
+Targets: android-arm64, windows-x86_64, android-arm64-io, windows-x86_64-io, android-arm64-jni:<symbol>
+```

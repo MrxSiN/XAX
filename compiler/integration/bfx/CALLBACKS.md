@@ -75,7 +75,6 @@ committed); their placeholder decision is `imp_io`'s decision for `,.`, so the h
 
 ## Limits
 
-- BBC's usage message does not list the two targets yet.
 - The liveness budget of #267 is not implemented; `limits` is reserved for it.
 - Cells are 8-bit and wrap (#266 adds 32-bit cells).
 - hanoi at -O1 does not build as an Android shared object in either decision form; its DLL builds.

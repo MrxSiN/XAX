@@ -30,6 +30,13 @@ own, and the indirect call in a helper without views, because the frame path dec
 ## Building one
 
 ```text
+bbc compile android-arm64-jni:Java_<class>_<method> [-O0|-O1] libprogram.so < program.bf
+```
+
+`compile` runs the four steps below in one process, with the host request beside `bbc.exe`, and writes
+`libprogram.so`, `libprogram.so.xax` and `libprogram.so.provenance`. By hand:
+
+```text
 bbc bind android-arm64-jni:Java_<class>_<method> [-O0|-O1] < program.bf > program.edit
 xaxc edit bbc-android-arm64-jni.xax program.edit bound.xax
 xaxc resolve bound.xax snapshot.xax
@@ -41,7 +48,6 @@ bytes. BBC writes the program's glue, export symbol and module itself ([transact
 
 ## Limits
 
-- `bbc compile android-arm64-jni:<symbol>` exits 3 for now: use `bind` and the three `xaxc` steps.
 - The symbol is one name per library, at most 50 bytes. Two policies in one app are two libraries with two symbols.
 - Input and output are copied; a direct `ByteBuffer` cannot be a view (a JNI address has no allocation behind it).
 - A tape kept between calls (#47's persistent prefix) needs the callback form from a C caller (CALLBACKS.md).

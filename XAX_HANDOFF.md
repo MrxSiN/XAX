@@ -3964,3 +3964,41 @@ Supersedes item 1 of the "Next" list in "Release 0048 in progress…" above.
   D:\GitHub\scratch48\NOTES.md. Diagnose `bbc compile android-arm64-jni` (exit 3), then the rest of the 0048 Next list
   (#243, #268, #266, #269, the #267 liveness budget, the usage message), one driver sub-batch each with C1 = C2, the
   corpus differential and hanoi -O0 on Windows."
+
+## BBC's JNI target: `compile` works; the usage message lists every target — 2026-11-30
+
+Supersedes the "Open" item of "BBC's JNI target: bind works, compile exits 3" above and the usage-message item of the
+0048 list.
+
+- **Why `compile android-arm64-jni:<symbol>` exited 3:** `compile` wrote the record (byte-identical to `bind`'s), then
+  its in-process `edit` step got an empty host path and failed before opening any file. That step's argument helper
+  (`@L_e726006e` in BBC's production-driver layer, `transactions/production_driver/native/helpers.batch`) does not
+  read the command line `compile` builds; it names the host `<dir>bbc-<argv[2]>.xax` itself and takes `argv[2]` only
+  below 32 bytes. The name block that the JNI batch had patched inside `compile` feeds the multi-process fallback
+  (`CreateProcessW`), which this path never runs. Found with the WinLibs `gdb` on `bbc.exe` (breakpoints on
+  `NtCreateFile` and `MultiByteToWideChar`; no symbols needed).
+- **Fix (MrxSiN/XAX#281, the two `transactions/jni/` batches regenerated):** `@edit_arg` replaces the helper and
+  cuts the target at a `:` in byte 17, so the step opens `bbc-android-arm64-jni.xax`. The usage message names the
+  five targets in all three of its copies: `compile`'s usage and usage-error messages (F55), and the layer's
+  `@L_790702f4` (`@usage_err`, F542), which `compile` with a bad argument prints.
+- **EXECUTED** (Windows 11, `bbc.exe` from the regenerated request batch, built by the 0048 candidate):
+  - with the helper replaced: `compile` exits 0 at O0 and O1; four programs x O0/O1 run through `run(byte[])` on the
+    Pixel 8 Pro, 8 of 8; the -O1 library and snapshot equal `bind` + `xaxc edit`, `resolve`, `build` byte for byte;
+  - the `bbc.exe` from the committed batches (`6e620265…`) against the first JNI batches' `bbc.exe`: `bind` for five
+    targets and `compile` for four, four programs x O0/O1, 72 of 72 byte-identical; its eight JNI libraries equal
+    the phone-tested ones; `bbc foo`, `compile … -O9` and `bind … -O9` print the new usage.
+- **NOT RUN:** the final `bbc.exe`'s libraries on a phone (neither was connected; they equal the tested ones), and
+  the original Pixel throughout.
+- **Next (release 0048), in order:**
+  1. #267's liveness budget in the callback form: `imp_io` threads a loop-entry counter through the decision's
+     blocks, resets it at `,`, and faults past `limits`' low half (0 = no budget); folded clear and multiply loops
+     count none. A new status and ADR-438's interface text.
+  2. #268: 0047's `windows-x86_64-io` DLL (`bfc_io_v1`, Win64, CALLBACKS.md) answers its DLL-with-export ask; say
+     so on the issue, and decide whether a COFF object is still wanted.
+  3. #266 (32-bit cells, BFX `03`), #243 (ADR-435, a libxposed JVM class carrier), #269 (a 32-bit x86 target, or
+     an ADR that it is out of scope).
+  4. The rotation of 0048: BBC's step applies item 1 of "Release 0048 in progress…"'s five variant batches, then
+     `rebuild.sh` for `0048-frame-target-op`, then `transactions/jni/`.
+- **Continuation prompt:** "Continue XAX release 0048: read the last XAX_HANDOFF.md section and
+  D:\GitHub\scratch48\NOTES.md. Do its Next list in order, one driver sub-batch each with C1 = C2, the corpus
+  differential and hanoi -O0 on Windows."
