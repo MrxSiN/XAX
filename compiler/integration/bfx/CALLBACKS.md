@@ -55,6 +55,33 @@ AAPCS64 on Android, Win64 on Windows; all four arguments travel in registers.
 - Calls are synchronous on the caller's thread; the decision keeps no state outside the tape.
 - `ctx` is passed to `io` unchanged.
 
+## Linking it into a Windows host (#268)
+
+`bbc compile windows-x86_64-io` writes a PE32+ DLL (internal name `bbc.dll`) that exports `bfc_io_abi_v1` and
+`bfc_io_v1` and nothing else. It has no imports, no entry point (`DllMain`) and no data section, and loads at any base.
+
+- **Calling convention:** Win64 for both the export and `io`: `tape` in `rcx`, `ctx` in `rdx`, `io` in `r8`, `limits`
+  in `r9`, the status in `rax`; `io` gets `x` in `ecx` and `ctx` in `rdx` and returns in `eax`.
+- **Loading:** `LoadLibraryW` and `GetProcAddress(h, "bfc_io_v1")`, or load-time linking through an import library
+  made from a two-line `.def` file (`lib /def:bbc.def /machine:x64`); an in-process COM server loads it the same way.
+- **Ownership:** the host owns the tape, `ctx` and `io`. Reserve the 2,147,246,080 bytes with `VirtualAlloc`
+  (`MEM_RESERVE | MEM_COMMIT` charges commit for the whole region but uses physical pages only for touched cells;
+  committing on demand, for example from a vectored exception handler as `bbc.exe`'s own views do, avoids the
+  charge). The decision writes only the tape and calls only `io`.
+- **Threads:** a call runs on the caller's thread; with separate tapes, calls on several threads at once are
+  independent.
+- **Unwinding:** the DLL has no unwind data (`.pdata`), so `io` must return normally: no C++ exception, SEH
+  unwind or `longjmp` may cross the decision. To stop a run from `io`, return -1 at a read or a nonzero value
+  at a write.
+
+This is the whole answer to #268: a decision DLL with a named export, a host-callback entry from C and a written
+ABI. No plain-form DLL (the `bfc_call_v1`-style whole-input entry) is built, because the callback form does
+everything it does (a host can feed a buffer through `io`) and BBC#15 needs the callbacks; no COFF object or
+static library is built, because both of BBC#15's x64 binaries (`g29ctl.exe` and the COM DLL) can load a DLL, and
+a COFF writer would be a new artifact kind in the driver with no consumer. The 32-bit x86 build is #269.
+EXECUTED from a C host: an import library, `LoadLibraryW`, a commit-on-touch tape, two threads and a load
+away from the preferred base (`callbacks_evidence.json`, #268).
+
 ## How it is built
 
 `imp_io` is a copy of BBC's importer that writes the callback form; `imp_sel` and `frame_sel` choose it and the new
