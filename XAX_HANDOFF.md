@@ -4034,3 +4034,42 @@ Supersedes item 1 of the "Next" list in "BBC's JNI target: `compile` works…" a
   4. The 0048 rotation; BBC's step ends with `transactions/jni/` and then these liveness batches.
 - **Continuation prompt:** "Continue XAX release 0048: read the last XAX_HANDOFF.md section and
   D:\GitHub\scratch48\NOTES.md, then do its Next list in order, one sub-batch per branch and PR."
+
+## #268 answered by the callback DLL; its host ABI is written down (release 0048, item 2) — 2026-11-30
+
+Supersedes item 2 of the "Next" list in "Callback decisions get #267's liveness budget…" above.
+
+- **Done (stacked on MrxSiN/XAX#282):** no new code. 0047's `bbc compile windows-x86_64-io` DLL is the linkable
+  output #268 asks for: exports `bfc_io_v1` and `bfc_io_abi_v1`, no imports, no entry point, no data. CALLBACKS.md
+  ("Linking it into a Windows host") gives the ABI: Win64 registers, loading (import library from a `.def`, or
+  `LoadLibraryW`), tape ownership and lazy commit, threads, and that `io` must not unwind across the decision (no
+  `.pdata`). COMPILE.md has a dated pointer. Decided: no plain-form DLL (the callback form covers it) and no COFF
+  object (both of BBC#15's x64 binaries load a DLL; a COFF writer would be a new driver artifact with no consumer).
+- **EXECUTED** (Windows 11, WinLibs gcc host): import-library linking and `LoadLibraryW` agree; a reserve-only tape
+  committed from a vectored exception handler works; two threads with separate tapes; the DLL loads away from its
+  preferred base.
+- **Not done:** no comment on #268 and the issue stays open, as the owner asked (draft: "0047's
+  `windows-x86_64-io` DLL is the answer; ABI in CALLBACKS.md; no COFF object; 32-bit is #269").
+- **Next (release 0048), in order:** #266 (BFX 03, int32 cells), #243 (ADR-435 JVM class carrier), #269 (32-bit x86
+  DLL or a deferring ADR), then the rotation. The phones for item 1 when they answer (`lb/pdf.py`).
+- **Continuation prompt:** "Continue XAX release 0048: read the last XAX_HANDOFF.md section and
+  D:\GitHub\scratch48\NOTES.md, then do its Next list in order, one sub-batch per branch and PR."
+
+## Release 0048 narrowed: #266, #243 and #269 move to 0049 — 2026-11-30
+
+Supersedes the "Next" list of "#268 answered by the callback DLL…" above. The owner asked to release 0048 now.
+
+- **In 0048:** the store-load search (MrxSiN/XAX#279), JNI calls on v5 and the JNI form (#280, ADR-439), BBC's
+  `android-arm64-jni` target (#281), the #267 liveness budget (#282), #268's DLL ABI (#283).
+- **Moved to 0049:** #266 (BFX 03, int32 cells), #243 (ADR-435 JVM class carrier), #269 (32-bit x86).
+  #266 is half done in scratch (`D:\GitHub\scratch48\NOTES.md`, last section): format 03 in the decoder,
+  compile_bfx and both importers works (72 of 72 byte-profile cases identical); the int32 importer edit does not
+  verify yet; the `--cells int32` CLI is designed, not written.
+- **Next (0048):**
+  1. Merge the stack in order: #279, #280, #281, #282, #283 (each into its base, then `release/0048`).
+  2. The rotation (compiler/AGENTS.md "Seeds, releases and bootstrap levels", `/root/work/rel47.sh` pattern). BBC's
+     step: the five store-search variant batches, `rebuild.sh` with `0048-frame-target-op`, then
+     `transactions/jni/`, then `transactions/callbacks/0048-bfx-liveness-*`. Then `bbc.exe`, the Python-free seed,
+     V1, validate, `status.sh write`, the full suite with `XAX_REQUIRE_NATIVE=1 -n 4`, the `release/0048` -> `main`
+     PR and BBC's pin PR.
+  3. After the release merges: close #51 and #47 (owner's call), and run `lb/pdf.py` on the phones (#267 Android).
