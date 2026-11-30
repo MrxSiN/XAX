@@ -727,3 +727,12 @@ Usage: bbc compile <target> [-O0|-O1] <output> < program.bf
        bbc emit-bfx [-O0|-O1] | check | info; raw stdin
 Targets: android-arm64, windows-x86_64, android-arm64-io, windows-x86_64-io, android-arm64-jni:<symbol>
 ```
+
+## Windows DLL for a host (#268) — 2026-11-30
+
+The Windows output a host links is 0047's `windows-x86_64-io` DLL: `bfc_io_v1` with the Win64 host callback, and
+the ABI (calling convention, tape ownership and lazily committed views, threads, unwinding) in
+[CALLBACKS.md, "Linking it into a Windows host"](CALLBACKS.md#linking-it-into-a-windows-host-268). No plain-form
+DLL and no COFF object or static library are built: the callback form covers the whole-input form, and BBC#15's x64
+binaries both load a DLL. The liveness budget of #267 is in the same DLL since release 0048 (status 6).
+

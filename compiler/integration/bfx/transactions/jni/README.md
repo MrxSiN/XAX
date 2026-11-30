@@ -6,7 +6,8 @@
 | `0048-bfx-jni-request.batch` | `../../bbc_request.xax` | `8ca296fa…` |
 
 The parents are BBC's stores after release 0048's driver transactions (the five store-search variant batches, then
-`rebuild.sh` with `0048-frame-target-op`), so these batches go last in the rotation's BBC step. Both define
+`rebuild.sh` with `0048-frame-target-op`), so these batches come after them in the rotation's BBC step,
+followed by the liveness batches in `../callbacks/`. Both define
 `@frame_jni`, `@imp_sel2`, `@frame_sel2`, `@bind2`, `@compile2`, `@edit_arg` and `@usage_err`, and replace `bind`,
 `compile`, the `edit` step's argument helper and the layer's usage-error writer; every other entity
 is a CID. Apply with `xaxc edit <store> <batch> <out>`, then `xaxc verify <out>`.
