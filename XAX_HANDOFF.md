@@ -4161,3 +4161,20 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
 - **Not needed:** the record writer was never miscompiled (INT32.md).
 - **Already fixed, still open on GitHub (closing is the owner's call):** #213, #244, #265 (0047), #267, #268 (0048).
   #269 is decided by ADR-441.
+
+## #243 started: driver map and the ADR-435 amendment (release 0049, item 1) — 2026-12-02
+
+- **Done:** ADR-435 amendment (implementation plan): trampolines `xaxSuper$<name>` for super calls instead of a
+  `jvm-invokespecial` ABI; a `classes` key in the v3 module record instead of a separate carrier; per-method JVM runs
+  like ADR-411's lifecycle entries; the class written by the `Module` writer's DEX bridge path; `service` through the
+  managed profile's component writer.
+- **Map (driver `xax_compiler_driver_general.xax` at release 0048, views in `D:\GitHub\scratch49\drv\`, made by
+  `scratch49/vall.py` in 7 min):** `F374` the libxposed JVM v3 lowering (33,961 lines; `LIBXPOSED-JVM-ENTRIES`),
+  `F578` the v1/v2 lowering it calls (entry check), `F496` = 0037-lifecycle-c's `@j3` (writes the `Module` class),
+  `F76` = its `@lcm` (the extra lifecycle methods), `F812` calls `F496`, `F844` the JVM program's entry (22,921 lines).
+  Driver text is not in constants: the Android program's texts are `compiler/src/xax_selfhost_android.py`'s
+  `CONSTANTS` (handles at `G_K = CO_AT + 64`, `K_INDEX`). Precedent for every step: ledger 0037-lifecycle-a/b/c
+  (one batch on `xax_android.xax` and the same on the driver).
+- **Next:** the record key and its texts; the per-method JVM runs; the class writer; the manifest service; each a
+  pair of transactions with C1 = C2; then the v3 module on the Pixel 8 Pro under Vector (memory: persistent logs in
+  `/data/adb/lspd/log/`). Then the hanoi int32 size limit and the rotation (section "Release 0049 scope…" above).
