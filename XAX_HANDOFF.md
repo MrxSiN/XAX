@@ -4178,3 +4178,28 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
 - **Next:** the record key and its texts; the per-method JVM runs; the class writer; the manifest service; each a
   pair of transactions with C1 = C2; then the v3 module on the Pixel 8 Pro under Vector (memory: persistent logs in
   `/data/adb/lspd/log/`). Then the hanoi int32 size limit and the rotation (section "Release 0049 scope…" above).
+
+## #243 implemented: JVM class carrier (release 0049, item 1) — 2026-12-02
+
+- **Done:** ADR-435 amendment 2 (`XAX_DECISIONS.md`): the v3 record key `classes`, phase J2c (one JVM run per class
+  method, class records to the code DEX writer), the J4 services word. Two transaction pairs, each the same change on
+  `xax_android.xax` and the driver: `0049-jvm-class-a[-android]` (J2c, its wrapper around J2b, the phase sequencer)
+  and `0049-jvm-class-b[-android]` (services in J4). Generator and batch scripts are scratch
+  (`D:\GitHub\scratch49\`, `NOTES.md`).
+- **Evidence:**
+  - Ledger applies and verifies: EXECUTED, exit 0 for all four.
+  - Windows C1 = C2: EXECUTED, `xaxc.exe` sha256 `93c2681c53b99ff253f0032b95d3a0bf7091ba99c345370507d220252be4aeaf`
+    both times.
+  - Linux C1 = C2 (WSL): EXECUTED, C1 473 s, C2 404 s, same `xaxc` (`183055e536e13236…`). Corpus differential
+    against the release 0048 seed: EXECUTED, 202 of 202 the same, 1063 s.
+  - Slice: EXECUTED. A v3 module with `classes` (a `View` subclass overriding `onDraw(Landroid/graphics/Canvas;)V`
+    with an `int` field and a super call, and a `Service`) builds with C1; `dexdump` shows the classes, `<init>`,
+    forwarders to `xax/P<16 hex>.entry` and `xaxSuper$onDraw` (invoke-super); the manifest has the `<service>`.
+  - Device, Pixel 8 Pro: EXECUTED. `am start-service` runs the service, which draws twice through the subclass and
+    logs `XAXDEMO : 2`; under Vector (scope Calculator) the persistent module log shows `onModuleLoaded` and
+    `onPackageReady` ran.
+  - hanoi -O0 on Windows: NOT RUN. The batches change only the Android program's phases; BBC's `bbc.exe` embeds its
+    own driver copy, which takes these batches at rotation (release 0048 evidence stands).
+- **Limits:** ADR-435 "Limits (amendment 2)".
+- **Next:** the hanoi int32 size limit, then the rotation (section "Release 0049 scope…"), which must carry the four
+  `0049-jvm-class` batches into BBC's driver copy.
