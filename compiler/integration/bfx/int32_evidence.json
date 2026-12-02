@@ -1,0 +1,26 @@
+{
+  "schema": "xax-bfx-int32-evidence-v1",
+  "date": "2026-12-02",
+  "issues": ["#266"],
+  "decision": "ADR-440",
+  "stores": {
+    "bbc.xax after transactions/int32/": "ef0359989193ba0effa1f2b29f8c4e0879a02e89e2914f21dff8693f7d29030e",
+    "bbc_request.xax after transactions/int32/": "87f12c541181e2b681890abf07b7d5d1a95d8e0bc2bfc62130fa771d153e6204"
+  },
+  "tools": {
+    "bbc.exe (built by the driver below from bbc_request.xax)": "448f9984752198f6f7c2a666dfee1ed3ec8a1c5271d9a11a6dd3e88e4401b4df",
+    "xaxc driver": "release 0048 Windows seed 9f04325a8162accc5070a0f61939e90ecaa1c73c5a2b5c28d0ce83524bb180d8"
+  },
+  "host": "Windows 11 Pro x86-64; Pixel 8 Pro (husky, Android 17), adb over TLS",
+  "results": [
+    {"status": "EXECUTED", "what": "the six batches on BBC's 0048 stores: xaxc edit, then xaxc verify after each", "outcome": "all exit 0; both stores end with the same 1,125 functions"},
+    {"status": "EXECUTED", "what": "the int32 importer on profile-01 records of 30 programs (k corpus and eight small ones) through a harness DLL, against an independent transform of the byte importer's decision store (i32.py); profile 00 against the 0048 importer", "outcome": "profile 00: 30 of 30 byte-identical; profile 01: 29 of 30 byte-identical; hanoi NOT RUN (the transform runs out of memory)"},
+    {"status": "EXECUTED", "what": "profile-01 decisions of 11 programs built as DLLs and run against an int32 reference interpreter (i32ref.py), 7 inputs x 4 output capacities", "outcome": "9 programs x 28 cases, 0 mismatches; 2 programs NOT RUN (every case beyond the reference's step limit)"},
+    {"status": "EXECUTED", "what": "bbc.exe against release 0048's bbc.exe without the flag: bind for five targets and compile for four, four programs x O0/O1", "outcome": "72 of 72 byte-identical"},
+    {"status": "EXECUTED", "what": "--cells int32 known-answer runs, Windows executables: overflow at both edges ([+] and [-] up to the int32 limit), bounds before and after an overflow, output of -1, 0, 255, 256, 300 up and down, input after the end, a multiply loop, the right tape edge (536,811,520 cells), O0 and O1", "outcome": "32 of 32 statuses and outputs as expected"},
+    {"status": "EXECUTED", "what": "the same 16 programs as android-arm64 executables on the Pixel 8 Pro", "outcome": "32 of 32 as expected"},
+    {"status": "EXECUTED", "what": "--cells int32 Windows executables of the 22-program k corpus x O0/O1 against i32ref.py on 6 inputs", "outcome": "192 runs, 0 mismatches (60 inputs beyond the reference's step limit skipped); hanoi declined at O0 and O1 (exit 5)"},
+    {"status": "EXECUTED", "what": "--cells int32 on the callback targets windows-x86_64-io and android-arm64-io (compile and bind)", "outcome": "declined, exit 4"},
+    {"status": "NOT RUN", "what": "android-arm64-jni with --cells int32 on a phone; the original Pixel (sailfish)", "outcome": "the JNI library builds; sailfish did not answer adb"}
+  ]
+}

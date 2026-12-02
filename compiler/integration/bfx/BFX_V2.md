@@ -1,5 +1,7 @@
 # BFX 02: offset instructions and loop folding — 2026-10-29
 
+> Superseded for the record header by id `03` (release 0049, [INT32.md](INT32.md)); the instructions are unchanged.
+
 BBC's [BFX specification](https://github.com/MrxSiN/BBC/blob/main/docs/02_BFX_CONTRACT.md)
 moved to format id `02`: no count field (the body ends at a mandatory `FF` END byte),
 and four offset instructions that BBC's new `fold.bf` pass emits:
