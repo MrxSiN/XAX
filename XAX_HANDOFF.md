@@ -4143,6 +4143,5 @@ Supersedes items 1 and 3 of the "Next" list in "#266 int32 cells and BFX `03`…
 - **Order changed:** #269 went before #243 because its answer is a decision, not code.
 - **Next (release 0049), in order:**
   1. #243 (ADR-435 JVM class carrier for the libxposed module, run under Vector on the Pixel 8 Pro).
-  2. Reduce the record-writer miscompile (INT32.md) to a small case; open an issue after the owner's OK.
-  3. The 0049 rotation, the release PR, then BBC's pin PR stacked with BBC#21 (it must carry 0048's pin too: BBC#20
+  2. The 0049 rotation, the release PR, then BBC's pin PR stacked with BBC#21 (it must carry 0048's pin too: BBC#20
      merged into `xax-pin-0047`, not BBC's `main`).
