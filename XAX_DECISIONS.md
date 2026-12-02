@@ -441,6 +441,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-438 — BFX callback decisions: one host-call ABI for Android and Windows (release 0047, 2026-11-29)](#adr-438--bfx-callback-decisions-one-host-call-abi-for-android-and-windows-release-0047-2026-11-29)
   - [ADR-439 — BFX decisions behind a JNI `byte[]` export (release 0048, 2026-11-30)](#adr-439--bfx-decisions-behind-a-jni-byte-export-release-0048-2026-11-30)
   - [ADR-440 — Checked int32 Brainfuck cells: BFX `03` and `--cells int32` (release 0049, 2026-12-02)](#adr-440--checked-int32-brainfuck-cells-bfx-03-and---cells-int32-release-0049-2026-12-02)
+  - [ADR-441 — No 32-bit x86 Windows target for now (issue #269, 2026-12-02)](#adr-441--no-32-bit-x86-windows-target-for-now-issue-269-2026-12-02)
 
 ## ADR-001 — The language is XAX
 
@@ -4516,3 +4517,14 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | Folded int32 CLEAR and ADD (BBC's design): each needs its own check order against moves; later. A profile argument on every command handler: eleven functions change instead of three. The callback importer in int32: statuses 4 and 5 already mean end of input and a bad read value there; it declines (status 7) until new statuses are chosen. |
 | Limits | `-O1` with `--cells int32` gives the `-O0` program. The callback targets decline. `hanoi`'s int32 decision is declined by the native backend (exit 5). The usage text does not list the option. The record writer's own read of the level word miscompiled on Windows x86-64 (it always gave profile `00`), so `compile_bfx` stores the profile byte after the writer returns; the miscompile is not reduced yet ([INT32.md](compiler/integration/bfx/INT32.md)). |
 | Evidence | EXECUTED (Windows 11; Pixel 8 Pro; `int32_evidence.json`): profile `00` decisions byte-identical to 0048's importer on 30 programs and profile `01` equal to an independent transform on 29 (hanoi: the transform runs out of memory); 72 of 72 bind and compile cases byte-identical to 0048's `bbc.exe` without the flag; 32 of 32 int32 known-answer runs on Windows and 32 of 32 on the phone; the k corpus with `--cells int32` against an int32 reference, 192 runs, 0 mismatches. |
+
+## ADR-441 — No 32-bit x86 Windows target for now (issue #269, 2026-12-02)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (issue #269, asked for BBC#15's `g29ffb32.dll`). Deferred, not rejected. |
+| Decision | XAX gets no `windows-x86` (32-bit) target in release 0049 or as a release item. 32-bit x86 is out of scope until a new backend is planned as its own project. BBC's callback DLL stays `windows-x86_64-io` (ADR-438). |
+| Rationale | XAX has two instruction encoders, x86-64 and AArch64, and both assume 64-bit pointers. A 32-bit target needs a new IA-32 encoder and register allocator in the native driver, the 32-bit C calling convention for the host callback, a PE32 (not PE32+) DLL writer with base relocations, and 32-bit checked offsets with their own tape bound (OI-52's encoding is x86-64-specific). That is a new backend, many driver transactions with C1 = C2 evidence each, for one consumer. |
+| Alternatives | A 512 KiB-tape `windows-x86` DLL as #269 asks: the size of a new backend. A 32-bit shim in C that forwards to the 64-bit DLL out of process: BBC is Brainfuck and XAX only, and a shim would have to be written outside both. |
+| Limits | 32-bit games that load `g29ffb32.dll` in process cannot use a BBC decision. 64-bit hosts use `windows-x86_64-io`. |
+| Revisit | When a 32-bit consumer is committed to and the owner schedules a backend project: start from the x86-64 encoder's instruction subset that the general backend emits. |
