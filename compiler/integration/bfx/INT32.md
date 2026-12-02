@@ -48,10 +48,11 @@ A compiled executable's exit code is the decision's status.
 - `hanoi` (BBC's largest test program) is declined with `--cells int32` (exit 5, "the native XAX backend does not
   support this program"): its int32 decision store is 8.0 MB against 7.3 MB for the byte profile.
 
-## A miscompile found on the way
+## Why `compile_bfx` writes the profile byte
 
-The first version of the record writer read the level word itself (`checked.load` at offset 4 of its first buffer,
-then `rotate.right 8`). On Windows x86-64 the built writer always produced profile `00`. Runtime probes showed that
-`compile_bfx` saw the flag in that same word while the writer did not. Its graph names the right buffer
-(traced through every block). `rotate.right` on its own builds correctly. The writer now writes `00` and
-`compile_bfx` stores the profile byte. The miscompile is not reduced to a small case yet.
+The first version of the record writer read the level word itself, at offset 4 of its first buffer, and always
+produced profile `00`. It looked like a miscompile, but it isn't one. The writer also uses that buffer as working
+space, and its block 3 zeroes bytes 0 to 9 before the header block reads offset 4. `compile_bfx` reads the level word
+on entry, before the writer runs, so it stores the profile byte after the writer returns. (Reduced 2026-12-02: the
+writer alone, as a DLL, returns a zero level word and leaves the buffer's first 8 bytes zeroed; the header pattern
+without the earlier blocks builds and runs correctly.)
