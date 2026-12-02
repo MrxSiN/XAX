@@ -4109,7 +4109,8 @@ Supersedes item 3 of the "Next" list in "Release 0048 rotated and validated…" 
   `int32_evidence.json`. No driver transaction. `bbc.exe` from the result: `448f9984…`.
 - **Found:** the scratch int32 edit failed `verify` because `ei32.py`'s dispatch blocks used the record token twice;
   the imp03 "profile 01 → status 7" gate had to come out of the standard importer; the record writer's own read of
-  the level word miscompiles on Windows x86-64 (always profile `00`, see INT32.md), so `compile_bfx` writes the byte.
+  the level word always gave `00` (first taken for a miscompile; the writer zeroes that buffer's first 10 bytes before its
+  header block, INT32.md), so `compile_bfx` writes the byte.
 - **EXECUTED:** both stores verify after each batch; 72 of 72 cases byte-identical to 0048's `bbc.exe` without the
   flag; int32 known-answer runs 32 of 32 on Windows and 32 of 32 on the Pixel 8 Pro; the k corpus with
   `--cells int32` against an int32 reference, 192 runs, 0 mismatches. #267: `lb/pdf.py` on the Pixel 8 Pro, 2,388
@@ -4120,7 +4121,7 @@ Supersedes item 3 of the "Next" list in "Release 0048 rotated and validated…" 
 - **Next (release 0049), in order:**
   1. BBC's fixtures PR: BBC must emit id `03` (profile `00`) before it pins 0049, since XAX now rejects `02`
      (`compiler.bf`, `fold.bf`, `tests/bfx` fixtures; BBC docs/26 "Where each piece lives").
-  2. Reduce the writer miscompile to a small case and open an issue (owner's OK first).
+  2. (Done 2026-12-02, same PR: not a miscompile, see INT32.md; no issue opened.)
   3. #243 (ADR-435 JVM class carrier), then #269 (32-bit x86 DLL or a deferring ADR).
   4. The 0049 rotation (the int32 batches go after any driver rebuild; regenerate them if the driver changes), the
      release PR and BBC's pin PR. BBC#20 (the 0048 pin) merged into `xax-pin-0047`, not BBC's `main`: the 0049 pin
