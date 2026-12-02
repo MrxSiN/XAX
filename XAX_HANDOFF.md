@@ -4145,3 +4145,19 @@ Supersedes items 1 and 3 of the "Next" list in "#266 int32 cells and BFX `03`…
   1. #243 (ADR-435 JVM class carrier for the libxposed module, run under Vector on the Pixel 8 Pro).
   2. The 0049 rotation, the release PR, then BBC's pin PR stacked with BBC#21 (it must carry 0048's pin too: BBC#20
      merged into `xax-pin-0047`, not BBC's `main`).
+
+## Release 0049 scope: every driver-dependent fix in one rotation — 2026-12-02
+
+Supersedes the "Next" list of "#269 deferred by ADR-441…" above. The owner's scope for 0049, relayed by a side session:
+all driver-dependent fixes go into this one rotation, including `hanoi` with `--cells int32`.
+
+- **Next (release 0049), in order, each a driver sub-batch with C1 = C2, the corpus differential and hanoi -O0 on
+  Windows:**
+  1. #243 (ADR-435 JVM class carrier for the libxposed module, run under Vector on the Pixel 8 Pro).
+  2. Raise the native backend's size limit so that `hanoi`'s int32 decision (8.0 MB, `bbc compile … --cells int32`
+     exit 5) builds; the same kind of limit as OI-54.
+  3. Rebuild BBC's stores from the driver, generate the `transactions/int32/` batches again on the rebuilt roots and
+     apply them, then the rotation, the release PR, and BBC's pin PR together with BBC#21 (it also carries 0048's pin).
+- **Not needed:** the record writer was never miscompiled (INT32.md).
+- **Already fixed, still open on GitHub (closing is the owner's call):** #213, #244, #265 (0047), #267, #268 (0048).
+  #269 is decided by ADR-441.
