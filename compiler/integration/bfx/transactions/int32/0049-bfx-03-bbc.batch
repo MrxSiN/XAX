@@ -1,5 +1,5 @@
-R 94f1847ac57198627a1bcb0a93cde32f7dae17a6e73471ee5544edf7fd3320f3
-F904
+R 6753caae0206daa0e390cc55e6cd35072aff627a6ffde7f424bc48617c98dbe6
+F910
 define @dec03
 (T0,T1,T2,T3,T4,T2,T5)->(T6,T0,T1,T2,T3,T4,T2)
 B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4,P5:T2,P6:T5)
@@ -34806,8 +34806,8 @@ T11 bits8
 T12 bits16
 
 end
-replace F904 @dec03
+replace F910 @dec03
 replace F172 @f172
-replace F865 @f865
-replace F485 @std3
-replace F765 @io3
+replace F869 @f865
+replace F490 @std3
+replace F769 @io3

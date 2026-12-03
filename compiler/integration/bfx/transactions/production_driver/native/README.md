@@ -154,3 +154,24 @@ one batch per variant (a batch with two variants passes the edit engine's text c
 applied in order, the first also defining `cidcmp` and the later four naming it by CID; callees are named by CID, as
 `rebuild.sh` does. All five apply with `xaxc edit` and the result passes `xaxc verify`, on `bbc.xax` and on its
 request.
+
+## Release 0049: the int32 front end names the production entry (2026-12-03)
+
+Eleven of release 0049's thirteen driver transactions follow with `rebuild.sh` (`0049-jvm-class-a`, `-b`,
+`0049-int32-front-end-a`, the four `0049-int32-labels-*` and the four `0049-int32-branches-ranges-*`). The other two,
+`0049-int32-front-end-b` and `-c`, change main: its four CFG-input bases (160 MiB to 2^28 + 20 MiB), and its CFG input
+view from 64 MiB to 128 MiB (the two allocation sizes, the two `heap.view` extents, a new view type that replaces the
+old one by CID). BBC's form does the same to all five entry variants (`F104`, `F473`, `F589`, `F595`, `F747` of the
+front-end-a store). As one batch it is 30 MB (`DRIVER-FILE-CAPACITY`); the type replace alone fails
+`HEAP-VIEW-TOKEN-TYPE`, and one variant without the type fails `GRAPH-CALL-CONTRACT`, because the callees take the
+view. So it was applied as in release 0044, in nine batches:
+
+1. four variants become stubs that return their parameters (each with its own constant);
+2. the fifth variant's new form, the new type and `replace` of the old one, and BBC's foreign declaration whose input
+   is the CFG view (`ebd4b805…`) supplied again with the new type (`d6a5787c…`; production's `@rel` does the same);
+3. each other variant's new form in place of its stub, its callees named by the versions the second batch made (read
+   from the fifth variant's old and new views, call by call), and the functions and the declaration that only the
+   stubbed variants reach supplied again: after step 1 nothing reached them, so the store had dropped them.
+
+Every batch applies with `xaxc edit` and the end store passes `xaxc verify`, on `bbc.xax` and on its request. Then the
+three [`transactions/int32/`](../../int32/README.md) batches apply on the rebuilt stores.
