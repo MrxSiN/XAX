@@ -78,7 +78,7 @@ This is the whole answer to #268: a decision DLL with a named export, a host-cal
 ABI. No plain-form DLL (the `bfc_call_v1`-style whole-input entry) is built, because the callback form does
 everything it does (a host can feed a buffer through `io`) and BBC#15 needs the callbacks; no COFF object or
 static library is built, because both of BBC#15's x64 binaries (`g29ctl.exe` and the COM DLL) can load a DLL, and
-a COFF writer would be a new artifact kind in the driver with no consumer. The 32-bit x86 build is #269.
+a COFF writer would be a new artifact kind in the driver with no consumer. The 32-bit x86 build (#269) is deferred: ADR-441.
 EXECUTED from a C host: an import library, `LoadLibraryW`, a commit-on-touch tape, two threads and a load
 away from the preferred base (`callbacks_evidence.json`, #268).
 
