@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0048.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0048's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,171,855 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0049.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0049's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,441,023 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -4099,3 +4099,188 @@ Supersedes the "Next" list of "Release 0048 narrowed…" above.
 - **Continuation prompt:** "Start XAX release 0049: read AGENTS.md, compiler/AGENTS.md, the last XAX_HANDOFF.md section
   and the last section of D:\GitHub\scratch48\NOTES.md. Cut release/0049 from main, then finish #266 (the int32 importer
   edit in scratch48/lb/ei32.py does not verify yet; then the --cells int32 CLI and BBC's fixtures PR), then #243 and #269."
+
+## #266 int32 cells and BFX `03` (release 0049, item 1); #267 on the phone — 2026-12-02
+
+Supersedes item 3 of the "Next" list in "Release 0048 rotated and validated…" above.
+
+- **Done (PR into `release/0049`):** six BBC-store batches in `compiler/integration/bfx/transactions/int32/` (format
+  `03`, the int32 importer, `--cells int32`), [INT32.md](compiler/integration/bfx/INT32.md), ADR-440,
+  `int32_evidence.json`. No driver transaction. `bbc.exe` from the result: `448f9984…`.
+- **Found:** the scratch int32 edit failed `verify` because `ei32.py`'s dispatch blocks used the record token twice;
+  the imp03 "profile 01 → status 7" gate had to come out of the standard importer; the record writer's own read of
+  the level word always gave `00` (first taken for a miscompile; the writer zeroes that buffer's first 10 bytes before its
+  header block, INT32.md), so `compile_bfx` writes the byte.
+- **EXECUTED:** both stores verify after each batch; 72 of 72 cases byte-identical to 0048's `bbc.exe` without the
+  flag; int32 known-answer runs 32 of 32 on Windows and 32 of 32 on the Pixel 8 Pro; the k corpus with
+  `--cells int32` against an int32 reference, 192 runs, 0 mismatches. #267: `lb/pdf.py` on the Pixel 8 Pro, 2,388
+  calls, 0 mismatches (`callbacks_evidence.json`).
+- **NOT RUN:** the sailfish (no adb); JNI with `--cells int32` on a phone.
+- **Decided:** int32 records are unfolded (`-O1` = `-O0`); the callback importer declines profile `01` (status 7)
+  until new statuses are chosen; `hanoi` int32 is declined by the native backend (exit 5).
+- **Next (release 0049), in order:**
+  1. BBC's fixtures PR: BBC must emit id `03` (profile `00`) before it pins 0049, since XAX now rejects `02`
+     (`compiler.bf`, `fold.bf`, `tests/bfx` fixtures; BBC docs/26 "Where each piece lives").
+  2. (Done 2026-12-02, same PR: not a miscompile, see INT32.md; no issue opened.)
+  3. #243 (ADR-435 JVM class carrier), then #269 (32-bit x86 DLL or a deferring ADR).
+  4. The 0049 rotation (the int32 batches go after any driver rebuild; regenerate them if the driver changes), the
+     release PR and BBC's pin PR. BBC#20 (the 0048 pin) merged into `xax-pin-0047`, not BBC's `main`: the 0049 pin
+     PR has to carry 0048's pin too.
+- **Continuation prompt:** "Continue XAX release 0049: read the last XAX_HANDOFF.md section and
+  D:\GitHub\scratch48\NOTES.md, then do its Next list in order, one sub-batch per branch and PR."
+
+## #269 deferred by ADR-441; BBC's `03` fixtures PR (release 0049, item 3 and item 1's BBC part) — 2026-12-02
+
+Supersedes items 1 and 3 of the "Next" list in "#266 int32 cells and BFX `03`…" above.
+
+- **Done:** ADR-441, no 32-bit x86 target for now (XAX has no IA-32 encoder; a target is a backend project).
+  CALLBACKS.md points at it. #269 stays open, with no comment yet (owner's call). Draft comment: "Deferred by
+  ADR-441: a 32-bit target is a new backend (IA-32 encoder, PE32 writer, 32-bit offsets); BBC#15's 64-bit hosts use
+  `windows-x86_64-io`."
+- **BBC:** draft MrxSiN/BBC#21 (`bfx-03`): `compiler.bf` emits `03 00`; 12 `tests/bfx` and 2 `tests/compile`
+  fixtures follow; the contract describes `03`. EXECUTED: the seed under an independent interpreter, 12/12 before and
+  after. It merges with BBC's 0049 pin, not before.
+- **Order changed:** #269 went before #243 because its answer is a decision, not code.
+- **Next (release 0049), in order:**
+  1. #243 (ADR-435 JVM class carrier for the libxposed module, run under Vector on the Pixel 8 Pro).
+  2. The 0049 rotation, the release PR, then BBC's pin PR stacked with BBC#21 (it must carry 0048's pin too: BBC#20
+     merged into `xax-pin-0047`, not BBC's `main`).
+
+## Release 0049 scope: every driver-dependent fix in one rotation — 2026-12-02
+
+Supersedes the "Next" list of "#269 deferred by ADR-441…" above. The owner's scope for 0049, relayed by a side session:
+all driver-dependent fixes go into this one rotation, including `hanoi` with `--cells int32`.
+
+- **Next (release 0049), in order, each a driver sub-batch with C1 = C2, the corpus differential and hanoi -O0 on
+  Windows:**
+  1. #243 (ADR-435 JVM class carrier for the libxposed module, run under Vector on the Pixel 8 Pro).
+  2. Raise the native backend's size limit so that `hanoi`'s int32 decision (8.0 MB, `bbc compile … --cells int32`
+     exit 5) builds; the same kind of limit as OI-54.
+  3. Rebuild BBC's stores from the driver, generate the `transactions/int32/` batches again on the rebuilt roots and
+     apply them, then the rotation, the release PR, and BBC's pin PR together with BBC#21 (it also carries 0048's pin).
+- **Not needed:** the record writer was never miscompiled (INT32.md).
+- **Already fixed, still open on GitHub (closing is the owner's call):** #213, #244, #265 (0047), #267, #268 (0048).
+  #269 is decided by ADR-441.
+
+## #243 started: driver map and the ADR-435 amendment (release 0049, item 1) — 2026-12-02
+
+- **Done:** ADR-435 amendment (implementation plan): trampolines `xaxSuper$<name>` for super calls instead of a
+  `jvm-invokespecial` ABI; a `classes` key in the v3 module record instead of a separate carrier; per-method JVM runs
+  like ADR-411's lifecycle entries; the class written by the `Module` writer's DEX bridge path; `service` through the
+  managed profile's component writer.
+- **Map (driver `xax_compiler_driver_general.xax` at release 0048, views in `D:\GitHub\scratch49\drv\`, made by
+  `scratch49/vall.py` in 7 min):** `F374` the libxposed JVM v3 lowering (33,961 lines; `LIBXPOSED-JVM-ENTRIES`),
+  `F578` the v1/v2 lowering it calls (entry check), `F496` = 0037-lifecycle-c's `@j3` (writes the `Module` class),
+  `F76` = its `@lcm` (the extra lifecycle methods), `F812` calls `F496`, `F844` the JVM program's entry (22,921 lines).
+  Driver text is not in constants: the Android program's texts are `compiler/src/xax_selfhost_android.py`'s
+  `CONSTANTS` (handles at `G_K = CO_AT + 64`, `K_INDEX`). Precedent for every step: ledger 0037-lifecycle-a/b/c
+  (one batch on `xax_android.xax` and the same on the driver).
+- **Next:** the record key and its texts; the per-method JVM runs; the class writer; the manifest service; each a
+  pair of transactions with C1 = C2; then the v3 module on the Pixel 8 Pro under Vector (memory: persistent logs in
+  `/data/adb/lspd/log/`). Then the hanoi int32 size limit and the rotation (section "Release 0049 scope…" above).
+
+## #243 implemented: JVM class carrier (release 0049, item 1) — 2026-12-02
+
+- **Done:** ADR-435 amendment 2 (`XAX_DECISIONS.md`): the v3 record key `classes`, phase J2c (one JVM run per class
+  method, class records to the code DEX writer), the J4 services word. Two transaction pairs, each the same change on
+  `xax_android.xax` and the driver: `0049-jvm-class-a[-android]` (J2c, its wrapper around J2b, the phase sequencer)
+  and `0049-jvm-class-b[-android]` (services in J4). Generator and batch scripts are scratch
+  (`D:\GitHub\scratch49\`, `NOTES.md`).
+- **Evidence:**
+  - Ledger applies and verifies: EXECUTED, exit 0 for all four.
+  - Windows C1 = C2: EXECUTED, `xaxc.exe` sha256 `93c2681c53b99ff253f0032b95d3a0bf7091ba99c345370507d220252be4aeaf`
+    both times.
+  - Linux C1 = C2 (WSL): EXECUTED, C1 473 s, C2 404 s, same `xaxc` (`183055e536e13236…`). Corpus differential
+    against the release 0048 seed: EXECUTED, 202 of 202 the same, 1063 s.
+  - Slice: EXECUTED. A v3 module with `classes` (a `View` subclass overriding `onDraw(Landroid/graphics/Canvas;)V`
+    with an `int` field and a super call, and a `Service`) builds with C1; `dexdump` shows the classes, `<init>`,
+    forwarders to `xax/P<16 hex>.entry` and `xaxSuper$onDraw` (invoke-super); the manifest has the `<service>`.
+  - Device, Pixel 8 Pro: EXECUTED. `am start-service` runs the service, which draws twice through the subclass and
+    logs `XAXDEMO : 2`; under Vector (scope Calculator) the persistent module log shows `onModuleLoaded` and
+    `onPackageReady` ran.
+  - hanoi -O0 on Windows: NOT RUN. The batches change only the Android program's phases; BBC's `bbc.exe` embeds its
+    own driver copy, which takes these batches at rotation (release 0048 evidence stands).
+- **Limits:** ADR-435 "Limits (amendment 2)".
+- **Next:** the hanoi int32 size limit, then the rotation (section "Release 0049 scope…"), which must carry the four
+  `0049-jvm-class` batches into BBC's driver copy.
+
+## hanoi int32 builds (release 0049, item 2) — 2026-12-03
+
+- **Done:** ADR-442. Eleven driver-only transactions (`0049-int32-front-end-{a,b,c}`, `0049-int32-labels-{1..4}`,
+  `0049-int32-branches-ranges-{1..4}`): the semantic marshal's node stream and facts and the CFG program's input move to
+  [2^28, 2^28 + 36M) with room for hanoi's int32 decision, and the x86-64 emitter's label, branch and range tables go
+  from 2^16 to 2^17 entries. The batches and the debug drivers that located each limit are scratch
+  (`D:\GitHub\scratch49\h32\`, `NOTES.md`); the debug drivers were never applied to a committed store.
+- **Evidence:**
+  - Ledger applies and verifies: EXECUTED, exit 0 for all eleven; `evolve.sh check` passes.
+  - Windows C1 = C2: EXECUTED, `xaxc.exe` sha256 `62634d8127dfa27ee2cb5fa144a87e62b1ee8a6545665eb6eec1de5f2109e515`
+    both times.
+  - Linux C1 = C2 (WSL): EXECUTED, C1 214 s, C2 213 s, same `xaxc` (`f1dcbece72ab0b65…`). Corpus differential against
+    the release 0048 seed: EXECUTED, 202 of 202 the same, 546 s.
+  - hanoi -O0, int32 cells, Windows x86-64: EXECUTED. The decision from 0049's int32 `bbc bind` (seed `xaxc edit` of
+    BBC's 0048 Windows store) builds with the Linux candidate (256 s, 1,418,752 bytes) and runs on Windows 11: exit 0,
+    output equal to `expected.out` (19,090 bytes). Before: `resolve` exit 2, then `build` exit 2.
+  - hanoi -O0, byte cells, Windows x86-64: EXECUTED. Built with the Linux candidate (413 s): byte-identical to release
+    0048's `hanoiO0.exe` (984,064 bytes); output equal to `expected.out`.
+  - The same two builds with the Windows candidate (C2) on Windows 11: EXECUTED, int32 229 s and byte 261 s, each
+    executable byte-identical to the Linux-built one, both outputs equal to `expected.out`.
+- **Limits:** ADR-442 "Limits". `bbc compile … --cells int32` still exits 5 until the rotation puts these batches
+  into BBC's driver copy.
+- **Next:** item 3 of "Release 0049 scope…": rebuild BBC's stores from the driver (with the `0049-jvm-class` and
+  `0049-int32` batches), regenerate and apply the `transactions/int32/` batches, then the rotation, the release PR, and
+  BBC's pin PR together with BBC#21.
+
+## Release 0049 rotated: BBC rebuild, a verify fix and the second rotation (item 3) — 2026-12-03
+
+- **Done:**
+  - **BBC** (#290): both stores were rebuilt from the 0049 driver, with BBC's nine-batch form of `0049-int32-front-end-b`
+    and `-c` (the 30 MB plain batch exceeds the 16 MiB batch limit, so the release 0044 stub method was used).
+    The three `transactions/int32/` batches were regenerated on the new roots by renaming handles by CID.
+  - **First rotation** (#291): validated, but the suite failed 2 tests in `test_xax_selfhost_verify_exact`. The 0049
+    driver declined invalid stores (status 2) that 0048 rejected with the exact diagnostic: 148 cases in `test_uses`,
+    1 in `test_object_sites`. #291 is marked superseded.
+  - **Fix** (#292, ADR-442 amendment, ledger `0049-int32-cfg-result`): main read the CFG program's result at 8M + 67
+    words, but `front-end-a` had moved the program's bound to 16M. Bisected by building the driver after each 0049
+    transaction: `front-end-b` is the first that declines. BBC's stores get the same two-constant edit in their five
+    entry variants.
+  - **Second rotation** (#294, branch `rotation-0049-2`): seeds Linux `30211b9d…`, Windows `d3f14cb3…`; evidence
+    `467bd848…`; B0–B6 hold.
+  - **BBC pin** (BBC#22, cut from BBC#21 so the two land together): `bbc.exe` `9f1a4508…`. The six ThreadsHideAds
+    programs' expected record hashes move to BFX 03.
+  - **OI-63** (#293, docs only, on main): closed by measurement; the sorted CID index stays the only lookup structure.
+- **Evidence:**
+  - Both BBC stores pass `xaxc verify`: EXECUTED, before and after the fix.
+  - The fix: EXECUTED. A driver built from the fixed store passes `test_uses` and `test_object_sites`. The ledger
+    applies, and `evolve.sh check` passes.
+  - hanoi -O0 on Windows 11 with the fixed `bbc.exe`: EXECUTED. Both `--cells int32` and byte cells build, each
+    executable byte-identical to item 2's, both outputs equal to `expected.out`.
+  - Second rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence, validate. `bbc.exe` from the
+    committed request with the new seed is the same hash as the Windows-built check.
+  - V1 records: EXECUTED, `XAX_REQUIRE_NATIVE=1`, full_selfhost 534 s.
+  - Full suite (`-n 4`): EXECUTED, 1,702 passed, 0 failed, 363 skipped.
+  - BBC pin fixtures: EXECUTED. The capacity fixtures exit as in 0048, and both `tests/compile` O1 records equal BBC#21's
+    BFX 03 fixtures. ThreadsHideAds' twelve records have the 0048 bodies with the profile byte added.
+  - Phones: NOT RUN; neither answered adb.
+- **Decisions:**
+  - The rotation is cut from the top of the unmerged stack (#286 → #292), not from `release/0049`, so every driver fix
+    rotates once.
+  - The fix goes in its own PR, because a PR commits the driver store once.
+  - BBC#22 pins the rotation head `0f25771`. The release PR into main cannot be opened yet: `release/0049` equals main
+    until the stack merges into it, and GitHub refuses a PR with no commits.
+- **Open issues** (the owner asked for the remaining GitHub issues and OIs in this release):
+  - GitHub #243, #266 and #269 are covered by #288, #286 and #287.
+  - OI-63 is closed (#293).
+  - The other OPEN records need what this release cannot supply:
+    - owner acceptance of a proposed ADR: OI-14 (ADR-421), OI-20 (ADR-422);
+    - hardware: OI-17 (a second microarchitecture), OI-34 (an RTX 3060 timing), OI-44 (a second emulated ISA row on
+      hardware), OI-47 (phone runs), OI-48 (Windows DX12 acceptance tests);
+    - measurement campaigns: OI-04, OI-16, OI-64 (XAX-MCP#8), OI-65;
+    - multi-day driver work, each needing its own rotation: OI-38, OI-40, OI-51 (the 16 MiB batch limit), OI-52 R3/R4,
+      OI-54 (per-function capacity, AArch64 liveness), OI-58, OI-33;
+    - OI-39 is a watch item: its decision stands until another target cannot select shifts.
+- **Next:**
+  1. The owner merges the stack in order: #286 → #287 → #288 → #289 → #290 → #292 → #294, into `release/0049`. #291
+     can be closed.
+  2. Open the release PR `release/0049` → main.
+  3. Merge BBC#21 and BBC#22 together, then move BBC's pin commit to the release merge commit. The tree is the same.
+  4. Release 0050: the first driver item from the open-issues list (OI-54 step 3 or OI-51 is the smallest).

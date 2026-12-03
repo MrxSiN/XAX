@@ -3064,7 +3064,7 @@ Before the fix, the production compiler's `verify` answered `MEMORY-CHECKED-STOR
 
 **Status:** OPEN (2026-11-28). Step 2 part 2 for Windows x86-64: the 8 GiB workspace (release 0044) and the x86-64 arena above it with a value capacity of 2^20 (release 0045, ADR-423 amendment 6); hanoi -O0 for Windows x86-64 builds and matches with that release's `bbc.exe`. The capacity is still a fixed value, not sized per function. Step 3 (AArch64 liveness) stays open. Step 1 done (release 0039, ADR-413); step 2 part 1 in release 0042 (ADR-419).
 
-**Related ADRs:** ADR-386, ADR-387, ADR-390, ADR-391, ADR-413, ADR-419
+**Related ADRs:** ADR-386, ADR-387, ADR-390, ADR-391, ADR-413, ADR-419, ADR-442
 
 **Related Issues:** [OI-52](#oi-52--64-bit-checked-offsets-and-growable-views-roadmap)
 
@@ -3094,6 +3094,10 @@ With the release 0043 `bbc.exe` (`4521cc64…`) on Windows 11, EXECUTED: hanoi -
 #### Release 0045 arena (2026-11-28)
 
 Ledger `0045-x86-64-arena-above-2gib` (ADR-423 amendment 6) puts the x86-64 entry's arena at [2^28, 2^30 − 2^27) words with a capacity of 2^20; the other pipelines' arenas stay. EXECUTED on Windows 11 with a `bbc.exe` built from BBC's driver with the same batch: hanoi -O0 for Windows x86-64 builds (318 s) and its output equals the expected 19,090 bytes. Not yet run: Android ARM64 -O0 (step 3).
+
+#### Release 0049 int32 cells (2026-12-03)
+
+hanoi's int32 decision (`--cells int32`, ADR-440) met three more fixed limits on Windows x86-64: the CFG program's 8M-word input, the 4M-word facts section, and the x86-64 emitter's label, branch and range tables (2^16 each). ADR-442 raises them (front-end regions at 2^28, tables at 2^17); the int32 build then runs and matches. The tables stay fixed sizes, not sized from the function.
 
 #### Remaining steps
 
