@@ -45,8 +45,9 @@ A compiled executable's exit code is the decision's status.
   are not lowered yet.
 - The callback forms decline profile `01`. There, status 4 already means "the host ended the input" and 5 "a read value
   outside 0 to 255", so int32 in the callback form needs new statuses.
-- `hanoi` (BBC's largest test program) is declined with `--cells int32` (exit 5, "the native XAX backend does not
-  support this program"): its int32 decision store is 8.0 MB against 7.3 MB for the byte profile.
+- `hanoi` (BBC's largest test program) builds with `--cells int32` since release 0049 (ADR-442, the larger front-end
+  regions and emission tables). Before that it was declined (exit 5): its int32 decision store is 8.0 MB against
+  7.3 MB for the byte profile.
 
 ## Why `compile_bfx` writes the profile byte
 

@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0048.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0048's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,171,855 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0049.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0049's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,441,023 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -4229,3 +4229,58 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
 - **Next:** item 3 of "Release 0049 scope…": rebuild BBC's stores from the driver (with the `0049-jvm-class` and
   `0049-int32` batches), regenerate and apply the `transactions/int32/` batches, then the rotation, the release PR, and
   BBC's pin PR together with BBC#21.
+
+## Release 0049 rotated: BBC rebuild, a verify fix and the second rotation (item 3) — 2026-12-03
+
+- **Done:**
+  - **BBC** (#290): both stores were rebuilt from the 0049 driver, with BBC's nine-batch form of `0049-int32-front-end-b`
+    and `-c` (the 30 MB plain batch exceeds the 16 MiB batch limit, so the release 0044 stub method was used).
+    The three `transactions/int32/` batches were regenerated on the new roots by renaming handles by CID.
+  - **First rotation** (#291): validated, but the suite failed 2 tests in `test_xax_selfhost_verify_exact`. The 0049
+    driver declined invalid stores (status 2) that 0048 rejected with the exact diagnostic: 148 cases in `test_uses`,
+    1 in `test_object_sites`. #291 is marked superseded.
+  - **Fix** (#292, ADR-442 amendment, ledger `0049-int32-cfg-result`): main read the CFG program's result at 8M + 67
+    words, but `front-end-a` had moved the program's bound to 16M. Bisected by building the driver after each 0049
+    transaction: `front-end-b` is the first that declines. BBC's stores get the same two-constant edit in their five
+    entry variants.
+  - **Second rotation** (#294, branch `rotation-0049-2`): seeds Linux `30211b9d…`, Windows `d3f14cb3…`; evidence
+    `467bd848…`; B0–B6 hold.
+  - **BBC pin** (BBC#22, cut from BBC#21 so the two land together): `bbc.exe` `9f1a4508…`. The six ThreadsHideAds
+    programs' expected record hashes move to BFX 03.
+  - **OI-63** (#293, docs only, on main): closed by measurement; the sorted CID index stays the only lookup structure.
+- **Evidence:**
+  - Both BBC stores pass `xaxc verify`: EXECUTED, before and after the fix.
+  - The fix: EXECUTED. A driver built from the fixed store passes `test_uses` and `test_object_sites`. The ledger
+    applies, and `evolve.sh check` passes.
+  - hanoi -O0 on Windows 11 with the fixed `bbc.exe`: EXECUTED. Both `--cells int32` and byte cells build, each
+    executable byte-identical to item 2's, both outputs equal to `expected.out`.
+  - Second rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence, validate. `bbc.exe` from the
+    committed request with the new seed is the same hash as the Windows-built check.
+  - V1 records: EXECUTED, `XAX_REQUIRE_NATIVE=1`, full_selfhost 534 s.
+  - Full suite (`-n 4`): EXECUTED, 1,702 passed, 0 failed, 363 skipped.
+  - BBC pin fixtures: EXECUTED. The capacity fixtures exit as in 0048, and both `tests/compile` O1 records equal BBC#21's
+    BFX 03 fixtures. ThreadsHideAds' twelve records have the 0048 bodies with the profile byte added.
+  - Phones: NOT RUN; neither answered adb.
+- **Decisions:**
+  - The rotation is cut from the top of the unmerged stack (#286 → #292), not from `release/0049`, so every driver fix
+    rotates once.
+  - The fix goes in its own PR, because a PR commits the driver store once.
+  - BBC#22 pins the rotation head `0f25771`. The release PR into main cannot be opened yet: `release/0049` equals main
+    until the stack merges into it, and GitHub refuses a PR with no commits.
+- **Open issues** (the owner asked for the remaining GitHub issues and OIs in this release):
+  - GitHub #243, #266 and #269 are covered by #288, #286 and #287.
+  - OI-63 is closed (#293).
+  - The other OPEN records need what this release cannot supply:
+    - owner acceptance of a proposed ADR: OI-14 (ADR-421), OI-20 (ADR-422);
+    - hardware: OI-17 (a second microarchitecture), OI-34 (an RTX 3060 timing), OI-44 (a second emulated ISA row on
+      hardware), OI-47 (phone runs), OI-48 (Windows DX12 acceptance tests);
+    - measurement campaigns: OI-04, OI-16, OI-64 (XAX-MCP#8), OI-65;
+    - multi-day driver work, each needing its own rotation: OI-38, OI-40, OI-51 (the 16 MiB batch limit), OI-52 R3/R4,
+      OI-54 (per-function capacity, AArch64 liveness), OI-58, OI-33;
+    - OI-39 is a watch item: its decision stands until another target cannot select shifts.
+- **Next:**
+  1. The owner merges the stack in order: #286 → #287 → #288 → #289 → #290 → #292 → #294, into `release/0049`. #291
+     can be closed.
+  2. Open the release PR `release/0049` → main.
+  3. Merge BBC#21 and BBC#22 together, then move BBC's pin commit to the release merge commit. The tree is the same.
+  4. Release 0050: the first driver item from the open-issues list (OI-54 step 3 or OI-51 is the smallest).
