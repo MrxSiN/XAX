@@ -4203,3 +4203,29 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
 - **Limits:** ADR-435 "Limits (amendment 2)".
 - **Next:** the hanoi int32 size limit, then the rotation (section "Release 0049 scope…"), which must carry the four
   `0049-jvm-class` batches into BBC's driver copy.
+
+## hanoi int32 builds (release 0049, item 2) — 2026-12-03
+
+- **Done:** ADR-442. Eleven driver-only transactions (`0049-int32-front-end-{a,b,c}`, `0049-int32-labels-{1..4}`,
+  `0049-int32-branches-ranges-{1..4}`): the semantic marshal's node stream and facts and the CFG program's input move to
+  [2^28, 2^28 + 36M) with room for hanoi's int32 decision, and the x86-64 emitter's label, branch and range tables go
+  from 2^16 to 2^17 entries. The batches and the debug drivers that located each limit are scratch
+  (`D:\GitHub\scratch49\h32\`, `NOTES.md`); the debug drivers were never applied to a committed store.
+- **Evidence:**
+  - Ledger applies and verifies: EXECUTED, exit 0 for all eleven; `evolve.sh check` passes.
+  - Windows C1 = C2: EXECUTED, `xaxc.exe` sha256 `62634d8127dfa27ee2cb5fa144a87e62b1ee8a6545665eb6eec1de5f2109e515`
+    both times.
+  - Linux C1 = C2 (WSL): EXECUTED, C1 214 s, C2 213 s, same `xaxc` (`f1dcbece72ab0b65…`). Corpus differential against
+    the release 0048 seed: EXECUTED, 202 of 202 the same, 546 s.
+  - hanoi -O0, int32 cells, Windows x86-64: EXECUTED. The decision from 0049's int32 `bbc bind` (seed `xaxc edit` of
+    BBC's 0048 Windows store) builds with the Linux candidate (256 s, 1,418,752 bytes) and runs on Windows 11: exit 0,
+    output equal to `expected.out` (19,090 bytes). Before: `resolve` exit 2, then `build` exit 2.
+  - hanoi -O0, byte cells, Windows x86-64: EXECUTED. Built with the Linux candidate (413 s): byte-identical to release
+    0048's `hanoiO0.exe` (984,064 bytes); output equal to `expected.out`.
+  - The same two builds with the Windows candidate (C2) on Windows 11: EXECUTED, int32 229 s and byte 261 s, each
+    executable byte-identical to the Linux-built one, both outputs equal to `expected.out`.
+- **Limits:** ADR-442 "Limits". `bbc compile … --cells int32` still exits 5 until the rotation puts these batches
+  into BBC's driver copy.
+- **Next:** item 3 of "Release 0049 scope…": rebuild BBC's stores from the driver (with the `0049-jvm-class` and
+  `0049-int32` batches), regenerate and apply the `transactions/int32/` batches, then the rotation, the release PR, and
+  BBC's pin PR together with BBC#21.
