@@ -3723,7 +3723,7 @@ Recorded on 2026-11-24 from [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#
 
 ## OI-66 — `call.indirect` trusts a heap-view triple it never checks
 
-**Status:** OPEN (2026-12-03)
+**Status:** OPEN (2026-12-03); fixed in release 0050, rejection fixtures pending
 
 **Related ADRs:** ADR-125, ADR-251
 
@@ -3787,24 +3787,36 @@ token; `g` does one checked byte load at offset `k`.
 - Windows PE, AArch64, RISC-V, JVM and Wasm targets.
 - Growable views (the Linux x86-64 backend answers `XAX.NATIVE.UNSUPPORTED_OPERATION`).
 
-### Proposed Resolution
+### Resolution
 
-Apply the whole-view borrow check to `call.indirect`, as for `call.direct`:
+Release 0050 narrows `call.indirect` (ledger `0050-oi66-indirect-proof.batch` on the driver,
+`0050-oi66-indirect-proof-typing.batch` on the typing store, and the same change in the reference's
+`CALL_INDIRECT` check). The stack proof now also runs when any contract input is a stack owner or a heap view. That
+proof needs exactly one pointer operand with a pointer fact, so a pointer without a fact is refused with
+`XAX.CALL.INDIRECT` / `INDIRECT-CALL-STACK-POINTERS`, and a heap-view triple is refused by the proof's owner check.
 
-- Every heap-view triple in the contract's inputs needs a fact-carrying base pointer of the token's storage and that
-  storage's memory effect.
-- The triples in its outputs get facts back.
+So `call.indirect` no longer accepts a heap-view triple at all, instead of borrow-checking it as `call.direct` does.
+That is acceptable because no verified program used it: the self-build, the 202-program corpus, the host layers and
+the C-interop and JNI tests give the same results before and after the change (evidence below). A program that needs
+to pass a view through an indirect call can still call directly, or the borrow check can be added later as its own
+change.
 
-When a contract has a stack owner, require the pointer operand to carry a matching fact, instead of checking only
-pointers that already have one.
+EXECUTED 2026-12-03 on the 0050 candidate (driver `855abd0b`):
 
-The change is a driver transaction (facts engine) on the release after 0050, with the same change in the reference.
+- The Windows candidate rejects the 4096-byte case and both merge cases (8192 and 100) with
+  `INDIRECT-CALL-STACK-POINTERS`. The control stays rejected (`INDIRECT-CALL-STACK-PROOF`). The reference
+  rejects the same programs with `XAX.CALL.INDIRECT`, both with the native typing engine (Linux,
+  `XAX_REQUIRE_NATIVE=1`) and with its Python fact passes (Windows host, where native images cannot run).
+- The OI-67 loop case stays rejected (`MEMORY-LIFETIME-LIVE`).
+- Linux x86-64 (WSL 2): C1 builds; C2 = C3; the corpus gives the same result for 202 of 202 programs.
+- `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
+  and `test_xax_selfhost_typing`: 85 passed on Linux; on Windows 65 passed and 20 Linux-only tests were skipped.
 
 ### Closure Criteria
 
-- [ ] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
+- [x] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
   diagnostic, and the reference rejects alike.
-- [ ] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
+- [x] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
   tests) still pass.
 - [ ] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed.
 
