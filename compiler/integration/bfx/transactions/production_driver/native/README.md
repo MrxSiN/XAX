@@ -175,3 +175,8 @@ view. So it was applied as in release 0044, in nine batches:
 
 Every batch applies with `xaxc edit` and the end store passes `xaxc verify`, on `bbc.xax` and on its request. Then the
 three [`transactions/int32/`](../../int32/README.md) batches apply on the rebuilt stores.
+
+The fourteenth transaction, `0049-int32-cfg-result` (ADR-442 amendment), changes two constants in main: where it
+reads the CFG program's result (`8388675` to `16777283`). BBC's form is five batches of two `const` edits, one per
+entry variant (nodes `N13594` and `N13876` in each), with each handle looked up again by CID after the previous edit.
+They apply after the `transactions/int32/` batches, on both stores, and each end store passes `xaxc verify`.
