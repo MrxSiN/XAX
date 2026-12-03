@@ -550,9 +550,9 @@ The semantic model does not depend on one fixed default. Prototype measurements 
 
 ### 22.2 Index acceleration
 
-Register: [OI-63](../XAX_OPEN_ISSUES.md#oi-63--canonical-index-acceleration-for-large-stores), `OPEN`.
+Register: [OI-63](../XAX_OPEN_ISSUES.md#oi-63--canonical-index-acceleration-for-large-stores), `CLOSED` (2026-12-03).
 
-The mandatory sorted CID index is sufficient for deterministic lookup. An additional canonical acceleration structure should be added only if large-store measurements show a material benefit greater than its byte and implementation cost. Any such structure remains non-semantic.
+The mandatory sorted CID index is sufficient for deterministic lookup, and it is the only lookup structure in the container. A reader that needs faster lookups builds an acceleration table (for example a fan-out by the CID's first bytes) from the index when it loads the store; such a table is local, non-semantic and never serialized. OI-63 records the measurements.
 
 ## 23. Falsification criteria
 

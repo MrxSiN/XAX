@@ -91,7 +91,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-60](#oi-60--host-portability-gaps-left-after-the-2026-11-13-audit) | Host-portability gaps left after the 2026-11-13 audit | CLOSED |
 | [OI-61](#oi-61--the-jvm-program-does-not-check-a-catching-calls-throwable-output-type) | The JVM program does not check a catching call's throwable output type | CLOSED |
 | [OI-62](#oi-62--the-legacy-wasm32-profile-emits-an-invalid-module-for-a-bits64-checked-offset) | The legacy Wasm32 profile emits an invalid module for a `bits<64>` checked offset | CLOSED |
-| [OI-63](#oi-63--canonical-index-acceleration-for-large-stores) | Canonical index acceleration for large stores | OPEN |
+| [OI-63](#oi-63--canonical-index-acceleration-for-large-stores) | Canonical index acceleration for large stores | CLOSED |
 | [OI-64](#oi-64--semantic-rebase-granularity-for-concurrent-agents) | Semantic rebase granularity for concurrent agents | OPEN |
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 
@@ -3606,6 +3606,8 @@ The legacy lowering decodes each type's width inline from its body. The native f
 
 ## OI-63 — Canonical index acceleration for large stores
 
+**Status:** CLOSED (2026-12-03): the sorted CID index stays sufficient; no canonical acceleration structure is added. The earlier status line follows.
+
 **Status:** OPEN (2026-11-24)
 
 ### Summary
@@ -3619,10 +3621,35 @@ Recorded on 2026-11-24 from [`docs/08_SERIALIZATION_IDENTITY.md`](docs/08_SERIAL
 - The sorted CID index stays mandatory and sufficient for deterministic lookup.
 - Any acceleration structure is non-semantic: it never changes a CID or the meaning of a store.
 
+### Evidence and Measurements
+
+Measured 2026-12-03 (`MEASURED`, AMD Ryzen 9 5900HS, WSL 2, a scratch C benchmark compiled with `gcc -O2`, not committed). The
+input was the sorted record CIDs of the two largest stores in the repository, `bbc.xax` (76,249,700 bytes, 20,777
+objects) and `xax_compiler_driver_general.xax` (65,177,156 bytes, 15,575 objects). Each run did 2,000,000 lookups,
+half CIDs of the store and half random misses.
+
+| Lookup | Bytes | Built at load | ns per lookup (bbc / driver) | Probes per lookup (bbc / driver) |
+| --- | --- | --- | --- | --- |
+| Binary search of the sorted index | 0 | none | 127.5 / 124.9 | 13.92 / 13.45 |
+| 256-entry fan-out (first CID byte), then binary search | 1,028 | 8.3 / 6.1 µs | 55.9 / 53.8 | 5.97 / 5.54 |
+| 65,536-entry fan-out (first two bytes), then binary search | 262,148 | 179.4 / 141.0 µs | 9.5 / 9.0 | 0.72 / 0.67 |
+
+Both fan-outs are derived from the sorted index in one pass, so a loader can build either in memory when it opens a
+store, for at most 0.2 ms. A canonical copy in the container would add its bytes to every store and a versioned
+container feature that every reader must check, to save that build time. The native loader already does binary
+search (release 0048, #279). Its lookup count during a large compile is not measured.
+
+### Decision
+
+The sorted CID index stays the only lookup structure in the container. A reader that needs faster lookups builds a
+fan-out from the index at load; that table is local, non-semantic and never serialized. This is reconsidered if a
+store reaches a size where building the table at load costs more than reading a stored one, which a 65,536-entry
+table on these stores is far from.
+
 ### Closure Criteria
 
-- [ ] Large-store lookup measurements that compare the sorted index with a candidate acceleration structure, with the candidate's byte and implementation cost, `MEASURED`.
-- [ ] A decision: adopt the structure (as a versioned container feature) or record that the sorted index stays sufficient.
+- [x] Large-store lookup measurements that compare the sorted index with a candidate acceleration structure, with the candidate's byte and implementation cost, `MEASURED` (2026-12-03, above).
+- [x] A decision: adopt the structure (as a versioned container feature) or record that the sorted index stays sufficient (it stays sufficient, above).
 
 ### References
 
