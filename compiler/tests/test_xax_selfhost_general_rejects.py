@@ -144,7 +144,9 @@ def _load4():
 
 
 def _two_result_contract(frame):
-    """An indirect call whose contract has two machine results."""
+    """An indirect call whose contract has two machine results.  Since OI-69 the address names the callee's own
+    interface, so the callee has two machine results too and the function closure rejects it first: through
+    ``call.indirect`` the call's own arity rule is reached only with a foreign code pointer."""
     graph = GraphBuilder()
     block = graph.block(B64)
     block.ret(block.params[0], block.params[0])
@@ -180,8 +182,8 @@ CASES = {
     "LINUX-IMPORT-SYMBOL-UNIQUE": lambda: _process(_two_libraries, target=x86_64_linux_dynamic_exec_target()),
     "NATIVE-ADDRESS-POINTER-WIDTH": _address32,
     "NATIVE-POINTER-ELEMENT-WIDTH": _load4,
-    "NATIVE-CALL-ARITY": lambda: _two_result_contract(True),
-    "NATIVE-VALUE-LOCATION": lambda: _two_result_contract(False),
+    "NATIVE-ABI-ARITY two-result indirect callee": lambda: _two_result_contract(True),
+    "NATIVE-ABI-ARITY two-result indirect callee, no frame": lambda: _two_result_contract(False),
     "NATIVE-MEMORY-ENCODABLE": lambda: _process(_big_frame, extra=(OWNER, MEM)),
 }
 
