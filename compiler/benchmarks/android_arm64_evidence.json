@@ -170,12 +170,12 @@
         "words_hex": [
           "b9400001",
           "f9400400",
-          "10000040",
+          "10ffff40",
           "d65f03c0"
         ],
         "x30_stack_ops": 0
       },
-      "sha256": "50d4fde201fa94fded8d8f026693949a9856e27bbb6cb85ae90e7cf27a10fe47"
+      "sha256": "70dd61653d842e0bf4a7787011a98b721afd6b012f0ddcef29f4213bdb9171f5"
     },
     "minimal_native_init": {
       "elf": {

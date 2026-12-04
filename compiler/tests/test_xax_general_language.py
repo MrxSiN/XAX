@@ -1,11 +1,11 @@
 import unittest
 
 from xax_compiler import (
-    Block, FloatCompare, FloatFormat, IntCompare, Kind, Node, OpaqueKind,
+    Block, FloatCompare, FloatFormat, IntCompare, Kind, Node,
     Operation, Permission, StoreReader, Terminator, ValueRef,
     array_type, bits_type, call_contract, constant, effect_type, execute,
     float_constant, float_type, function, graph_fragment, memory_effect_type,
-    object_with_refs, opaque_type, pointer_type, stack_owner_type, struct_type,
+    call_interface_pointer_type, call_interface_type, object_with_refs, pointer_type, stack_owner_type, struct_type,
     sum_type, tuple_type, verify_store, write_store, x86_64_windows_general_target,
 )
 from xax_x86_64 import compile_native
@@ -135,8 +135,8 @@ class GeneralLanguageCompletionTests(unittest.TestCase):
 
     def test_function_value_and_indirect_call(self):
         b32 = bits_type(32)
-        opaque_fn = opaque_type(OpaqueKind.FUNCTION)
-        fnptr = pointer_type(opaque_fn, Permission.READ, 8, space=2)
+        opaque_fn = call_interface_type((b32, b32), (b32,))
+        fnptr = call_interface_pointer_type((b32, b32), (b32,))  # the callee's interface (OI-69)
         callee_graph = graph_fragment([
             Block((b32, b32), (Node(Operation.ADD_WRAP, (ValueRef.parameter(0, 0), ValueRef.parameter(0, 1)), (b32,)),), Terminator.return_((ValueRef.node_result(0, 0),)))
         ])
