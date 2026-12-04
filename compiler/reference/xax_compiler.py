@@ -7510,6 +7510,18 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                         pointer_fact = pointers.get(pointer_ref)
                         if not isinstance(pointer_fact, _PointerFact) or pointer_fact.storage in ended:
                             fail("XAX.MEMORY.PROVENANCE", obj.cid.hex(), "MEMORY-PROVENANCE-PROVEN", "live local stack pointer", [pointer_ref.block, pointer_ref.index, pointer_ref.result])
+                        # OI-68: the callee's stack-owner entry assumes offset 0 of an object at least one element wide,
+                        # so the pointer must meet call.direct's checks (MEMORY-REBASE-STATIC-ONLY, MEMORY-CALL-POINTER-BOUNDS).
+                        if pointer_fact.window:
+                            fail("XAX.MEMORY.REBASE", obj.cid.hex(), "MEMORY-REBASE-STATIC-ONLY", "statically positioned pointer", pointer_fact.window)
+                        # One element's bytes when they are known: a bits or float scalar (a foreign callee, such as a JNI
+                        # function, may take a float pointer); other element kinds carry no size obligation here.
+                        element_object = resolve(pointer_fact.element)
+                        element_form = Cursor(element_object.body, element_object.cid.hex()).uleb()
+                        required_size = ((decode_bits_width(element_object) + 7) // 8 if element_form == 1
+                                         else decode_float_width(element_object) // 8 if element_form == 7 else 0)
+                        if pointer_fact.extent < required_size:
+                            fail("XAX.MEMORY.BOUNDS", obj.cid.hex(), "MEMORY-CALL-POINTER-BOUNDS", f"at least {required_size} bytes", pointer_fact.extent)
                         owner_ref = node.operands[1 + owner_indices[0]]
                         owner = owners.get(owner_ref)
                         # A bounded ABI call may carry additional external memory
