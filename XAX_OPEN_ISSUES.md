@@ -3963,8 +3963,8 @@ reference their contract, but nothing tied the address to the function it came f
 
 ### Evidence and Measurements
 
-EXECUTED 2026-12-04, Windows 11 Pro 10.0.26300, native; the missing-argument row also on Linux x86-64 (WSL Ubuntu
-24.04, the candidate C2 that builds itself to the same bytes).
+EXECUTED 2026-12-04, Windows 11 Pro 10.0.26300, native; the missing-argument row on Linux x86-64 (WSL Ubuntu
+24.04, the candidate C2 that builds itself to the same bytes) only.
 
 **Program shape.** `g(p: ptr<b64>, v: b64, owner, mem) -> (owner, mem)` stores `v` at `p`. The caller takes `g`'s
 address and calls it under the contract `(b64, b64) -> ()` with `p = 0x10`.
