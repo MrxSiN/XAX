@@ -195,3 +195,12 @@ Release 0051's driver transaction `0051-oi68-indirect-bounds` (OI-68) follows wi
 changes the typing store, which BBC does not hold. The step applies to `bbc.xax` and to its request, and both end stores
 pass `xaxc verify`. `bbc.exe` built from the request with the 0051 Windows candidate compiles BBC's `tests/*.bf` at
 `-O1`. The programs it produces print the same output as those from the 0050 `bbc.exe`.
+
+## Release 0052: five driver transactions (2026-12-05)
+
+Release 0052's driver transactions follow with `rebuild.sh`, in ledger order: `0052-oi69-call-interface`,
+`0052-oi69-jvm-call-interface`, `0052-sub-zero`, `0052-store-forwarding` and `0052-oi69-native-rules`. Their
+`-typing`, `-android`, `-jvm` and `-x86-64` batches change stores BBC does not hold. Each step applies to `bbc.xax`
+and to its request, and both end stores pass `xaxc verify`. `bbc.exe` built from the request with the 0052 Windows
+candidate compiles BBC's `tests/*.bf` at `-O1`. The programs it produces print the same output as those from the
+0051 `bbc.exe`.
