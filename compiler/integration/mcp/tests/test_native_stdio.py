@@ -1,9 +1,9 @@
 """The native XAX MCP server over its real STDIO transport, as a Windows x86-64 executable.
 
-The executable is the PE32+ that XAX builds from the committed canonical store.  Set XAX_MCP_HOME to the
-``MrxSiN/XAX-MCP`` checkout that holds the committed carriers and artifacts, or XAX_MCP_NATIVE_EXE to an already
-built executable.  The authoritative programs are ``programs/*.xax`` in this directory; the tool schemas the
-carrier embeds are ``programs/tool-schemas.json``.  Python is a test client here, never a server.
+The executable is XAX-MCP's committed ``native/xax-mcp-native.exe``, built from its server store (gen4 since
+2026-11-15; XAX-MCP ``docs/NATIVE.md`` names the current one).  Set XAX_MCP_HOME to the ``MrxSiN/XAX-MCP`` checkout,
+or XAX_MCP_NATIVE_EXE to an already built executable.  The expected tool schemas are XAX-MCP's
+``schemas/tools-v2.json``.  Python is a test client here, never a server.
 """
 from __future__ import annotations
 
@@ -44,16 +44,16 @@ TOOLS = ("xax_capabilities", "xax_workspace", "xax_query", "xax_construct", "xax
 RIGHT_OF = {"xax_workspace": "read", "xax_query": "read", "xax_construct": "mutate", "xax_transaction": "mutate",
             "xax_build": "build", "xax_execute": "execute", "xax_result": "read"}
 # Tools that drive the host-granted native compiler: without XAX_MCP_COMPILER/WORK/STORE they report denied_capability.
-COMPILER_TOOLS = {"xax_workspace", "xax_query", "xax_transaction", "xax_build", "xax_execute"}
-# Tools with a host grant of their own: without it they report denied_capability (construct: XAX_MCP_CONSTRUCT/WORK).
-GATED_TOOLS = COMPILER_TOOLS | {"xax_construct"}
+# Since gen4 `xax_construct` is the same verified transaction path (XAX-MCP docs/TOOLS.md).
+COMPILER_TOOLS = {"xax_workspace", "xax_query", "xax_construct", "xax_transaction", "xax_build", "xax_execute"}
+GATED_TOOLS = COMPILER_TOOLS
 LMAX = 4 * 1024 * 1024
 
 
 def _schemas():
-    """The tool schemas the server carrier embeds, as transport data (not a Python module)."""
-    document = json.loads((TOOLING / "programs" / "tool-schemas.json").read_text(encoding="utf-8"))
-    return types.SimpleNamespace(SCHEMA_VERSION=document["version"],
+    """The tool schemas the server emits, as XAX-MCP records them (``schemas/tools-v2.json``, transport data)."""
+    document = json.loads((_home() / "schemas" / "tools-v2.json").read_text(encoding="utf-8"))
+    return types.SimpleNamespace(SCHEMA_VERSION="xax-mcp-tools-v2",
                                  TOOLS={tool["name"]: {key: value for key, value in tool.items() if key != "name"}
                                         for tool in document["tools"]})
 
@@ -208,9 +208,6 @@ def test_tool_dispatch_under_default_rights(server):
         if tool == "xax_execute":
             assert payload["error"]["code"] == "denied_capability"
             assert payload["error"]["repair"] == ["the host owner may add --allow-execute to the server launch command"]
-        elif tool == "xax_construct":
-            assert payload["error"]["code"] == "denied_capability", (tool, payload)
-            assert "XAX_MCP_CONSTRUCT" in payload["error"]["message"]
         elif tool in COMPILER_TOOLS:
             assert payload["error"]["code"] == "denied_capability", (tool, payload)
             assert "XAX_MCP_COMPILER" in payload["error"]["message"]
@@ -380,26 +377,12 @@ def test_standard_sdk_client(exe):
     assert denied.is_error and denied.structured_content["error"]["code"] == "denied_capability"
 
 
-def test_programs_are_the_committed_artifacts():
-    """The XAX programs in this directory are the source of the artifacts XAX-MCP deploys."""
-    pairs = {
-        "xax-mcp-native.xax": "xax-mcp-native-gen0.xax",
-        "xax-mcp-sandbox.xax": "xax-mcp-sandbox-gen0.xax",
-        "xax-mcp-seed.xax": "xax-mcp-seed.xax",
-        "xax-mcp-seed-snapshot.xax": "xax-mcp-seed-snapshot.xax",
-        "construction_request.json": "construction_request.json",
-        "sandbox_request.json": "sandbox_request.json",
-    }
-    for program, artifact in pairs.items():
-        assert (TOOLING / "programs" / program).read_bytes() == (_native() / artifact).read_bytes(), program
-
-
 def test_native_build_is_deterministic(tmp_path):
-    """The committed store builds to the same PE on every native ``xaxc build``; no author runs."""
+    """XAX-MCP's committed server snapshot builds to the same PE on every native ``xaxc build``; no author runs."""
     compiler = os.environ.get("XAX_MCP_TEST_COMPILER")
     if not compiler:
         pytest.skip("set XAX_MCP_TEST_COMPILER (native xaxc) to rebuild the committed store")
-    store = TOOLING / "programs" / "xax-mcp-native.xax"
+    store = _native() / "xax-mcp-native-snapshot.xax"
     hashes = []
     for index in range(2):
         artifact, provenance = tmp_path / f"server-{index}.exe", tmp_path / f"server-{index}.prov"
@@ -407,7 +390,6 @@ def test_native_build_is_deterministic(tmp_path):
                                capture_output=True, timeout=900)
         assert built.returncode == 0, built.stderr.decode(errors="replace")
         hashes.append(hashlib.sha256(artifact.read_bytes()).hexdigest())
-        assert artifact.stat().st_size == 359424
     assert hashes[0] == hashes[1]
 
 
@@ -421,8 +403,7 @@ def test_native_compiler_chain_over_stdio(exe, tmp_path):
     source = os.environ.get("XAX_NATIVE_SRC")
     if not compiler or not source:
         pytest.skip("set XAX_MCP_TEST_COMPILER (native xaxc) and XAX_NATIVE_SRC (XAX compiler/src) to drive the native chain")
-    seed = TOOLING / "programs" / "xax-mcp-seed.xax"
-    assert seed.read_bytes() == (_native() / "xax-mcp-seed.xax").read_bytes()
+    seed = _native() / "xax-mcp-seed.xax"
     work = tmp_path / "work"
     work.mkdir()
     shutil.copy(seed, work / "current.xax")
@@ -441,8 +422,9 @@ def test_native_compiler_chain_over_stdio(exe, tmp_path):
     server = Server(exe, "--allow-execute",
                     env={"XAX_MCP_COMPILER": compiler, "XAX_MCP_WORK": str(work), "XAX_MCP_STORE": str(seed)})
     try:
-        assert server.call("xax_query", {}) == {"bytes": len(seed_bytes), "ok": True, "root": seed_root,
-                                               "workspace": "ws_0"}
+        # `function`: the seed's one function (``xaxc edit <seed> <empty file>`` lists it as F0)
+        assert server.call("xax_query", {}) == {"bytes": len(seed_bytes), "ok": True, "root": seed_root, "workspace": "ws_0",
+                                               "function": "f70ba76887b02a4d27e583f490c654035490e4e9ab1c37bb2af49475a052f1d8"}
         built = server.call("xax_build", {})
         provenance = bytes.fromhex(built["provenance"]["hex"])
         assert built["ok"] and built["root"] == seed_root and built["artifact"]["bytes"] > 0
@@ -451,7 +433,8 @@ def test_native_compiler_chain_over_stdio(exe, tmp_path):
         assert old == 40 and record.startswith(b"XAXEDIT1")
         applied = server.call("xax_transaction", {"record": record.hex()})
         current = (work / "current.xax").read_bytes()
-        assert applied == {"generation": 1, "ok": True, "root": current[7:39].hex(), "workspace": "ws_0"}
+        # gen4 removed the constant `generation` field: the root is the freshness token (XAX-MCP docs/TOOLS.md)
+        assert applied == {"ok": True, "root": current[7:39].hex(), "workspace": "ws_0"}
         assert applied["root"] != seed_root
         assert server.call("xax_query", {})["root"] == applied["root"]
         # A later build reports the edited store: the transaction replaced the work directory's current store.
@@ -461,67 +444,18 @@ def test_native_compiler_chain_over_stdio(exe, tmp_path):
         assert executed["ok"] and executed["exit_code"] == 41, executed
         assert executed["flags"] == 0 and executed["stdout_bytes"] == 0 and executed["stderr_bytes"] == 0
         assert executed["duration_ms"] >= 0
-        # The prototype takes no arguments: anything else fails closed instead of being ignored.
+        # Only the optional stdin_hex and args are accepted: anything else fails closed instead of being ignored.
         error = server.call("xax_execute", {"artifact": "current"})["error"]
-        assert error["code"] == "invalid_request" and "takes no arguments" in error["message"]
+        assert error["code"] == "invalid_request" and "stdin_hex" in error["message"]
     finally:
         code, rest, err = server.close()
         assert code == 0 and not rest, (code, rest, err)
-
-
-def test_native_construct_over_stdio(exe, tmp_path):
-    """End to end: the server decodes an inline carrier with the host-granted native construct command.
-
-    Gated on XAX_MCP_TEST_CONSTRUCT, the native ``construct`` executable (XAX's carrier decoder).  The carrier is the
-    committed ``native/sandbox_request.json``; the store the decoder writes must equal the committed
-    ``native/xax-mcp-sandbox-gen0.xax`` byte for byte, and it becomes the work directory's current store.  Nothing
-    here decodes a carrier inside the server: the server spawns the decoder with a fixed three-word argv.
-    """
-    decoder = os.environ.get("XAX_MCP_TEST_CONSTRUCT")
-    if not decoder:
-        pytest.skip("set XAX_MCP_TEST_CONSTRUCT (native XAX construct executable) to drive the native decoder")
-    request_bytes = (TOOLING / "programs" / "sandbox_request.json").read_bytes()
-    store = (TOOLING / "programs" / "xax-mcp-sandbox.xax").read_bytes()
-    assert request_bytes == (_native() / "sandbox_request.json").read_bytes()
-    assert store == (_native() / "xax-mcp-sandbox-gen0.xax").read_bytes()
-    request = json.loads(request_bytes)
-    work = tmp_path / "work"
-    work.mkdir()
-    server = Server(exe, env={"XAX_MCP_WORK": str(work), "XAX_MCP_CONSTRUCT": decoder})
-    try:
-        result = server.call("xax_construct", {"request": request})
-        current = work / "current.xax"
-        assert result == {"bytes": len(store), "ok": True, "root": store[7:39].hex(), "workspace": "ws_0"}, result
-        assert current.read_bytes() == store
-        # a carrier the decoder refuses is reported, and the current store is left exactly as it was
-        refused = server.call("xax_construct", {"request": {"format": "xax-construct-v0", "platform": "windows-x86_64",
-                                                            "functions": [{}], "package": {}}})
-        assert refused["error"]["code"] == "construct_rejected", refused
-        assert current.read_bytes() == store
-        # the request must be a JSON object and it must be present
-        assert server.call("xax_construct", {"request": 7})["error"]["code"] == "invalid_request"
-        assert server.call("xax_construct", {})["error"]["code"] == "invalid_request"
-    finally:
-        code, rest, err = server.close()
-        assert code == 0 and not rest, (code, rest, err)
-    # the grant is the decoder and the work directory together: either one missing fails closed before spawning
-    for env in ({"XAX_MCP_CONSTRUCT": decoder}, {"XAX_MCP_WORK": str(work)},
-                {"XAX_MCP_WORK": str(work), "XAX_MCP_CONSTRUCT": str(tmp_path / "missing-construct.exe")}):
-        other = Server(exe, env=env)
-        try:
-            error = other.call("xax_construct", {"request": request})["error"]
-            expected = "construct_rejected" if "missing-construct.exe" in env.get("XAX_MCP_CONSTRUCT", "") else "denied_capability"
-            assert error["code"] == expected, (env, error)
-        finally:
-            assert other.close()[0] == 0
-
 
 
 def test_sandbox_runs_the_seed_artifact(tmp_path):
     """The native executor runs the committed seed artifact and records its exit code.
 
-    The launcher and the seed artifact are the committed ``native/*.exe`` files; the source stores in ``programs/``
-    must be byte-identical.  The executor creates a capability-less AppContainer inside a job object (see
+    The launcher and the seed artifact are the committed ``native/*.exe`` files.  The executor creates a capability-less AppContainer inside a job object (see
     docs/NATIVE.md); this test only asserts that the artifact ran and its exit code was captured.  A host that cannot
     create or hold the container makes the executor fail closed (exit 51 or 41), which skips this test with that reason.
     """
@@ -529,9 +463,6 @@ def test_sandbox_runs_the_seed_artifact(tmp_path):
     seed = _native() / "xax-mcp-seed.exe"
     if not launcher.is_file() or not seed.is_file():
         pytest.skip("the committed executor and seed PEs are not in XAX_MCP_HOME/native")
-    assert (TOOLING / "programs" / "xax-mcp-sandbox.xax").read_bytes() == (
-        _native() / "xax-mcp-sandbox-gen0.xax").read_bytes()
-    assert (TOOLING / "programs" / "xax-mcp-seed.xax").read_bytes() == (_native() / "xax-mcp-seed.xax").read_bytes()
     work = tmp_path / "work"
     work.mkdir(exist_ok=True)
     ran = subprocess.run([str(launcher), str(seed), str(work)], capture_output=True, timeout=120)
