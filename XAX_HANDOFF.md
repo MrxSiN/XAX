@@ -4360,3 +4360,34 @@ workload is declared in XAX_BENCHMARKS.md before its cited run, and a negative v
 - **Next:**
   1. Release 0051: #296, #297 items 2 and 3, then #298–#301 in the order of the 0050 scope.
   2. Rejection fixtures for OI-66 and OI-67, now that the seed rejects them.
+
+## OI-66 and OI-67 closed; native images on Windows; OI-68 found — 2026-12-04
+
+- **Done:**
+  - **OI-66, OI-67 closed:** rejection fixtures `e021`–`e025` in `compiler/tests/fixtures/declared_rejections/`, and
+    `MemorySafetyFixtureTests` (reference and pinned seed reject each with its rule). Records closed in
+    `XAX_OPEN_ISSUES.md`.
+  - **ADR-443:** the XAX-hosted helper images now run on Windows x86-64 hosts (`xax_native`: VirtualAlloc code memory,
+    a 64 MiB worker stack, a reserved arena committed on first touch by a vectored handler, a Win64 argument prologue).
+    The reference's Python fact passes no longer run on Windows by default, so it rejects the OI-67 cases there too.
+  - **Step-5 rerun of the informal memory-safety proof** (programs kept outside the repository):
+    - Stack-owner entry through `call.indirect`: a hole, recorded as **OI-68** (no pointer bounds check).
+    - Growable views (Linux x86-64): hold.
+    - Atomics: hold (seven modes; six refused).
+    - Checked access on Windows PE, AArch64, RISC-V views, JVM and Wasm: hold.
+- **Evidence:**
+  - Both pinned seeds reject the five fixtures and the OI-67 loop case (`verify` exit 1); the controls stay rejected:
+    EXECUTED.
+  - Windows 11 suite (`-n 4`) with native images: EXECUTED, 1,235 passed, 787 skipped. The failures were in
+    `test_native_startup` (fixed) and `test_verified_component_store`'s reverify test, which fails on Windows without
+    this change too.
+  - The indirect-call, C-interop, JNI, facts and typing tests: EXECUTED, 65 passed and 20 skipped on Windows (as before);
+    on WSL 2 with `XAX_REQUIRE_NATIVE=1`, plus `test_native_startup` and `test_verified_component_store`, 102 passed.
+  - OI-68 runs: EXECUTED on WSL 2 (native build, exit 7), a Windows PE on this host (exit 7) and `qemu-aarch64` (exit 7,
+    not a device run).
+  - AArch64 checked access on a phone: NOT RUN, no device attached.
+- **Decisions:** the Windows native host is in place of a Python fact-pass fix, because the language rule forbids
+  extending the Python passes and the native typing engine is the authority (ADR-443).
+- **Next:**
+  1. OI-68 on release 0051: the proposed fix in its record, as a driver transaction and in the reference.
+  2. Release 0051 as planned in the previous section.

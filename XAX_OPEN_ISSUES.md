@@ -94,8 +94,9 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-63](#oi-63--canonical-index-acceleration-for-large-stores) | Canonical index acceleration for large stores | CLOSED |
 | [OI-64](#oi-64--semantic-rebase-granularity-for-concurrent-agents) | Semantic rebase granularity for concurrent agents | OPEN |
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
-| [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
-| [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
+| [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | CLOSED |
+| [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | CLOSED |
+| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | OPEN |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3723,7 +3724,7 @@ Recorded on 2026-11-24 from [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#
 
 ## OI-66 — `call.indirect` trusts a heap-view triple it never checks
 
-**Status:** OPEN (2026-12-03); fixed in release 0050, rejection fixtures pending
+**Status:** CLOSED (2026-12-04); fixed in release 0050, rejection fixtures added
 
 **Related ADRs:** ADR-125, ADR-251
 
@@ -3812,17 +3813,41 @@ EXECUTED 2026-12-03 on the 0050 candidate (driver `855abd0b`):
 - `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
   and `test_xax_selfhost_typing`: 85 passed on Linux; on Windows 65 passed and 20 Linux-only tests were skipped.
 
+Closure, EXECUTED 2026-12-04 at `main` `9cddcd7` (release 0050's pinned seeds). The rejection fixtures are in
+`compiler/tests/fixtures/declared_rejections/`, and `MemorySafetyFixtureTests` in
+`compiler/tests/test_xax_selfhost_verify_exact.py` checks each one against the reference and the pinned seed:
+
+| Fixture | Case | Rule |
+|---|---|---|
+| `e021` | OI-66: the `mmap` result, with no fact, passed with another view's token (the 4096 case) | `INDIRECT-CALL-STACK-POINTERS` |
+| `e022` | OI-66: a view pointer whose fact a two-way merge dropped (the 8192 case) | `INDIRECT-CALL-STACK-PROOF` |
+| `e023` | OI-67: the `mmap` result, cast to read-only after `heap.view`, written after the view is unmapped | `MEMORY-LIFETIME-LIVE` |
+| `e024` | OI-67: the same, cast *before* `heap.view` | `MEMORY-LIFETIME-LIVE` |
+| `e025` | OI-67: a view pointer whose fact a two-way merge dropped, written after both views are unmapped | `MEMORY-LIFETIME-LIVE` |
+
+- The pinned Windows seed rejects every fixture (`verify`, exit 1, the rule above). The pinned Linux seed does too
+  (WSL 2), and its native build refuses them. The OI-67 loop case stays rejected (`MEMORY-LIFETIME-LIVE`), and so do
+  both controls.
+- The reference rejects alike, with the native typing engine on Linux (`XAX_REQUIRE_NATIVE=1`) and now also on
+  Windows: the native helper images run on Windows x86-64 hosts (ADR-443), so the Python fact passes no longer run
+  there by default.
+- `test_xax_selfhost_verify_exact.py -k "MemorySafety or declared"`: 2 passed (46 subtests) on Linux, with all 41
+  fixtures matching the driver's exact records. On Windows, `MemorySafetyFixtureTests` passes (5 subtests); the
+  exact-record test is Linux-only. The indirect-call, C-interop, JNI, facts and typing tests: 65 passed and 20
+  skipped on Windows, as before.
+
 ### Closure Criteria
 
 - [x] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
   diagnostic, and the reference rejects alike.
 - [x] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
   tests) still pass.
-- [ ] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed.
+- [x] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed (`e021`, `e022`; see
+  the closure note in Resolution).
 
 ## OI-67 — Untracked pointers reach foreign calls after their storage ended
 
-**Status:** OPEN (2026-12-03); fixed in release 0050 for the production verifier, rejection fixtures pending
+**Status:** CLOSED (2026-12-04); fixed in release 0050, rejection fixtures added
 
 **Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
 
@@ -3928,11 +3953,91 @@ Two earlier drafts failed these checks, and the rules above are what changed:
   the view and passes it to JNI.
 - Counting every raw or merged pointer in `call.indirect` did the same.
 
+Closure, EXECUTED 2026-12-04: see [OI-66's closure note](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+for the fixtures (`e023`–`e025`) and the runs.
+
 ### Closure Criteria
 
 - [x] The production `verify` rejects both cases with `MEMORY-LIFETIME-LIVE` (or a new, stable rule), and the
-  reference rejects alike. Met for the reference with native typing. Still open for its Python fallback, which
-  accepts both cases (see Resolution).
+  reference rejects alike. Met for the reference with native typing, which since ADR-443 also runs on Windows. The
+  Python fact passes still accept both cases, but they now run only when asked for (`XAX_TYPING_PYTHON`) or on a host
+  without native images.
 - [x] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
   driver itself) still verify; the self-build still reaches its fixed point.
-- [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
+- [x] Rejection fixtures for both cases, EXECUTED against the rotated seed (`e023`–`e025`; see the closure note in
+  Resolution).
+
+## OI-68 — `call.indirect` skips the stack-owner pointer bounds check
+
+**Status:** OPEN (2026-12-04)
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program whose callee writes past the end of the stack slot it was lent. Memory
+safety ([`docs/04`](docs/04_MEMORY_RESOURCES.md#12-core-invariants) invariants 1 and 2) does not hold for these
+programs.
+
+A stack-owner entry (`ptr<stack,T,P,A>`, a stack owner, a memory effect) starts with the fact "the pointer is offset
+0 of a live stack object at least as wide as `T`". Every call site must establish that:
+
+- `call.direct` checks it (`MEMORY-CALL-POINTER-BOUNDS`, `MEMORY-REBASE-STATIC-ONLY` and the contract's permission).
+- `call.indirect`'s stack proof checks provenance, lifetime, the owner and the effect, but not the pointer's
+  remaining extent, its window or its permission (reference `CALL_INDIRECT`, the `INDIRECT-CALL-STACK-PROOF` block;
+  the driver's facts engine by its results below).
+
+So a caller can pass `address.offset 8` of an 8-byte slot, which has no bytes left, and the callee's 8-byte store
+lands in the next slot.
+
+### Fixed Constraints
+
+- The fix must not narrow what verified programs already do through `call.direct`.
+- The production verifier (the facts engine in `xax_compiler_driver_general.xax`) and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-04 at `main` `9cddcd7` (release 0050's pinned seeds). The test programs are kept outside the
+repository (`scratch-memsafety/poc5.py`, `pe.py`).
+
+**Program shape.** It allocates slot A (8 bytes) and slot B (8 bytes, holding `0x11`), one before or after the
+other. It calls `g(ptr<b64>, b64, owner, mem)` indirectly with `address.offset 8` of A's pointer; `g` stores 8 bytes
+through it. The program then exits with B's low byte masked to 7 when B changed.
+
+| Case | Windows seed `verify` | Linux seed `verify` | Run |
+|---|---|---|---|
+| B allocated after A (`clobber-after`) | 0 | 0 | **exit 7**: `g` wrote B |
+| B allocated before A (`clobber-before`) | 0 | 0 | SIGSEGV on AArch64 (x86-64 not recorded) |
+| no B; `g` stores, then loads (`offset-end`) | 0 | 0 | — |
+| the slot's own pointer (`valid`) | 0 | 0 | exit 0 |
+
+Runs:
+
+- Linux x86-64 (WSL 2): built with `compile_linux_executable(frontend="xax")` under `XAX_REQUIRE_NATIVE=1`, no
+  fallbacks.
+- Windows x86-64 PE: built with `compile_pe_executable(frontend="xax")`, no fallbacks, run on this host.
+- AArch64 Linux: run in `qemu-aarch64` user mode, which is not a device run. Built with the reference back end,
+  because the native AArch64 general back end declines these programs.
+
+**Controls (EXECUTED, rejected):**
+
+- The same call through `call.direct`: `MEMORY-CALL-POINTER-BOUNDS`.
+- A 1-byte slot cast to `ptr<b64>`: `POINTER_CAST`.
+
+**Not run:** a pointer with a window, and a read-only pointer passed to a read-write contract. Both are unchecked by
+reading.
+
+### Proposed fix
+
+In `call.indirect`'s stack proof, apply `call.direct`'s pointer checks to the one fact-bearing pointer: its extent
+covers the contract pointer's element (`MEMORY-CALL-POINTER-BOUNDS`), it has no window
+(`MEMORY-REBASE-STATIC-ONLY`), and its permission covers the contract's. Do it as a driver transaction on the facts
+engine on the next release branch, and make the same change in the reference.
+
+### Closure Criteria
+
+- [ ] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
+  `MEMORY-CALL-POINTER-BOUNDS` (or a new, stable rule); `valid` still verifies.
+- [ ] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
+  results.
+- [ ] Rejection fixtures for the cases, EXECUTED against the rotated seed.
