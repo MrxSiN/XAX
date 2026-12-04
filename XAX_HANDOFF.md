@@ -4284,3 +4284,35 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
   2. Open the release PR `release/0049` → main.
   3. Merge BBC#21 and BBC#22 together, then move BBC's pin commit to the release merge commit. The tree is the same.
   4. Release 0050: the first driver item from the open-issues list (OI-54 step 3 or OI-51 is the smallest).
+
+## Release 0050 scope: BBC speed and R4 attempts on four rows — 2026-12-03
+
+Supersedes the "Next" list of "Release 0049 rotated…" above. The owner asked to bundle BBC's speed work and an R4
+attempt for Windows, browsers, GPU and WebAssembly into one release before it starts. R4 is not promised: each row's
+workload is declared in XAX_BENCHMARKS.md before its cited run, and a negative verdict is recorded as evidence
+(XAX_SPEC.md §21.2, ADR-207).
+
+- **Measured first (Windows 11, best of 7, outputs correct; scratch scripts, not committed):** BBC's mandelbrot
+  takes 949 ms with `bbc.exe` 0049. Its O1 record translated to C runs in 596 ms under gcc 16.2 `-O2`, 396 ms
+  without the 221 multiply-loop guards, and Awib's C in 391 ms. The guards are a BFX question (#296); the rest is
+  x86-64 code generation (#297).
+- **Next (release 0050), in order; each driver item is a sub-batch with C1 = C2, the corpus differential and BBC's
+  check:**
+  1. #297: x86-64 peepholes (multiply by 1, `x - x`, the reload after a store). Measure BBC and `chains` before
+     and after.
+  2. #298: Windows R4. OI-58 (a) a deeper prefetch and (b) the rotated walk, then the declared run against gcc and
+     rustc over several placements.
+  3. #296: BFX opcode `05` in the decoder and importer, with BBC's `fold.bf` change and fixtures (BBC#24 holds the
+     design).
+  4. #299: the wasm lowering's missing operations, memory and data section, then jsonmin on WASI against wasi-sdk
+     and Rust under Node.
+  5. #300: the same kernel in Chrome against Emscripten and Rust.
+  6. #301: structured SPIR-V lowering, GPU timestamps in the Vulkan host, then the fingerprint kernel against
+     glslang and DXC on the RTX 3060.
+  7. Rotation, the release PR, and BBC's pin together with the `fold.bf` change.
+- **Needs the owner before steps 4 to 6:** downloading the competitor toolchains. None is on this host: wasi-sdk,
+  Rust targets `wasm32-wasip1` and `wasm32-unknown-unknown` with `wasm-bindgen-cli`, Emscripten, and the Vulkan SDK
+  (glslang, DXC).
+- **Expectations:** Windows has a measured path to a lead (OI-58's diagnostic: 0.87x to 0.90x gcc with (a) and (b)).
+  For wasm, browser and GPU the final code is made by V8 or the GPU driver for every arm, so a lead needs a real
+  difference in the module, and the first run may well be negative.
