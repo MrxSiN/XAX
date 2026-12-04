@@ -405,6 +405,14 @@ Every indirect callable MUST have a bounded CallContract before an indirect call
 
 **OI-09 representation decision.** A CallContract is a separately content-addressed semantic object and callable values reference that contract identity. The contract is implementation-independent: changing a function body or function CID without changing its bounded interface/effect/control contract does not change the CallContract CID. Exact sealed dispatch sets MAY be attached as additional optimization facts for devirtualization, but target membership is not the sole contract authority because implementation-CID churn would otherwise churn package-facing callable contracts. Repeating the full contract inside every callable value is not the semantic representation; a future serializer MAY compress a low-reuse reference by deterministic inlining only if reconstruction yields the identical referenced CallContract identity.
 
+**Call-interface pointers (OI-69, ADR-443).** `function.address` of an XAX function yields either a foreign entry type
+(`code-entry:...`) or `ptr<opaque_identity<I>>` with `I = "call-interface:" ‖ uleb(P) ‖ P input type CIDs ‖ R output
+type CIDs`, and `I` MUST equal the function's interface. `call.indirect` through a call-interface pointer is valid only
+when its CallContract's inputs and outputs equal that interface. The generic `ptr<opaque<function>>` denotes foreign
+code only (a JNI function-table entry): `call.indirect` trusts its contract, so where such a pointer comes from is a
+foreign trust boundary like `call.foreign`'s declaration. No operation turns an integer into a pointer, and
+`pointer.cast` keeps the element, so a call-interface pointer cannot be retyped.
+
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 
 ### 4.5 Effect and capability separation
