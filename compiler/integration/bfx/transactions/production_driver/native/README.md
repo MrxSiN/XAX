@@ -188,3 +188,10 @@ All three of release 0050's driver transactions follow with `rebuild.sh`, in led
 does not hold. Each step applies to `bbc.xax` and to its request, and the end store passes `xaxc verify`. `bbc.exe`
 built from the request with the 0050 Windows candidate compiles BBC's `tests/*.bf` at `-O1`. The programs it
 produces print the same output as those from the 0049 `bbc.exe`.
+
+## Release 0051: one driver transaction (2026-12-04)
+
+Release 0051's driver transaction `0051-oi68-indirect-bounds` (OI-68) follows with `rebuild.sh`. Its `-typing` batch
+changes the typing store, which BBC does not hold. The step applies to `bbc.xax` and to its request, and both end stores
+pass `xaxc verify`. `bbc.exe` built from the request with the 0051 Windows candidate compiles BBC's `tests/*.bf` at
+`-O1`. The programs it produces print the same output as those from the 0050 `bbc.exe`.
