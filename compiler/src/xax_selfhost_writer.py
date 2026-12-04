@@ -276,7 +276,7 @@ class NativeWriter:
     """The writer lowered by the XAX x86-64 backend, called in-process with three lent buffers."""
 
     def __init__(self) -> None:
-        from xax_native import executable_mapping, zeroed_array
+        from xax_native import executable_mapping, thunk_function, zeroed_array
         from xax_selfhost_x86_64_backend import host_image
         from xax_x86_64 import _SYSV_TO_WIN64_THUNK
 
@@ -284,7 +284,7 @@ class NativeWriter:
         machine_code, entry_offset = host_image(reader, function, "store-writer")
         thunk = _SYSV_TO_WIN64_THUNK + bytes(-len(_SYSV_TO_WIN64_THUNK) % 16)
         self._mapping, base = executable_mapping(thunk + machine_code)
-        self._call = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p)(base)
+        self._call = thunk_function(base)
         self._entry = base + len(thunk) + entry_offset
         self.code_size = len(machine_code)
         self.semantic_root = reader.root_cid

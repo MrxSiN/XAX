@@ -85,10 +85,10 @@ class NativeEncoder:
         machine_code, entry_offset = host_image(*load_encoder_program(), "riscv64-encoder")
         thunk = _SYSV_TO_WIN64_THUNK + bytes(-len(_SYSV_TO_WIN64_THUNK) % 16)
         code = thunk + machine_code
-        from xax_native import executable_mapping
+        from xax_native import executable_mapping, thunk_function
 
         mapping, base = executable_mapping(code)
-        call = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p)(base)
+        call = thunk_function(base)
         return cls(len(machine_code), mapping, call, base + len(thunk) + entry_offset, (ctypes.c_uint64 * 7)(), ctypes.c_uint64())
 
     def __call__(self, kind: int, *operands: int) -> int:
