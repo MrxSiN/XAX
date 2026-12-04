@@ -17,7 +17,7 @@ from pathlib import Path
 
 from xax_compiler import (
     FloatCompare, FloatFormat, IntCompare, Operation, Permission, XaxError, array_type, bits_type, float_constant, float_type,
-    foreign_function_symbol, function_pointer_type, opaque_type, OpaqueKind, pointer_type, stack_owner_type, sum_type, tuple_type,
+    call_interface_pointer_type, call_interface_type, foreign_function_symbol, opaque_type, OpaqueKind, pointer_type, stack_owner_type, sum_type, tuple_type,
     wasm32_browser_target,
 )
 from xax_graph_builder import GraphBuilder, program_store
@@ -275,8 +275,9 @@ def _start(rng, fault: str | None, kind: str = "page"):
         handler_block.ret(*handler_block.params)
         handler = handler_graph.function((api.page_effect,), (api.page_effect,))
         objects += [opaque_type(OpaqueKind.FUNCTION), *handler_graph.objects.values()]
-        address_type = function_pointer_type() if fault == "internal_address" else api.event_entry
-        objects.append(address_type)
+        interface = ((api.page_effect,), (api.page_effect,))
+        address_type = call_interface_pointer_type(*interface) if fault == "internal_address" else api.event_entry
+        objects += [address_type, call_interface_type(*interface)]
         address = block.op1(Operation.FUNCTION_ADDRESS, (), address_type, entity=handler)
         if fault != "internal_address":
             page = block.op1(Operation.CALL_FOREIGN, (address, page), api.page_effect, entity=api.body_on_click)
