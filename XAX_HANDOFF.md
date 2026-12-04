@@ -4284,3 +4284,47 @@ all driver-dependent fixes go into this one rotation, including `hanoi` with `--
   2. Open the release PR `release/0049` → main.
   3. Merge BBC#21 and BBC#22 together, then move BBC's pin commit to the release merge commit. The tree is the same.
   4. Release 0050: the first driver item from the open-issues list (OI-54 step 3 or OI-51 is the smallest).
+
+## Release 0050 rotated: OI-66, OI-67 and the multiply-by-1 peephole — 2026-12-04
+
+- **Done:**
+  - **#297, item 1** (#303, ledger `0050-shl-zero`): `mul.wrap(x, 1)` emits no `shl r, 0` on x86-64, in the driver
+    and the reference. #308 (ledger `0050-shl-zero-x86-64`) gives the general backend store the same edit, as the
+    x86-64 batches of ledgers 0034 and 0038 did. Without #308 the first rotation's suite failed two S12d general-view
+    tests.
+  - **OI-66** (#305, ledgers `0050-oi66-indirect-proof` and `-typing`): `call.indirect` checks its pointer arguments for
+    stack owners and views, as `call.foreign` does.
+  - **OI-67** (#306, ledgers `0050-oi67-provenance` and `-typing`): pointer provenance kinds RAW, MERGED and STALE.
+    Foreign and indirect calls reject a pointer to ended storage that the verifier no longer tracks. The rules and the
+    residuals are in the OI-67 Resolution in `XAX_OPEN_ISSUES.md`.
+  - **BBC** (#307): `rebuild.sh` with the three driver transactions, on `bbc.xax` and its request.
+  - **Rotation** (branch `rotation-0050`, cut from #308): seeds Linux `03047f3a…`, Windows `fbdbff42…`; evidence
+    `47c5b6e0…`; B0–B6 hold. The first rotation (cut from #307) was dropped: a ledger line after its record would have
+    set the state back to development.
+  - **Closure records**: `selfhost_closure_evidence.json` and `selfhost_x86_64_evidence.json` regenerated for the 0050
+    typing store. Every gen1 image still equals the bootstrap's.
+- **Evidence:**
+  - OI-66 and OI-67 PoCs (8 cases, kept outside the repository): EXECUTED. The Windows candidate and the Linux native
+    reference both reject all of them; `android_bfx` still verifies. Over 241 stores the verdicts and reports equal the
+    OI-66 candidate's.
+  - Windows 11 tests for #306: EXECUTED. 65 passed, 20 skipped; `test_store_regeneration` 65 passed, 257 skipped.
+  - General-view tests with #308, `XAX_REQUIRE_NATIVE=1`: EXECUTED, 17 passed.
+  - Rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence (replayed 290 of 290), validate.
+  - `bbc.exe` `d20259aa…` from the released seed: EXECUTED. BBC's pin fixtures: the six ThreadsHideAds programs match at
+    O0 and O1; the capacity overflow cases exit 1, as in 0049.
+  - V1 records: EXECUTED, full_selfhost 564 s.
+  - Full suite (`-n 4`): EXECUTED, 1,701 passed, 1 failed, 369 skipped. The failure was
+    `test_every_b1_entry_is_bound_to_the_committed_store` (the closure records); after they were regenerated it passes
+    (7 passed in `test_audit_remediation.py`).
+  - #296 and the four R4 rows: NOT RUN (moved to 0051).
+- **Decisions** (taken autonomously overnight; the owner asked for decisions to be recorded here):
+  - OI-66 and OI-67 went in first, as the owner asked through the peer session.
+  - #296 (BFX opcode 05) moves to 0051. The std importer emits every node as encoded words; a 05 handler is about 200
+    hand-written emitter calls plus the decoder, the io importer and BBC's fold. BBC's `fold.bf` change is on BBC branch
+    `gmul-fold`, not pushed.
+  - #298, #299, #300 and #301 move to 0051. Each is several days of new backend work and none was started.
+  - #297 items 2 and 3 (`x - x` as 0, no reload after a store) move to 0051.
+  - The rotation was redone after the general-store fix rather than adding a ledger line after the release.
+- **Next:**
+  1. Release 0051: #296, #297 items 2 and 3, then #298–#301 in the order of the 0050 scope.
+  2. Rejection fixtures for OI-66 and OI-67, now that the seed rejects them.
