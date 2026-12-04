@@ -180,3 +180,11 @@ The fourteenth transaction, `0049-int32-cfg-result` (ADR-442 amendment), changes
 reads the CFG program's result (`8388675` to `16777283`). BBC's form is five batches of two `const` edits, one per
 entry variant (nodes `N13594` and `N13876` in each), with each handle looked up again by CID after the previous edit.
 They apply after the `transactions/int32/` batches, on both stores, and each end store passes `xaxc verify`.
+
+## Release 0050: three driver transactions (2026-12-04)
+
+All three of release 0050's driver transactions follow with `rebuild.sh`, in ledger order: `0050-shl-zero`,
+`0050-oi66-indirect-proof` and `0050-oi67-provenance`. The two `-typing` batches change the typing store, which BBC
+does not hold. Each step applies to `bbc.xax` and to its request, and the end store passes `xaxc verify`. `bbc.exe`
+built from the request with the 0050 Windows candidate compiles BBC's `tests/*.bf` at `-O1`. The programs it
+produces print the same output as those from the 0049 `bbc.exe`.

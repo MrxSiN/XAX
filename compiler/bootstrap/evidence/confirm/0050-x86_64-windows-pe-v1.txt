@@ -1,0 +1,9 @@
+xax-confirm-v1
+release 0050
+target x86_64-windows-pe-v1
+seed fbdbff421e8f326f163e9f5bc2bd58660f090b75c3d9140930dea182143f1e2c:34474496
+request 428b68b5122d3d524ca14f9cdb5e3bbee53573bea774cd06da18d0ed6682bf09:65206809
+generation 1 fbdbff421e8f326f163e9f5bc2bd58660f090b75c3d9140930dea182143f1e2c:34474496 fbdbff421e8f326f163e9f5bc2bd58660f090b75c3d9140930dea182143f1e2c:34474496
+generation 2 fbdbff421e8f326f163e9f5bc2bd58660f090b75c3d9140930dea182143f1e2c:34474496 fbdbff421e8f326f163e9f5bc2bd58660f090b75c3d9140930dea182143f1e2c:34474496
+host Linux 6.18.58.1-microsoft-standard-WSL2 x86_64; the seed ran as a Windows process through WSL interop
+label EXECUTED

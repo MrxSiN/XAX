@@ -3723,7 +3723,7 @@ Recorded on 2026-11-24 from [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#
 
 ## OI-66 — `call.indirect` trusts a heap-view triple it never checks
 
-**Status:** OPEN (2026-12-03)
+**Status:** OPEN (2026-12-03); fixed in release 0050, rejection fixtures pending
 
 **Related ADRs:** ADR-125, ADR-251
 
@@ -3787,30 +3787,42 @@ token; `g` does one checked byte load at offset `k`.
 - Windows PE, AArch64, RISC-V, JVM and Wasm targets.
 - Growable views (the Linux x86-64 backend answers `XAX.NATIVE.UNSUPPORTED_OPERATION`).
 
-### Proposed Resolution
+### Resolution
 
-Apply the whole-view borrow check to `call.indirect`, as for `call.direct`:
+Release 0050 narrows `call.indirect` (ledger `0050-oi66-indirect-proof.batch` on the driver,
+`0050-oi66-indirect-proof-typing.batch` on the typing store, and the same change in the reference's
+`CALL_INDIRECT` check). The stack proof now also runs when any contract input is a stack owner or a heap view. That
+proof needs exactly one pointer operand with a pointer fact, so a pointer without a fact is refused with
+`XAX.CALL.INDIRECT` / `INDIRECT-CALL-STACK-POINTERS`, and a heap-view triple is refused by the proof's owner check.
 
-- Every heap-view triple in the contract's inputs needs a fact-carrying base pointer of the token's storage and that
-  storage's memory effect.
-- The triples in its outputs get facts back.
+So `call.indirect` no longer accepts a heap-view triple at all, instead of borrow-checking it as `call.direct` does.
+That is acceptable because no verified program used it: the self-build, the 202-program corpus, the host layers and
+the C-interop and JNI tests give the same results before and after the change (evidence below). A program that needs
+to pass a view through an indirect call can still call directly, or the borrow check can be added later as its own
+change.
 
-When a contract has a stack owner, require the pointer operand to carry a matching fact, instead of checking only
-pointers that already have one.
+EXECUTED 2026-12-03 on the 0050 candidate (driver `855abd0b`):
 
-The change is a driver transaction (facts engine) on the release after 0050, with the same change in the reference.
+- The Windows candidate rejects the 4096-byte case and both merge cases (8192 and 100) with
+  `INDIRECT-CALL-STACK-POINTERS`. The control stays rejected (`INDIRECT-CALL-STACK-PROOF`). The reference
+  rejects the same programs with `XAX.CALL.INDIRECT`, both with the native typing engine (Linux,
+  `XAX_REQUIRE_NATIVE=1`) and with its Python fact passes (Windows host, where native images cannot run).
+- The OI-67 loop case stays rejected (`MEMORY-LIFETIME-LIVE`).
+- Linux x86-64 (WSL 2): C1 builds; C2 = C3; the corpus gives the same result for 202 of 202 programs.
+- `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
+  and `test_xax_selfhost_typing`: 85 passed on Linux; on Windows 65 passed and 20 Linux-only tests were skipped.
 
 ### Closure Criteria
 
-- [ ] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
+- [x] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
   diagnostic, and the reference rejects alike.
-- [ ] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
+- [x] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
   tests) still pass.
 - [ ] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed.
 
 ## OI-67 — Untracked pointers reach foreign calls after their storage ended
 
-**Status:** OPEN (2026-12-03)
+**Status:** OPEN (2026-12-03); fixed in release 0050 for the production verifier, rejection fixtures pending
 
 **Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
 
@@ -3856,21 +3868,71 @@ and stores `SECRET-OF-D!\n` in D. It then calls `write(1, p, 13)`.
 **Lemma held (EXECUTED):** a stack pointer carried around a loop back edge is rejected with `MEMORY-LIFETIME-LIVE` on
 both seeds. The loop's re-allocation does not revive the previous iteration's pointer.
 
-### Proposed Resolution
+### Resolution
 
-Give every pointer into allocated storage a lifetime the verifier tracks, whether or not it still has a full pointer
-fact:
+Release 0050 tracks a provenance fact for pointers that have no full pointer fact (ledger
+`0050-oi67-provenance.batch` on the driver, `0050-oi67-provenance-typing.batch` on the typing store). A pointer
+record's kind (`PK`) gains three values besides pointer (1) and link (2):
 
-- The allocator's raw result is ended when `heap.view` takes its owner, or when it is deallocated.
-- A merge that drops a pointer fact keeps the storage set the pointer may name. A foreign or indirect call then
-  rejects a pointer operand if any storage in that set has ended.
+| Kind | Given to | Storage (`PST`) |
+|---|---|---|
+| raw (3) | an allocator's pointer result in `call.foreign` | the allocation |
+| merged (4) | a block parameter whose incoming pointer, raw or merged facts all name one storage but differ otherwise | that storage |
+| stale (5) | a block parameter whose incoming facts name different storages, or any stale one | the first storage |
 
-The change is a driver transaction on the release after 0050, with the same change in the reference.
+The engine keeps them as follows:
+
+- `heap.view` moves the raw pointer to the view's storage and ends the allocation's storage, so a cast taken before
+  the view ends at once and the raw pointer itself ends with the view.
+- A heap deallocation through the allocation's owner ends that storage. The allocator starts it live again, as a loop
+  re-entering the allocation needs.
+- `pointer.cast` copies a raw, merged or stale fact to its result.
+- `call.foreign` rejects an operand with a pointer, raw or merged fact whose storage has ended, and every operand with
+  a stale fact (`MEMORY-LIFETIME-LIVE`).
+- `call.indirect` sends a raw or merged pointer whose storage has ended, and any stale pointer, through the stack
+  proof, which rejects it. A raw or merged pointer into live storage passes as before: the Android BFX host passes
+  the allocator's pointer, cast after `heap.view`, to JNI calls while the view is live.
+
+New restriction on correct programs: a stale pointer (one that may point into either of two storages) cannot be
+passed to a foreign or indirect call, even while both storages are live. One fact slot holds one storage, so the
+engine cannot check every candidate. No program in the self-build, the corpus, the host layers or BBC's driver does
+this (evidence below). If one ever needs it, a stale fact can carry a short storage set instead.
+
+Residual gaps, not closed here:
+
+- `call.direct` and `call.group` check ended storage only for pointer facts, as before. A raw or merged pointer to
+  ended storage passed to a plain `ptr` parameter is not rejected at the call. The callee cannot dereference it
+  without a fact (`MEMORY-PROVENANCE-PROVEN`), but can pass it on to a foreign call.
+- A pointer stored to memory and loaded back has no fact of any kind.
+- The reference's own Python fact passes are not changed (the repository's language rule). They run only where the
+  native typing engine cannot (a Windows host, or `XAX_TYPING_PYTHON`), and there they still accept both cases. The
+  production `verify` of both seeds is the authority. The reference with native typing rejects alike.
+
+EXECUTED 2026-12-04 on the 0050 candidate (driver `e57072dc`, on top of OI-66):
+
+- The Windows candidate rejects both cases above with `MEMORY-LIFETIME-LIVE`. It also rejects a third: the
+  allocator's pointer cast to read-only *before* `heap.view`, used after the view is unmapped. Every OI-66 case, its
+  control and the loop lemma stay rejected.
+- The reference with native typing (Linux, `XAX_REQUIRE_NATIVE=1`) rejects the same programs
+  (`XAX.MEMORY.USE_AFTER_LIFETIME`, `XAX.CALL.INDIRECT`).
+- Same verdict and report as the OI-66 candidate for all 241 stores in `compiler/` (bootstrap stores, BBC's driver and
+  request, the Windows, Android and JVM host layers, the BFX stores) and for the candidate's own requests.
+- Linux x86-64 (WSL 2): C1 builds (`e4a0feee92c571a9`); C2 = C3 (`03047f3a345c633e`); the corpus gives the same
+  result for 202 of 202 programs.
+- `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
+  and `test_xax_selfhost_typing`: 85 passed on Linux.
+
+Two earlier drafts failed these checks, and the rules above are what changed:
+
+- Ending the allocation at `heap.view` alone rejected the Android BFX host, which casts the allocator's pointer after
+  the view and passes it to JNI.
+- Counting every raw or merged pointer in `call.indirect` did the same.
 
 ### Closure Criteria
 
-- [ ] The production `verify` rejects both cases with `MEMORY-LIFETIME-LIVE` (or a new, stable rule), and the
-  reference rejects alike.
-- [ ] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
+- [x] The production `verify` rejects both cases with `MEMORY-LIFETIME-LIVE` (or a new, stable rule), and the
+  reference rejects alike. Met for the reference with native typing. Still open for its Python fallback, which
+  accepts both cases (see Resolution).
+- [x] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
   driver itself) still verify; the self-build still reaches its fixed point.
 - [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.

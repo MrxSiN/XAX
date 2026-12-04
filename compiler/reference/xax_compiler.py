@@ -7486,7 +7486,13 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                         for index, _cid in enumerate(contract.inputs)
                         if isinstance(pointers.get(node.operands[1 + index]), _PointerFact)
                     ]
-                    if stack_input_indices:
+                    # OI-66: a stack owner or a heap view in the contract also requires the proof, so a pointer
+                    # without a fact never stands for a stack object or a whole view across the call.
+                    if stack_input_indices or any(
+                        _is_stack_owner(resolve(cid))
+                        or (_is_resource(resolve(cid)) and _decode_resource_type(resolve(cid)).kind == HEAP_VIEW_RESOURCE_KIND)
+                        for cid in contract.inputs
+                    ):
                         if len(stack_input_indices) != 1:
                             fail("XAX.CALL.INDIRECT", obj.cid.hex(), "INDIRECT-CALL-STACK-POINTERS", 1, len(stack_input_indices))
                         pointer_contract_index = stack_input_indices[0]
