@@ -258,6 +258,8 @@ def _rotate_right_immediate(register: int, amount: int) -> bytes:
 
 
 def _shift_immediate(left: bool, register: int, amount: int, width: int) -> bytes:
+    if left and amount == 0 and width != 32:  # #297: multiply by 1. A 64-bit shift by 0 changes nothing and a narrow
+        return b""  # result is masked after it; a 32-bit one still clears the upper half, which a bits32 value relies on.
     return _rex(width > 32, 0, register) + b"\xc1" + bytes((0xC0 | ((4 if left else 5) << 3) | (register & 7), amount))
 
 
