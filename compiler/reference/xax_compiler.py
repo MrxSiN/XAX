@@ -9109,7 +9109,7 @@ def _execute_graph(
         type_object = resolve(type_cid)
         if _is_stack_pointer(type_object):
             element, _permission, _alignment = _decode_pointer_type(type_object, resolve)
-            if _is_opaque(resolve(element), OpaqueKind.FUNCTION):
+            if _is_opaque(resolve(element), OpaqueKind.FUNCTION) or call_interface(type_object, resolve) is not None:
                 if not isinstance(argument, _RuntimeFunctionPointer):
                     fail("XAX.EXEC.ARGUMENT_TYPE", owner.cid.hex(), "EXEC-ARGUMENT-TYPE", "function pointer", type(argument).__name__)
             elif _decode_pointer_space(type_object) == 1 or isinstance(argument, _RuntimePointer):
