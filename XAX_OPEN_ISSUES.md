@@ -3940,6 +3940,8 @@ Two earlier drafts failed these checks, and the rules above are what changed:
 
 ## OI-69 — `call.indirect` calls an XAX function under another function's contract
 
+**Status:** OPEN (2026-12-05); fixed in release 0052, with exact native rules and rejection fixtures `d017`–`d020`; closes when release 0052 is validated. The earlier status line follows.
+
 **Status:** OPEN (2026-12-04); fixed in release 0052 for the production verifier, rejection fixtures pending
 
 **Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
@@ -4001,3 +4003,26 @@ the other cases above (ledger `0052-oi69-call-interface.batch` on the driver,
 **Oracle independence.** On Linux the reference skips nodes the typing store's facts engine proves, so its verdict on
 `function.address` and `call.indirect` comes from logic the production driver shares. Its own checks (above) run only
 where the typing store declines. A rejection fixture for each row above keeps both paths covered.
+
+### Native rule codes (2026-12-05)
+
+Ledger `0052-oi69-native-rules.batch` ([ADR-444](XAX_DECISIONS.md)) makes the driver reject where it declined, with
+the reference's diagnostics. The typing store still declines these cases, so on Linux the reference's own checks keep
+deciding them.
+
+| Fixture | Case | Rule |
+|---|---|---|
+| `d017` | `g`'s address typed as the generic `ptr<opaque<function>>` | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| `d018` | `g`'s address typed as a well-formed call-interface pointer of another interface | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| `d019` | `g`'s address of its own interface, called under a contract of another interface | `INDIRECT-CALL-TARGET-INTERFACE` |
+| `d020` | `call.indirect` through a parameter typed by a malformed call-interface identity | `INDIRECT-CALL-TARGET-TYPE` |
+
+EXECUTED 2026-12-05, Windows 11 Pro 10.0.26300, native: the release 0052 candidate built from this driver
+(`71a5b6b6…`) writes the reference's exact record for all 40 declared-rejection fixtures, the four above included
+(`verify` exit 1, the record decoded and compared with `verify_store`'s diagnostic). The 0052 candidate before this
+transaction declines the four (exit 2).
+
+EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its fixed point (C2 = C3
+`25688114…`), `evolve.sh check` passes, and the verify-exact, general-language, C-interop, self-host
+(rejects, facts, typing, general, general build), JVM, web and JNI tests pass with the built compiler
+(141 passed, 1 skipped).
