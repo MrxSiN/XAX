@@ -1630,6 +1630,11 @@ def compile_register_resident(
                 elif consumable(right, node_index) and operation in _COMMUTATIVE and left != right:
                     destination, source = right_register, left_register
                     unbind(right)
+                elif left_register == right_register and operation in (Operation.SUB_WRAP, Operation.BIT_XOR):
+                    # #297: both operands are in one register, so they are equal and x - x and x ^ x are 0: the result is
+                    # a zeroed register (a 32-bit xor clears all 64 bits).
+                    destination = acquire(node_index, {left, right})
+                    operation, source, width = Operation.BIT_XOR, destination, 32
                 else:
                     destination, source = acquire(node_index, {left, right}), right_register
                     emit(_move_register(destination, left_register, width))
