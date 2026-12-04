@@ -94,6 +94,8 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-63](#oi-63--canonical-index-acceleration-for-large-stores) | Canonical index acceleration for large stores | CLOSED |
 | [OI-64](#oi-64--semantic-rebase-granularity-for-concurrent-agents) | Semantic rebase granularity for concurrent agents | OPEN |
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
+| [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
+| [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3718,3 +3720,169 @@ Recorded on 2026-11-24 from [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#
 ### References
 
 - [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#20-open-issues-requiring-implementation-evidence) item 5 of §20.
+
+## OI-66 — `call.indirect` trusts a heap-view triple it never checks
+
+**Status:** OPEN (2026-12-03); fixed in release 0050, rejection fixtures pending
+
+**Related ADRs:** ADR-125, ADR-251
+
+**Related Issues:** [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended), [OI-09](#oi-09--indirect-callcontract-representation)
+
+### Summary
+
+The production `xaxc verify` accepts a program whose callee reads outside the allocation it was given. Memory safety
+([`docs/04_MEMORY_RESOURCES.md`](docs/04_MEMORY_RESOURCES.md#12-core-invariants) invariants 1 and 2) does not hold
+for these programs.
+
+A function whose parameters hold a heap-view triple (pointer, `view<extent>` token, memory effect) starts with the
+facts "the pointer is the base of a live, whole view of `extent` bytes" (`_entry_heap_view_facts`). That is an
+assumption every call site must establish:
+
+- `call.direct` and `call.group_member` establish it through the whole-view borrow check (`_verify_heap_view_call`:
+  `HEAP-VIEW-CALL-BASE`, `HEAP-VIEW-CALL-OWNER`, `MEMORY-EFFECT-PROVENANCE`).
+- A foreign entry with proof parameters is refused.
+- `call.indirect` checks only operands that already carry a verifier pointer fact (`stack_input_indices`). An operand
+  without a fact passes unchecked.
+
+So a caller can pair a pointer without a fact with any view token it owns. Such pointers include an allocator's raw
+result and a pointer whose fact a block merge dropped. The callee then treats the token's extent as the pointer's
+extent.
+
+### Fixed Constraints
+
+- The fix removes the gap. It must not narrow what verified programs already do through `call.direct`.
+- A program the verifier accepts never reads or writes outside a live allocation through an XAX memory operation
+  (`XAX_SPEC.md` and `docs/04` §11–§12 are unchanged).
+- The production verifier (the native facts engine in `xax_compiler_driver_general.xax`) and the reference must
+  reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-03 at `main` `f09abd4`.
+
+- The pinned Linux seed (`verify`, exit 0) and the pinned Windows seed (exit 0) accept every case below.
+- The programs were built with `compile_linux_executable(frontend="xax")` under `XAX_REQUIRE_NATIVE=1`; the authority
+  record has `fallback_occurred: False` for every component.
+- They ran in WSL 2 (Ubuntu 24.04, x86-64), which is not a device run.
+
+**Program shape.** It maps C (4 KiB) and stores 42 in C[0]. It maps S (4 KiB), which lands just below C, and B
+(64 KiB), and makes a view of each. It then calls `g(ptr, view<65536>, mem)` indirectly with S's pointer and B's
+token; `g` does one checked byte load at offset `k`.
+
+| Pointer passed for S | `k` | Run |
+|---|---|---|
+| the `mmap` result (no fact) | 100 | exit 0, inside S |
+| the `mmap` result (no fact) | 4096 | **exit 42**: C's byte, read through S |
+| the `mmap` result (no fact) | 70000 | exit 132, the checked trap, only past the forged 65,536 |
+| a view pointer whose fact a two-way merge dropped | 8192 | **SIGBUS**, not the checked trap |
+
+**Control.** The same call with S's view pointer, which carries a fact, is rejected: the reference answers
+`XAX.CALL.INDIRECT`, and the Windows seed answers `INDIRECT-CALL-STACK-PROOF` (exit 1).
+
+**Not run:**
+
+- The stack-owner entry contract reached through `call.indirect`. By reading it has the same gap, but the caller
+  cannot then end its storage, so the program is refused as a leak.
+- Windows PE, AArch64, RISC-V, JVM and Wasm targets.
+- Growable views (the Linux x86-64 backend answers `XAX.NATIVE.UNSUPPORTED_OPERATION`).
+
+### Resolution
+
+Release 0050 narrows `call.indirect` (ledger `0050-oi66-indirect-proof.batch` on the driver,
+`0050-oi66-indirect-proof-typing.batch` on the typing store, and the same change in the reference's
+`CALL_INDIRECT` check). The stack proof now also runs when any contract input is a stack owner or a heap view. That
+proof needs exactly one pointer operand with a pointer fact, so a pointer without a fact is refused with
+`XAX.CALL.INDIRECT` / `INDIRECT-CALL-STACK-POINTERS`, and a heap-view triple is refused by the proof's owner check.
+
+So `call.indirect` no longer accepts a heap-view triple at all, instead of borrow-checking it as `call.direct` does.
+That is acceptable because no verified program used it: the self-build, the 202-program corpus, the host layers and
+the C-interop and JNI tests give the same results before and after the change (evidence below). A program that needs
+to pass a view through an indirect call can still call directly, or the borrow check can be added later as its own
+change.
+
+EXECUTED 2026-12-03 on the 0050 candidate (driver `855abd0b`):
+
+- The Windows candidate rejects the 4096-byte case and both merge cases (8192 and 100) with
+  `INDIRECT-CALL-STACK-POINTERS`. The control stays rejected (`INDIRECT-CALL-STACK-PROOF`). The reference
+  rejects the same programs with `XAX.CALL.INDIRECT`, both with the native typing engine (Linux,
+  `XAX_REQUIRE_NATIVE=1`) and with its Python fact passes (Windows host, where native images cannot run).
+- The OI-67 loop case stays rejected (`MEMORY-LIFETIME-LIVE`).
+- Linux x86-64 (WSL 2): C1 builds; C2 = C3; the corpus gives the same result for 202 of 202 programs.
+- `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
+  and `test_xax_selfhost_typing`: 85 passed on Linux; on Windows 65 passed and 20 Linux-only tests were skipped.
+
+### Closure Criteria
+
+- [x] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
+  diagnostic, and the reference rejects alike.
+- [x] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
+  tests) still pass.
+- [ ] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed.
+
+## OI-67 — Untracked pointers reach foreign calls after their storage ended
+
+**Status:** OPEN (2026-12-03)
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program that hands memory to a foreign function after that memory was
+released, which is a use after free ([`docs/04`](docs/04_MEMORY_RESOURCES.md#6-lifetime-and-initialization) §6
+"use after `storage.end`").
+
+`_verify_foreign_heap_call` checks `MEMORY-LIFETIME-LIVE` only for operands that carry a pointer fact. Two kinds of
+pointer carry none but still point at storage that can end:
+
+- An allocator's raw result: its record is a `_HeapAllocationFact`, and `heap.view` creates a separate storage for the
+  view, so ending the view never ends the raw pointer.
+- A view pointer whose fact a block merge dropped (`_merge_block_facts` keeps a pointer fact only when every incoming
+  edge carries the same one).
+
+XAX memory operations already refuse to dereference such a pointer (`MEMORY-PROVENANCE-PROVEN`). A foreign call takes
+it with no check, and `pointer.cast` carries it there.
+
+### Fixed Constraints
+
+- Foreign code stays a trust boundary for what it does with memory it is lent. The verifier must still not lend it
+  storage that has ended.
+- The production verifier and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-03 under the same conditions as OI-66: both pinned seeds accept, and the native front end built and
+ran the programs.
+
+**Program shape.** It maps A and makes a view of A, then unmaps that view. It maps D (the kernel reuses A's address)
+and stores `SECRET-OF-D!\n` in D. It then calls `write(1, p, 13)`.
+
+| `p` | Run |
+|---|---|
+| A's `mmap` result, cast to read-only | prints `SECRET-OF-D!` |
+| A's view pointer after a two-way merge dropped its fact (A and a second view, both unmapped) | prints `SECRET-OF-D!`, `write` returns 13 |
+
+**Control.** The same `write` through A's view pointer, which carries a fact, is refused: the reference answers
+`XAX.MEMORY.USE_AFTER_LIFETIME`, and the Windows seed declines it (exit 2).
+
+**Lemma held (EXECUTED):** a stack pointer carried around a loop back edge is rejected with `MEMORY-LIFETIME-LIVE` on
+both seeds. The loop's re-allocation does not revive the previous iteration's pointer.
+
+### Proposed Resolution
+
+Give every pointer into allocated storage a lifetime the verifier tracks, whether or not it still has a full pointer
+fact:
+
+- The allocator's raw result is ended when `heap.view` takes its owner, or when it is deallocated.
+- A merge that drops a pointer fact keeps the storage set the pointer may name. A foreign or indirect call then
+  rejects a pointer operand if any storage in that set has ended.
+
+The change is a driver transaction on the release after 0050, with the same change in the reference.
+
+### Closure Criteria
+
+- [ ] The production `verify` rejects both cases with `MEMORY-LIFETIME-LIVE` (or a new, stable rule), and the
+  reference rejects alike.
+- [ ] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
+  driver itself) still verify; the self-build still reaches its fixed point.
+- [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
