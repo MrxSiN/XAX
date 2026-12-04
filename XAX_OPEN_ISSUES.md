@@ -96,6 +96,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 | [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
+| [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | OPEN |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3936,3 +3937,67 @@ Two earlier drafts failed these checks, and the rules above are what changed:
 - [x] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
   driver itself) still verify; the self-build still reaches its fixed point.
 - [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
+
+## OI-69 — `call.indirect` calls an XAX function under another function's contract
+
+**Status:** OPEN (2026-12-04); fixed in release 0052 for the production verifier, rejection fixtures pending
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program that calls an XAX function through `call.indirect` with a contract
+whose inputs differ from the function's parameters. The callee then runs on values its own verification never
+allowed: an integer arrives where it expects a proven pointer.
+
+`function.address` gave every XAX function the same type, `ptr<opaque<function>>`, and `call.indirect` checked its
+operands only against its own contract. [`XAX_SPEC.md` §4.4](XAX_SPEC.md#44-callable-contracts) says callable values
+reference their contract, but nothing tied the address to the function it came from.
+
+### Fixed Constraints
+
+- A call must never give a function values of types other than its parameters.
+- Foreign code stays a trust boundary: a code pointer that foreign code supplies (a JNI table entry) is called under
+  the contract the program declares for it, as a foreign function's declaration is trusted.
+- The production verifier and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-04, Windows 11 Pro 10.0.26300, native; the missing-argument row on Linux x86-64 (WSL Ubuntu
+24.04, the candidate C2 that builds itself to the same bytes) only.
+
+**Program shape.** `g(p: ptr<b64>, v: b64, owner, mem) -> (owner, mem)` stores `v` at `p`. The caller takes `g`'s
+address and calls it under the contract `(b64, b64) -> ()` with `p = 0x10`.
+
+| Variant | Release 0051 Windows seed | Release 0052 candidate | Reference |
+|---|---|---|---|
+| generic address, mismatched contract | accepts; the built program writes to `0x10` and faults (exit 139 under the reference back end) | declines (exit 2) | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| generic address, matching contract | accepts | declines | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| call-interface address of `g`, mismatched contract | declines | declines | `INDIRECT-CALL-TARGET-INTERFACE` |
+| call-interface address of another interface | declines | declines | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| call-interface address of `g`, `g`'s contract | declines | accepts | accepts |
+| call-interface address of `g`, `g`'s contract, one argument missing | declines | `INDIRECT-CALL-BOUNDED-CONTRACT` | `INDIRECT-CALL-BOUNDED-CONTRACT` |
+
+The candidate also accepts a call-interface address and call of a one-parameter and a six-parameter function (a
+one-byte and a two-byte identity length).
+
+### Resolution
+
+Release 0052 types an XAX function's address by its interface ([ADR-443](XAX_DECISIONS.md)):
+
+- `function.address` of an XAX function yields a foreign entry type or `ptr<opaque_identity<"call-interface:" ‖
+  uleb(P) ‖ P input CIDs ‖ R output CIDs>>` equal to the function's interface.
+- `call.indirect` through a call-interface pointer requires a contract of the same inputs and outputs.
+- The generic `ptr<opaque<function>>` is for foreign code only.
+
+Neither `pointer.cast` (it keeps the element) nor any other operation can turn a call-interface pointer into another
+one, and no operation makes a pointer from an integer.
+
+The facts engine in both stores compares the identity with the call's contract, as the reference does, so a call
+whose arguments differ from a matching contract still rejects with `INDIRECT-CALL-BOUNDED-CONTRACT`; it declines
+the other cases above (ledger `0052-oi69-call-interface.batch` on the driver,
+`0052-oi69-call-interface-typing.batch` on the typing store). Precise native rule codes are a follow-up.
+
+**Oracle independence.** On Linux the reference skips nodes the typing store's facts engine proves, so its verdict on
+`function.address` and `call.indirect` comes from logic the production driver shares. Its own checks (above) run only
+where the typing store declines. A rejection fixture for each row above keeps both paths covered.

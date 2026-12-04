@@ -442,6 +442,9 @@ Resolved by OI-03 (2026-10-01): non-recursive functions use the standalone `func
 
 The bounded callable contract is a separately content-addressed `call_contract` semantic object referenced by first-class callable values. The contract identity is independent of implementation-function CIDs. Exact sealed dispatch sets remain optional optimization facts for devirtualization and MUST NOT replace the bounded contract merely because a current target set is known. Repeating the complete contract in each callable value is not semantic authority. Indirect calls remain invalid unless the verifier resolves the complete bounded contract; no unspecified-effects fallback exists.
 
+An XAX function's address carries its exact interface in its type (a call-interface pointer, OI-69); the contract of a
+`call.indirect` through it must match that interface.
+
 ## 17. Falsification criteria
 
 This design must be revised if implementation or benchmarking shows that:

@@ -379,7 +379,7 @@ class GeneralViewTests(unittest.TestCase):
         aligned copy) and return through a hidden first argument, in registers and on the stack, through direct and
         indirect calls; the frame path's code is the bootstrap's."""
         import xax_linux
-        from xax_compiler import OpaqueKind, call_contract, function_pointer_type, opaque_type, tuple_type, x86_64_linux_exec_target
+        from xax_compiler import call_contract, call_interface_pointer_type, call_interface_type, tuple_type, x86_64_linux_exec_target
 
         cases = []
         for name, fields, extra in (("pair16", (B64, B64), 0), ("pair12", (B32, B64), 0), ("triple24", (B64, B64, B64), 0),
@@ -402,9 +402,10 @@ class GeneralViewTests(unittest.TestCase):
                 made = user.op1(Operation.AGGREGATE_MAKE, tuple(user.params[0] if t == fields[0] else user.const(t, 9) for t in fields), aggregate)
                 arguments = (*(user.const(B64, k) for k in range(extra)), made)
                 if indirect:
-                    pointer = user.op1(Operation.FUNCTION_ADDRESS, (), function_pointer_type(), entity=callee)
-                    contract = call_contract((*((B64,) * extra), aggregate), (aggregate,), may_return=True, may_trap=False)
-                    user_graph.track(contract, function_pointer_type(), opaque_type(OpaqueKind.FUNCTION))
+                    interface = ((*((B64,) * extra), aggregate), (aggregate,))
+                    pointer = user.op1(Operation.FUNCTION_ADDRESS, (), call_interface_pointer_type(*interface), entity=callee)
+                    contract = call_contract(*interface, may_return=True, may_trap=False)
+                    user_graph.track(contract, call_interface_type(*interface))
                     out = user.op1(Operation.CALL_INDIRECT, (pointer, *arguments), aggregate, entity=contract)
                 else:
                     out = user.op1(Operation.CALL_DIRECT, arguments, aggregate, entity=callee)
