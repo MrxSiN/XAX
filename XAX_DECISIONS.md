@@ -443,6 +443,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-440 — Checked int32 Brainfuck cells: BFX `03` and `--cells int32` (release 0049, 2026-12-02)](#adr-440--checked-int32-brainfuck-cells-bfx-03-and---cells-int32-release-0049-2026-12-02)
   - [ADR-441 — No 32-bit x86 Windows target for now (issue #269, 2026-12-02)](#adr-441--no-32-bit-x86-windows-target-for-now-issue-269-2026-12-02)
   - [ADR-442 — hanoi's int32 decision builds: larger front-end regions and three emission tables (release 0049, 2026-12-03)](#adr-442--hanois-int32-decision-builds-larger-front-end-regions-and-three-emission-tables-release-0049-2026-12-03)
+  - [ADR-446 — BFX `05`: the decoder and importers take a guard-free multiply; BBC's fold stays guarded (issue #296, 2026-12-05)](#adr-446--bfx-05-the-decoder-and-importers-take-a-guard-free-multiply-bbcs-fold-stays-guarded-issue-296-2026-12-05)
 
 ## ADR-001 — The language is XAX
 
@@ -4564,3 +4565,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | A decline makes no claim, so a program author got no rule to repair against, and the verify-exact suite could not hold the driver to the reference for these rules. |
 | Alternatives | One new site for both address rules with the expected text as payload: the renderer writes constant texts only, so a site per rule is smaller. The same change in the typing store: the reference would then take its verdict from the shared engine and lose the independent check. |
 | Consequences | Ledger `0052-oi69-native-rules.batch` (facts engine `function.address` and `call.indirect` handlers, the renderer). Fixtures `d017`–`d020` in `compiler/tests/fixtures/declared_rejections`. |
+
+## ADR-446 — BFX `05`: the decoder and importers take a guard-free multiply; BBC's fold stays guarded (issue #296, 2026-12-05)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (issue #296; BBC's design `docs/27_GUARD_FREE_MULTIPLY.md`). BBC-store batches only; no driver transaction. |
+| Decision | (1) The decoder accepts `05 d k` (GMUL) in profile `00`, length 3; in profile `01` it is status 5, as MUL is. (2) Both importers lower it in two blocks with no branch on the counter: the address `a = p ± d`, `out = a >u E−1`, an access address masked to cell 0 when `out`, a failure (status 1) only when `out` and cell `p ≠ 0`, then cell `a'` += cell `p` × `k`. (3) BBC's `fold.bf` keeps the guarded form `[ 02 … 00 ]`: with the GMUL form, `-O1` mandelbrot runs 1,031 ms instead of 874 and factor 121 instead of 111, and BBC's design keeps the change only if run time improves. |
+| Rationale | The opcode is the format half of #296 and costs nothing until a record uses it: every existing record decodes and imports byte-identically. The guard it removes is one branch per folded loop, while each GMUL adds a load of cell `p`, the mask and a compare, and a loop whose counter is 0 does the work instead of skipping it; with XAX's x86-64 code that is more than the branch cost. |
+| Alternatives | Switch `fold.bf` anyway: slower on both measured programs. A per-GMUL branch on the counter: the guard again, once per target. Drop the opcode: BBC would need it again once the handler's code is cheaper. |
+| Limits | No BBC program emits `05`. Only Windows x86-64 programs were run; Android ARM64 and the callback targets build. |
+| Revisit | When the native code for the handler is cheaper (a select instead of the mask, cell `p` loaded once per group, or a group-level form): rebuild `compile_bfx`'s `fold.bf` decision as [GMUL.md](compiler/integration/bfx/GMUL.md) describes and measure again. |
+| Evidence | `compiler/integration/bfx/gmul_evidence.json`. |
