@@ -15,10 +15,11 @@ import unittest
 from pathlib import Path
 
 from xax_compiler import (
+    call_interface_pointer_type,
+    call_interface_type,
     Block,
     IntCompare,
     Kind,
-    OpaqueKind,
     Node,
     Operation,
     StoreReader,
@@ -34,7 +35,6 @@ from xax_compiler import (
     heap_view_type,
     memory_effect_type,
     object_with_refs,
-    opaque_type,
     pointer_type,
     stack_owner_type,
     verify_store,
@@ -136,8 +136,8 @@ def _dispatch_table(store_local_pointer=False):
     ``store_local_pointer`` the table also tries to store a stack address (rejected).
     """
     b32 = bits_type(32)
-    fn = opaque_type(OpaqueKind.FUNCTION)
-    fnptr = pointer_type(fn, 1, 8, space=2)  # READ
+    fn = call_interface_type((b32,), (b32,))
+    fnptr = call_interface_pointer_type((b32,), (b32,))  # READ; names add1's and times3's interface (OI-69)
     table_ptr = pointer_type(fnptr, 3, 8)    # READ_WRITE stack storage of function pointers
     owner, mem = stack_owner_type(), memory_effect_type()
     one, three, zero, eight, ten = (constant(b32, v) for v in (1, 3, 0, 8, 10))

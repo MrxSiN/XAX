@@ -244,7 +244,7 @@ class GeneralFrontendTests(unittest.TestCase):
                 inputs = (lambda block: block.op1(Operation.INT_ZERO_EXTEND, (block.const(B64, 0),), B128),) if value is B128 else None
                 if inputs is None:
                     # A value of this type cannot be made here; the callee is reached through its address instead.
-                    reader, entry = _store(_address_of(callee), target, *items)
+                    reader, entry = _store(_address_of(callee, interface=((value,), (B32,))), target, *items)
                 else:
                     reader, entry = _store(_process([(callee, (inputs, (B32,)))]), target, *items)
                 self.assertSame(reader, entry.cid, target, rule="NATIVE-ABI-VALUE")
@@ -258,7 +258,7 @@ class GeneralFrontendTests(unittest.TestCase):
         array = array_type(inner, 2)
         bad = tuple_type((B32, array))
         callee, items = _function((bad,), (B32,), lambda g, b: b.ret(b.const(B32, 1)))
-        reader, entry = _store(_address_of(callee), target, *items, opaque, inner, array, B8)
+        reader, entry = _store(_address_of(callee, interface=((bad,), (B32,))), target, *items, opaque, inner, array, B8)
         diagnostic = self.assertSame(reader, entry.cid, target, rule="ABI-LAYOUT-VALUE-TYPE")
         self.assertEqual(diagnostic.entity, opaque_type(OpaqueKind.OBJECT).cid.hex())
 
@@ -271,7 +271,7 @@ class GeneralFrontendTests(unittest.TestCase):
         for shape in shapes:
             with self.subTest(shape.cid.hex()[:8]):
                 callee, items = _function((shape,), (B32,), lambda g, b: b.ret(b.const(B32, 1)))
-                reader, entry = _store(_address_of(callee), target, *items, *components)
+                reader, entry = _store(_address_of(callee, interface=((shape,), (B32,))), target, *items, *components)
                 self.assertSame(reader, entry.cid, target)
 
     def test_unsupported_operation(self):
@@ -330,21 +330,23 @@ class GeneralFrontendTests(unittest.TestCase):
         self.assertSame(reader, entry.cid, target)
 
 
-def _address_of(callee, pointer=None):
-    """A process entry that takes ``callee``'s code address (as a plain function pointer unless ``pointer``)."""
-    from xax_compiler import function_pointer_type
+def _address_of(callee, pointer=None, interface=None):
+    """A process entry that takes ``callee``'s code address (as a call-interface pointer of ``interface`` unless
+    ``pointer``)."""
+    from xax_compiler import call_interface_pointer_type, call_interface_type
 
     api = linux_api()
     graph = GraphBuilder()
     block = graph.block(api.process_effect, api.filesystem_effect)
     process, fs = block.params
-    pointer = pointer or function_pointer_type()
+    element = () if pointer else (call_interface_type(*interface),)
+    pointer = pointer or call_interface_pointer_type(*interface)
     block.op1(Operation.FUNCTION_ADDRESS, (), pointer, entity=callee)
     status = block.const(B32, 0)
     process = block.op1(Operation.CALL_FOREIGN, (status, process), api.process_effect, entity=api.exit_group)
     block.ret(status, process, fs)
     parameters = (api.process_effect, api.filesystem_effect)
-    return graph.function(parameters, (B32, *parameters)), (*graph.objects.values(), *api.types, *_ELEMENTS)
+    return graph.function(parameters, (B32, *parameters)), (*graph.objects.values(), *api.types, *_ELEMENTS, *element)
 
 
 # The code-address types' elements (``program_store`` writes only objects it is given).

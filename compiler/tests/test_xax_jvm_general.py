@@ -15,6 +15,8 @@ import shutil
 import unittest
 
 from xax_compiler import (
+    call_interface_pointer_type,
+    call_interface_type,
     AtomicOrder,
     AtomicRmwKind,
     AtomicScope,
@@ -24,7 +26,6 @@ from xax_compiler import (
     FloatFormat,
     IntCompare,
     Node,
-    OpaqueKind,
     Operation,
     Permission,
     RecursionMember,
@@ -44,7 +45,6 @@ from xax_compiler import (
     jvm_classfile_general_target,
     jvm_classfile_memory_target,
     memory_effect_type,
-    opaque_type,
     pointer_type,
     recursion_group,
     stack_owner_type,
@@ -160,8 +160,8 @@ def _wrong_variant_program():
 
 def _indirect_program():
     """``f(selector, a, b)``: a function pointer chosen at run time, passed on, and called."""
-    opaque_function = opaque_type(OpaqueKind.FUNCTION)
-    function_pointer = pointer_type(opaque_function, Permission.READ, 8, space=2)
+    opaque_function = call_interface_type((B32, B32), (B32,))
+    function_pointer = call_interface_pointer_type((B32, B32), (B32,))  # add's and multiply's interface (OI-69)
     contract = call_contract((B32, B32), (B32,), may_return=True, may_trap=False)
 
     def binary(operation):

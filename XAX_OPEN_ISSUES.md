@@ -96,6 +96,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 | [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
+| [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3399,6 +3400,28 @@ With items 1 and 2 worked around in the program, the XAX arm went from about 134
 - Whether the Linux row's `chains` result (OI-37) has the same sensitivity.
 - Whether a deeper prefetch (the next lookup's second and third node; 8 to 15% in a C prototype) holds on other processors.
 
+#### Placement sweep (2026-12-05, diagnostic)
+
+MEASURED on the Ryzen 9 5900HS host (Windows 11, one thread pinned to CPU 2, high priority, machine otherwise idle),
+with a scratch harness that is not committed: the chains lookup phase as the release 0052 candidate emits it (A: the
+walk closed on the link test, the found exit through an out-of-line stub), and the same instructions in gcc's order
+(G: closed on the key compare, found exit inline), each placed at entry offsets 0 to 63 from a 64-byte line. Seven
+rounds, rotating order; 1,048,576 lookups and 9,437,420 steps per run.
+
+| Form | Median over placements | Fastest | Slowest | Mean range within one placement |
+|---|---|---|---|---|
+| A (as built) | 76.8 ms | 68.5 ms (k = 54) | 93.9 ms (k = 24) | 30.7 ms |
+| G (gcc order) | 71.4 ms | 67.8 ms (k = 31) | 82.3 ms (k = 23) | 24.8 ms |
+
+- G is faster than A at 54 of the 64 placements, about 7% at the median: item 3's loop order is the effect that
+  survives placement.
+- The placement spread (21% for G, 37% for A) is of the same size as the run-to-run range at one placement, so single
+  fast or slow placements in seven rounds are mostly noise. Grouping placements by whether the inner loop crosses a
+  32-byte or 64-byte boundary changes the medians by 3% at most (A: 76.0 to 78.2 ms; G: 69.7 to 72.4 ms).
+- So item 4's "placement matters more than any of these" is not confirmed for whole-function placement on this host;
+  the stub moves of 2026-11-13 changed the loop's layout as well as its address. Closing on the loop order (item 3)
+  is the next change to measure. #298 tracks the work.
+
 ### Closure Criteria
 
 - [ ] Native transactions (with the reference following) for the slot rule at least.
@@ -3936,3 +3959,94 @@ Two earlier drafts failed these checks, and the rules above are what changed:
 - [x] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
   driver itself) still verify; the self-build still reaches its fixed point.
 - [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
+
+## OI-69 — `call.indirect` calls an XAX function under another function's contract
+
+**Status:** CLOSED (2026-12-05): release 0052 is validated (B0–B6) with the fix and the native rules. The earlier status lines follow.
+
+**Status:** OPEN (2026-12-05); fixed in release 0052, with exact native rules and rejection fixtures `d017`–`d020`; closes when release 0052 is validated. The earlier status line follows.
+
+**Status:** OPEN (2026-12-04); fixed in release 0052 for the production verifier, rejection fixtures pending
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program that calls an XAX function through `call.indirect` with a contract
+whose inputs differ from the function's parameters. The callee then runs on values its own verification never
+allowed: an integer arrives where it expects a proven pointer.
+
+`function.address` gave every XAX function the same type, `ptr<opaque<function>>`, and `call.indirect` checked its
+operands only against its own contract. [`XAX_SPEC.md` §4.4](XAX_SPEC.md#44-callable-contracts) says callable values
+reference their contract, but nothing tied the address to the function it came from.
+
+### Fixed Constraints
+
+- A call must never give a function values of types other than its parameters.
+- Foreign code stays a trust boundary: a code pointer that foreign code supplies (a JNI table entry) is called under
+  the contract the program declares for it, as a foreign function's declaration is trusted.
+- The production verifier and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-04, Windows 11 Pro 10.0.26300, native; the missing-argument row on Linux x86-64 (WSL Ubuntu
+24.04, the candidate C2 that builds itself to the same bytes) only.
+
+**Program shape.** `g(p: ptr<b64>, v: b64, owner, mem) -> (owner, mem)` stores `v` at `p`. The caller takes `g`'s
+address and calls it under the contract `(b64, b64) -> ()` with `p = 0x10`.
+
+| Variant | Release 0051 Windows seed | Release 0052 candidate | Reference |
+|---|---|---|---|
+| generic address, mismatched contract | accepts; the built program writes to `0x10` and faults (exit 139 under the reference back end) | declines (exit 2) | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| generic address, matching contract | accepts | declines | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| call-interface address of `g`, mismatched contract | declines | declines | `INDIRECT-CALL-TARGET-INTERFACE` |
+| call-interface address of another interface | declines | declines | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| call-interface address of `g`, `g`'s contract | declines | accepts | accepts |
+| call-interface address of `g`, `g`'s contract, one argument missing | declines | `INDIRECT-CALL-BOUNDED-CONTRACT` | `INDIRECT-CALL-BOUNDED-CONTRACT` |
+
+The candidate also accepts a call-interface address and call of a one-parameter and a six-parameter function (a
+one-byte and a two-byte identity length).
+
+### Resolution
+
+Release 0052 types an XAX function's address by its interface ([ADR-443](XAX_DECISIONS.md)):
+
+- `function.address` of an XAX function yields a foreign entry type or `ptr<opaque_identity<"call-interface:" ‖
+  uleb(P) ‖ P input CIDs ‖ R output CIDs>>` equal to the function's interface.
+- `call.indirect` through a call-interface pointer requires a contract of the same inputs and outputs.
+- The generic `ptr<opaque<function>>` is for foreign code only.
+
+Neither `pointer.cast` (it keeps the element) nor any other operation can turn a call-interface pointer into another
+one, and no operation makes a pointer from an integer.
+
+The facts engine in both stores compares the identity with the call's contract, as the reference does, so a call
+whose arguments differ from a matching contract still rejects with `INDIRECT-CALL-BOUNDED-CONTRACT`; it declines
+the other cases above (ledger `0052-oi69-call-interface.batch` on the driver,
+`0052-oi69-call-interface-typing.batch` on the typing store). Precise native rule codes are a follow-up.
+
+**Oracle independence.** On Linux the reference skips nodes the typing store's facts engine proves, so its verdict on
+`function.address` and `call.indirect` comes from logic the production driver shares. Its own checks (above) run only
+where the typing store declines. A rejection fixture for each row above keeps both paths covered.
+
+### Native rule codes (2026-12-05)
+
+Ledger `0052-oi69-native-rules.batch` ([ADR-444](XAX_DECISIONS.md)) makes the driver reject where it declined, with
+the reference's diagnostics. The typing store still declines these cases, so on Linux the reference's own checks keep
+deciding them.
+
+| Fixture | Case | Rule |
+|---|---|---|
+| `d017` | `g`'s address typed as the generic `ptr<opaque<function>>` | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| `d018` | `g`'s address typed as a well-formed call-interface pointer of another interface | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| `d019` | `g`'s address of its own interface, called under a contract of another interface | `INDIRECT-CALL-TARGET-INTERFACE` |
+| `d020` | `call.indirect` through a parameter typed by a malformed call-interface identity | `INDIRECT-CALL-TARGET-TYPE` |
+
+EXECUTED 2026-12-05, Windows 11 Pro 10.0.26300, native: the release 0052 candidate built from this driver
+(`71a5b6b6…`) writes the reference's exact record for all 40 declared-rejection fixtures, the four above included
+(`verify` exit 1, the record decoded and compared with `verify_store`'s diagnostic). The 0052 candidate before this
+transaction declines the four (exit 2).
+
+EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its fixed point (C2 = C3
+`25688114…`), `evolve.sh check` passes, and the verify-exact, general-language, C-interop, self-host
+(rejects, facts, typing, general, general build), JVM, web and JNI tests pass with the built compiler
+(141 passed, 1 skipped).

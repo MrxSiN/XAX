@@ -17,7 +17,7 @@ from __future__ import annotations
 import random
 
 from xax_compiler import (
-    COM_LIBRARY_PREFIX, FloatFormat, IntCompare, Operation, XaxError, bits_type, float_type, foreign_function_symbol, function_pointer_type,
+    COM_LIBRARY_PREFIX, FloatFormat, IntCompare, Operation, XaxError, bits_type, float_type, foreign_function_symbol, call_interface_pointer_type, call_interface_type,
     heap_view_type, pointer_type, win64_com_method, x86_64_windows_pe_target,
 )
 from xax_graph_builder import GraphBuilder, program_store
@@ -131,9 +131,10 @@ def _case(rng, fault):
             pool.append(status)
     if rng.random() < 0.3:
         name.append("address")
-        takes = foreign_function_symbol(b"kernel32.dll", b"FlsAlloc", (function_pointer_type(),), (B32,), abi=b"win64-c")
-        extras += [takes, function_pointer_type()]
-        code = entry.op1(Operation.FUNCTION_ADDRESS, (), function_pointer_type(), entity=leaf)
+        interface = ((value, value), (value,))
+        takes = foreign_function_symbol(b"kernel32.dll", b"FlsAlloc", (call_interface_pointer_type(*interface),), (B32,), abi=b"win64-c")
+        extras += [takes, call_interface_pointer_type(*interface), call_interface_type(*interface)]
+        code = entry.op1(Operation.FUNCTION_ADDRESS, (), call_interface_pointer_type(*interface), entity=leaf)
         result = entry.op1(Operation.CALL_FOREIGN, (code,), B32, entity=takes)
         if value == B32:
             pool.append(result)

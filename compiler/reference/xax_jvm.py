@@ -100,6 +100,7 @@ from xax_compiler import (
     _decode_constant,
     _decode_function_interface,
     _decode_opaque_identity_type,
+    _CALL_INTERFACE_PREFIX,
     _decode_pointer_type,
     borrowed_view_returns,
     _float_raw_bits,
@@ -348,6 +349,8 @@ def _jvm_type(resolve: Callable[[bytes], SemanticObject], cid: bytes, where: str
             entry = _interface_entry(identity)
             if entry is not None:
                 return f"L{entry[0]};"  # a callback object implementing the interface (ADR-161)
+            if identity.startswith(_CALL_INTERFACE_PREFIX):
+                return "I"  # an XAX function of this interface (OI-69): its table index, as a generic function pointer
         else:
             return "I"  # an offset into the linear memory (ADR-156)
     fail("XAX.JVM.VALUE", where, "JVM-VALUE-REPRESENTABLE", "bits<=64, f32, f64, jvm-ref, or memory pointer", cid.hex())
