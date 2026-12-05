@@ -4448,3 +4448,19 @@ workload is declared in XAX_BENCHMARKS.md before its cited run, and a negative v
      and move the XAX-MCP and BBC pins to it.
   2. #312 on top of 0052 (fixtures, ADR number, the Python question).
   3. #296, then #298–#301 in the order of the 0050 scope; OI-51, OI-54, #243 stay open.
+
+## #312 on release 0052: Windows helper images, OI-66 and OI-67 fixtures — 2026-12-05
+
+Supersedes the #312 item in the release 0052 section's Decisions and Next.
+
+- **Done:** #312 merged into `release/0052`. Its decision is ADR-445 (0052 had used ADR-443 and ADR-444). Fixtures
+  `e021` and `e022` took a generic function address, which OI-69 rejects first; they were regenerated from the same PoC
+  programs with call-interface addresses and reject with their own rules again. OI-68's record notes the release 0051
+  fix (#314); its rejection fixtures are still pending.
+- **Evidence:** Windows 11: `test_xax_selfhost_verify_exact` and `test_native_startup`, EXECUTED, 10 passed, 10 skipped;
+  the 0052 seed writes the reference's exact record for `e020`–`e025`. WSL 2 with `XAX_REQUIRE_NATIVE=1`: verify-exact
+  (45 declared rejections), native start-up, component store, C-interop, JNI, facts, typing and general-language
+  tests, EXECUTED, 95 passed.
+- **Decisions:** the Python in `xax_native.py` stays: it is the host loader that maps XAX images into a CPython process,
+  which only CPython code can do (ADR-445, Limits); it adds no compiler logic.
+- **Next:** unchanged from the release 0052 section, without its #312 item.
