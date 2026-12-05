@@ -3,8 +3,8 @@
     "android_counter_activity.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lxax/counter/CounterActivity;": "Verified",
-        "Lxax/counter/CounterClickListener;": "Verified"
+        "xax.counter.CounterActivity": "Verified",
+        "xax.counter.CounterClickListener": "Verified"
       },
       "passed": true,
       "sha256": "d5a010956562da9d5741bd7901b4d261fe79a29ac37d941eb8e23ca222c877b5"
@@ -12,10 +12,10 @@
     "android_libxposed_argument_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "bd4420e0317b13e5db0abe0601dbb2e2aeb95f6fcc3394a52c4304613ea16dd0"
@@ -23,8 +23,8 @@
     "android_libxposed_argument_target_fixture.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lcom/example/target/XaxActivity;": "Verified",
-        "Lcom/example/target/XaxOnClickListener;": "Verified"
+        "com.example.target.XaxActivity": "Verified",
+        "com.example.target.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "43d9fb8e69f7ed0b68a60afb3cd9253f1c91ae51e1a39caf7555405b7a2a1729"
@@ -32,10 +32,10 @@
     "android_libxposed_combined_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "bd3ffd9f43a7c4434693c37c97c6b66ff039a3b54a96fdb9d315882bb7788b1e"
@@ -43,10 +43,10 @@
     "android_libxposed_deopt_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "2577118046cbb586cd90975edad6d3b028f54432ff13b040e3d48b990d7e694b"
@@ -54,10 +54,10 @@
     "android_libxposed_hook_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "db7bcd898313460ac3ef9741804d2d04429bcf73d1458a1c3f90e41dcf86442e"
@@ -65,10 +65,10 @@
     "android_libxposed_hot_reload_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "fce798a1a84a13616b345e64f4c239710e0d440c119b2591ab2723726ecb5d72"
@@ -76,9 +76,9 @@
     "android_libxposed_managed_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "906086fd79ae50805da35938fbdebdaa28458a0eff1cf6ad0e9eed224e973682"
@@ -86,19 +86,19 @@
     "android_libxposed_native_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
-      "sha256": "62e08e683bee0aac9418aa2fe3bc1be9824849177779cb501dab462fa3a0c266"
+      "sha256": "d1b0ce18fa1d92b997a5af29b11552ce6a2565bde39c64389a6252260b2f6758"
     },
     "android_libxposed_remote_files_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "99dcb50159ec39e54eed5b0806b463f4f8006597fe9071570d92ed4dd9b8c5fa"
@@ -106,9 +106,9 @@
     "android_libxposed_remote_preferences_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "aca0cb0c0bdc47480f7e92c71fb065ead3c85dea145fe77e54acd9e4eea2f5c4"
@@ -116,10 +116,10 @@
     "android_libxposed_result_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "1a94558215ff1269d4f0a4762a6b4ef2af07cd531b8270b2cdcb54ab11e28fab"
@@ -127,10 +127,10 @@
     "android_libxposed_runtime_module_signed.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "11bbd2545d095e182ffaffb69ad999cad34aa6f0868812b50792301120291630"
@@ -138,8 +138,8 @@
     "android_libxposed_runtime_target_signed.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lcom/example/target/XaxActivity;": "Verified",
-        "Lcom/example/target/XaxOnClickListener;": "Verified"
+        "com.example.target.XaxActivity": "Verified",
+        "com.example.target.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "3c37cc3fc2247f18151540fbdf9e201b9177ee74470f6d33fe3f52c86bf61919"
@@ -147,9 +147,9 @@
     "android_libxposed_services_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "7cc3e60ecb1c164caef561bdfb3632aaef96fa413ca992a4e31cf5d06a73f0c7"
@@ -157,8 +157,8 @@
     "android_libxposed_target_fixture.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lcom/example/target/XaxActivity;": "Verified",
-        "Lcom/example/target/XaxOnClickListener;": "Verified"
+        "com.example.target.XaxActivity": "Verified",
+        "com.example.target.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "e682951f8e72f6ea812d3ef2816ad92b49fd1df90a3c08ad42b05b33d72e3eb0"
@@ -166,10 +166,10 @@
     "android_libxposed_unhook_fixture.apk": {
       "class_loader_context": "libxposed-api-102.0.0",
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxHooker;": "Verified",
-        "Lxax/generated/XaxModule;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxHooker": "Verified",
+        "xax.generated.XaxModule": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "6056ebd0a75ec626a1ae07da0b837a709247c907695a2cb349a9c946eaee7eda"
@@ -177,8 +177,8 @@
     "android_minimal_activity.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "048b3130a6e0996abb9640fdc730114ca5734aa321253e5689cc6aa436b46ae5"
@@ -186,8 +186,8 @@
     "android_minimal_activity_packed.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified"
       },
       "passed": true,
       "sha256": "fc22a704711f2f3884070ffe961ff64e44e68dbfcec41c149b2bdea0cf3250b4"
@@ -195,9 +195,9 @@
     "android_receiver_fixture.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified",
-        "Lxax/generated/XaxReceiver;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified",
+        "xax.generated.XaxReceiver": "Verified"
       },
       "passed": true,
       "sha256": "89c9a6f07616950ca96a5b21e1b84f17c024d9b45620ff7942cc021914d1c40c"
@@ -205,9 +205,9 @@
     "android_service_fixture.apk": {
       "class_loader_context": null,
       "classes": {
-        "Lxax/generated/XaxActivity;": "Verified",
-        "Lxax/generated/XaxOnClickListener;": "Verified",
-        "Lxax/generated/XaxService;": "Verified"
+        "xax.generated.XaxActivity": "Verified",
+        "xax.generated.XaxOnClickListener": "Verified",
+        "xax.generated.XaxService": "Verified"
       },
       "passed": true,
       "sha256": "c187caf782a439b1d26d2a57494398a24915c86120b2dc7a156da020b8d6fb9d"
@@ -215,9 +215,9 @@
   },
   "environment": {
     "art": "dex2oat64/oatdump on the device (its own boot image), as root over adb",
-    "art_apex": "com.google.android.art 372767600",
+    "art_apex": "com.google.android.art 374200420",
     "device": "Pixel 8 Pro",
-    "fingerprint": "google/husky/husky:17/CP3A.261005.005/16271449:user/release-keys",
+    "fingerprint": "google/husky/husky:17/CP4A.261205.008.B2/16937301:user/release-keys",
     "libxposed_api": "io.github.libxposed:api:102.0.0 (Maven Central, SHA-256 423484a6e1807e7a423c4b88fcd8176d104318259d91791877fed88fe91479d0)",
     "sdk": "37"
   },
@@ -225,7 +225,7 @@
   "label": "EXECUTED",
   "negative_control": {
     "classes": {
-      "Lxax/generated/XaxOnClickListener;": "NotReady"
+      "xax.generated.XaxOnClickListener": "NotReady"
     },
     "patch": "listener check-cast -> nop nop",
     "rejected": true

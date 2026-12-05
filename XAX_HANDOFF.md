@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0050.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0050's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,419,343 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0052.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0052's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 34,459,295 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -4360,3 +4360,154 @@ workload is declared in XAX_BENCHMARKS.md before its cited run, and a negative v
 - **Next:**
   1. Release 0051: #296, #297 items 2 and 3, then #298–#301 in the order of the 0050 scope.
   2. Rejection fixtures for OI-66 and OI-67, now that the seed rejects them.
+
+## OI-66 and OI-67 closed; native images on Windows; OI-68 found — 2026-12-04
+
+- **Done:**
+  - **OI-66, OI-67 closed:** rejection fixtures `e021`–`e025` in `compiler/tests/fixtures/declared_rejections/`, and
+    `MemorySafetyFixtureTests` (reference and pinned seed reject each with its rule). Records closed in
+    `XAX_OPEN_ISSUES.md`.
+  - **ADR-445:** the XAX-hosted helper images now run on Windows x86-64 hosts (`xax_native`: VirtualAlloc code memory,
+    a 64 MiB worker stack, a reserved arena committed on first touch by a vectored handler, a Win64 argument prologue).
+    The reference's Python fact passes no longer run on Windows by default, so it rejects the OI-67 cases there too.
+  - **Step-5 rerun of the informal memory-safety proof** (programs kept outside the repository):
+    - Stack-owner entry through `call.indirect`: a hole, recorded as **OI-68** (no pointer bounds check).
+    - Growable views (Linux x86-64): hold.
+    - Atomics: hold (seven modes; six refused).
+    - Checked access on Windows PE, AArch64, RISC-V views, JVM and Wasm: hold.
+- **Evidence:**
+  - Both pinned seeds reject the five fixtures and the OI-67 loop case (`verify` exit 1); the controls stay rejected:
+    EXECUTED.
+  - Windows 11 suite (`-n 4`) with native images: EXECUTED, 1,235 passed, 787 skipped. The failures were in
+    `test_native_startup` (fixed) and `test_verified_component_store`'s reverify test, which fails on Windows without
+    this change too.
+  - The indirect-call, C-interop, JNI, facts and typing tests: EXECUTED, 65 passed and 20 skipped on Windows (as before);
+    on WSL 2 with `XAX_REQUIRE_NATIVE=1`, plus `test_native_startup` and `test_verified_component_store`, 102 passed.
+  - OI-68 runs: EXECUTED on WSL 2 (native build, exit 7), a Windows PE on this host (exit 7) and `qemu-aarch64` (exit 7,
+    not a device run).
+  - AArch64 checked access on a phone: NOT RUN, no device attached.
+- **Decisions:** the Windows native host is in place of a Python fact-pass fix, because the language rule forbids
+  extending the Python passes and the native typing engine is the authority (ADR-445).
+- **Next:**
+  1. OI-68 on release 0051: the proposed fix in its record, as a driver transaction and in the reference.
+  2. Release 0051 as planned in the previous section.
+
+## Release 0052 rotated: OI-69, #297 items 2 and 3, native OI-69 rules — 2026-12-05
+
+- **Done:**
+  - **OI-69** (#319, #320): every address of an XAX function is typed by its call interface; `call.indirect`
+    checks the callee's interface against the contract. Fixtures and tests that took generic addresses were rewritten.
+  - **#297 items 2 and 3** (#321 `0052-sub-zero`, #322 `0052-store-forwarding`): `x - x` and `x ^ x` in one register
+    emit `xor r32, r32`; a checked load of what the store before it wrote is a register copy. Driver and general
+    x86-64 store. With item 1 (0050) the issue's three items are done.
+  - **OI-69 native rules** (#323, ledger `0052-oi69-native-rules`, ADR-444): the driver rejects where it declined, with
+    `GRAPH-FUNCTION-ADDRESS-TYPE`, `GRAPH-FUNCTION-ADDRESS-INTERFACE` and `INDIRECT-CALL-TARGET-INTERFACE`;
+    declared-rejection fixtures `d017`–`d020`.
+  - **BBC** (#324): `bbc.xax` and its request rebuilt through the five driver transactions.
+  - **Evidence corpus** (#325): cases 109, 110 (d002, d003, rewritten by #319) and 144 (the Windows PE hosted
+    executable, whose frozen input used a generic function address) follow OI-69. The first evidence run failed B1
+    and B3 on exactly these three cases.
+  - XAX-MCP #12 (server pinned to release 0049) merged; its CI passed.
+  - **Rotation** (branch `rotation-0052`, cut from #325): seeds Linux `25688114…`, Windows `bc5c35ea…`; evidence
+    `840e4cc5…`; B0–B6 hold. V1 and closure records regenerated.
+- **Evidence:**
+  - Windows 11 candidate with the native rules: EXECUTED. All 40 declared-rejection fixtures give the reference's exact
+    record; the candidate before ADR-444 declines `d017`–`d020`.
+  - Linux self-build of #323: EXECUTED. C2 = C3 `25688114…`, `evolve.sh check` passes, 141 related tests pass.
+  - Rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence (replayed 302 of 302), validate.
+  - `bbc.exe` `752a7bc0…` (39,224,832 bytes) from the released Windows seed: EXECUTED. BBC's pin fixtures give results
+    equal to 0051's (the two capacity overflow cases exit 1, as since 0049).
+  - V1 records: EXECUTED, full_selfhost 485 s. Closure records: EXECUTED, 7,647 s.
+  - Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`): EXECUTED, 1,698 passed, 4 failed, 381 skipped. One failure was the
+    checkpoint replay test's stale count (`xax_jvm_general.xax` has eight transactions since #319); fixed on this
+    branch and passing. The other three are BLOCKED, see Decisions.
+  - OI-58 placement sweep: MEASURED with a scratch harness (diagnostic, recorded in OI-58).
+- **Decisions** (taken autonomously; the owner asked for them to be recorded here):
+  - The OI-69 native rules went into 0052 rather than 0053, so the release closes OI-69 instead of leaving the driver
+    declining.
+  - The corpus fix (#325) went in as its own PR before the evidence rerun; the three rotation commits made before it
+    were rebased onto it, since the seeds do not depend on the corpus. The candidate and confirm records are unchanged.
+  - Three Android evidence tests fail: #319 (f644de3) rebuilt `android_libxposed_native_fixture.apk` for OI-69, and
+    `android_official_tools_evidence.json`, `android_art_verify_evidence.json` and `android_art_execute_evidence.json`
+    still record the old bytes. The ART rows come from the Pixel 8 Pro over adb, which was not reachable (no device,
+    no mDNS service). BLOCKED: rerun `bench_android_official_tools`, `bench_android_art_verify` and
+    `bench_android_art_execute` with the phone connected and commit their records. Re-hashing the rows without a run
+    would claim evidence that was not produced, so it was not done. Because of this the release is not merged into
+    `main`.
+  - #296 (BFX opcode 05) stays open: it needs about 200 hand-written emitter calls in the std and io importers plus
+    BBC's `fold.bf` (BBC branch `gmul-fold`). Not started in 0052.
+  - #298–#301 (R4 targets) stay open; none was started. OI-58 placement research ran (OI-58, "Placement sweep"):
+    the loop order, not the placement, is the effect to change first.
+  - #312 is not merged: its ADR number (ADR-443) is already used on the release branch, its `e021`/`e022` indirect-call
+    fixtures were made before OI-69 and are not checked against 0052, and it adds Python to `xax_native.py`, which the
+    language rule leaves to the owner.
+  - Three corrupt loose objects in the local `.git` (written 2026-11-29 and 2026-12-04) were restored from their
+    sources; `git fsck --full` is clean. No pushed history was affected.
+- **Next:**
+  1. Connect the Pixel 8 Pro, rerun the three Android evidence benches, commit, then merge release 0052 into `main`
+     and move the XAX-MCP and BBC pins to it.
+  2. #312 on top of 0052 (fixtures, ADR number, the Python question).
+  3. #296, then #298–#301 in the order of the 0050 scope; OI-51, OI-54, #243 stay open.
+
+## #312 on release 0052: Windows helper images, OI-66 and OI-67 fixtures — 2026-12-05
+
+Supersedes the #312 item in the release 0052 section's Decisions and Next.
+
+- **Done:** #312 merged into `release/0052`. Its decision is ADR-445 (0052 had used ADR-443 and ADR-444). Fixtures
+  `e021` and `e022` took a generic function address, which OI-69 rejects first; they were regenerated from the same PoC
+  programs with call-interface addresses and reject with their own rules again. OI-68's record notes the release 0051
+  fix (#314); its rejection fixtures are still pending.
+- **Evidence:** Windows 11: `test_xax_selfhost_verify_exact` and `test_native_startup`, EXECUTED, 10 passed, 10 skipped;
+  the 0052 seed writes the reference's exact record for `e020`–`e025`. WSL 2 with `XAX_REQUIRE_NATIVE=1`: verify-exact
+  (45 declared rejections), native start-up, component store, C-interop, JNI, facts, typing and general-language
+  tests, EXECUTED, 95 passed.
+- **Decisions:** the Python in `xax_native.py` stays: it is the host loader that maps XAX images into a CPython process,
+  which only CPython code can do (ADR-445, Limits); it adds no compiler logic.
+- **Next:** unchanged from the release 0052 section, without its #312 item.
+
+## BFX `05` (GMUL) in the decoder and importers; BBC's fold stays guarded (#296) — 2026-12-05
+
+- **Done:** the decoder, the standard importer and the callback importer take `05 d k`
+  ([GMUL.md](compiler/integration/bfx/GMUL.md), ADR-446, [transactions/gmul/](compiler/integration/bfx/transactions/gmul/README.md)).
+  Both BBC stores carry the batch; every existing record imports as before.
+- **Evidence** (`compiler/integration/bfx/gmul_evidence.json`):
+  - The shipped `bbc.exe` against release 0052's on 44 cases (BBC tests and the 18-program corpus, `-O0` and `-O1`):
+    EXECUTED, byte-identical.
+  - With BBC's GMUL `fold.bf` swapped into `compile_bfx` (scratch build): EXECUTED, 44 of 44 outputs equal, 16 of 16
+    edge programs agree across `-O0`, `-O1` and 0052. BBC's 21 fold fixtures and 600 random folded programs agree with
+    an independent interpreter that runs `05` (scratch).
+  - MEASURED: `-O1` mandelbrot 874 → 1,031 ms, factor 111 → 121 ms. GMUL is slower with XAX's code, so the `fold.bf`
+    switch is not made (BBC's rule for this design).
+  - NOT RUN: the Pixel 8 Pro (no device) and a callback host. Android ARM64 and both `-io` targets build.
+- **Decided:** land the opcode, keep the fold guarded; BBC's branch `gmul-05` holds the `fold.bf` change, fixtures and
+  docs for when the handler's native code is cheaper.
+- **Next:** the release 0052 Next list stands (Pixel evidence, merge 0052, pins). This change goes into the next
+  release's BBC stores with 0052's; #296 stays open for the fold switch. Then #298–#301.
+
+## Release 0052: Android evidence rerun on the Pixel 8 Pro; #312 and #328 merged — 2026-12-06
+
+- **Done:**
+  - #312 (Windows helper images, OI-66 and OI-67 fixtures) and #328 (BFX `05` in BBC's decoder and importers, #296)
+    merged into `release/0052`, in that order. #328 conflicted with #312 only in `XAX_DECISIONS.md` and this file
+    (both added an ADR and a section); both were kept, ADR-445 before ADR-446.
+  - The three Android evidence records that still held the pre-OI-69 bytes of `android_libxposed_native_fixture.apk`
+    (`62e08e68…` → `d1b0ce18…`) were regenerated by running their benches, not by re-hashing.
+- **Evidence** (Windows 11 host, Pixel 8 Pro `38021FDJG00610` over wireless adb, rooted, `XAX_ART_DEVICE=1`):
+  - `bench_android_official_tools` (build-tools 36.0.0, NDK 28.2 `llvm-readelf`): EXECUTED, 21 of 21 APKs pass. Only
+    the native fixture's `sha256` changed.
+  - `bench_android_art_verify` (the phone's own `dex2oat64`/`oatdump`): EXECUTED, 21 of 21 APKs `Verified`; the
+    ill-typed control is `NotReady` (rejected).
+  - `bench_android_art_execute` (the phone's `dalvikvm64`): EXECUTED, 13 of 13 modules behave as declared.
+  - The phone took an OTA since the last records: `CP3A.261005.005` → `CP4A.261205.008.B2`, ART APEX
+    `372767600` → `374200420`. Its `oatdump` now prints class names in Java form (`xax.generated.XaxActivity`)
+    instead of descriptors (`Lxax/generated/XaxActivity;`); the record keeps what the tool printed. No test reads
+    those keys.
+  - `test_xax_android_official_tools`, `test_xax_android_art_verify`, `test_xax_android_art_execute`,
+    `test_xax_android_counter` (Windows): EXECUTED, 18 passed, 6 skipped.
+  - Full suite (WSL 2, `-n 4`, `XAX_REQUIRE_NATIVE=1`): EXECUTED, 1,676 passed, 7 failed, 354 skipped, 562,201 subtests
+    passed (59 min). The three Android tests now pass. All seven failures were WASM tests that found no `node`: the
+    run's `PATH` lacked `/root/work/bin`. Their three files rerun with it (`test_oi06_memory_surface`,
+    `test_oi16_target_granularity`, `test_xax_compiler`): EXECUTED, 137 passed, 1 skipped.
+- **Decided:** record the new `oatdump` class-name form as printed rather than normalize it in the bench: the record
+  is the tool's output, and normalizing would change the bench for one firmware.
+- **Next:** merge `release/0052` into `main` (#327), then move the BBC and XAX-MCP pins to the merge commit.

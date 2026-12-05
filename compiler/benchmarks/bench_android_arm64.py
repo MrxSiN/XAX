@@ -41,6 +41,8 @@ from xax_compiler import (
     effect_type,
     foreign_function_symbol,
     function,
+    call_interface_pointer_type,
+    call_interface_type,
     function_pointer_type,
     graph_fragment,
     memory_effect_type,
@@ -97,15 +99,16 @@ def minimal_native_init_fixture():
     b32, b64, opaque, ext_ptr, fn_opaque, fn_ptr, ext_mem = _abi_types()
     callback_graph = graph_fragment([Block((ext_ptr, ext_ptr), (), Terminator.return_(()))])
     callback = function(callback_graph, (ext_ptr, ext_ptr), ())
+    callback_ptr = call_interface_pointer_type((ext_ptr, ext_ptr), ())  # an XAX function's address names its interface (OI-69)
     init_graph = graph_fragment([
         Block(
             (ext_ptr, ext_mem),
-            (Node(Operation.FUNCTION_ADDRESS, (), (fn_ptr,), entity=callback),),
+            (Node(Operation.FUNCTION_ADDRESS, (), (callback_ptr,), entity=callback),),
             Terminator.return_((ValueRef.node_result(0, 0), ValueRef.parameter(0, 1))),
         )
     ])
-    init = function(init_graph, (ext_ptr, ext_mem), (fn_ptr, ext_mem))
-    objects = (b32, b64, opaque, ext_ptr, fn_opaque, fn_ptr, ext_mem, callback_graph, init_graph)
+    init = function(init_graph, (ext_ptr, ext_mem), (callback_ptr, ext_mem))
+    objects = (b32, b64, opaque, ext_ptr, call_interface_type((ext_ptr, ext_ptr), ()), callback_ptr, ext_mem, callback_graph, init_graph)
     reader = _reader((init, callback), objects, target)
     return reader, target, init, callback, (AndroidExport(b"native_init", init.cid),)
 
@@ -115,14 +118,15 @@ def libxposed_native_init_fixture():
     b32, b64, opaque, ext_ptr, fn_opaque, fn_ptr, ext_mem = _abi_types()
     callback_graph = graph_fragment([Block((ext_ptr, ext_ptr), (), Terminator.return_(()))])
     callback = function(callback_graph, (ext_ptr, ext_ptr), ())
+    callback_ptr = call_interface_pointer_type((ext_ptr, ext_ptr), ())  # OI-69, as in minimal_native_init_fixture
     nodes = (
         Node(Operation.TARGET_OP, (ValueRef.parameter(0, 0), ValueRef.parameter(0, 1)), (b32, ext_mem), entity=target, attributes=(1, AtomicScope.SYSTEM, 0, 0)),
         Node(Operation.TARGET_OP, (ValueRef.parameter(0, 0), ValueRef.node_result(0, 0, 1)), (fn_ptr, ext_mem), entity=target, attributes=(2, AtomicScope.SYSTEM, 0, 0)),
-        Node(Operation.FUNCTION_ADDRESS, (), (fn_ptr,), entity=callback),
+        Node(Operation.FUNCTION_ADDRESS, (), (callback_ptr,), entity=callback),
     )
     graph = graph_fragment([Block((ext_ptr, ext_mem), nodes, Terminator.return_((ValueRef.node_result(0, 2), ValueRef.node_result(0, 1, 1))))])
-    init = function(graph, (ext_ptr, ext_mem), (fn_ptr, ext_mem))
-    objects = (b32, b64, opaque, ext_ptr, fn_opaque, fn_ptr, ext_mem, callback_graph, graph)
+    init = function(graph, (ext_ptr, ext_mem), (callback_ptr, ext_mem))
+    objects = (b32, b64, opaque, ext_ptr, fn_opaque, fn_ptr, call_interface_type((ext_ptr, ext_ptr), ()), callback_ptr, ext_mem, callback_graph, graph)
     reader = _reader((init, callback), objects, target)
     return reader, target, init, callback, (AndroidExport(b"native_init", init.cid),)
 

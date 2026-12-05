@@ -1129,10 +1129,10 @@ class NativeTyping:
         image.entry_offset = entry_offset
         thunk = _SYSV_TO_WIN64_THUNK + bytes(-len(_SYSV_TO_WIN64_THUNK) % 16)
         code = thunk + image.code
-        from xax_native import executable_mapping, zeroed_array
+        from xax_native import executable_mapping, thunk_function, zeroed_array
 
         self._mapping, base = executable_mapping(code)
-        self._call = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p)(base)
+        self._call = thunk_function(base)
         self._entry = base + len(thunk) + image.entry_offset
         self.code_size = len(image.code)
         self._in = zeroed_array(ctypes.c_uint64, IN_WORDS)

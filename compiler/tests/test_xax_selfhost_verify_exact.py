@@ -192,7 +192,7 @@ class VerifyExactTests(unittest.TestCase):
     def test_declared_rejections(self):
         """S15b.3d (ADR-313): every fixture rejects with its rule, and the driver writes the bootstrap's exact record."""
         fixtures = sorted((Path(__file__).parent / "fixtures" / "declared_rejections").glob("*.xax"))
-        self.assertEqual(len(fixtures), 36)
+        self.assertEqual(len(fixtures), 45)
         tally = dict.fromkeys(("accepted", "exact", "driver_record", "declined", "host_error"), 0)
         for path in fixtures:
             with self.subTest(fixture=path.name):
@@ -366,6 +366,45 @@ class VerifyExactTests(unittest.TestCase):
         self.assertEqual(tally["driver_record"], 0, tally)
         self.assertGreater(tally["exact"], 20, tally)
         self.assertGreater(tally["accepted"], 10, tally)
+
+
+# OI-66 and OI-67 (release 0050): stores the 0049 seeds accepted.  e021: a heap-view triple passed to call.indirect
+# with an allocator pointer that has no fact; e022: the same with a view pointer whose fact a block merge dropped;
+# e023-e025: a foreign call lent memory whose storage ended (the allocator pointer cast after or before heap.view, and
+# a view pointer whose fact a merge dropped).
+MEMORY_SAFETY_FIXTURES = ("e021", "e022", "e023", "e024", "e025")
+
+
+class MemorySafetyFixtureTests(unittest.TestCase):
+    """Both the reference and the pinned seed of this host (Linux or Windows x86-64) reject each OI-66/OI-67 fixture
+    with its rule, the reference through the native typing engine."""
+
+    def test_reference_and_pinned_seed_reject(self):
+        import subprocess
+
+        import xax_native
+        from xax_native import bootstrap_dir
+
+        if xax_native.native_host() is not None:
+            self.skipTest(f"UNAVAILABLE: {xax_native.native_host()}")
+        seed = bootstrap_dir() / ("windows/xaxc-windows-x86_64.exe" if sys.platform == "win32" else "seed/xaxc-linux-x86_64")
+        directory = Path(tempfile.mkdtemp())
+        for path in sorted((Path(__file__).parent / "fixtures" / "declared_rejections").glob("e0*.xax")):
+            if path.name[:4] not in MEMORY_SAFETY_FIXTURES:
+                continue
+            with self.subTest(fixture=path.name):
+                rule = path.stem.split("_", 1)[1]
+                X._PARSED_GRAPHS.clear()
+                with self.assertRaises(XaxError) as raised:
+                    X.verify_store(StoreReader(path.read_bytes()))
+                self.assertEqual(raised.exception.diagnostic.rule, rule)
+                self.assertEqual(xax_native.AUTHORITY["typing"]["actual_authority"], "xax")
+                output = directory / f"{path.stem}.report"
+                status = subprocess.run([str(seed), "verify", str(path), str(output)], capture_output=True, timeout=600).returncode
+                self.assertEqual(status, 1)
+                produced = output.read_bytes()
+                record = decode_record([int.from_bytes(produced[k:k + 8], "little") for k in range(0, len(produced), 8)])
+                self.assertEqual(record.rule, rule)
 
 
 if __name__ == "__main__":

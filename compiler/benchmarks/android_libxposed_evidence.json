@@ -1,8 +1,8 @@
 {
   "environment_note": "direct modern-libxposed metadata/native ELF structural evidence only; the native entry rides on the generated Java entry as API 102 and Vector require (ADR-178). Vector loading, native_init invocation, hooks, and target-process execution are UNEXECUTED here; see android_vector_runtime_evidence.json",
   "generic_apk": {
-    "blake3": "25dc83bd924a6bbee745c442741b8851ce524f2c733961184129aaead636eb32",
-    "build_key": "97ade4c5261d6089ac41f02b575b1d3690a27c7fbcd952342d056c4e6e94c22e",
+    "blake3": "8ade8ac2e6ef18c4ddf186be597a0c57c47b235b992a42eaee13fc722bd75505",
+    "build_key": "69c06892eb1e22edd042d84428dafae17c5833feaaf1783ee87e12ad798aca8d",
     "bytes": 34367,
     "entries": [
       "AndroidManifest.xml",
@@ -17,11 +17,11 @@
     ],
     "legacy_assets_native_init_present": false,
     "legacy_assets_xposed_init_present": false,
-    "package_root": "a2d644e28c0ac0f2c63057fd1acb558922d385c2e9947fe5d3bb71e8407a62bf",
+    "package_root": "7ef4524b227a39de7f9d487a5d94e07855bf05b742d91c9cc8e4db9c656f5e1a",
     "repeat_identical": true,
-    "request_root": "9ea40c8c5fe98b9f678ce631437eab4f059d0a63130013004f7f46b3d216e708",
-    "sha256": "62e08e683bee0aac9418aa2fe3bc1be9824849177779cb501dab462fa3a0c266",
-    "snapshot_root": "705856c84c099bd0bef4735c2c9a89646391dcbd8df2dcea13d25325e81ac896"
+    "request_root": "4dc51d0ff9f48e794b231c4a6dfd138051d0d12306b5feeb81a0d0a55c508410",
+    "sha256": "d1b0ce18fa1d92b997a5af29b11552ce6a2565bde39c64389a6252260b2f6758",
+    "snapshot_root": "6897156edee4c957ec5befb87d70d0f8e2a7629f32267bb8749e7f4f660fb6fb"
   },
   "modern_metadata": {
     "java_init_list_utf8": "xax.generated.XaxModule\n",
@@ -42,7 +42,7 @@
     "native_init_exported": true,
     "needed": [],
     "relocations": 0,
-    "sha256": "4f8c2f7bcde5383cbf7e484db0e0f354d540d3212a230c69f60d4714f87e4fd5"
+    "sha256": "ec9683bff1a1ef6a6c67f484e68acc08f826fb75d8e0db3b28ee943d80e35d03"
   },
   "production_dependencies": {
     "c_cpp_bridge_source_files": 0,
@@ -70,8 +70,8 @@
     "native_entries": [
       "libxaxapp.so"
     ],
-    "native_init_export_cid": "51a58fcf0138daed2653d41629e1e27957e248d57ee2c82b84721495ff511086",
-    "native_init_function_cid": "69e821874396588f2e1b17c87d0e1e63295b60053731da943c8bc48e69c2cc87",
+    "native_init_export_cid": "8bc8efc268e1128e7ed23788024aaa8adcf190285f655fa19909e3955977bf18",
+    "native_init_function_cid": "e4d4786f7a9de3aba6865eb70b8594b667a16e6bb56570c33139ac1fc238bbc5",
     "scopes": [
       "com.example.target"
     ],

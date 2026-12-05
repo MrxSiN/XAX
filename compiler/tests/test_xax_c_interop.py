@@ -10,13 +10,12 @@ import unittest
 from pathlib import Path
 
 from xax_compiler import (
-    OpaqueKind,
     Operation,
     XaxError,
     bits_type,
     call_contract,
-    function_pointer_type,
-    opaque_type,
+    call_interface_pointer_type,
+    call_interface_type,
     x86_64_linux_dynamic_exec_target,
     x86_64_windows_general_target,
 )
@@ -81,13 +80,14 @@ class ForeignEntryVerifierTests(unittest.TestCase):
         callee_graph, callee = _pure((B64, B64))
         graph = GraphBuilder()
         block = graph.block()
-        pointer = block.op1(Operation.FUNCTION_ADDRESS, (), function_pointer_type(), entity=callee)
-        contract = call_contract((B64, B64), (B32,), may_return=True, may_trap=False)
+        interface = ((B64, B64), (B32,))
+        pointer = block.op1(Operation.FUNCTION_ADDRESS, (), call_interface_pointer_type(*interface), entity=callee)
+        contract = call_contract(*interface, may_return=True, may_trap=False)
         block.ret(block.op1(Operation.CALL_INDIRECT, (pointer, block.const(B64, 1)), B32, entity=contract))
         entry = graph.function((), (B32,))
         with self.assertRaises(XaxError) as caught:
             program_store(entry, x86_64_linux_dynamic_exec_target(), (
-                contract, function_pointer_type(), opaque_type(OpaqueKind.FUNCTION), B32, B64, *callee_graph.objects.values(), *graph.objects.values()))
+                contract, call_interface_type(*interface), B32, B64, *callee_graph.objects.values(), *graph.objects.values()))
         self.assertEqual(caught.exception.diagnostic.rule, "INDIRECT-CALL-BOUNDED-CONTRACT")
         self.assertEqual(caught.exception.diagnostic.actual, [[B64.cid.hex()], [B32.cid.hex()]])
 
@@ -97,12 +97,13 @@ class ForeignEntryVerifierTests(unittest.TestCase):
         callee_graph, callee = _pure((B64, B64))
         graph = GraphBuilder()
         block = graph.block(api.memory_effect)
-        internal = block.op1(Operation.FUNCTION_ADDRESS, (), function_pointer_type(), entity=callee)
+        interface = ((B64, B64), (B32,))
+        internal = block.op1(Operation.FUNCTION_ADDRESS, (), call_interface_pointer_type(*interface), entity=callee)
         _node, memory = block.op(Operation.CALL_FOREIGN, (block.const(B64, 1), block.const(B64, 0), internal, block.params[0]), (B64, api.memory_effect), entity=tsearch)
         block.ret(memory)
         entry = graph.function((api.memory_effect,), (api.memory_effect,))
         with self.assertRaises(XaxError) as caught:
-            program_store(entry, x86_64_linux_dynamic_exec_target(), (*api.types, opaque_type(OpaqueKind.FUNCTION), *callee_graph.objects.values(), *graph.objects.values()))
+            program_store(entry, x86_64_linux_dynamic_exec_target(), (*api.types, call_interface_type(*interface), *callee_graph.objects.values(), *graph.objects.values()))
         self.assertEqual(caught.exception.diagnostic.rule, "FOREIGN-CALL-CONTRACT")
 
 

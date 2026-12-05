@@ -41,6 +41,7 @@ class ZeroedArrayTests(unittest.TestCase):
         self.assertLess(_resident_bytes() - before, 16 << 20)
         self.assertEqual(sum(array[k] for k in (0, 1, len(array) // 2, len(array) - 2, len(array) - 1)), 3)
 
+    @unittest.skipIf(xax_native._WINDOWS, "Windows views come from the reserved arena, which is never released")
     def test_the_array_keeps_its_mapping_alive(self):
         array = xax_native.zeroed_array(ctypes.c_uint64, 1024)
         mapping = array._mapping
@@ -50,7 +51,7 @@ class ZeroedArrayTests(unittest.TestCase):
         with self.assertRaises(BufferError):
             array._mapping.close()  # exported to the array: the mapping cannot go away under it
 
-    @unittest.skipUnless(NATIVE, "the native components run on Linux x86-64")
+    @unittest.skipUnless(NATIVE, "the native components run on Linux and Windows x86-64")
     def test_component_views_are_lazily_zeroed(self):
         import xax_compiler
         from xax_selfhost_verify import native_store_verifier
@@ -61,10 +62,15 @@ class ZeroedArrayTests(unittest.TestCase):
         for name, component in components.items():
             if component is None:
                 continue
-            views = [value for value in vars(component).values() if isinstance(value, ctypes.Array) and ctypes.sizeof(value) >= 1 << 20]
+            views = [value for name, value in vars(component).items() if name != "_mapping" and isinstance(value, ctypes.Array) and ctypes.sizeof(value) >= 1 << 20]
             with self.subTest(component=name):
                 self.assertGreaterEqual(len(views), 2)
-                self.assertTrue(all(hasattr(view, "_mapping") for view in views))
+                if xax_native._WINDOWS:  # inside the arena whose pages commit at first touch
+                    end = xax_native._arena[1]
+                    low = end - xax_native._ARENA_SIZE
+                    self.assertTrue(all(low <= ctypes.addressof(view) < end for view in views))
+                else:
+                    self.assertTrue(all(hasattr(view, "_mapping") for view in views))
 
 
 def mmap_page() -> int:

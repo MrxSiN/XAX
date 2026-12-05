@@ -94,8 +94,10 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-63](#oi-63--canonical-index-acceleration-for-large-stores) | Canonical index acceleration for large stores | CLOSED |
 | [OI-64](#oi-64--semantic-rebase-granularity-for-concurrent-agents) | Semantic rebase granularity for concurrent agents | OPEN |
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
-| [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
-| [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
+| [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | CLOSED |
+| [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | CLOSED |
+| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | OPEN |
+| [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3399,6 +3401,28 @@ With items 1 and 2 worked around in the program, the XAX arm went from about 134
 - Whether the Linux row's `chains` result (OI-37) has the same sensitivity.
 - Whether a deeper prefetch (the next lookup's second and third node; 8 to 15% in a C prototype) holds on other processors.
 
+#### Placement sweep (2026-12-05, diagnostic)
+
+MEASURED on the Ryzen 9 5900HS host (Windows 11, one thread pinned to CPU 2, high priority, machine otherwise idle),
+with a scratch harness that is not committed: the chains lookup phase as the release 0052 candidate emits it (A: the
+walk closed on the link test, the found exit through an out-of-line stub), and the same instructions in gcc's order
+(G: closed on the key compare, found exit inline), each placed at entry offsets 0 to 63 from a 64-byte line. Seven
+rounds, rotating order; 1,048,576 lookups and 9,437,420 steps per run.
+
+| Form | Median over placements | Fastest | Slowest | Mean range within one placement |
+|---|---|---|---|---|
+| A (as built) | 76.8 ms | 68.5 ms (k = 54) | 93.9 ms (k = 24) | 30.7 ms |
+| G (gcc order) | 71.4 ms | 67.8 ms (k = 31) | 82.3 ms (k = 23) | 24.8 ms |
+
+- G is faster than A at 54 of the 64 placements, about 7% at the median: item 3's loop order is the effect that
+  survives placement.
+- The placement spread (21% for G, 37% for A) is of the same size as the run-to-run range at one placement, so single
+  fast or slow placements in seven rounds are mostly noise. Grouping placements by whether the inner loop crosses a
+  32-byte or 64-byte boundary changes the medians by 3% at most (A: 76.0 to 78.2 ms; G: 69.7 to 72.4 ms).
+- So item 4's "placement matters more than any of these" is not confirmed for whole-function placement on this host;
+  the stub moves of 2026-11-13 changed the loop's layout as well as its address. Closing on the loop order (item 3)
+  is the next change to measure. #298 tracks the work.
+
 ### Closure Criteria
 
 - [ ] Native transactions (with the reference following) for the slot rule at least.
@@ -3723,7 +3747,7 @@ Recorded on 2026-11-24 from [`docs/10_TARGET_MODEL.md`](docs/10_TARGET_MODEL.md#
 
 ## OI-66 — `call.indirect` trusts a heap-view triple it never checks
 
-**Status:** OPEN (2026-12-03); fixed in release 0050, rejection fixtures pending
+**Status:** CLOSED (2026-12-04); fixed in release 0050, rejection fixtures added
 
 **Related ADRs:** ADR-125, ADR-251
 
@@ -3812,17 +3836,41 @@ EXECUTED 2026-12-03 on the 0050 candidate (driver `855abd0b`):
 - `test_xax_general_language`, `test_xax_c_interop`, `test_xax_jni`, `test_xax_jni_float`, `test_xax_selfhost_facts`
   and `test_xax_selfhost_typing`: 85 passed on Linux; on Windows 65 passed and 20 Linux-only tests were skipped.
 
+Closure, EXECUTED 2026-12-04 at `main` `9cddcd7` (release 0050's pinned seeds). The rejection fixtures are in
+`compiler/tests/fixtures/declared_rejections/`, and `MemorySafetyFixtureTests` in
+`compiler/tests/test_xax_selfhost_verify_exact.py` checks each one against the reference and the pinned seed:
+
+| Fixture | Case | Rule |
+|---|---|---|
+| `e021` | OI-66: the `mmap` result, with no fact, passed with another view's token (the 4096 case) | `INDIRECT-CALL-STACK-POINTERS` |
+| `e022` | OI-66: a view pointer whose fact a two-way merge dropped (the 8192 case) | `INDIRECT-CALL-STACK-PROOF` |
+| `e023` | OI-67: the `mmap` result, cast to read-only after `heap.view`, written after the view is unmapped | `MEMORY-LIFETIME-LIVE` |
+| `e024` | OI-67: the same, cast *before* `heap.view` | `MEMORY-LIFETIME-LIVE` |
+| `e025` | OI-67: a view pointer whose fact a two-way merge dropped, written after both views are unmapped | `MEMORY-LIFETIME-LIVE` |
+
+- The pinned Windows seed rejects every fixture (`verify`, exit 1, the rule above). The pinned Linux seed does too
+  (WSL 2), and its native build refuses them. The OI-67 loop case stays rejected (`MEMORY-LIFETIME-LIVE`), and so do
+  both controls.
+- The reference rejects alike, with the native typing engine on Linux (`XAX_REQUIRE_NATIVE=1`) and now also on
+  Windows: the native helper images run on Windows x86-64 hosts (ADR-445), so the Python fact passes no longer run
+  there by default.
+- `test_xax_selfhost_verify_exact.py -k "MemorySafety or declared"`: 2 passed (46 subtests) on Linux, with all 41
+  fixtures matching the driver's exact records. On Windows, `MemorySafetyFixtureTests` passes (5 subtests); the
+  exact-record test is Linux-only. The indirect-call, C-interop, JNI, facts and typing tests: 65 passed and 20
+  skipped on Windows, as before.
+
 ### Closure Criteria
 
 - [x] The production `verify` rejects every case above with a stable `XAX.CALL.INDIRECT` or `XAX.MEMORY.*`
   diagnostic, and the reference rejects alike.
 - [x] The control and the existing indirect-call tests (`test_xax_general_language`, `test_xax_c_interop`, the JNI
   tests) still pass.
-- [ ] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed.
+- [x] Rejection fixtures for both cases in the test corpus, EXECUTED against the rotated seed (`e021`, `e022`; see
+  the closure note in Resolution).
 
 ## OI-67 — Untracked pointers reach foreign calls after their storage ended
 
-**Status:** OPEN (2026-12-03); fixed in release 0050 for the production verifier, rejection fixtures pending
+**Status:** CLOSED (2026-12-04); fixed in release 0050, rejection fixtures added
 
 **Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
 
@@ -3928,11 +3976,184 @@ Two earlier drafts failed these checks, and the rules above are what changed:
   the view and passes it to JNI.
 - Counting every raw or merged pointer in `call.indirect` did the same.
 
+Closure, EXECUTED 2026-12-04: see [OI-66's closure note](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+for the fixtures (`e023`–`e025`) and the runs.
+
 ### Closure Criteria
 
 - [x] The production `verify` rejects both cases with `MEMORY-LIFETIME-LIVE` (or a new, stable rule), and the
-  reference rejects alike. Met for the reference with native typing. Still open for its Python fallback, which
-  accepts both cases (see Resolution).
+  reference rejects alike. Met for the reference with native typing, which since ADR-445 also runs on Windows. The
+  Python fact passes still accept both cases, but they now run only when asked for (`XAX_TYPING_PYTHON`) or on a host
+  without native images.
 - [x] Programs that use raw allocator pointers only before `heap.view` (the Linux, Windows and JVM host layers, the
   driver itself) still verify; the self-build still reaches its fixed point.
-- [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
+- [x] Rejection fixtures for both cases, EXECUTED against the rotated seed (`e023`–`e025`; see the closure note in
+  Resolution).
+
+## OI-68 — `call.indirect` skips the stack-owner pointer bounds check
+
+**Status:** OPEN (2026-12-05): fixed in release 0051 (#314, ledgers `0051-oi68-indirect-bounds` and `-typing`), which releases 0051 and 0052 validated; rejection fixtures pending. The earlier status line follows.
+
+**Status:** OPEN (2026-12-04)
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program whose callee writes past the end of the stack slot it was lent. Memory
+safety ([`docs/04`](docs/04_MEMORY_RESOURCES.md#12-core-invariants) invariants 1 and 2) does not hold for these
+programs.
+
+A stack-owner entry (`ptr<stack,T,P,A>`, a stack owner, a memory effect) starts with the fact "the pointer is offset
+0 of a live stack object at least as wide as `T`". Every call site must establish that:
+
+- `call.direct` checks it (`MEMORY-CALL-POINTER-BOUNDS`, `MEMORY-REBASE-STATIC-ONLY` and the contract's permission).
+- `call.indirect`'s stack proof checks provenance, lifetime, the owner and the effect, but not the pointer's
+  remaining extent, its window or its permission (reference `CALL_INDIRECT`, the `INDIRECT-CALL-STACK-PROOF` block;
+  the driver's facts engine by its results below).
+
+So a caller can pass `address.offset 8` of an 8-byte slot, which has no bytes left, and the callee's 8-byte store
+lands in the next slot.
+
+### Fixed Constraints
+
+- The fix must not narrow what verified programs already do through `call.direct`.
+- The production verifier (the facts engine in `xax_compiler_driver_general.xax`) and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-04 at `main` `9cddcd7` (release 0050's pinned seeds). The test programs are kept outside the
+repository (`scratch-memsafety/poc5.py`, `pe.py`).
+
+**Program shape.** It allocates slot A (8 bytes) and slot B (8 bytes, holding `0x11`), one before or after the
+other. It calls `g(ptr<b64>, b64, owner, mem)` indirectly with `address.offset 8` of A's pointer; `g` stores 8 bytes
+through it. The program then exits with B's low byte masked to 7 when B changed.
+
+| Case | Windows seed `verify` | Linux seed `verify` | Run |
+|---|---|---|---|
+| B allocated after A (`clobber-after`) | 0 | 0 | **exit 7**: `g` wrote B |
+| B allocated before A (`clobber-before`) | 0 | 0 | SIGSEGV on AArch64 (x86-64 not recorded) |
+| no B; `g` stores, then loads (`offset-end`) | 0 | 0 | — |
+| the slot's own pointer (`valid`) | 0 | 0 | exit 0 |
+
+Runs:
+
+- Linux x86-64 (WSL 2): built with `compile_linux_executable(frontend="xax")` under `XAX_REQUIRE_NATIVE=1`, no
+  fallbacks.
+- Windows x86-64 PE: built with `compile_pe_executable(frontend="xax")`, no fallbacks, run on this host.
+- AArch64 Linux: run in `qemu-aarch64` user mode, which is not a device run. Built with the reference back end,
+  because the native AArch64 general back end declines these programs.
+
+**Controls (EXECUTED, rejected):**
+
+- The same call through `call.direct`: `MEMORY-CALL-POINTER-BOUNDS`.
+- A 1-byte slot cast to `ptr<b64>`: `POINTER_CAST`.
+
+**Not run:** a pointer with a window, and a read-only pointer passed to a read-write contract. Both are unchecked by
+reading.
+
+### Proposed fix
+
+In `call.indirect`'s stack proof, apply `call.direct`'s pointer checks to the one fact-bearing pointer: its extent
+covers the contract pointer's element (`MEMORY-CALL-POINTER-BOUNDS`), it has no window
+(`MEMORY-REBASE-STATIC-ONLY`), and its permission covers the contract's. Do it as a driver transaction on the facts
+engine on the next release branch, and make the same change in the reference.
+
+### Closure Criteria
+
+- [ ] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
+  `MEMORY-CALL-POINTER-BOUNDS` (or a new, stable rule); `valid` still verifies.
+- [ ] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
+  results.
+- [ ] Rejection fixtures for the cases, EXECUTED against the rotated seed.
+
+## OI-69 — `call.indirect` calls an XAX function under another function's contract
+
+**Status:** CLOSED (2026-12-05): release 0052 is validated (B0–B6) with the fix and the native rules. The earlier status lines follow.
+
+**Status:** OPEN (2026-12-05); fixed in release 0052, with exact native rules and rejection fixtures `d017`–`d020`; closes when release 0052 is validated. The earlier status line follows.
+
+**Status:** OPEN (2026-12-04); fixed in release 0052 for the production verifier, rejection fixtures pending
+
+**Related Issues:** [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks)
+
+### Summary
+
+The production `xaxc verify` accepts a program that calls an XAX function through `call.indirect` with a contract
+whose inputs differ from the function's parameters. The callee then runs on values its own verification never
+allowed: an integer arrives where it expects a proven pointer.
+
+`function.address` gave every XAX function the same type, `ptr<opaque<function>>`, and `call.indirect` checked its
+operands only against its own contract. [`XAX_SPEC.md` §4.4](XAX_SPEC.md#44-callable-contracts) says callable values
+reference their contract, but nothing tied the address to the function it came from.
+
+### Fixed Constraints
+
+- A call must never give a function values of types other than its parameters.
+- Foreign code stays a trust boundary: a code pointer that foreign code supplies (a JNI table entry) is called under
+  the contract the program declares for it, as a foreign function's declaration is trusted.
+- The production verifier and the reference must reject alike.
+
+### Evidence and Measurements
+
+EXECUTED 2026-12-04, Windows 11 Pro 10.0.26300, native; the missing-argument row on Linux x86-64 (WSL Ubuntu
+24.04, the candidate C2 that builds itself to the same bytes) only.
+
+**Program shape.** `g(p: ptr<b64>, v: b64, owner, mem) -> (owner, mem)` stores `v` at `p`. The caller takes `g`'s
+address and calls it under the contract `(b64, b64) -> ()` with `p = 0x10`.
+
+| Variant | Release 0051 Windows seed | Release 0052 candidate | Reference |
+|---|---|---|---|
+| generic address, mismatched contract | accepts; the built program writes to `0x10` and faults (exit 139 under the reference back end) | declines (exit 2) | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| generic address, matching contract | accepts | declines | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| call-interface address of `g`, mismatched contract | declines | declines | `INDIRECT-CALL-TARGET-INTERFACE` |
+| call-interface address of another interface | declines | declines | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| call-interface address of `g`, `g`'s contract | declines | accepts | accepts |
+| call-interface address of `g`, `g`'s contract, one argument missing | declines | `INDIRECT-CALL-BOUNDED-CONTRACT` | `INDIRECT-CALL-BOUNDED-CONTRACT` |
+
+The candidate also accepts a call-interface address and call of a one-parameter and a six-parameter function (a
+one-byte and a two-byte identity length).
+
+### Resolution
+
+Release 0052 types an XAX function's address by its interface ([ADR-443](XAX_DECISIONS.md)):
+
+- `function.address` of an XAX function yields a foreign entry type or `ptr<opaque_identity<"call-interface:" ‖
+  uleb(P) ‖ P input CIDs ‖ R output CIDs>>` equal to the function's interface.
+- `call.indirect` through a call-interface pointer requires a contract of the same inputs and outputs.
+- The generic `ptr<opaque<function>>` is for foreign code only.
+
+Neither `pointer.cast` (it keeps the element) nor any other operation can turn a call-interface pointer into another
+one, and no operation makes a pointer from an integer.
+
+The facts engine in both stores compares the identity with the call's contract, as the reference does, so a call
+whose arguments differ from a matching contract still rejects with `INDIRECT-CALL-BOUNDED-CONTRACT`; it declines
+the other cases above (ledger `0052-oi69-call-interface.batch` on the driver,
+`0052-oi69-call-interface-typing.batch` on the typing store). Precise native rule codes are a follow-up.
+
+**Oracle independence.** On Linux the reference skips nodes the typing store's facts engine proves, so its verdict on
+`function.address` and `call.indirect` comes from logic the production driver shares. Its own checks (above) run only
+where the typing store declines. A rejection fixture for each row above keeps both paths covered.
+
+### Native rule codes (2026-12-05)
+
+Ledger `0052-oi69-native-rules.batch` ([ADR-444](XAX_DECISIONS.md)) makes the driver reject where it declined, with
+the reference's diagnostics. The typing store still declines these cases, so on Linux the reference's own checks keep
+deciding them.
+
+| Fixture | Case | Rule |
+|---|---|---|
+| `d017` | `g`'s address typed as the generic `ptr<opaque<function>>` | `GRAPH-FUNCTION-ADDRESS-TYPE` |
+| `d018` | `g`'s address typed as a well-formed call-interface pointer of another interface | `GRAPH-FUNCTION-ADDRESS-INTERFACE` |
+| `d019` | `g`'s address of its own interface, called under a contract of another interface | `INDIRECT-CALL-TARGET-INTERFACE` |
+| `d020` | `call.indirect` through a parameter typed by a malformed call-interface identity | `INDIRECT-CALL-TARGET-TYPE` |
+
+EXECUTED 2026-12-05, Windows 11 Pro 10.0.26300, native: the release 0052 candidate built from this driver
+(`71a5b6b6…`) writes the reference's exact record for all 40 declared-rejection fixtures, the four above included
+(`verify` exit 1, the record decoded and compared with `verify_store`'s diagnostic). The 0052 candidate before this
+transaction declines the four (exit 2).
+
+EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its fixed point (C2 = C3
+`25688114…`), `evolve.sh check` passes, and the verify-exact, general-language, C-interop, self-host
+(rejects, facts, typing, general, general build), JVM, web and JNI tests pass with the built compiler
+(141 passed, 1 skipped).

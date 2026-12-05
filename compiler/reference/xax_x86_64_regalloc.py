@@ -40,6 +40,7 @@ spill-every-value lowering; nothing is guessed.
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 from typing import Callable
 
 from xax_artifact import ArtifactSemanticRange
@@ -533,6 +534,29 @@ def _loop_parameter_slots(graph, machine_parameters, uses_by_block, homes, pinne
     return slots
 
 
+def _forward_stores(graph):
+    """#297: a checked load whose memory is a checked store's result, through the same pointer and index, with the
+    stored value's type, reads back that value: the load becomes a copy of it (``int.zero.extend``, a register move).
+    The store's own check, or its trap, covers the access; equal types give equal access sizes.  The view's store of a
+    truncation stores a wider value, so its type differs and it is not forwarded."""
+    def type_of(value):
+        block = graph.blocks[value.block]
+        return block.nodes[value.index].results[value.result] if value.tag == 1 else block.parameters[value.index]
+
+    blocks = []
+    for block in graph.blocks:
+        nodes = list(block.nodes)
+        for node_index, node in enumerate(nodes):
+            memory = node.operands[2] if node.operation == Operation.CHECKED_LOAD_BITS_LE else None
+            if memory is None or memory.tag != 1:
+                continue
+            store = graph.blocks[memory.block].nodes[memory.index]
+            if store.operation == Operation.CHECKED_STORE_BITS_LE and store.operands[:2] == node.operands[:2] and type_of(store.operands[2]) == node.results[0]:
+                nodes[node_index] = replace(node, operation=Operation.INT_ZERO_EXTEND, operands=(store.operands[2],), operand_types=(node.results[0],))
+        blocks.append(replace(block, nodes=tuple(nodes)))
+    return replace(graph, blocks=tuple(blocks))
+
+
 def compile_register_resident(
     function: SemanticObject,
     graph_object: SemanticObject,
@@ -552,6 +576,7 @@ def compile_register_resident(
     Foreign C calls are recorded in ``calls`` against their declaration CID;
     the native image turns them into ``imports`` for the container emitter.
     """
+    graph = _forward_stores(graph)
     widths = _eligible(graph, parameter_types, return_types, resolve)
     if widths is None:
         if ANALYSIS_AUDIT is not None:
@@ -1630,6 +1655,11 @@ def compile_register_resident(
                 elif consumable(right, node_index) and operation in _COMMUTATIVE and left != right:
                     destination, source = right_register, left_register
                     unbind(right)
+                elif left_register == right_register and operation in (Operation.SUB_WRAP, Operation.BIT_XOR):
+                    # #297: both operands are in one register, so they are equal and x - x and x ^ x are 0: the result is
+                    # a zeroed register (a 32-bit xor clears all 64 bits).
+                    destination = acquire(node_index, {left, right})
+                    operation, source, width = Operation.BIT_XOR, destination, 32
                 else:
                     destination, source = acquire(node_index, {left, right}), right_register
                     emit(_move_register(destination, left_register, width))

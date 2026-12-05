@@ -179,20 +179,20 @@ class CheckpointReplayTests(unittest.TestCase):
             self.assertEqual(self.run_ledger("after", BOOTSTRAP, Path(directory) / "missing").returncode, 3)
 
     def test_checkpointed_and_parallel_replays_print_the_serial_line(self):
-        store = "xax_jvm_general.xax"  # 7 transactions
+        store = "xax_jvm_general.xax"  # 8 transactions
         history = subprocess.run(["git", "-C", str(BOOTSTRAP), "log", "--format=%H", "--", "evolution/LEDGER"], capture_output=True, text=True, check=True).stdout.split()
         earlier = next(blob for blob in (subprocess.run(["git", "-C", str(BOOTSTRAP), "rev-parse", f"{commit}:compiler/bootstrap/evolution/LEDGER"],
                                                          capture_output=True, text=True, check=True).stdout.strip() for commit in history)
-                       if 0 < subprocess.run(["git", "-C", str(BOOTSTRAP), "cat-file", "blob", blob], capture_output=True, text=True, check=True).stdout.count(f" {store} ") - 1 < 7)
+                       if 0 < subprocess.run(["git", "-C", str(BOOTSTRAP), "cat-file", "blob", blob], capture_output=True, text=True, check=True).stdout.count(f" {store} ") - 1 < 8)
         runs = {}
         for name, arguments in {"serial": [], "parallel": ["--jobs", "3"], "checkpoint": ["--from", earlier, "--jobs", "2"]}.items():
             run = subprocess.run(["sh", str(EVOLVE), "replay", *arguments, store], capture_output=True, text=True, timeout=1800)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             runs[name] = run.stdout.splitlines()
-        self.assertRegex(runs["serial"][-1], rf"^replayed 7 of 7 LEDGER=[0-9a-f]{{40}} xaxc=[0-9a-f]{{40}}$")
+        self.assertRegex(runs["serial"][-1], rf"^replayed 8 of 8 LEDGER=[0-9a-f]{{40}} xaxc=[0-9a-f]{{40}}$")
         self.assertEqual(runs["parallel"], runs["serial"])
         self.assertEqual(runs["checkpoint"][-1], f"{runs['serial'][-1]} from={earlier}")
-        self.assertRegex(runs["checkpoint"][-2], rf"^checkpoint {earlier} [1-6] earlier transactions not replayed$")
+        self.assertRegex(runs["checkpoint"][-2], rf"^checkpoint {earlier} [1-7] earlier transactions not replayed$")
         self.assertLess(len(runs["checkpoint"]), len(runs["serial"]) + 1)
 
 
