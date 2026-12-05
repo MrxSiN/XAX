@@ -1,9 +1,9 @@
 {
   "environment": {
     "art": "dalvikvm64 on the device (its own boot image), as root over adb",
-    "art_apex": "com.google.android.art 372767600",
+    "art_apex": "com.google.android.art 374200420",
     "device": "Pixel 8 Pro",
-    "fingerprint": "google/husky/husky:17/CP3A.261005.005/16271449:user/release-keys",
+    "fingerprint": "google/husky/husky:17/CP4A.261205.008.B2/16937301:user/release-keys",
     "libxposed_api": "io.github.libxposed:api:102.0.0",
     "sdk": "37"
   },
@@ -59,7 +59,7 @@
       "expected": "hooked=none services=[] calls=[]",
       "observed": "hooked=none services=[] calls=[]",
       "passed": true,
-      "sha256": "62e08e683bee0aac9418aa2fe3bc1be9824849177779cb501dab462fa3a0c266"
+      "sha256": "d1b0ce18fa1d92b997a5af29b11552ce6a2565bde39c64389a6252260b2f6758"
     },
     "android_libxposed_remote_files_fixture.apk": {
       "exit": 0,

@@ -187,7 +187,7 @@
         "zipalign_16k": true
       },
       "passed": true,
-      "sha256": "62e08e683bee0aac9418aa2fe3bc1be9824849177779cb501dab462fa3a0c266",
+      "sha256": "d1b0ce18fa1d92b997a5af29b11552ce6a2565bde39c64389a6252260b2f6758",
       "signed": false
     },
     "android_libxposed_remote_files_fixture.apk": {
