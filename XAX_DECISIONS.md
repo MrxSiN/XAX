@@ -446,6 +446,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-443 — A function's address names its interface (OI-69, release 0052, 2026-12-04)](#adr-443--a-functions-address-names-its-interface-oi-69-release-0052-2026-12-04)
   - [ADR-444 — The native verifier names OI-69's rules (release 0052, 2026-12-05)](#adr-444--the-native-verifier-names-oi-69s-rules-release-0052-2026-12-05)
   - [ADR-445 — The XAX-hosted helper images run on Windows x86-64 hosts (OI-67, 2026-12-04)](#adr-445--the-xax-hosted-helper-images-run-on-windows-x86-64-hosts-oi-67-2026-12-04)
+  - [ADR-446 — BFX `05`: the decoder and importers take a guard-free multiply; BBC's fold stays guarded (issue #296, 2026-12-05)](#adr-446--bfx-05-the-decoder-and-importers-take-a-guard-free-multiply-bbcs-fold-stays-guarded-issue-296-2026-12-05)
 
 ## ADR-001 — The language is XAX
 
@@ -4578,3 +4579,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | Python fallback on Windows (the status quo): it keeps OI-67 open there. A thread per call instead of one worker: the same stack, more threads. Committing views eagerly: out of commit, as measured. A Python exception handler: Python would run inside exception dispatch on any thread. |
 | Limits | The language rule's exception: this is the host runner that maps the images into a CPython process, which only CPython code can do (`ctypes`); it adds no compiler logic. Image calls from all threads are serialized on the worker, as each runner's lock already serialized its own calls. Neither the arena nor code memory is ever released (both live as long as the process). With faulthandler enabled after the first view is reserved, its own handler runs first and prints each commit fault (harmless). Many tests still skip on Windows because they run Linux executables or the Linux seed, not because of the images. |
 | Evidence | See the dated handoff section "OI-66 and OI-67 closed; native images on Windows; OI-68 found — 2026-12-04". |
+
+## ADR-446 — BFX `05`: the decoder and importers take a guard-free multiply; BBC's fold stays guarded (issue #296, 2026-12-05)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (issue #296; BBC's design `docs/27_GUARD_FREE_MULTIPLY.md`). BBC-store batches only; no driver transaction. |
+| Decision | (1) The decoder accepts `05 d k` (GMUL) in profile `00`, length 3; in profile `01` it is status 5, as MUL is. (2) Both importers lower it in two blocks with no branch on the counter: the address `a = p ± d`, `out = a >u E−1`, an access address masked to cell 0 when `out`, a failure (status 1) only when `out` and cell `p ≠ 0`, then cell `a'` += cell `p` × `k`. (3) BBC's `fold.bf` keeps the guarded form `[ 02 … 00 ]`: with the GMUL form, `-O1` mandelbrot runs 1,031 ms instead of 874 and factor 121 instead of 111, and BBC's design keeps the change only if run time improves. |
+| Rationale | The opcode is the format half of #296 and costs nothing until a record uses it: every existing record decodes and imports byte-identically. The guard it removes is one branch per folded loop, while each GMUL adds a load of cell `p`, the mask and a compare, and a loop whose counter is 0 does the work instead of skipping it; with XAX's x86-64 code that is more than the branch cost. |
+| Alternatives | Switch `fold.bf` anyway: slower on both measured programs. A per-GMUL branch on the counter: the guard again, once per target. Drop the opcode: BBC would need it again once the handler's code is cheaper. |
+| Limits | No BBC program emits `05`. Only Windows x86-64 programs were run; Android ARM64 and the callback targets build. |
+| Revisit | When the native code for the handler is cheaper (a select instead of the mask, cell `p` loaded once per group, or a group-level form): rebuild `compile_bfx`'s `fold.bf` decision as [GMUL.md](compiler/integration/bfx/GMUL.md) describes and measure again. |
+| Evidence | `compiler/integration/bfx/gmul_evidence.json`. |

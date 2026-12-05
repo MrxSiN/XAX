@@ -4464,3 +4464,22 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Decisions:** the Python in `xax_native.py` stays: it is the host loader that maps XAX images into a CPython process,
   which only CPython code can do (ADR-445, Limits); it adds no compiler logic.
 - **Next:** unchanged from the release 0052 section, without its #312 item.
+
+## BFX `05` (GMUL) in the decoder and importers; BBC's fold stays guarded (#296) — 2026-12-05
+
+- **Done:** the decoder, the standard importer and the callback importer take `05 d k`
+  ([GMUL.md](compiler/integration/bfx/GMUL.md), ADR-446, [transactions/gmul/](compiler/integration/bfx/transactions/gmul/README.md)).
+  Both BBC stores carry the batch; every existing record imports as before.
+- **Evidence** (`compiler/integration/bfx/gmul_evidence.json`):
+  - The shipped `bbc.exe` against release 0052's on 44 cases (BBC tests and the 18-program corpus, `-O0` and `-O1`):
+    EXECUTED, byte-identical.
+  - With BBC's GMUL `fold.bf` swapped into `compile_bfx` (scratch build): EXECUTED, 44 of 44 outputs equal, 16 of 16
+    edge programs agree across `-O0`, `-O1` and 0052. BBC's 21 fold fixtures and 600 random folded programs agree with
+    an independent interpreter that runs `05` (scratch).
+  - MEASURED: `-O1` mandelbrot 874 → 1,031 ms, factor 111 → 121 ms. GMUL is slower with XAX's code, so the `fold.bf`
+    switch is not made (BBC's rule for this design).
+  - NOT RUN: the Pixel 8 Pro (no device) and a callback host. Android ARM64 and both `-io` targets build.
+- **Decided:** land the opcode, keep the fold guarded; BBC's branch `gmul-05` holds the `fold.bf` change, fixtures and
+  docs for when the handler's native code is cheaper.
+- **Next:** the release 0052 Next list stands (Pixel evidence, merge 0052, pins). This change goes into the next
+  release's BBC stores with 0052's; #296 stays open for the fold switch. Then #298–#301.

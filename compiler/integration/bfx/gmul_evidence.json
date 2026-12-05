@@ -1,0 +1,28 @@
+{
+  "schema": "xax-bfx-gmul-evidence-v1",
+  "date": "2026-12-05",
+  "issues": ["#296"],
+  "decision": "ADR-446",
+  "stores": {
+    "bbc.xax after transactions/gmul/": "0f0648ba652766ed3b973e8e79cac708186102e1be922e8e5198bf363ff463ad",
+    "bbc_request.xax after transactions/gmul/": "44052e7b93731f1d0db0c12840051967114897dc0d97e5d5adb8ceeef7a6a92a"
+  },
+  "tools": {
+    "bbc.exe (built by the driver below from bbc_request.xax)": "1c567f0df6028d2ef4bfa6fbfceb9881e6c230163eeb14f845d542b7db2f1070",
+    "bbc.exe with BBC's GMUL fold.bf swapped into compile_bfx (scratch, not committed)": "5dde540beaeef4e1aaa20783d6f70df2b6727a10a2cf40b5c3157d7e5214c862",
+    "release 0052 bbc.exe (baseline)": "752a7bc0 (39,224,832 bytes)",
+    "xaxc driver": "release 0052 Windows seed bc5c35ea67a45758",
+    "GMUL fold.bf": "BBC branch gmul-05, commit of fold.bf on BBC main c8c6a89"
+  },
+  "host": "Windows 11 Pro x86-64, Ryzen 9 5900HS",
+  "results": [
+    {"status": "EXECUTED", "what": "both batches: xaxc edit, then xaxc verify", "outcome": "exit 0, roots 33c90fb8 and 436c50a4"},
+    {"status": "EXECUTED", "what": "the shipped bbc.exe against release 0052's: BBC tests/*.bf and the 18-program corpus, -O0 and -O1, emit-bfx records and windows-x86_64 executables run with each program's input", "outcome": "44 of 44 cases byte-identical records and identical output and exit status"},
+    {"status": "EXECUTED", "what": "the GMUL fold.bf bbc.exe on the same 44 cases", "outcome": "all 44 outputs and exit statuses equal release 0052's; the 14 -O1 records with a folded loop now carry 05 (mandelbrot 343 opcode-05 bytes)"},
+    {"status": "EXECUTED", "what": "16 GMUL edge programs (zero and non-zero counters with targets off both tape edges, k = 0 checks, factors 1, 3, 254 and 255, counter steps +1 and -1, nested folds, input) with the GMUL fold.bf bbc.exe", "outcome": "new -O0, new -O1 and release 0052 -O1 agree on output and status in 16 of 16; 14 records use 05"},
+    {"status": "EXECUTED", "what": "the same fold swap with BBC's old fold.bf", "outcome": "44 of 44 byte-identical to release 0052: the swap method itself changes nothing"},
+    {"status": "MEASURED", "what": "-O1 run time, release 0052 guarded form against the GMUL form, best of 9 interleaved runs", "outcome": "mandelbrot 874 ms against 1,031 ms; factor 111 ms against 121 ms; life 74 against 76; bottles 67 against 67. GMUL is slower, so BBC's fold.bf is not switched"},
+    {"status": "EXECUTED", "what": "android-arm64, windows-x86_64-io and android-arm64-io builds of factor (and android-arm64 mandelbrot) at -O1 with the GMUL fold.bf bbc.exe", "outcome": "all exit 0"},
+    {"status": "NOT RUN", "what": "GMUL programs on the Pixel 8 Pro and through a callback host", "outcome": "no device attached; no BBC program emits 05 until fold.bf switches"}
+  ]
+}
