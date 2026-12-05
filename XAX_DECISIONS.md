@@ -443,7 +443,9 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-440 — Checked int32 Brainfuck cells: BFX `03` and `--cells int32` (release 0049, 2026-12-02)](#adr-440--checked-int32-brainfuck-cells-bfx-03-and---cells-int32-release-0049-2026-12-02)
   - [ADR-441 — No 32-bit x86 Windows target for now (issue #269, 2026-12-02)](#adr-441--no-32-bit-x86-windows-target-for-now-issue-269-2026-12-02)
   - [ADR-442 — hanoi's int32 decision builds: larger front-end regions and three emission tables (release 0049, 2026-12-03)](#adr-442--hanois-int32-decision-builds-larger-front-end-regions-and-three-emission-tables-release-0049-2026-12-03)
-  - [ADR-443 — The XAX-hosted helper images run on Windows x86-64 hosts (OI-67, 2026-12-04)](#adr-443--the-xax-hosted-helper-images-run-on-windows-x86-64-hosts-oi-67-2026-12-04)
+  - [ADR-443 — A function's address names its interface (OI-69, release 0052, 2026-12-04)](#adr-443--a-functions-address-names-its-interface-oi-69-release-0052-2026-12-04)
+  - [ADR-444 — The native verifier names OI-69's rules (release 0052, 2026-12-05)](#adr-444--the-native-verifier-names-oi-69s-rules-release-0052-2026-12-05)
+  - [ADR-445 — The XAX-hosted helper images run on Windows x86-64 hosts (OI-67, 2026-12-04)](#adr-445--the-xax-hosted-helper-images-run-on-windows-x86-64-hosts-oi-67-2026-12-04)
 
 ## ADR-001 — The language is XAX
 
@@ -4546,8 +4548,27 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Evidence | See the dated handoff section "hanoi int32 builds (release 0049, item 2) — 2026-12-03". |
 | Amendment (release 0049, 2026-12-03) | (1) missed two constants. Main reads the CFG program's result at the input's end plus 67 words (`8388675`, twice), and that end moved from 8M to 16M words with the program's bounds. Valid programs never read that result, so the hanoi builds and the corpus passed; an invalid one does, so `xaxc verify` declined (status 2) where release 0048 rejected with the exact diagnostic (`test_xax_selfhost_verify_exact`: 148 declines in `test_uses`, 1 in `test_object_sites`, in the first 0049 rotation's suite). Ledger `0049-int32-cfg-result` moves both to 16M + 67 (`16777283`); BBC's form does the same in its five entry variants. Bisected by building the driver after each 0049 transaction: `front-end-a` still rejects, because main then copied the input from the old base and the CFG program saw nothing to report; `front-end-b` declines. |
 
+## ADR-443 — A function's address names its interface (OI-69, release 0052, 2026-12-04)
 
-## ADR-443 — The XAX-hosted helper images run on Windows x86-64 hosts (OI-67, 2026-12-04)
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (OI-69, a P0 verifier soundness gap). |
+| Decision | (1) `function.address` of an XAX function has type `ptr<opaque_identity<"call-interface:" ‖ uleb(P) ‖ P input CIDs ‖ R output CIDs>>`, equal to the function's interface, or a foreign entry type. (2) `call.indirect` through a call-interface pointer requires a contract with the same inputs and outputs. (3) The generic `ptr<opaque<function>>` stays for foreign code (JNI function tables), whose contract is trusted as a foreign declaration is. |
+| Rationale | Every XAX function's address had one type and `call.indirect` checked its operands only against its own contract, so `g(ptr<b64>, b64, owner, mem)` could be called under `(b64, b64) -> ()` with an integer where `g` expects a proven pointer: an arbitrary write both seeds accepted. An exact interface in the type closes it statically; no operation makes a pointer from an integer and `pointer.cast` keeps the element, so the type cannot be forged. |
+| Alternatives | The CallContract CID in the type: a contract also carries return and trap bounds, so one function would get several types and every caller would need the callee's bounds. A run-time check (the JVM dispatcher's trap): a comparison per call, and x86-64 has no type at run time. Facts-engine tracking of the addressed function: facts are dropped at merges and through memory, so the check would be incomplete. |
+| Consequences | A restriction on correct programs: an XAX function's address can no longer be typed as the generic pointer, and an indirect call needs the callee's exact interface. The reference names the rules `GRAPH-FUNCTION-ADDRESS-TYPE`, `GRAPH-FUNCTION-ADDRESS-INTERFACE` and `INDIRECT-CALL-TARGET-INTERFACE`; the native verifier declines those cases (exit 2). Precise native rule codes are a follow-up. |
+
+## ADR-444 — The native verifier names OI-69's rules (release 0052, 2026-12-05)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (the follow-up ADR-443 names). |
+| Decision | (1) The driver's facts engine rejects where it declined: an XAX function's address typed as anything but a call-interface pointer or a foreign entry type is `GRAPH-FUNCTION-ADDRESS-TYPE`; a well-formed call-interface pointer of another interface is `GRAPH-FUNCTION-ADDRESS-INTERFACE`; `call.indirect` through a well-formed call-interface pointer whose interface is not the contract's is `INDIRECT-CALL-TARGET-INTERFACE`, and through a malformed one `INDIRECT-CALL-TARGET-TYPE`, as the reference decides. Each payload is the type the reference quotes. (2) They are memory-site codes 139, 140 and 141 after `GROWABLE_LIMIT_BITS` (138), rendered by the same renderer function as `INDIRECT-CALL-TARGET-TYPE`. (3) Well formed means the reference's `call_interface`: the prefix, a one-byte count, a body of whole CIDs and no more inputs than CIDs. Known ceiling: a count of 128 or more (a two-byte ULEB) is classified malformed, so a well-formed pointer of another interface with 128 or more inputs gets the `-TYPE` rule where the reference names `-INTERFACE`; both reject. (4) The typing store keeps declining these cases, so on Linux the reference's own checks still decide them there (ADR-443's oracle independence). |
+| Rationale | A decline makes no claim, so a program author got no rule to repair against, and the verify-exact suite could not hold the driver to the reference for these rules. |
+| Alternatives | One new site for both address rules with the expected text as payload: the renderer writes constant texts only, so a site per rule is smaller. The same change in the typing store: the reference would then take its verdict from the shared engine and lose the independent check. |
+| Consequences | Ledger `0052-oi69-native-rules.batch` (facts engine `function.address` and `call.indirect` handlers, the renderer). Fixtures `d017`–`d020` in `compiler/tests/fixtures/declared_rejections`. |
+
+## ADR-445 — The XAX-hosted helper images run on Windows x86-64 hosts (OI-67, 2026-12-04)
 
 | Field | Record |
 |---|---|

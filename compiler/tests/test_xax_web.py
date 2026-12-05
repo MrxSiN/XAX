@@ -13,7 +13,8 @@ from xax_compiler import (
     XaxError,
     bits_type,
     foreign_function_symbol,
-    function_pointer_type,
+    call_interface_pointer_type,
+    call_interface_type,
     opaque_type,
     OpaqueKind,
     stack_owner_type,
@@ -86,7 +87,7 @@ class BrowserPageTests(unittest.TestCase):
         self.assertIn(b"body_on_click", page)
 
 
-def _entry_program(handler_parameters, handler_returns, address_type=None, target=None):
+def _entry_program(handler_parameters, handler_returns, address_type=None, target=None, extra=()):
     """``_start`` that takes the address of a handler with the given interface."""
     api = web_api()
     handler_graph = GraphBuilder()
@@ -99,7 +100,7 @@ def _entry_program(handler_parameters, handler_returns, address_type=None, targe
     start.ret(start.params[0])
     function = graph.function((api.page_effect,), (api.page_effect,))
     target = target or wasm32_browser_target()
-    objects = (*api.types, opaque_type(OpaqueKind.FUNCTION), *handler_graph.objects.values(), *graph.objects.values())
+    objects = (*api.types, opaque_type(OpaqueKind.FUNCTION), *extra, *handler_graph.objects.values(), *graph.objects.values())
     return program_store(function, target, objects), function, target
 
 
@@ -118,7 +119,9 @@ class EventEntryTests(unittest.TestCase):
 
     def test_internal_address_rejects_on_wasm(self):
         api = web_api()
-        reader, function, target = _entry_program((api.page_effect,), (api.page_effect,), address_type=function_pointer_type())
+        interface = ((api.page_effect,), (api.page_effect,))
+        reader, function, target = _entry_program(*interface, address_type=call_interface_pointer_type(*interface),
+                                                  extra=(call_interface_type(*interface),))
         with self.assertRaises(XaxError) as caught:
             compile_wasm(reader, function.cid, target.cid)
         self.assertEqual(caught.exception.diagnostic.rule, "WASM-FUNCTION-ADDRESS-EVENT-ENTRY")

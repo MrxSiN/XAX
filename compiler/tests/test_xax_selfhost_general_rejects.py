@@ -13,17 +13,16 @@ import unittest
 
 from xax_compiler import (
     FloatFormat,
-    OpaqueKind,
     Operation,
     Permission,
     XaxError,
     bits_type,
     call_contract,
+    call_interface_pointer_type,
+    call_interface_type,
     float_type,
     foreign_function_symbol,
-    function_pointer_type,
     memory_effect_type,
-    opaque_type,
     pointer_type,
     resource_type,
     verify_store,
@@ -145,16 +144,19 @@ def _load4():
 
 
 def _two_result_contract(frame):
-    """An indirect call whose contract has two machine results."""
+    """An indirect call whose contract has two machine results.  Since OI-69 the address names the callee's own
+    interface, so the callee has two machine results too and the function closure rejects it first: through
+    ``call.indirect`` the call's own arity rule is reached only with a foreign code pointer."""
     graph = GraphBuilder()
     block = graph.block(B64)
-    block.ret(block.params[0])
-    callee = graph.function((B64,), (B64,))
+    block.ret(block.params[0], block.params[0])
+    interface = ((B64,), (B64, B64))
+    callee = graph.function(*interface)
     user_graph = GraphBuilder()
-    contract = call_contract((B64,), (B64, B64), may_return=True, may_trap=False)
-    user_graph.track(contract, function_pointer_type(), opaque_type(OpaqueKind.FUNCTION), F64)
+    contract = call_contract(*interface, may_return=True, may_trap=False)
+    user_graph.track(contract, call_interface_type(*interface), F64)
     user = user_graph.block(B32)
-    pointer = user.op1(Operation.FUNCTION_ADDRESS, (), function_pointer_type(), entity=callee)
+    pointer = user.op1(Operation.FUNCTION_ADDRESS, (), call_interface_pointer_type(*interface), entity=callee)
     first, second = user.op(Operation.CALL_INDIRECT, (pointer, user.op1(Operation.INT_ZERO_EXTEND, (user.params[0],), B64)), (B64, B64), entity=contract)
     value = user.op1(Operation.ADD_WRAP, (first, second), B64)
     if frame:
@@ -180,8 +182,8 @@ CASES = {
     "LINUX-IMPORT-SYMBOL-UNIQUE": lambda: _process(_two_libraries, target=x86_64_linux_dynamic_exec_target()),
     "NATIVE-ADDRESS-POINTER-WIDTH": _address32,
     "NATIVE-POINTER-ELEMENT-WIDTH": _load4,
-    "NATIVE-CALL-ARITY": lambda: _two_result_contract(True),
-    "NATIVE-VALUE-LOCATION": lambda: _two_result_contract(False),
+    "NATIVE-ABI-ARITY two-result indirect callee": lambda: _two_result_contract(True),
+    "NATIVE-ABI-ARITY two-result indirect callee, no frame": lambda: _two_result_contract(False),
     "NATIVE-MEMORY-ENCODABLE": lambda: _process(_big_frame, extra=(OWNER, MEM)),
 }
 

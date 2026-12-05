@@ -3323,8 +3323,43 @@ def decode_foreign_function(obj: SemanticObject) -> ForeignFunctionDescription:
 
 
 def function_pointer_type() -> SemanticObject:
-    """Canonical opaque function pointer used by bounded indirect-call ABIs."""
+    """Opaque code pointer from foreign code (a JNI function table entry): ``call.indirect`` trusts its contract."""
     return pointer_type(opaque_type(OpaqueKind.FUNCTION), Permission.READ, 8)
+
+
+_CALL_INTERFACE_PREFIX = b"call-interface:"
+
+
+def call_interface_type(inputs: Sequence[SemanticObject], outputs: Sequence[SemanticObject]) -> SemanticObject:
+    """The opaque element of :func:`call_interface_pointer_type`."""
+    return opaque_identity_type(_CALL_INTERFACE_PREFIX + uleb(len(inputs)) + b"".join(t.cid for t in inputs) + b"".join(t.cid for t in outputs))
+
+
+def call_interface_pointer_type(inputs: Sequence[SemanticObject], outputs: Sequence[SemanticObject]) -> SemanticObject:
+    """Pointer to an XAX function of exactly this interface (OI-69): ``function.address`` makes it, ``call.indirect``
+    calls it only under a contract of the same inputs and outputs."""
+    return pointer_type(call_interface_type(inputs, outputs), Permission.READ, 8)
+
+
+def call_interface(pointer: SemanticObject, resolve: Callable[[bytes], SemanticObject]) -> tuple[tuple[bytes, ...], tuple[bytes, ...]] | None:
+    """``(input type CIDs, output type CIDs)`` of a call-interface pointer type, else ``None``."""
+    try:
+        element, _permission, _alignment = _decode_pointer_type(pointer, resolve)
+        identity = _decode_opaque_identity_type(resolve(element))
+    except XaxError:
+        return None
+    if not identity.startswith(_CALL_INTERFACE_PREFIX):
+        return None
+    cursor = Cursor(identity[len(_CALL_INTERFACE_PREFIX):], pointer.cid.hex())
+    try:
+        count = cursor.uleb()
+    except XaxError:
+        return None
+    rest = bytes(cursor.data[cursor.pos:])
+    if len(rest) % CID_SIZE or count > len(rest) // CID_SIZE:
+        return None
+    cids = tuple(rest[k:k + CID_SIZE] for k in range(0, len(rest), CID_SIZE))
+    return cids[:count], cids[count:]
 
 
 @dataclass(frozen=True)
@@ -7441,8 +7476,15 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                             admissible = known and not any(_is_proof_type(resolve(cid)) for cid in (*callee_parameters, *callee_returns))
                         if not admissible:
                             fail("XAX.STRUCT.FUNCTION_ADDRESS", obj.cid.hex(), "GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY", {"sysv-x86_64-c/win64-c/android-aapcs64-c": "no proof parameters or results", "wasm32-browser-event": "non-memory effect parameters returned unchanged, nothing else", "sysv-x86_64-c-lend": "scalars, then the entry's read-only initialized view triple; returns one integer and the triple", "jvm-interface:...": "no proof parameters or results"}, entry_abi.decode("ascii", "replace"))
-                    elif not _is_opaque(resolve(element), OpaqueKind.FUNCTION):
-                        fail("XAX.STRUCT.FUNCTION_ADDRESS", obj.cid.hex(), "GRAPH-FUNCTION-ADDRESS-TYPE", "ptr<opaque<function>> or a foreign entry type", node.results[0].hex())
+                    else:
+                        # OI-69: an XAX function's address names its exact interface, so call.indirect can hold the
+                        # call's contract to it; a generic ptr<opaque<function>> is foreign code only.
+                        interface = call_interface(result_type, resolve)
+                        if interface is None:
+                            fail("XAX.STRUCT.FUNCTION_ADDRESS", obj.cid.hex(), "GRAPH-FUNCTION-ADDRESS-TYPE", "a call-interface pointer or a foreign entry type", node.results[0].hex())
+                        _graph, callee_parameters, callee_returns = _decode_function_interface(node.entity, resolve)
+                        if interface != (tuple(callee_parameters), tuple(callee_returns)):
+                            fail("XAX.STRUCT.FUNCTION_ADDRESS", obj.cid.hex(), "GRAPH-FUNCTION-ADDRESS-INTERFACE", "the function's interface", node.results[0].hex())
                 elif node.operation == Operation.CALL_FOREIGN:
                     if node.entity is None:
                         fail("XAX.FOREIGN.CALL", obj.cid.hex(), "FOREIGN-CALL-TARGET", "foreign function carrier", None)
@@ -7467,8 +7509,12 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                         element, _permission, _alignment = _decode_pointer_type(resolve(pointer_type_cid), resolve)
                     except XaxError:
                         fail("XAX.CALL.INDIRECT", obj.cid.hex(), "INDIRECT-CALL-TARGET-TYPE", "ptr<opaque<function>>", pointer_type_cid.hex())
-                    if not _is_opaque(resolve(element), OpaqueKind.FUNCTION):
+                    target_interface = call_interface(resolve(pointer_type_cid), resolve)
+                    if target_interface is None and not _is_opaque(resolve(element), OpaqueKind.FUNCTION):
                         fail("XAX.CALL.INDIRECT", obj.cid.hex(), "INDIRECT-CALL-TARGET-TYPE", "ptr<opaque<function>>", pointer_type_cid.hex())
+                    if target_interface is not None and target_interface != (tuple(contract.inputs), tuple(contract.outputs)):
+                        # OI-69: the pointer is an XAX function of another interface.
+                        fail("XAX.CALL.INDIRECT", obj.cid.hex(), "INDIRECT-CALL-TARGET-INTERFACE", "the contract's interface", pointer_type_cid.hex())
                     if operand_types[1:] != contract.inputs or node.results != contract.outputs:
                         fail("XAX.CALL.INDIRECT", obj.cid.hex(), "INDIRECT-CALL-BOUNDED-CONTRACT", [[cid.hex() for cid in contract.inputs], [cid.hex() for cid in contract.outputs]], [[cid.hex() for cid in operand_types[1:]], [cid.hex() for cid in node.results]])
                     # If a bounded indirect ABI call carries a local stack pointer,
@@ -7510,6 +7556,18 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                         pointer_fact = pointers.get(pointer_ref)
                         if not isinstance(pointer_fact, _PointerFact) or pointer_fact.storage in ended:
                             fail("XAX.MEMORY.PROVENANCE", obj.cid.hex(), "MEMORY-PROVENANCE-PROVEN", "live local stack pointer", [pointer_ref.block, pointer_ref.index, pointer_ref.result])
+                        # OI-68: the callee's stack-owner entry assumes offset 0 of an object at least one element wide,
+                        # so the pointer must meet call.direct's checks (MEMORY-REBASE-STATIC-ONLY, MEMORY-CALL-POINTER-BOUNDS).
+                        if pointer_fact.window:
+                            fail("XAX.MEMORY.REBASE", obj.cid.hex(), "MEMORY-REBASE-STATIC-ONLY", "statically positioned pointer", pointer_fact.window)
+                        # One element's bytes when they are known: a bits or float scalar (a foreign callee, such as a JNI
+                        # function, may take a float pointer); other element kinds carry no size obligation here.
+                        element_object = resolve(pointer_fact.element)
+                        element_form = Cursor(element_object.body, element_object.cid.hex()).uleb()
+                        required_size = ((decode_bits_width(element_object) + 7) // 8 if element_form == 1
+                                         else decode_float_width(element_object) // 8 if element_form == 7 else 0)
+                        if pointer_fact.extent < required_size:
+                            fail("XAX.MEMORY.BOUNDS", obj.cid.hex(), "MEMORY-CALL-POINTER-BOUNDS", f"at least {required_size} bytes", pointer_fact.extent)
                         owner_ref = node.operands[1 + owner_indices[0]]
                         owner = owners.get(owner_ref)
                         # A bounded ABI call may carry additional external memory
@@ -9051,7 +9109,7 @@ def _execute_graph(
         type_object = resolve(type_cid)
         if _is_stack_pointer(type_object):
             element, _permission, _alignment = _decode_pointer_type(type_object, resolve)
-            if _is_opaque(resolve(element), OpaqueKind.FUNCTION):
+            if _is_opaque(resolve(element), OpaqueKind.FUNCTION) or call_interface(type_object, resolve) is not None:
                 if not isinstance(argument, _RuntimeFunctionPointer):
                     fail("XAX.EXEC.ARGUMENT_TYPE", owner.cid.hex(), "EXEC-ARGUMENT-TYPE", "function pointer", type(argument).__name__)
             elif _decode_pointer_space(type_object) == 1 or isinstance(argument, _RuntimePointer):

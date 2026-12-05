@@ -166,7 +166,7 @@
           "targetApiVersion": "102"
         },
         "required_api": 101,
-        "sha256": "6e4114c7fd86fc31248282d115b6051db31096b7c877ccc69b244f2b14c02d7e",
+        "sha256": "e998d9807a71473dd2c86b901bc12b83c1608820ef859faf0b05d6b4b3991229",
         "vector_accepted": true,
         "vector_violations": [],
         "version_code_bumped": false
