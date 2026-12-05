@@ -4360,3 +4360,60 @@ workload is declared in XAX_BENCHMARKS.md before its cited run, and a negative v
 - **Next:**
   1. Release 0051: #296, #297 items 2 and 3, then #298–#301 in the order of the 0050 scope.
   2. Rejection fixtures for OI-66 and OI-67, now that the seed rejects them.
+
+## Release 0052 rotated: OI-69, #297 items 2 and 3, native OI-69 rules — 2026-12-05
+
+- **Done:**
+  - **OI-69** (#319, #320): every address of an XAX function is typed by its call interface; `call.indirect`
+    checks the callee's interface against the contract. Fixtures and tests that took generic addresses were rewritten.
+  - **#297 items 2 and 3** (#321 `0052-sub-zero`, #322 `0052-store-forwarding`): `x - x` and `x ^ x` in one register
+    emit `xor r32, r32`; a checked load of what the store before it wrote is a register copy. Driver and general
+    x86-64 store. With item 1 (0050) the issue's three items are done.
+  - **OI-69 native rules** (#323, ledger `0052-oi69-native-rules`, ADR-444): the driver rejects where it declined, with
+    `GRAPH-FUNCTION-ADDRESS-TYPE`, `GRAPH-FUNCTION-ADDRESS-INTERFACE` and `INDIRECT-CALL-TARGET-INTERFACE`;
+    declared-rejection fixtures `d017`–`d020`.
+  - **BBC** (#324): `bbc.xax` and its request rebuilt through the five driver transactions.
+  - **Evidence corpus** (#325): cases 109, 110 (d002, d003, rewritten by #319) and 144 (the Windows PE hosted
+    executable, whose frozen input used a generic function address) follow OI-69. The first evidence run failed B1
+    and B3 on exactly these three cases.
+  - XAX-MCP #12 (server pinned to release 0049) merged; its CI passed.
+  - **Rotation** (branch `rotation-0052`, cut from #325): seeds Linux `25688114…`, Windows `bc5c35ea…`; evidence
+    `840e4cc5…`; B0–B6 hold. V1 and closure records regenerated.
+- **Evidence:**
+  - Windows 11 candidate with the native rules: EXECUTED. All 40 declared-rejection fixtures give the reference's exact
+    record; the candidate before ADR-444 declines `d017`–`d020`.
+  - Linux self-build of #323: EXECUTED. C2 = C3 `25688114…`, `evolve.sh check` passes, 141 related tests pass.
+  - Rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence (replayed 302 of 302), validate.
+  - `bbc.exe` `752a7bc0…` (39,224,832 bytes) from the released Windows seed: EXECUTED. BBC's pin fixtures give results
+    equal to 0051's (the two capacity overflow cases exit 1, as since 0049).
+  - V1 records: EXECUTED, full_selfhost 485 s. Closure records: EXECUTED, 7,647 s.
+  - Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`): EXECUTED, 1,698 passed, 4 failed, 381 skipped. One failure was the
+    checkpoint replay test's stale count (`xax_jvm_general.xax` has eight transactions since #319); fixed on this
+    branch and passing. The other three are BLOCKED, see Decisions.
+  - OI-58 placement sweep: MEASURED with a scratch harness (diagnostic, recorded in OI-58).
+- **Decisions** (taken autonomously; the owner asked for them to be recorded here):
+  - The OI-69 native rules went into 0052 rather than 0053, so the release closes OI-69 instead of leaving the driver
+    declining.
+  - The corpus fix (#325) went in as its own PR before the evidence rerun; the three rotation commits made before it
+    were rebased onto it, since the seeds do not depend on the corpus. The candidate and confirm records are unchanged.
+  - Three Android evidence tests fail: #319 (f644de3) rebuilt `android_libxposed_native_fixture.apk` for OI-69, and
+    `android_official_tools_evidence.json`, `android_art_verify_evidence.json` and `android_art_execute_evidence.json`
+    still record the old bytes. The ART rows come from the Pixel 8 Pro over adb, which was not reachable (no device,
+    no mDNS service). BLOCKED: rerun `bench_android_official_tools`, `bench_android_art_verify` and
+    `bench_android_art_execute` with the phone connected and commit their records. Re-hashing the rows without a run
+    would claim evidence that was not produced, so it was not done. Because of this the release is not merged into
+    `main`.
+  - #296 (BFX opcode 05) stays open: it needs about 200 hand-written emitter calls in the std and io importers plus
+    BBC's `fold.bf` (BBC branch `gmul-fold`). Not started in 0052.
+  - #298–#301 (R4 targets) stay open; none was started. OI-58 placement research ran (OI-58, "Placement sweep"):
+    the loop order, not the placement, is the effect to change first.
+  - #312 is not merged: its ADR number (ADR-443) is already used on the release branch, its `e021`/`e022` indirect-call
+    fixtures were made before OI-69 and are not checked against 0052, and it adds Python to `xax_native.py`, which the
+    language rule leaves to the owner.
+  - Three corrupt loose objects in the local `.git` (written 2026-11-29 and 2026-12-04) were restored from their
+    sources; `git fsck --full` is clean. No pushed history was affected.
+- **Next:**
+  1. Connect the Pixel 8 Pro, rerun the three Android evidence benches, commit, then merge release 0052 into `main`
+     and move the XAX-MCP and BBC pins to it.
+  2. #312 on top of 0052 (fixtures, ADR number, the Python question).
+  3. #296, then #298–#301 in the order of the 0050 scope; OI-51, OI-54, #243 stay open.

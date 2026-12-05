@@ -96,7 +96,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 | [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | OPEN |
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | OPEN |
-| [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | OPEN |
+| [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -3400,6 +3400,28 @@ With items 1 and 2 worked around in the program, the XAX arm went from about 134
 - Whether the Linux row's `chains` result (OI-37) has the same sensitivity.
 - Whether a deeper prefetch (the next lookup's second and third node; 8 to 15% in a C prototype) holds on other processors.
 
+#### Placement sweep (2026-12-05, diagnostic)
+
+MEASURED on the Ryzen 9 5900HS host (Windows 11, one thread pinned to CPU 2, high priority, machine otherwise idle),
+with a scratch harness that is not committed: the chains lookup phase as the release 0052 candidate emits it (A: the
+walk closed on the link test, the found exit through an out-of-line stub), and the same instructions in gcc's order
+(G: closed on the key compare, found exit inline), each placed at entry offsets 0 to 63 from a 64-byte line. Seven
+rounds, rotating order; 1,048,576 lookups and 9,437,420 steps per run.
+
+| Form | Median over placements | Fastest | Slowest | Mean range within one placement |
+|---|---|---|---|---|
+| A (as built) | 76.8 ms | 68.5 ms (k = 54) | 93.9 ms (k = 24) | 30.7 ms |
+| G (gcc order) | 71.4 ms | 67.8 ms (k = 31) | 82.3 ms (k = 23) | 24.8 ms |
+
+- G is faster than A at 54 of the 64 placements, about 7% at the median: item 3's loop order is the effect that
+  survives placement.
+- The placement spread (21% for G, 37% for A) is of the same size as the run-to-run range at one placement, so single
+  fast or slow placements in seven rounds are mostly noise. Grouping placements by whether the inner loop crosses a
+  32-byte or 64-byte boundary changes the medians by 3% at most (A: 76.0 to 78.2 ms; G: 69.7 to 72.4 ms).
+- So item 4's "placement matters more than any of these" is not confirmed for whole-function placement on this host;
+  the stub moves of 2026-11-13 changed the loop's layout as well as its address. Closing on the loop order (item 3)
+  is the next change to measure. #298 tracks the work.
+
 ### Closure Criteria
 
 - [ ] Native transactions (with the reference following) for the slot rule at least.
@@ -3939,6 +3961,8 @@ Two earlier drafts failed these checks, and the rules above are what changed:
 - [ ] Rejection fixtures for both cases, EXECUTED against the rotated seed.
 
 ## OI-69 — `call.indirect` calls an XAX function under another function's contract
+
+**Status:** CLOSED (2026-12-05): release 0052 is validated (B0–B6) with the fix and the native rules. The earlier status lines follow.
 
 **Status:** OPEN (2026-12-05); fixed in release 0052, with exact native rules and rejection fixtures `d017`–`d020`; closes when release 0052 is validated. The earlier status line follows.
 
