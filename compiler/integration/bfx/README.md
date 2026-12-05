@@ -34,6 +34,10 @@ directory describe id `01`, its u32 count, power opcodes or the packer, they are
 [INT32.md](INT32.md) (2026-12-02, release 0049): BFX id `03` with a profile byte replaces `02`; checked int32
 cells for the standard importer and `bbc --cells int32` ([transactions/int32/](transactions/int32/README.md)).
 
+[GMUL.md](GMUL.md) (2026-12-05, issue #296): BFX opcode `05`, a multiply that checks and adds only when the
+current cell is not 0, in the decoder and both importers ([transactions/gmul/](transactions/gmul/README.md)). BBC's
+`fold.bf` does not emit it yet: measured slower than the guarded form.
+
 Current state (2026-11-08): `bbc.xax` is the production driver after ledger 0023 plus BBC's layer, whose importer
 writes each ADD/MUL as a bounds branch and an access block
 ([importer_split](transactions/production_driver/native/importer_split/README.md)); see COMPILE.md's newest
