@@ -23,9 +23,11 @@ import stat
 import sys
 import sysconfig
 import tempfile
+import threading
 from pathlib import Path
 
 AUTHORITY: dict[str, dict] = {}
+_WINDOWS = sys.platform == "win32"
 
 
 def bootstrap_dir() -> Path:
@@ -41,8 +43,8 @@ class NativeFallback(Exception):  # not RuntimeError/OSError/ValueError: loaders
 
 def native_host() -> str | None:
     """None when this host runs native XAX helper images, else why not."""
-    if not (sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")):
-        return f"native XAX helper images run on Linux x86-64 only (host: {sys.platform} {platform.machine()})"
+    if not ((sys.platform.startswith("linux") or _WINDOWS) and platform.machine().lower() in ("x86_64", "amd64")):
+        return f"native XAX helper images run on Linux and Windows x86-64 only (host: {sys.platform} {platform.machine()})"
     return None
 
 
@@ -89,8 +91,47 @@ def declined(component: str, count: int) -> None:
 # -- executable memory -------------------------------------------------------------------------------------------
 
 
-def writable_mapping(size: int) -> tuple[mmap.mmap, int]:
+# Windows hosts (the images are Win64-ABI code, so only their memory and the call path differ from Linux):
+# - Each runner maps ``_SYSV_TO_WIN64_THUNK`` in front of its image and calls the thunk with (entry, slots, count,
+#   out) in rdi, rsi, rdx, rcx.  A Windows caller passes them in rcx, rdx, r8, r9, so ``executable_mapping`` swaps
+#   the thunk's four argument moves for these (same length; the rest of the thunk only uses registers both ABIs
+#   treat alike: rbx, rbp and r12-r14 saved, rax, rcx, rdx, r8, r9 and xmm0-3 scratch).
+# - The main thread's stack (python.exe reserves about 2 MB) is too small for the images, whose frames also skip
+#   the guard page it grows through (no ``__chkstk``); Linux gives 8 MB that grows on any touch.  ``thunk_function``
+#   runs every image call on one worker thread whose stack CPython commits whole when it starts it.
+# - An anonymous mapping is charged against the commit limit in full at once, and the component views are GiBs (a
+#   views runner holds 3 GiB).  ``zeroed_array`` takes them from one reserved arena instead, and a vectored exception
+#   handler commits a 64 KiB chunk of it at its first touch, as Linux does a page.  The handler is machine code, so
+#   no Python runs inside an exception dispatch:
+#     if code == ACCESS_VIOLATION and arena <= address < arena end:
+#         return VirtualAlloc(address & ~0xFFFF, 0x10000, MEM_COMMIT, PAGE_READWRITE) ? CONTINUE_EXECUTION : CONTINUE_SEARCH
+_SYSV_ARGUMENT_MOVES = bytes.fromhex("4889fb4989f44989d54989ce")  # rbx=rdi r12=rsi r13=rdx r14=rcx
+_WIN64_ARGUMENT_MOVES = bytes.fromhex("4889cb4989d44d89c54d89ce")  # rbx=rcx r12=rdx r13=r8  r14=r9
+_NATIVE_STACK = 64 << 20
+_ARENA_SIZE = 1 << 40  # address space only; ponytail: never released, the views live as long as the process
+_MEM_COMMIT, _MEM_RESERVE, _PAGE_NOACCESS, _PAGE_READWRITE, _PAGE_EXECUTE_READ = 0x1000, 0x2000, 0x01, 0x04, 0x20
+_windows_lock = threading.Lock()
+_worker_requests = None
+_arena: list[int] = []  # [next free address, end]
+
+
+def _kernel32():
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.VirtualAlloc.restype = ctypes.c_void_p
+    kernel32.VirtualAlloc.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32)
+    kernel32.VirtualProtect.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32))
+    kernel32.AddVectoredExceptionHandler.restype = ctypes.c_void_p
+    kernel32.AddVectoredExceptionHandler.argtypes = (ctypes.c_uint32, ctypes.c_void_p)
+    return kernel32
+
+
+def writable_mapping(size: int):
     """``(mapping, address)``: fresh anonymous read-write memory; ``seal`` it before calling into it."""
+    if _WINDOWS:
+        address = _kernel32().VirtualAlloc(None, size, _MEM_COMMIT | _MEM_RESERVE, _PAGE_READWRITE)
+        if not address:
+            raise OSError(ctypes.get_last_error(), "VirtualAlloc failed")
+        return (ctypes.c_char * size).from_address(address), address  # ponytail: never freed, like the arena
     if not hasattr(mmap, "PROT_EXEC"):
         raise RuntimeError("host mmap does not expose executable mappings")
     mapping = mmap.mmap(-1, size, prot=mmap.PROT_READ | mmap.PROT_WRITE)
@@ -99,10 +140,100 @@ def writable_mapping(size: int) -> tuple[mmap.mmap, int]:
 
 def seal(address: int, size: int) -> None:
     """Make a ``writable_mapping`` read+execute only (W^X): it is never writable and executable at once."""
+    if _WINDOWS:
+        kernel32, old = _kernel32(), ctypes.c_uint32()
+        if not kernel32.VirtualProtect(address, size, _PAGE_EXECUTE_READ, ctypes.byref(old)):
+            raise OSError(ctypes.get_last_error(), "VirtualProtect(PAGE_EXECUTE_READ) failed")
+        return
     libc = ctypes.CDLL(None, use_errno=True)
     libc.mprotect.argtypes = (ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int)
     if libc.mprotect(address, size, mmap.PROT_READ | mmap.PROT_EXEC) != 0:
         raise OSError(ctypes.get_errno(), "mprotect(PROT_READ | PROT_EXEC) failed")
+
+
+def _serve(requests) -> None:
+    while True:
+        call, arguments, result, done = requests.get()
+        try:
+            result.append((True, call(*arguments)))
+        except BaseException as error:  # noqa: BLE001 - re-raised on the calling thread
+            result.append((False, error))
+        done.set()
+
+
+def _on_native_stack(call, arguments):
+    global _worker_requests
+    import queue
+
+    with _windows_lock:
+        if _worker_requests is None:
+            _worker_requests = queue.SimpleQueue()
+            previous = threading.stack_size(_NATIVE_STACK)
+            try:
+                threading.Thread(target=_serve, args=(_worker_requests,), name="xax-native", daemon=True).start()
+            finally:
+                threading.stack_size(previous)
+    result, done = [], threading.Event()
+    _worker_requests.put((call, arguments, result, done))
+    done.wait()
+    ok, value = result[0]
+    if not ok:
+        raise value
+    return value
+
+
+def thunk_function(base: int):
+    """The callable for a runner's ``_SYSV_TO_WIN64_THUNK`` at ``base``: ``call(entry, slots, count, out) -> rax``."""
+    call = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_void_p)(base)
+    return call if not _WINDOWS else (lambda *arguments: _on_native_stack(call, arguments))
+
+
+def _commit_handler(low: int, high: int, virtual_alloc: int) -> bytes:
+    """The arena's exception handler (Win64 ``LONG handler(EXCEPTION_POINTERS *)``); None marks a rel8 to search."""
+    pieces = [
+        bytes.fromhex("4883ec28"),              # sub rsp, 40
+        bytes.fromhex("488b01"),                # mov rax, [rcx]            the EXCEPTION_RECORD
+        bytes.fromhex("8138050000c0"),          # cmp dword [rax], 0xC0000005
+        bytes.fromhex("75"), None,              # jne search
+        bytes.fromhex("488b4828"),              # mov rcx, [rax+40]         ExceptionInformation[1]: the address
+        bytes.fromhex("48b8") + low.to_bytes(8, "little"),
+        bytes.fromhex("4839c172"), None,        # cmp rcx, rax; jb search
+        bytes.fromhex("48b8") + high.to_bytes(8, "little"),
+        bytes.fromhex("4839c173"), None,        # cmp rcx, rax; jae search
+        bytes.fromhex("4881e10000ffff"),        # and rcx, ~0xFFFF
+        bytes.fromhex("ba00000100"),            # mov edx, 0x10000
+        bytes.fromhex("41b800100000"),          # mov r8d, MEM_COMMIT
+        bytes.fromhex("41b904000000"),          # mov r9d, PAGE_READWRITE
+        bytes.fromhex("48b8") + virtual_alloc.to_bytes(8, "little"),
+        bytes.fromhex("ffd0"),                  # call rax
+        bytes.fromhex("4885c074"), None,        # test rax, rax; jz search
+        bytes.fromhex("b8ffffffff"),            # mov eax, -1               EXCEPTION_CONTINUE_EXECUTION
+        bytes.fromhex("4883c428c3"),            # add rsp, 40; ret
+    ]
+    search = sum(1 if piece is None else len(piece) for piece in pieces)
+    code = bytearray()
+    for piece in pieces:
+        code += bytes([search - (len(code) + 1)]) if piece is None else piece
+    return bytes(code) + bytes.fromhex("31c04883c428c3")  # search: xor eax, eax (CONTINUE_SEARCH); add rsp, 40; ret
+
+
+def _arena_reserve(size: int) -> int:
+    """A 64 KiB-aligned range of ``size`` bytes in the view arena; its pages commit, zeroed, at first touch."""
+    with _windows_lock:
+        if not _arena:
+            kernel32 = _kernel32()
+            low = kernel32.VirtualAlloc(None, _ARENA_SIZE, _MEM_RESERVE, _PAGE_NOACCESS)
+            if not low:
+                raise OSError(ctypes.get_last_error(), "VirtualAlloc(MEM_RESERVE) of the view arena failed")
+            virtual_alloc = ctypes.cast(kernel32.VirtualAlloc, ctypes.c_void_p).value
+            _, handler = executable_mapping(_commit_handler(low, low + _ARENA_SIZE, virtual_alloc))
+            if not kernel32.AddVectoredExceptionHandler(1, handler):
+                raise OSError(ctypes.get_last_error(), "AddVectoredExceptionHandler failed")
+            _arena.extend((low, low + _ARENA_SIZE))
+        address, _arena[0] = _arena[0], _arena[0] + max((size + 0xFFFF) & ~0xFFFF, 0x10000)
+        if _arena[0] > _arena[1]:
+            raise MemoryError("view arena exhausted")
+        return address
 
 
 def zeroed_array(element, count: int):
@@ -113,6 +244,8 @@ def zeroed_array(element, count: int):
     instead, so the contents every caller sees are identical (all zero until written, never re-zeroed between
     calls, as before) while untouched pages cost neither time nor resident memory.  The array keeps its mapping
     alive (``_mapping``; ``from_buffer`` also holds an export, so the mapping cannot be closed under it)."""
+    if _WINDOWS:
+        return (element * count).from_address(_arena_reserve(count * ctypes.sizeof(element)))
     flags = {"flags": mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS} if hasattr(mmap, "MAP_ANONYMOUS") else {}
     mapping = mmap.mmap(-1, max(count * ctypes.sizeof(element), 1), **flags)
     array = (element * count).from_buffer(mapping)
@@ -122,8 +255,10 @@ def zeroed_array(element, count: int):
 
 def executable_mapping(code: bytes) -> tuple[mmap.mmap, int]:
     """``(mapping, address)`` of ``code`` in sealed read+execute memory.  Keep ``mapping`` alive while calling."""
+    if _WINDOWS and code[11:23] == _SYSV_ARGUMENT_MOVES:  # a runner's thunk (push rbp ... push r14 is 11 bytes)
+        code = code[:11] + _WIN64_ARGUMENT_MOVES + code[23:]
     mapping, address = writable_mapping(len(code))
-    mapping.write(code)
+    ctypes.memmove(address, code, len(code))
     seal(address, len(code))
     return mapping, address
 

@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import mmap
 import platform
+import sys
 import threading
 from dataclasses import dataclass
 from typing import Sequence
@@ -188,10 +189,15 @@ def _sysv_to_win64_blake3_thunk(entry_address: int) -> bytes:
     # Win64 has four argument positions total.  Position 0 is the hidden return
     # pointer, positions 1..3 carry the first three u32 parameters, and the
     # remaining 25 parameters occupy 8-byte stack slots after 32-byte home space.
+    # On a Windows host the caller is Win64 too: out* is already in rcx, in28* arrives in rdx and rsi is
+    # callee-saved, so the adapter saves rsi and loads it from rdx.
+    windows = sys.platform == "win32"
     required = 32 + 25 * 8
-    frame = required + ((8 - required) % 16)  # SysV entry RSP%16==8; align before call.
-    code = bytearray(b"\x48\x81\xec" + frame.to_bytes(4, "little"))
-    code.extend(b"\x48\x89\xf9")  # mov rcx, rdi -- hidden aggregate return pointer
+    frame = required + ((8 - required - 8 * windows) % 16)  # entry RSP%16==8; align before call.
+    code = bytearray(b"\x56\x48\x89\xd6" if windows else b"")  # push rsi; mov rsi, rdx
+    code.extend(b"\x48\x81\xec" + frame.to_bytes(4, "little"))
+    if not windows:
+        code.extend(b"\x48\x89\xf9")  # mov rcx, rdi -- hidden aggregate return pointer
     code.extend(b"\x8b\x16")      # mov edx, [rsi] -- parameter 0
     code.extend(b"\x44\x8b\x46\x04")  # mov r8d, [rsi+4]
     code.extend(b"\x44\x8b\x4e\x08")  # mov r9d, [rsi+8]
@@ -202,7 +208,7 @@ def _sysv_to_win64_blake3_thunk(entry_address: int) -> bytes:
     code.extend(b"\x48\xb8" + entry_address.to_bytes(8, "little"))
     code.extend(b"\xff\xd0")  # call rax
     code.extend(b"\x48\x81\xc4" + frame.to_bytes(4, "little"))
-    code.extend(b"\xc3")
+    code.extend(b"\x5e\xc3" if windows else b"\xc3")  # (pop rsi;) ret
     return bytes(code)
 
 
