@@ -1,0 +1,25 @@
+{
+  "schema": "xax-bfx-jio-evidence-v1",
+  "date": "2026-12-09",
+  "issues": ["#342"],
+  "decision": "ADR-449",
+  "stores": {
+    "bbc-android-arm64-jio.xax": "a395845405c450688c43c7feb5069f74b34e3d79e3522f1858ea3cd581a9c145"
+  },
+  "tools": {
+    "xaxc seed (release 0052, Windows)": "bc5c35ea67a45758d7a7d019a85a50f98b01752cfb840930bcd4087488308e28",
+    "bbc.exe (BBC build without the target)": "9f1a45083dbee5f288d220e5a6231474b3b27a9b8b6c1376804bd9b2f9ada435",
+    "bbc.exe (release 0053 BBC stores with transactions/jio before the usage text)": "e5850c7645b16fbdde1f2033738220de31af3efdb858e809498c67d6a88f5732",
+    "bbc.exe (release 0053 BBC stores with transactions/jio)": "7846a12b0034f8177aadac6fcee9b45796910f0c4f5f49e1effce25562a9b4af"
+  },
+  "host": "Windows 11 Pro x86-64; Pixel 8 Pro (husky), adb over TLS, app_process with a D8-converted Java harness (xax.bfc.Policy: run(host, io, kept, 0) per input, then a host whose io throws)",
+  "results": [
+    {"status": "EXECUTED", "what": "0053-bfx-jio-bbc.batch and 0053-bfx-jio-request.batch applied to BBC's release 0053 stores; xaxc verify", "outcome": "edit 0, verify 0 with empty reports for both; each store equals, byte for byte, the store from the three generation steps applied in turn"},
+    {"status": "EXECUTED", "what": "bbc bind android-arm64-jio:Java_xax_bfc_Policy_run, nine programs at -O0 and -O1, against an independent scratch model of the rewrite", "outcome": "18 of 18 records byte-identical"},
+    {"status": "EXECUTED", "what": "bind for the five existing targets, nine programs at -O0 and -O1, against the bbc.exe without the target", "outcome": "byte-identical output"},
+    {"status": "EXECUTED", "what": "the bbc.exe with the usage text against the one before it: bind for six targets, nine programs at -O0 and -O1", "outcome": "108 of 108 outputs byte-identical (exit codes equal); bbc foo, bind with a bad target, compile with an empty -jio symbol and bind -O9 exit 4 and list the six targets"},
+    {"status": "EXECUTED", "what": "bbc compile android-arm64-jio:Java_xax_bfc_Policy_run -O1 of +>,.,.<. (p1), ,[.,] (q1) and [-]+[>++<-]>. (q3), run on the Pixel 8 Pro with a one-byte kept array", "outcome": "p1: 'hi' gives 'hi<1>', then 'ok' gives 'ok<2>' (the kept cell carries over), then 'x' gives status 4 with kept 3; q1 echoes its input, then status 4 at end of input; q3 writes <2>; the throwing host gives status 4 (read) or 2 (write)"},
+    {"status": "EXECUTED", "what": "those three libraries rebuilt with the bbc.exe with the usage text", "outcome": "3 of 3 byte-identical to the phone-tested ones"},
+    {"status": "NOT RUN", "what": "the original Pixel (sailfish)", "outcome": "only the Pixel 8 Pro was used"}
+  ]
+}
