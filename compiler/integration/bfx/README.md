@@ -13,6 +13,7 @@ only the new magic and identifier; old records reject without fallback.
 | `bbc.xax` | Single-process `bbc.exe`: BBC commands plus the native XAX driver |
 | `bbc-android-arm64.xax`, `bbc-windows-x86_64.xax` | Host build requests `bbc compile` binds a decision into |
 | `bbc-android-arm64-io.xax`, `bbc-windows-x86_64-io.xax` | Shared-object and DLL hosts of callback decisions ([CALLBACKS.md](CALLBACKS.md)) |
+| `bbc-android-arm64-jni.xax`, `bbc-android-arm64-jio.xax` | Shared-object hosts of a decision as a Java `native` method: whole input, or the callback form ([JNI.md](JNI.md)) |
 | `source.xax` | BF chunk filtering/validation and final BFX publication |
 | `pack.xax` | Historical: BF streaming run packing for BFX id `01`; no longer reached by `compile_bfx` |
 | `android_bfx.xax` | Bounded decision demo, JNI/lifecycle/UI packaging |
