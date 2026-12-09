@@ -372,11 +372,11 @@ class VerifyExactTests(unittest.TestCase):
 # with an allocator pointer that has no fact; e022: the same with a view pointer whose fact a block merge dropped;
 # e023-e025: a foreign call lent memory whose storage ended (the allocator pointer cast after or before heap.view, and
 # a view pointer whose fact a merge dropped).
-MEMORY_SAFETY_FIXTURES = ("e021", "e022", "e023", "e024", "e025")
+MEMORY_SAFETY_FIXTURES = ("e021", "e022", "e023", "e024", "e025", "e026", "e027", "e028")
 
 
 class MemorySafetyFixtureTests(unittest.TestCase):
-    """Both the reference and the pinned seed of this host (Linux or Windows x86-64) reject each OI-66/OI-67 fixture
+    """Both the reference and the pinned seed of this host (Linux or Windows x86-64) reject each OI-66/OI-67/OI-68 fixture
     with its rule, the reference through the native typing engine."""
 
     def test_reference_and_pinned_seed_reject(self):
