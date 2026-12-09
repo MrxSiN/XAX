@@ -204,3 +204,11 @@ Release 0052's driver transactions follow with `rebuild.sh`, in ledger order: `0
 and to its request, and both end stores pass `xaxc verify`. `bbc.exe` built from the request with the 0052 Windows
 candidate compiles BBC's `tests/*.bf` at `-O1`. The programs it produces print the same output as those from the
 0051 `bbc.exe`.
+
+## Release 0053: two driver transactions and the JNI-IO target (2026-12-09)
+
+Release 0053's driver transactions follow with `rebuild.sh`, in ledger order: `0053-f1-direct-lifetime` and
+`0053-foreign-nonempty`. Their `-typing` batch changes a store BBC does not hold. Each step applies to `bbc.xax` and
+to its request, and then the [`transactions/jio/`](../../jio/README.md) batches (issue #342) apply on top. Both end
+stores pass `xaxc verify`. `bbc.exe` built from the request with the 0053 Windows candidate compiles BBC's
+`tests/*.bf` at `-O1`. The programs it produces print the same output as those from the 0052 `bbc.exe`.
