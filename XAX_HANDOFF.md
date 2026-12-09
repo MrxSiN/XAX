@@ -4544,6 +4544,9 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - #344 and #345 were merged into the rotation branch before the full suite, so the suite covers the whole release.
     The release PR is `rotation-0053` into `main`; it contains #341, #343, #344 and #345, which were open, unmerged
     and stacked, while `release/0053` still equals `main`.
+  - OI-68's rejection fixtures (`e026`–`e028`, `MEMORY-CALL-POINTER-BOUNDS`) went to their own PR on `main` (#361),
+    not into this release: OI-68 was fixed in 0051, so main's pinned seed already rejects them, and the release
+    records stay as validated. OI-68 is closed there.
   - The BBC step ran before the rotation finished: the candidate seed was already confirmed, and validation does not
     change its bytes.
   - Rotation interruptions: the WSL VM stopped twice (during evidence, and during the closure bench when the Claude
@@ -4551,5 +4554,5 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Next:**
   1. The owner reviews and merges the release PR; then pin release 0053 in BBC (as BBC#27 did for 0052).
   2. Draft comments on #339 and #340 wait for the owner's approval.
-  3. Rejection fixtures for OI-68 and the 0053 verifier hardening; the latter wait for the owner.
+  3. Rejection fixtures for the 0053 verifier hardening wait for the owner (OI-68's are in #361).
   4. The owner's priorities 3–10, and #330 step 1 for release 0054.
