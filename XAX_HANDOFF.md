@@ -4511,3 +4511,45 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Decided:** record the new `oatdump` class-name form as printed rather than normalize it in the bench: the record
   is the tool's output, and normalizing would change the bench for one firmware.
 - **Next:** merge `release/0052` into `main` (#327), then move the BBC and XAX-MCP pins to the merge commit.
+
+## Release 0053 rotated: verifier hardening, #340 and the JNI-IO target — 2026-12-10
+
+- **Done:**
+  - **Verifier hardening** (#341, ledgers `0053-f1-direct-lifetime` and `-typing`, ADR-447): `call.direct` checks the
+    lifetime of plain pointer operands, as foreign and indirect calls already do.
+  - **#340** (#343, ledger `0053-foreign-nonempty`, ADR-448): the native verifier rejects an empty foreign-function name
+    with the reference's rule (`XAX.FOREIGN.IDENTITY` / `FOREIGN-FUNCTION-NONEMPTY`) instead of declining (exit 2).
+  - **#342** (#344, ADR-449): BBC target `android-arm64-jio:<symbol>`, the callback decision behind
+    `static native int run(Object host, Method io, byte[] kept, long limits)`. Host request
+    `compiler/integration/bfx/bbc-android-arm64-jio.xax`; batches in `compiler/integration/bfx/transactions/jio/`;
+    usage in `compiler/integration/bfx/JNI.md`.
+  - **BBC** (#345): `rebuild.sh` with the two driver transactions, then the jio batches, on `bbc.xax` and its request.
+  - **Rotation** (branch `rotation-0053`, cut from #343, with #344 and #345 merged in): seeds Linux `40a2fb05…`,
+    Windows `55ac31e5…`; evidence `e2fb1e70…`; B0–B6 hold.
+  - **Records**: V1 (`full_selfhost`, `python_free_seed`) and closure (`selfhost_closure`, `selfhost_x86_64`) regenerated
+    for the 0053 typing store.
+- **Evidence:**
+  - Rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap, evidence (replayed 305 of 305), validate.
+  - JNI-IO on the Pixel 8 Pro: EXECUTED (`compiler/integration/bfx/jio_evidence.json`).
+  - BBC step with the 0053 Windows candidate: EXECUTED. Both stores verify; `bbc.exe` `7846a12b…` compiles BBC's
+    `tests/*.bf` at `-O1` and the 4 programs print what the 0052 `bbc.exe`'s do; 108 of 108 `bind` outputs (six
+    targets, 9 programs, -O0 and -O1) equal those of the `bbc.exe` checked in #344.
+  - V1 records: EXECUTED, about 1,000 s.
+  - Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`, with #344 and #345 merged): EXECUTED, 1,703 passed, 0 failed, 337 skipped
+    (40 min).
+- **Decisions** (taken autonomously; the owner asked for decisions to be recorded here):
+  - The JNI-IO glue takes a `java.lang.reflect.Method` instead of calling `GetMethodID` (ADR-449, Alternatives).
+  - The three generation steps of the jio batches (framing, target parsing, usage text) were combined into one batch
+    per store, accepted because the combined batch gives the same store byte for byte.
+  - #344 and #345 were merged into the rotation branch before the full suite, so the suite covers the whole release.
+    The release PR is `rotation-0053` into `main`; it contains #341, #343, #344 and #345, which were open, unmerged
+    and stacked, while `release/0053` still equals `main`.
+  - The BBC step ran before the rotation finished: the candidate seed was already confirmed, and validation does not
+    change its bytes.
+  - Rotation interruptions: the WSL VM stopped twice (during evidence, and during the closure bench when the Claude
+    session restarted). The clone's git index was rebuilt from HEAD once; resumable steps were rerun.
+- **Next:**
+  1. The owner reviews and merges the release PR; then pin release 0053 in BBC (as BBC#27 did for 0052).
+  2. Draft comments on #339 and #340 wait for the owner's approval.
+  3. Rejection fixtures for OI-68 and the 0053 verifier hardening; the latter wait for the owner.
+  4. The owner's priorities 3–10, and #330 step 1 for release 0054.
