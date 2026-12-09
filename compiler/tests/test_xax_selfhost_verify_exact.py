@@ -192,7 +192,7 @@ class VerifyExactTests(unittest.TestCase):
     def test_declared_rejections(self):
         """S15b.3d (ADR-313): every fixture rejects with its rule, and the driver writes the bootstrap's exact record."""
         fixtures = sorted((Path(__file__).parent / "fixtures" / "declared_rejections").glob("*.xax"))
-        self.assertEqual(len(fixtures), 45)
+        self.assertEqual(len(fixtures), 46)
         tally = dict.fromkeys(("accepted", "exact", "driver_record", "declined", "host_error"), 0)
         for path in fixtures:
             with self.subTest(fixture=path.name):
