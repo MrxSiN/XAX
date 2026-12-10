@@ -186,6 +186,62 @@ def _exit_edge_sum(start: int, width):
     return program_store(function, target, (*api.types, *graph.objects.values())), function, target
 
 
+def _clamp_hash(width, c: int, step: int):
+    """``acc = acc * 33 + min(t, c - 1)`` over ``t = i * step`` for i < 256, the min as the clamp select idiom
+    ``(c - 1) + zext(t <u c) * (t - (c - 1))`` (#330 step 3: cmp + cmov).  Exit status: the low byte of
+    ``acc ^ acc >> 8``."""
+    from xax_graph_builder import GraphBuilder
+
+    api = linux_api()
+    graph = GraphBuilder()
+    effects = (api.process_effect, api.filesystem_effect, MEM)
+    entry, loop, done = graph.block(*effects), graph.block(*effects, width, width), graph.block(*effects, width)
+    entry.br(loop, *entry.params, entry.const(width, 0), entry.const(width, 0))
+    process, fs, memory, i, acc = loop.params
+    t = loop.op1(Operation.MUL_WRAP, (i, loop.const(width, step)), width)
+    f = loop.const(width, c - 1)
+    below = loop.op1(Operation.INT_COMPARE, (t, loop.const(width, c)), bits_type(1), attributes=(IntCompare.ULT,))
+    chosen = loop.op1(Operation.MUL_WRAP, (loop.op1(Operation.INT_ZERO_EXTEND, (below,), width), loop.op1(Operation.SUB_WRAP, (t, f), width)), width)
+    clamped = loop.op1(Operation.ADD_WRAP, (f, chosen), width)
+    acc = loop.op1(Operation.ADD_WRAP, (loop.op1(Operation.MUL_WRAP, (acc, loop.const(width, 33)), width), clamped), width)
+    following = loop.op1(Operation.ADD_WRAP, (i, loop.const(width, 1)), width)
+    more = loop.op1(Operation.INT_COMPARE, (following, loop.const(width, 256)), bits_type(1), attributes=(IntCompare.ULT,))
+    loop.cbr(more, loop, (process, fs, memory, following, acc), done, (process, fs, memory, acc))
+    process, fs, memory, acc = done.params
+    mixed = done.op1(Operation.BIT_XOR, (acc, done.op1(Operation.UDIV, (acc, done.const(width, 256)), width)), width)
+    low = mixed if width is B32 else done.op1(Operation.INT_TRUNCATE, (mixed,), B32)
+    status = done.op1(Operation.BIT_AND, (low, done.const(B32, 0xFF)), B32)
+    process = done.op1(Operation.CALL_FOREIGN, (status, process), api.process_effect, entity=api.exit_group)
+    done.ret(status, process, fs, memory)
+    function = graph.function(effects, (B32, *effects))
+    target = x86_64_linux_exec_target()
+    return program_store(function, target, (*api.types, *graph.objects.values())), function, target
+
+
+class ClampSelectTests(unittest.TestCase):
+    """#330 step 3 (ADR-454): ``f + zext(t <u c) * (t - f)`` with ``f = c - 1`` is ``cmp t, c; cmovae dst, r11``."""
+
+    CASES = ((B32, 200, 3), (B32, 0x7FFFFFFF, 0x01000193), (B32, 0xFFFFFFFF, 0x01000193), (B64, 200, 3), (B64, 0x7FFFFFFF, 0x0100000001B3))
+
+    def test_clamp_is_a_conditional_move(self):
+        for width, c, step in self.CASES:
+            with self.subTest(width=width, c=c):
+                reader, entry, target = _clamp_hash(width, c, step)
+                self.assertIn(b"\x0f\x43", compile_linux_executable(reader, entry.cid, target.cid, frontend="python").data)  # cmovae
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_clamp_executes_exactly(self):
+        for width, c, step in self.CASES:
+            bits = 32 if width is B32 else 64
+            acc = 0
+            for i in range(256):
+                acc = (acc * 33 + min(i * step % (1 << bits), c - 1)) % (1 << bits)
+            with self.subTest(width=width, c=c):
+                reader, entry, target = _clamp_hash(width, c, step)
+                completed = run_linux_executable(compile_linux_executable(reader, entry.cid, target.cid).data)
+                self.assertEqual(completed.returncode, (acc ^ acc >> 8) & 0xFF)
+
+
 class EdgeSinkAndPrefetchTests(unittest.TestCase):
     """ADR-211: exit-only arithmetic moves onto its edge; next-iteration prefetches never change results."""
 
