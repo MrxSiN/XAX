@@ -4657,3 +4657,35 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     are not recorded: the arm64 backend has no function table. That is the one part of item 1 left; it is recorded
     in ADR-458 and on #331.
   - Next: #359 (the hot-reload lifecycle entries), then the rest of the 0055 list.
+
+## Release 0055: #359, hot-reload lifecycle entries — 2026-12-11
+
+- **Done:** two more v3 `entries`, `hot_reloading` and `hot_reloaded` (ADR-459; ledgers
+  `0055-libxposed-hot-reload-android` on `xax_android.xax` and `0055-libxposed-hot-reload` on the driver, the same
+  edit to each program's J2b and `@lcm`). The Module gets `onHotReloading(HotReloadingParam)Z`, which returns its
+  entry's result, and `onHotReloaded(HotReloadedParam)V`. ADR-415 (2) is corrected: `autoHotReload=true` without these
+  callbacks makes Vector refuse the reload.
+- **Evidence** (WSL 2; candidate seeds C1 to C3 from the edited driver):
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0; both stores equal the tested candidates. C2 = C3 = 21,869,876
+    bytes.
+  - EXECUTED. `test_libxposed_lifecycle.py` with C2 as the seed and the new Android store: 9 passed, nothing skipped.
+    The Android program builds every combination of `module_loaded`, `system_server_starting`, `hot_reloading` and
+    `hot_reloaded` with each entry's class in the code DEX; `dexdump` (build-tools 36.0.0) verifies both DEX files and
+    shows `onHotReloading` as `invoke-static {v0, v1} …entry(…HotReloadingParam;)I`, `move-result v0`, `return v0`.
+    `xaxc build` (C2) of a module with `auto_hot_reload` and both entries writes `autoHotReload=true`, and XAX's Vector
+    contract check reports no `VECTOR-HOT-RELOAD` or `VECTOR-CALLBACK` violation.
+  - EXECUTED. With C2 as the pinned seed and the new stores: the build, commands, driver, x86-64 optimization and
+    store-regeneration tests, 114 passed, 0 failed, 289 skipped; the Android program, Android JVM, records, rules and
+    Vector contract tests, 0 failed.
+  - NOT RUN: an on-device reload under Vector (needs a signed module, a scoped app and an update cycle); the consumer
+    in #359 (PixelStatusBarEvolved) is the natural first device run.
+- **Decisions:**
+  - A `jvm:Z` result lowers to an `I` entry, as every `bits<1>` result does, so the Z method returns the int (ART accepts
+    int for a boolean return). The entry check compares with `…)I`; the rejection still names the callback's `…)Z`.
+  - The record's kind word stays 1 for both new entries (it separates `module_loaded` from the rest; 2 and 3 made the
+    program decline). The Z flag is record word 11.
+  - J2b's epilogue was unrolled for two records and its merge buffer sat on record 3; it now merges four and the
+    buffer is at 264,247,400. New texts use SLOT_AT + 2626 to + 2999 (below `@ahr`'s + 3000) and + 4072 to + 4397.
+  - Not changed: the `expected` text of the `LIBXPOSED-JVM-ENTRIES` rejections still lists only `module_loaded` and
+    `system_server_starting` (one packed constant in eight diagnostic blocks); the `actual` field names the problem.
+  - Repaired here: ADR-458's record had not reached `XAX_DECISIONS.md` in #373 (only the handoff had); it is added.

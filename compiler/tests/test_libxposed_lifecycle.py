@@ -37,13 +37,15 @@ LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() i
 SEED = Path(__file__).resolve().parents[1] / "bootstrap" / "seed" / "xaxc-linux-x86_64"
 API = "Lio/github/libxposed/api/"
 IFACE = "jvm:%sXposedInterface;" % API
-PARAM = {"ready": "PackageReadyParam", "module_loaded": "ModuleLoadedParam", "system_server_starting": "SystemServerStartingParam"}
+PARAM = {"ready": "PackageReadyParam", "module_loaded": "ModuleLoadedParam", "system_server_starting": "SystemServerStartingParam",
+         "hot_reloading": "HotReloadingParam", "hot_reloaded": "HotReloadedParam"}
 PREFIX_V3 = b"android-libxposed-jvm-module-v3\0"
 MODULE = dict(package="org.example.lifecycle", module_class="org.example.Lifecycle", scopes=["system"], version_code=3)
 PRINT = [["call.foreign", [], ["jvm:Ljava/io/PrintStream;"], {"entity": {"jvm": ["jvm-getstatic", "java/lang/System", "out:Ljava/io/PrintStream;"]}}]]
 
 
-def _function(name, param, line=None):
+def _function(name, param, line=None, accept=False):
+    """A lifecycle function; ``accept`` makes it return ``jvm:Z`` true (``hot_reloading``'s callback)."""
     params = [IFACE, "jvm:%sXposedModuleInterface$%s;" % (API, PARAM[param])]
     nodes = []
     if line is not None:
@@ -51,7 +53,11 @@ def _function(name, param, line=None):
             ["call.foreign", [], ["jvm:Ljava/lang/String;"], {"entity": {"jvm": ["jvm-ldc", "java/lang/String", line]}}],
             ["call.foreign", ["n0", "n1"], [], {"entity": {"jvm": ["jvm-invokevirtual", "java/io/PrintStream", "println(Ljava/lang/String;)V"]}}],
         ]
-    return {"name": name, "params": params, "returns": [], "blocks": [{"params": params, "nodes": nodes, "end": ["ret", []]}]}
+    returns, end = [], ["ret", []]
+    if accept:
+        nodes = nodes + [["const", "jvm:Z", 1]]
+        returns, end = ["jvm:Z"], ["ret", ["n%d" % (len(nodes) - 1)]]
+    return {"name": name, "params": params, "returns": returns, "blocks": [{"params": params, "nodes": nodes, "end": end}]}
 
 
 def _constructed(functions):
@@ -60,6 +66,10 @@ def _constructed(functions):
     request = {"format": "xax-construct-v1", "platform": "android-libxposed", "functions": functions,
                "package": {"name": "lifecycle", "entries": {"app": "main"}, "release": "app", "android": dict(MODULE)}}
     return construct(request)
+
+
+HOT_FUNCTIONS = [_function("main", "ready"), _function("ml", "module_loaded", "loaded"),
+                 _function("hr", "hot_reloading", "reloading", accept=True), _function("hd", "hot_reloaded", "reloaded")]
 
 
 def v3_store(entries, functions=None, branding=None):
@@ -295,6 +305,56 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn(b"onSystemServerStarting", module)
         self.assertNotIn(b"onModuleLoaded", module)
 
+    def test_hot_reload_entries(self):
+        """Issue #359: ``hot_reloading`` and ``hot_reloaded`` entries make ``Module.onHotReloading(HotReloadingParam)Z``
+        (it returns its entry's result) and ``onHotReloaded(HotReloadedParam)V``."""
+        apk, built = build_v3({"module_loaded": "ml", "hot_reloading": "hr", "hot_reloaded": "hd"}, functions=HOT_FUNCTIONS)
+        self.assertIsInstance(apk, bytes, apk)
+        with zipfile.ZipFile(io.BytesIO(apk)) as archive:
+            (module,) = [archive.read(n) for n in archive.namelist() if n.endswith(".dex") and b"onPackageReady" in archive.read(n)]
+        for text in (b"onHotReloading", b"onHotReloaded", b"$HotReloadingParam;", b"$HotReloadedParam;"):
+            self.assertIn(text, module)
+        dexdump = os.environ.get("XAX_DEXDUMP")
+        if dexdump:
+            with tempfile.TemporaryDirectory(prefix="xax-lifecycle-", dir=os.environ.get("XAX_JAVA_TMP")) as directory:
+                path = os.path.join(directory, "module.dex")
+                Path(path).write_bytes(module)
+                dumped = subprocess.run([dexdump, "-d", _host_path(path, dexdump)], capture_output=True, text=True, timeout=120).stdout
+            body = dumped[dumped.index("name          : 'onHotReloading'"):][:1600]
+            self.assertIn("move-result v0", body)
+            self.assertIn("return v0", body)
+
+    def test_hot_reload_module_meets_vector_contract(self):
+        """Issue #359 (correcting ADR-415 (2)): with ``auto_hot_reload`` and both reload entries, ``xaxc build`` makes an
+        APK that Vector's contract accepts (``VECTOR-HOT-RELOAD`` needs the two overrides)."""
+        from xax_android_libxposed_jvm import find_carriers
+        from xax_build import decode_package, decode_request, decode_snapshot
+        from xax_compiler import Cursor, target
+        from xax_selfhost_edit import REPLACE_REFERENCE, edit_record
+        from xax_vector import LibxposedApiTable, check_vector_module_apk, load_vector_pin
+
+        built = _constructed(HOT_FUNCTIONS)
+        reader = built.reader
+        snapshot = decode_snapshot(reader.get(reader.root_cid), reader.get)
+        package = decode_package(reader.get(decode_request(reader.get(snapshot.request_root), reader.get).package_root), reader.get)
+        (module,) = package.modules
+        carrier, _ = find_carriers(reader, package)
+        record = json.loads(Cursor(carrier.body, "carrier").byte_string().split(b"\0", 1)[1])
+        record.update(auto_hot_reload=True, entries={k: built.functions[v].cid.hex() for k, v in
+                                                     (("module_loaded", "ml"), ("hot_reloading", "hr"), ("hot_reloaded", "hd"))})
+        new = target(PREFIX_V3 + json.dumps(record, sort_keys=True, separators=(",", ":")).encode())
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            (work / "m.xax").write_bytes(reader.data)
+            (work / "e.edit").write_bytes(edit_record([(REPLACE_REFERENCE, module, carrier.cid, new.cid)], reader.root_cid, [new]))
+            for command in (["edit", "m.xax", "e.edit", "o.xax"], ["verify", "o.xax", "o.rec"], ["build", "o.xax", "o.apk", "o.prov"]):
+                subprocess.run([str(SEED), *command], cwd=work, check=True, capture_output=True)
+            apk = (work / "o.apk").read_bytes()
+        with zipfile.ZipFile(io.BytesIO(apk)) as archive:
+            self.assertIn(b"autoHotReload=true", archive.read("META-INF/xposed/module.prop"))
+        report = check_vector_module_apk(apk, LibxposedApiTable(load_vector_pin()))
+        self.assertEqual([v for v in report.violations if v.startswith(("VECTOR-HOT-RELOAD", "VECTOR-CALLBACK"))], [])
+
     def test_rejections(self):
         def rule(entries, **options):
             outcome, _ = build_v3(entries, **options)
@@ -311,6 +371,9 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(outcome.rule, "LIBXPOSED-JVM-ENTRY")
         self.assertEqual(outcome.expected, "(%sXposedInterface;%sXposedModuleInterface$ModuleLoadedParam;)V" % (API, API))
         self.assertIn("SystemServerStartingParam", str(outcome.actual))
+        outcome, _ = build_v3({"hot_reloading": "ml"})  # #359: the reload callback returns Z
+        self.assertEqual(outcome.rule, "LIBXPOSED-JVM-ENTRY")
+        self.assertEqual(outcome.expected, "(%sXposedInterface;%sXposedModuleInterface$HotReloadingParam;)Z" % (API, API))
 
     def test_two_result_function_rejects_with_its_cid(self):
         """Issue #137: ``xaxc build`` of a module with a two-result function rejects with the reference's
