@@ -176,6 +176,7 @@ A later implementation choice MUST NOT silently weaken a higher-ranked requireme
 | FND-008 | XAX MUST NOT claim universal superiority over all assembly. Code-quality claims MUST identify target, workload, semantic contract, objective, baseline, and measurement method. |
 | FND-009 | A bare-metal deployment consisting only of a program graph and sufficient target package is valid. |
 | FND-010 | Every abstraction either erases before runtime or has explicitly requested runtime semantics. |
+| FND-011 | A safety claim MUST name its mechanism (a verifier rule, a target contract, or a platform library) and MUST NOT extend to foreign code or to a domain the implementation does not cover. The current classification is [`docs/SAFETY_SCOPE.md`](docs/SAFETY_SCOPE.md); the foreign boundary is [`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md). |
 
 ## 3. Canonical semantic program model
 

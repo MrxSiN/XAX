@@ -155,6 +155,9 @@ _FOLDED = {  # ADR-388: the operations the native ``basics`` folds over constant
     Operation.ADD_WRAP: lambda a, b: a + b, Operation.SUB_WRAP: lambda a, b: a - b, Operation.MUL_WRAP: lambda a, b: a * b,
     Operation.INT_TRUNCATE: None, Operation.INT_ZERO_EXTEND: None,
 }
+_UNSIGNED_COMPARE = {  # #330 step 1: the compares the native ``basics`` folds (EQ, NE, ULT, ULE, UGT, UGE)
+    1: lambda a, b: a == b, 2: lambda a, b: a != b, 3: lambda a, b: a < b, 4: lambda a, b: a <= b, 5: lambda a, b: a > b, 6: lambda a, b: a >= b,
+}
 _GROUP1 = {Operation.ADD_WRAP: 0, Operation.BIT_OR: 1, Operation.BIT_AND: 4, Operation.SUB_WRAP: 5, Operation.BIT_XOR: 6}
 _JUMP_IF_FALSE = {
     IntCompare.EQ: 0x85, IntCompare.NE: 0x84, IntCompare.ULT: 0x83, IntCompare.ULE: 0x87,
@@ -606,6 +609,12 @@ def compile_register_resident(
         for node_index, node in enumerate(block.nodes):
             value = ValueRef.node_result(block_index, node_index)
             width = widths.get(value)
+            if node.operation == Operation.INT_COMPARE and len(node.results) == 1 and node.attributes and 1 <= node.attributes[0] <= 6 and all(operand in constants for operand in node.operands):
+                # #330 step 1: an unsigned or equality compare of constants (operands already masked to their width).
+                left, right = (constants[operand] for operand in node.operands)
+                constants[value] = int(_UNSIGNED_COMPARE[node.attributes[0]](left, right))
+                folded_constants.add(value)
+                continue
             if node.operation not in _FOLDED or len(node.results) != 1 or width not in (8, 16, 32, 64) or not all(operand in constants for operand in node.operands):
                 continue
             operands = [constants[operand] for operand in node.operands]

@@ -4630,6 +4630,28 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Limits | One symbol per library. Exceptions in `io` do not reach `run`'s caller. Each call reserves the 2,147,246,080-byte tape (Android commits only touched pages). |
 | Evidence | EXECUTED (Windows 11; Pixel 8 Pro, `app_process` with a D8-converted harness): `bind` output for nine programs at -O0 and -O1 equals an independent scratch model byte for byte; the five existing targets give the same output as `bbc.exe` without the target; libraries from `bbc compile android-arm64-jio:Java_xax_bfc_Policy_run` give the expected output, status and kept cell, and a throwing host gives status 4 or 2 ([JNI.md](compiler/integration/bfx/JNI.md), `jio_evidence.json`). |
 
+## ADR-450 — Stored pointers must be provenance-free (release 0054, 2026-12-10)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (verifier hardening). |
+| Decision | (1) When a store (`store.bits.le`, `checked.store.bits.le`, `growable.store.bits.le`) writes a pointer-typed value into a slot that is not a link field, the facts engine requires what `XAX_SPEC.md` §5.6 already states for pointer-typed memory elements (ADR-082): the value has no current local fact of any kind (pointer, link, raw, merged or stale), and it is defined by a provenance-free operation: `function.address`, `call.foreign`, or a load. Otherwise the store rejects with `MEMORY-POINTER-STORE-LOCAL-PROVENANCE`; the payload is the fact's storage, the entry parameter (rendered `(-2, k)`), or `(-1, 0)`. (2) The check runs after the existing stored-provenance check, which keeps its order and decline code; the new check has a fresh decline code (788), so no other site's code moves. (3) Block parameters, `pointer.cast` results and call results are not provenance-free origins: their provenance comes from a caller or another path the store cannot see. |
+| Rationale | The store rule compared only the pointer kind of the fact. The raw, merged and stale kinds (OI-67) were storable, and a plain pointer parameter carries no fact at all, so its caller's storage could be written to memory. A pointer reloaded from memory has no fact, so the lifetime checks of later calls could not see that its storage had ended. |
+| Alternatives | A verifier fact kind for plain pointer parameters, copied through casts and merges: more precise, but it changes the merge, cast and entry handlers; the origin rule closes the same paths with three handlers. Rejecting every pointer store: removes function-pointer tables (ADR-082), which are valid. |
+| Consequences | Ledger `0054-stored-provenance.batch` (driver `F494`, `F369`, `F362`) and `0054-stored-provenance-typing.batch` (typing store `F10`, `F51`, `F59`), so the reference rejects through the native typing engine. New restriction on correct programs: a pointer that came through a block parameter or a cast cannot be stored, even when it is provenance-free; no store in the repository stores a pointer value at all (scan of all 204 stores under `compiler/`), so nothing changes there. The frozen W2 store `xax_compiler_driver.xax` is not changed, as for ADR-447. The Python-only path (`XAX_TYPING_PYTHON`) still accepts these programs (`compiler/AGENTS.md`). |
+| Evidence | See the release 0054 handoff section. |
+
+## ADR-451 — The x86-64 lowering folds unsigned and equality compares of constants (#330 step 1, release 0054, 2026-12-10)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | ADR-388's fold in `basics` also folds an `int.compare` with one result whose predicate (attribute 0) is `EQ`, `NE`, `ULT`, `ULE`, `UGT` or `UGE` and whose two operands are constants: the result is the compare of the two folded values (each already masked to its width), 0 or 1, and the node is erased. Signed predicates do not fold. The fold reads the predicate from the node's attributes in the input view. Ledger `0054-fold-unsigned-compare` (driver `basics`) and `0054-fold-unsigned-compare-x86-64` (`xax_x86_64_general.xax`); the reference mirrors it (`_UNSIGNED_COMPARE` in `xax_x86_64_regalloc.py`). |
+| Rationale | Every word access in the compiler's own graphs clamps its index with `add(L-1, mul(zext(cmp(i, L)), sub(i, L-1)))` (`E._offset`). With a constant index the add, mul and zero extension folded already, but the compare did not, so the whole sequence stayed (#330 counts 13,316 such sites in the 0052 seed). Folding the compare makes the clamp a constant and the access one load or store at a constant displacement. |
+| Alternatives | Signed predicates: need each operand's width to sign-extend; no constant-index clamp uses them. Steps 2–4 of #330 (range analysis through the clamp, `cmov` lowering, the `or` after the scale): left for a later release; their native functions were edited by hand since their generators and need those resynchronized first. |
+| Consequences | The AArch64 backends are unchanged. |
+| Evidence | See the release 0054 handoff section. |
+
 ## ADR-452 — Behavioural obligations outside program identity (proposal, 2026-12-10)
 
 | Field | Record |
