@@ -1,0 +1,64 @@
+# The foreign-code trust boundary
+
+This document states where XAX's verified guarantees stop. The verifier checks the XAX side of every edge to code it
+did not verify. What the other side does is trusted through a declared contract and is not proved.
+
+Normative rules are in [`XAX_SPEC.md` §12.3](../XAX_SPEC.md#123-foreign-importexport-contracts) (foreign contracts) and
+[§13.5](../XAX_SPEC.md#135-trusted-core) (trusted core); this document only collects them per edge and links to them.
+Report a way across this boundary that breaks a guarantee as [`SECURITY.md`](../SECURITY.md) describes.
+
+## Contents
+
+- [1. What "verified" covers](#1-what-verified-covers)
+- [2. Edges](#2-edges)
+- [3. What the other side is trusted to do](#3-what-the-other-side-is-trusted-to-do)
+- [4. Not yet provided](#4-not-yet-provided)
+
+## 1. What "verified" covers
+
+A program the verifier accepts never reads or writes outside live storage, never uses storage after its lifetime, and
+keeps its effect frontiers linear, **through XAX memory operations**
+([`docs/04_MEMORY_RESOURCES.md` §12](04_MEMORY_RESOURCES.md#12-core-invariants)). The guarantee covers XAX code only. A
+foreign function receives pointers, lengths and memory effects, and nothing in XAX checks what it does with them.
+
+The trusted computing base therefore includes, besides the verifier and the compiler (§13.5):
+
+- every foreign function the program calls, within its declared contract;
+- the operating system, loader and platform runtime (ART for JNI and libxposed modules, the Windows loader, `libc`);
+- the hardware.
+
+## 2. Edges
+
+| Edge | The verifier checks (XAX side) | Trusted (other side) |
+|---|---|---|
+| `call.foreign` | Operand types match the declared contract; pointer operands come with the memory effect of their storage; a pointer whose storage has ended, or whose fact is stale, is rejected (`MEMORY-LIFETIME-LIVE`, OI-67); allocator results start a raw fact; the call consumes and returns the effect frontiers it names. | The callee touches only the memory its contract names, within the extents passed, only for the duration of the call, and returns values of the declared types. |
+| `call.indirect` | The target is a `function.address` of a matching interface (OI-69); heap-view triples in the contract are whole, live views of the right storage (OI-66); stack pointers pass the stack proof; pointer operands are bounds-checked against the contract (OI-68). | Nothing beyond `call.foreign` when the target is foreign; an XAX target is verified on its own. |
+| `call.direct`, `call.group` | The callee is verified; plain pointer operands name live storage (ADR-447); group calls take pointers only inside view triples. | Nothing. |
+| Stored pointers | A pointer written to memory must be provenance-free: no local fact, defined by `function.address`, `call.foreign` or a load (ADR-450). | A pointer read back from memory that foreign code wrote is trusted to be valid for its declared use. |
+| Exports and lend entries | An exported function is verified like any other; a lend entry takes only C scalars and one read-only, initialized view triple and returns it unchanged (ADR-115). A foreign entry with proof parameters is refused. | The foreign caller passes a pointer and extent that really describe one live, readable region for the duration of the call. |
+| JNI | `JNIEnv`, `jobject` and method identities are opaque values the program cannot forge or dereference; JNI calls go through declared contracts. | The JVM and ART: reference validity, exception state, and the behavior of every JNI function. |
+| Callbacks (BBC `-io`, `-jio`) | The callback decision is an ordinary verified function; host pointers stay opaque. | The host's `io` function and, for JNI-IO, the Java `Method` passed in. |
+| Platform capabilities | Each capability is an explicit effect resolved at build time (§12.4); no runtime probe is added. | The platform implements the capability as specified. |
+| Seeds and stores | Every object is content-addressed and checked against its CID before use (§15.6). | The pinned seed binaries themselves: they are self-built (C2 = C3) but not independently verified or signed (#354). |
+
+## 3. What the other side is trusted to do
+
+A foreign contract can preserve, adapt, weaken or mark unknown each property it carries, but cannot create one
+(§12.3). In practice every foreign contract XAX ships assumes:
+
+- **Bounds:** the callee accesses only `[pointer, pointer + extent)` for each pointer and extent passed.
+- **Lifetime:** the callee keeps no pointer after it returns, unless the contract declares an ownership transfer.
+- **Aliasing:** two pointers the contract declares distinct are used as distinct.
+- **Effects:** the callee performs only the effects the contract names; no hidden allocation, locking or I/O.
+- **Unwinding:** no foreign exception crosses into XAX code except through an explicit adapter (§6.3).
+- **Concurrency:** the callee does not run XAX code on another thread.
+
+A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
+
+## 4. Not yet provided
+
+Tracked in [#355](https://github.com/MrxSiN/XAX/issues/355):
+
+- A per-artifact audit view: every foreign symbol an artifact calls and the contract each was trusted under.
+- An isolation mode for untrusted native libraries (a separate process, or a sandbox with a capability set) behind the
+  same contracts.
