@@ -856,9 +856,11 @@ def compile_register_resident(
             continue
         node = definition.get(value)
         chain = [value]
-        if node is not None and node.operation == Operation.INT_TRUNCATE and maximum(node.operands[0]) is not None and maximum(node.operands[0]) < 1 << 32:
+        # #330 step 4 (ADR-455): ``x | x`` is ``x``, so the index may also be ``bit.or`` of the scale with itself.
+        same = node is not None and node.operation == Operation.BIT_OR and node.operands[0] == node.operands[1]
+        if node is not None and (same or node.operation == Operation.INT_TRUNCATE and maximum(node.operands[0]) is not None and maximum(node.operands[0]) < 1 << 32):
             inner = node.operands[0]
-            if use_count[inner] != 1 or inner.tag != 1 or inner.block != value.block:
+            if use_count[inner] != 1 + same or inner.tag != 1 or inner.block != value.block:
                 continue
             chain.append(inner)
             node = definition.get(inner)

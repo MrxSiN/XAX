@@ -242,6 +242,44 @@ class ClampSelectTests(unittest.TestCase):
                 self.assertEqual(completed.returncode, (acc ^ acc >> 8) & 0xFF)
 
 
+def _or_scaled_fill():
+    """Store ``i`` at byte ``(i * 8) | (i * 8)`` for i < 8, the driver's word-offset form; exit ``byte 56 + 40``."""
+    def body(proc: Proc):
+        proc.let("i", B32, proc.const(0))
+
+        def step(p: Proc):
+            offset = p.bin(Operation.MUL_WRAP, p["i"], 8)
+            index = p.op1(Operation.BIT_OR, (offset, offset), B32)
+            p["m"] = p.op1(Operation.CHECKED_STORE_BITS_LE, (p["p"], index, p.op1(Operation.INT_TRUNCATE, (p["i"],), B8), p["m"]), MEM, attributes=(1, 1))
+            p["i"] = p.bin(Operation.ADD_WRAP, p["i"], 1)
+
+        proc.while_(lambda p: p.cmp(IntCompare.ULT, p["i"], 8), step)
+        last, proc["m"] = proc.op(Operation.CHECKED_LOAD_BITS_LE, (proc["p"], proc.const(56), proc["m"]), (B8, MEM), attributes=(1, 1))
+        return proc.bin(Operation.ADD_WRAP, proc.widen(last), 40)
+    return _program(body)
+
+
+class ScaledOrIndexTests(unittest.TestCase):
+    """#330 step 4 (ADR-455): a proven index ``(x * 8) | (x * 8)`` folds into the SIB scale like a truncation."""
+
+    def test_or_of_the_scale_is_a_sib_scale(self):
+        import xax_x86_64_regalloc
+
+        captured = []
+        xax_x86_64_regalloc.ANALYSIS_AUDIT = lambda _function, analyses: captured.append(analyses)
+        try:
+            reader, entry, target = _or_scaled_fill()
+            compile_linux_executable(reader, entry.cid, target.cid, frontend="python")
+        finally:
+            xax_x86_64_regalloc.ANALYSIS_AUDIT = None
+        self.assertIn(8, [scale for analyses in captured for _base, scale in analyses["scaled"].values()])
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_or_scaled_store_executes(self):
+        reader, entry, target = _or_scaled_fill()
+        self.assertEqual(run_linux_executable(compile_linux_executable(reader, entry.cid, target.cid).data).returncode, 47)
+
+
 class EdgeSinkAndPrefetchTests(unittest.TestCase):
     """ADR-211: exit-only arithmetic moves onto its edge; next-iteration prefetches never change results."""
 
