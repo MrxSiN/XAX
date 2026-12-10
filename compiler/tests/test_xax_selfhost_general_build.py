@@ -143,6 +143,50 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual(kind, "image")
         self.assertEqual(run_linux_executable(artifact).returncode, 7)
 
+    def test_size_report(self):
+        """#331 step 1 (ADR-456): ``build-report`` is ``build`` plus a size report file of little-endian words: the
+        version, the file size, the five sections (id, bytes) that sum to it, the function count, then each function of
+        the image in order: its CID as four words (each word's big-endian bytes, in order), its file offset, its code
+        bytes.  Functions the backend makes itself are rows too; no store object has their CID."""
+        from benchmarks.jsonmin import build_jsonmin
+
+        jsonmin = build_jsonmin()
+        objects, entry = _parts(jsonmin.reader)
+        reader = _program(objects, {b"image": entry}, jsonmin.target)
+        snapshot, artifact, provenance, report = (os.path.join(self.directory, name) for name in ("snapshot.xax", "artifact.bin", "provenance.bin",
+                                                                                                  "report.bin"))
+        Path(snapshot).write_bytes(reader.data)
+        if os.path.exists(report):
+            os.unlink(report)
+        status = self.driver._process("build-report", snapshot, artifact, provenance, report)
+        if status != 0 and not os.path.exists(report):
+            self.skipTest("NOT RUN: this compiler predates build-report (#331); the 0055 seed runs it")
+        self.assertEqual(status, 0)
+        image = Path(artifact).read_bytes()
+        self.assertEqual(("image", image, Path(provenance).read_bytes()), _expected(reader))  # the report changes nothing
+        data = Path(report).read_bytes()
+        words = [int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]
+        version, size, sections = words[0:3]
+        self.assertEqual((version, size, sections), (1, len(image), 5))
+        sizes = dict(zip(words[3:13:2], words[4:13:2]))
+        self.assertEqual(sorted(sizes), [1, 2, 3, 4, 5])  # header, code, padding, adapters, trailer
+        self.assertEqual(sum(sizes.values()), len(image))
+        members = words[13]
+        rows = [words[14 + 6 * k:20 + 6 * k] for k in range(members)]
+        self.assertEqual(len(words), 14 + 6 * members)
+        functions = {item.cid for item in reader.objects() if item.kind == X.Kind.FUNCTION}
+        self.assertGreater(members, 1)
+        cids = [b"".join(word.to_bytes(8, "big") for word in row[:4]) for row in rows]
+        self.assertEqual(len(set(cids)), members)
+        self.assertLessEqual(functions, set(cids))  # with the functions the backend makes (no store object names them)
+        end = sizes[1]
+        for row in rows:
+            self.assertGreaterEqual(row[4], end)  # in order, without overlap
+            end = row[4] + row[5]
+        self.assertEqual(rows[0][4], sizes[1])
+        self.assertEqual(sum(row[5] for row in rows), sizes[2])
+        self.assertLessEqual(end, sizes[1] + sizes[2] + sizes[3])
+
     def test_the_request_names_the_entry(self):
         """Several build entries, a dependency package, and feature and configuration bindings: the request's entry is
         built."""
