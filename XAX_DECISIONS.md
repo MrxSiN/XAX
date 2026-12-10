@@ -453,6 +453,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-452 — Behavioural obligations outside program identity (proposal, 2026-12-10)](#adr-452--behavioural-obligations-outside-program-identity-proposal-2026-12-10)
   - [ADR-453 — x86-64 ranges bound the clamp select idiom and `x | x` (#330 step 2, release 0055, 2026-12-10)](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)
   - [ADR-454 — x86-64 lowers the clamp select idiom to cmp and cmov (#330 step 3, release 0055, 2026-12-10)](#adr-454--x86-64-lowers-the-clamp-select-idiom-to-cmp-and-cmov-330-step-3-release-0055-2026-12-10)
+  - [ADR-455 — x86-64 folds `x * s | x * s` into the SIB scale (#330 step 4, release 0055, 2026-12-10)](#adr-455--x86-64-folds-x--s--x--s-into-the-sib-scale-330-step-4-release-0055-2026-12-10)
 
 ## ADR-001 — The language is XAX
 
@@ -4687,4 +4688,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | Every word access in the compiler's own graphs clamps its index (`E._offset`). The clamp was emitted as `cmp; setb; movzx; sub; imul; add`, about 35 bytes, while the cmov form is at most 20. A real membership mask always has bits set, so mask 0 marks the new form without a new table. Reusing the member-value tables gives the uses, register assignment and audit the subject-only operand they already handle. |
 | Alternatives | A new table and emitter path: more native code for the same uses rule. Dropping the REX prefix where it is 0x40: saves about one byte per 32-bit clamp, at the price of more selects in the emitter; the compiler's clamps are 64-bit, where REX.W is needed anyway. A clamp whose `f` is not `c - 1` keeps its arithmetic: `E._offset` writes only `c - 1`. |
 | Consequences | The self-built Linux compiler shrinks from 24,571,620 to 22,870,532 bytes (C2 = C3). It has 121,717 `cmovae` from `r11`, and its `setb` fall from 154,141 to 32,512. Its self-build takes 108 s against 148 s for C1's build of the same request. A defining batch must name a new callee as `@name`: `replace` does not rewrite references inside functions the same batch defines. Step 4 of #330 (the `bit.or` pair after the scale) remains. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-455 — x86-64 folds `x * s | x * s` into the SIB scale (#330 step 4, release 0055, 2026-12-10)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | The general x86-64 backend's scaled-index pass treats an index `bit.or y y` like a lossless `int.truncate`: when `y` is result 0 of a node in the index's block with exactly two uses (the `or`'s), and is `mul.wrap(x, s)` with `s` 2, 4 or 8 and `x` not a constant, the access becomes `[base + x * s]` and `y` and the `or` are erased. Unlike a truncation, there is no bound test, because `y | y` is `y`. Native: `folding`'s truncation step also takes that `or`, skips its `maximum0 < 2^32` test for it, and accepts two uses of the inner value. Ledger `0055-scale-or` (driver) and `0055-scale-or-x86-64` (`xax_x86_64_general.xax`). |
+| Rationale | The driver writes each word offset as `bit.or (clamp * 8) (clamp * 8)` (the `xax_x86_64_general.xax` form truncates instead). That `or` kept the pass from folding the scale, so every driver access computed `shl r, 3; mov r', r; or r', r` before addressing `[base + r']`. |
+| Alternatives | Bound the truncation the same way as the `or`: the driver's offsets reach 2^33 (2^30 words), above a truncation's 2^32 limit, and a truncation is the backend store's form, which already folds. Emit `x | x` as a plain copy: keeps the shift and a `mov`, where the scale removes all three instructions. |
+| Consequences | The self-built Linux compiler shrinks from 22,870,532 to 21,798,884 bytes (C2 = C3). Its `or r, r` fall from 112,554 to 12,745 and its `shl r, 3` from 103,047 to 3,235. Its self-build takes 95 s against 145 s for C1's build of the same request. This completes #330's four steps. |
 | Evidence | See the release 0055 handoff section. |
