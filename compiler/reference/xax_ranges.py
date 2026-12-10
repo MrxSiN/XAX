@@ -32,6 +32,28 @@ def upper_bounds(graph, widths: dict, constants: dict, *, bitwise: bool = False)
             maximum_cache[value] = result
         return result
 
+    def produced(value: ValueRef):
+        return definition.get(value) if value.tag != 0 and value.result == 0 else None
+
+    def clamp_bound(node) -> int | None:
+        """#330 step 2: ``add(f, mul(zext(cmp ULT(t, c)), sub(t, f)))`` with constant ``f`` and ``c`` is ``t`` when
+        ``t < c``, else ``f``: at most ``max(f, c - 1)`` (``f`` when ``c`` is 0)."""
+        f, m = node.operands
+        mul = produced(m)
+        if f not in constants or mul is None or mul.operation != Operation.MUL_WRAP:
+            return None
+        extend, difference = produced(mul.operands[0]), produced(mul.operands[1])
+        if extend is None or extend.operation != Operation.INT_ZERO_EXTEND or difference is None \
+                or difference.operation != Operation.SUB_WRAP:
+            return None
+        compare = produced(extend.operands[0])
+        if compare is None or compare.operation != Operation.INT_COMPARE or compare.attributes[0] != IntCompare.ULT:
+            return None
+        t, c = compare.operands
+        if tuple(difference.operands) != (t, f) or c not in constants:
+            return None
+        return constants[f] if constants[c] == 0 else max(constants[f], constants[c] - 1)
+
     def _maximum(value: ValueRef, depth: int = 0) -> int | None:
         if value in constants:
             return constants[value]
@@ -47,6 +69,10 @@ def upper_bounds(graph, widths: dict, constants: dict, *, bitwise: bool = False)
         if node.operation == Operation.UDIV and constants.get(node.operands[1]):
             bound = maximum(left, depth + 1)
             return (limit if bound is None else bound) // constants[node.operands[1]]
+        if node.operation == Operation.ADD_WRAP and not bitwise:
+            clamp = clamp_bound(node)
+            if clamp is not None:
+                return min(clamp, limit)
         if node.operation == Operation.ADD_WRAP:
             bounds = [maximum(operand, depth + 1) for operand in node.operands]
             return limit if None in bounds or sum(bounds) > limit else sum(bounds)
@@ -56,6 +82,9 @@ def upper_bounds(graph, widths: dict, constants: dict, *, bitwise: bool = False)
         if bitwise and node.operation in (Operation.BIT_OR, Operation.BIT_XOR):
             bounds = [maximum(operand, depth + 1) for operand in node.operands]
             return limit if None in bounds else min(limit, (1 << max(bounds).bit_length()) - 1)
+        if node.operation == Operation.BIT_OR and node.operands[0] == node.operands[1]:  # x | x = x (#330 step 2)
+            bound = maximum(left, depth + 1)
+            return limit if bound is None else min(bound, limit)
         if node.operation == Operation.MUL_WRAP and constants.get(node.operands[1]) is not None:
             bound = maximum(left, depth + 1)
             return limit if bound is None or bound * constants[node.operands[1]] > limit else bound * constants[node.operands[1]]
