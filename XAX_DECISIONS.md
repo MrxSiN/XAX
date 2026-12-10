@@ -455,6 +455,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-454 — x86-64 lowers the clamp select idiom to cmp and cmov (#330 step 3, release 0055, 2026-12-10)](#adr-454--x86-64-lowers-the-clamp-select-idiom-to-cmp-and-cmov-330-step-3-release-0055-2026-12-10)
   - [ADR-455 — x86-64 folds `x * s | x * s` into the SIB scale (#330 step 4, release 0055, 2026-12-10)](#adr-455--x86-64-folds-x--s--x--s-into-the-sib-scale-330-step-4-release-0055-2026-12-10)
   - [ADR-456 — `build-report`: a per-function size report from the native compiler (#331 step 1, release 0055, 2026-12-11)](#adr-456--build-report-a-per-function-size-report-from-the-native-compiler-331-step-1-release-0055-2026-12-11)
+  - [ADR-457 — The size report gives frame bytes and bound checks per function (#331 step 2, release 0055, 2026-12-11)](#adr-457--the-size-report-gives-frame-bytes-and-bound-checks-per-function-331-step-2-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4711,4 +4712,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | #331 asks for sizes attributed to functions by CID, reconciled to the byte. The backend already holds each function's base and code; keeping the length costs one store per function, and matching `build-report` as `build` with one more file reuses `build`'s input and argument checks unchanged. |
 | Alternatives | A flag on the build request: it would change the request object and so every snapshot's identity, for an output that does not change the artifact. A separate `report` command that rebuilds: twice the work. Little-endian CID words: the backend's ordering output already holds big-endian words, and converting costs code for no reader's gain. |
 | Consequences | The self-built Linux compiler grows from 21,798,884 to 21,801,348 bytes (C2 = C3); `build-report` of its own snapshot makes the same compiler and a 52,048-byte report: 1,082 functions, header 176 bytes, code 21,793,025, padding 8,147, adapters 0, trailer 0. Frame sizes, node and check counts per function (#331 step 2), repeated chunks (step 3) and finer PE, Android and dynamic-ELF sections (step 4) follow. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-457 — The size report gives frame bytes and bound checks per function (#331 step 2, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | Report version 2 (ADR-456's layout otherwise) adds two words to each function's row: the bytes its prologue reserves with `sub rsp` (0 without a frame; the saved registers and the return address are not included) and the number of bound checks emitted in it (each a `cmp` and a `ja` to its trap stub; the immediate, `movabs` and register forms alike). The general backend's frame emitter stores the frame in slot 250 of its register area and each bound-check trap site adds one to slot 251; both restart when a function's emission restarts (where the code length and trap list restart), and `image_add` copies them into two more per-function tables (the bases table grows to 262,144 words) and clears them. Node counts and checked-access counts are not repeated in the report: they are facts of the function object its CID names, so a reader takes them from the store; checks proved away are the checked accesses less the emitted checks. Ledger `0055-size-report-frames` (driver) and `0055-size-report-frames-x86-64` (`xax_x86_64_general.xax`). |
+| Rationale | #331 asks which functions carry stack and bounds-check cost. Both are known only to the backend; counting where they are emitted, and restarting with each emission pass, makes the numbers match the final machine code. |
+| Alternatives | Count at the `cmp` emission: misses the `movabs` and register forms and counts aborted passes twice (seen: 7,886 against 3,943 real). Decode the machine code after the build: depends on instruction forms the backend may change. |
+| Consequences | The self-built compiler is 21,801,908 bytes (C2 = C3). Its report: 898 of 1,082 functions have a frame, the largest 143,128 bytes; 4,927 bound checks, each function's count equal to its `ja`-to-`ud2` sites in the code, and each frame equal to its prologue's `sub rsp`. |
 | Evidence | See the release 0055 handoff section. |
