@@ -96,7 +96,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 | [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | CLOSED |
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | CLOSED |
-| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | OPEN |
+| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | CLOSED |
 | [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
@@ -3992,6 +3992,8 @@ for the fixtures (`e023`–`e025`) and the runs.
 
 ## OI-68 — `call.indirect` skips the stack-owner pointer bounds check
 
+**Status:** CLOSED (2026-12-10): fixed in release 0051; rejection fixtures `e026`–`e028` added. The earlier status line follows.
+
 **Status:** OPEN (2026-12-05): fixed in release 0051 (#314, ledgers `0051-oi68-indirect-bounds` and `-typing`), which releases 0051 and 0052 validated; rejection fixtures pending. The earlier status line follows.
 
 **Status:** OPEN (2026-12-04)
@@ -4061,11 +4063,13 @@ engine on the next release branch, and make the same change in the reference.
 
 ### Closure Criteria
 
-- [ ] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
+- [x] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
   `MEMORY-CALL-POINTER-BOUNDS` (or a new, stable rule); `valid` still verifies.
-- [ ] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
-  results.
-- [ ] Rejection fixtures for the cases, EXECUTED against the rotated seed.
+- [x] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
+  results (the full suites of the 0051, 0052 and 0053 rotations).
+- [x] Rejection fixtures for the cases, EXECUTED against the rotated seed: `e026` (`clobber-after`), `e027`
+  (`clobber-before`) and `e028` (`offset-end`) reject with `MEMORY-CALL-POINTER-BOUNDS` in the reference and with
+  the pinned seeds of releases 0052 (Windows and Linux x86-64) and 0053 (Windows candidate); `valid` verifies.
 
 ## OI-69 — `call.indirect` calls an XAX function under another function's contract
 
