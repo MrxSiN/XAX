@@ -28,10 +28,10 @@
   "generations": "the V2 record of the latest validated release",
   "compiler": {
     "store": "xax_compiler_driver_general.xax",
-    "store_sha256": "00a335ef08221e042239795f9e4d26a7e78aa55314daa00548ebc0f0747f9beb",
-    "semantic_root": "ad49d864ec444c9392326a02981195b53081d4fc74783ee5ab235e62b292bfa1",
-    "request_store_sha256": "ee31411e82f7c3839c5c567f35b5fdd8a2b562e2dc6e5b36783a634133176b85",
-    "request_root": "e97d0c1545f2f33390963dc26987358ef4de1c60cbf3c60e5a0b5c8a476c063a",
+    "store_sha256": "590307eaabca59e72bb6add1ebd17f618aaa556f3f40ce3113512072e077c7b2",
+    "semantic_root": "33f2d6bdcae59884f0804e0b33f79466591b527ea7a2cb22684dca1277913b18",
+    "request_store_sha256": "787e27cae40d2c0e1a6c9e16bea37da8eb8dbebb4ee95950918a8c427a604aae",
+    "request_root": "0d83b1103dfbfa73ed755730cc1d938022238d2a0a8e292cc33fe8c306c38ced",
     "target_root": "28f1deec106cba698ccec0c1124346f2bef9199319cf928f5377975640f0c632",
     "resolver_identity": "xax-driver-resolver-v1",
     "policy_root": "15264515d69f8d9ed3287f17674e1d0e87809fd366832b905d9423121ec62540",
@@ -39,14 +39,14 @@
   },
   "seed": {
     "kind": "the pinned seed bootstrap/seed/xaxc-linux-x86_64 (ADR-286), checked against SEED_SHA256 (ADR-382)",
-    "sha256": "25688114d9c1c6fe095e78d64563f1b558c289ffd69c988056806172be527d51",
-    "bytes": 34459295,
+    "sha256": "40a2fb05bb2b8c524188dfbadf52848eb44a2bd6ba9576648b1eef405878633f",
+    "bytes": 34477615,
     "requires_python": false,
     "host_s_nonsemantic": 0.1
   },
   "references": {
-    "python_resolver_snapshot_sha256": "ec51ada62d83ae6947d3c610ca37f2c00ff27520b55ff16f04cea5580cde8497",
-    "python_resolve_s_nonsemantic": 220.3
+    "python_resolver_snapshot_sha256": "b71322a25b5990ebbfd669efb4e1f0e809fad0c2b28bbb3844948efd6cfef6d1",
+    "python_resolve_s_nonsemantic": 218.6
   },
   "executables_have_interpreter": {
     "C0": false
@@ -1872,6 +1872,25 @@
       ]
     },
     {
+      "case": "verify rejected: FOREIGN-FUNCTION-NONEMPTY",
+      "kind": "negative",
+      "command": "verify",
+      "outcomes": {
+        "C0": [
+          "rejected",
+          "XAX.FOREIGN.IDENTITY",
+          "FOREIGN-FUNCTION-NONEMPTY",
+          "fa25239338d4de0fa9e44f46ae613d0c1b4c505f7b89170bc4309f3d6fcc9584"
+        ]
+      },
+      "reference": null,
+      "bootstrap_diagnostic": [
+        "XAX.FOREIGN.IDENTITY",
+        "FOREIGN-FUNCTION-NONEMPTY",
+        "fa25239338d4de0fa9e44f46ae613d0c1b4c505f7b89170bc4309f3d6fcc9584"
+      ]
+    },
+    {
       "case": "verify rejected: MEMORY-ENTRY-STORE-SLICE",
       "kind": "negative",
       "command": "verify",
@@ -2040,6 +2059,44 @@
         "XAX.MEMORY.RESOURCE_DROP",
         "MEMORY-RESOURCE-TRANSFER",
         "f7edc2c69147ff0dd836e320d769deab0feaa88f917432e208266a5745d1089b"
+      ]
+    },
+    {
+      "case": "verify rejected: INDIRECT-CALL-STACK-POINTERS",
+      "kind": "negative",
+      "command": "verify",
+      "outcomes": {
+        "C0": [
+          "rejected",
+          "XAX.CALL.INDIRECT",
+          "INDIRECT-CALL-STACK-POINTERS",
+          "d80b9cd08493dd26e128a33b2e8be1aeadd1f2eb4501e54d83dd0cb313288813"
+        ]
+      },
+      "reference": null,
+      "bootstrap_diagnostic": [
+        "XAX.CALL.INDIRECT",
+        "INDIRECT-CALL-STACK-POINTERS",
+        "d80b9cd08493dd26e128a33b2e8be1aeadd1f2eb4501e54d83dd0cb313288813"
+      ]
+    },
+    {
+      "case": "verify rejected: INDIRECT-CALL-STACK-PROOF",
+      "kind": "negative",
+      "command": "verify",
+      "outcomes": {
+        "C0": [
+          "rejected",
+          "XAX.CALL.INDIRECT",
+          "INDIRECT-CALL-STACK-PROOF",
+          "dfb57047e9abd7a92d3e8da37144a62a051d60f85963e745e46f37db7c46fcd1"
+        ]
+      },
+      "reference": null,
+      "bootstrap_diagnostic": [
+        "XAX.CALL.INDIRECT",
+        "INDIRECT-CALL-STACK-PROOF",
+        "dfb57047e9abd7a92d3e8da37144a62a051d60f85963e745e46f37db7c46fcd1"
       ]
     },
     {
@@ -3234,13 +3291,13 @@
         "C0": [
           "image",
           "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-          "81b53815e72f1fa8290988047ed2ca8ed4dd032795d005d52c042c48577946e7"
+          "c8757d561cc1e1c6ab0abe49180e55faed10914ec6a56b3164aa2a47f18f3446"
         ]
       },
       "reference": [
         "image",
         "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-        "81b53815e72f1fa8290988047ed2ca8ed4dd032795d005d52c042c48577946e7"
+        "c8757d561cc1e1c6ab0abe49180e55faed10914ec6a56b3164aa2a47f18f3446"
       ]
     },
     {
@@ -3251,13 +3308,13 @@
         "C0": [
           "image",
           "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-          "d35f13bc53aedaf5d654f282ce24de5ae72d4d375eda23b70848f86ebb74b529"
+          "3b656dd738f92599ce28e2d7afaa5bc45a6b8e502f78d424714d764722c70f0e"
         ]
       },
       "reference": [
         "image",
         "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-        "d35f13bc53aedaf5d654f282ce24de5ae72d4d375eda23b70848f86ebb74b529"
+        "3b656dd738f92599ce28e2d7afaa5bc45a6b8e502f78d424714d764722c70f0e"
       ]
     },
     {
@@ -3378,7 +3435,7 @@
     "verification:hash": {
       "component": "verification:hash",
       "store_verification": "memoized",
-      "record": "verified-hash-84e53e149f5553b92c00ed0a9adf1846d644219460107dc972247f9b919f6d7b.bin"
+      "record": "verified-hash-16a3bec3525978ac1171aa228a5b60b2068406429c7db7fc1a7ed72fba43686a.bin"
     },
     "blake3-hash": {
       "component": "blake3-hash",
@@ -3392,7 +3449,7 @@
     "verification:store-decoder": {
       "component": "verification:store-decoder",
       "store_verification": "memoized",
-      "record": "verified-store-decoder-f4c475c0e617f99a5fc371afc86031634db7011db7e20a3cedd53da0fa97010e.bin"
+      "record": "verified-store-decoder-b1708201636b671fd09a03f5623896c1461d39e79243e3837465c8ad30f265e5.bin"
     },
     "store-decoder": {
       "component": "store-decoder",
@@ -3406,7 +3463,7 @@
     "verification:store-writer": {
       "component": "verification:store-writer",
       "store_verification": "memoized",
-      "record": "verified-store-writer-62a6a99d4c7902cd48ebcc8d92840cc45c46bd3e9bbe8fa233c253ddeb7a6eb7.bin"
+      "record": "verified-store-writer-2751066612f232dfba128719fa593d9fbbf258e0a3aa84c73271af01cdfd8035.bin"
     },
     "store-writer": {
       "component": "store-writer",
@@ -3420,7 +3477,7 @@
     "verification:graph-decoder": {
       "component": "verification:graph-decoder",
       "store_verification": "memoized",
-      "record": "verified-graph-decoder-e8eeee95bb11671ff2d324fe7344f1553b8680e4f15da9118286448280feedfa.bin"
+      "record": "verified-graph-decoder-0b2666cfaa13f4bee8c1e25ae3f5a9c31d80fe2c9aa9671c1632f11082caabc4.bin"
     },
     "graph-decoder": {
       "component": "graph-decoder",
@@ -3434,7 +3491,7 @@
     "verification:cfg": {
       "component": "verification:cfg",
       "store_verification": "memoized",
-      "record": "verified-cfg-ad8b19acfd5c6f3dcc37c789ad4896b0542f050c5ac1e81067a5daad5c690c4d.bin"
+      "record": "verified-cfg-3f8c591ad51e16c124c99b40f3f7db8ca248011128e49567e1725ca232f04959.bin"
     },
     "cfg": {
       "component": "cfg",
@@ -3448,12 +3505,12 @@
     "verification:typing": {
       "component": "verification:typing",
       "store_verification": "memoized",
-      "record": "verified-typing-7f8632e3bf5b115cd64a5d3060ce0ef424d9382ef8bea629c1b5612c5149befc.bin"
+      "record": "verified-typing-9cee03d8ee7d87810bbe7b16e5f5658f748570d5bd51fa41c1a9fb1e9bba3e33.bin"
     },
     "typing": {
       "component": "typing",
-      "semantic_root": "f8bdacc3b1f9ae3ef41508eb3d53d2d332b5baeb2a45631e2bc3ed004b12cfea",
-      "native_artifact_digest": "abd502312b3a18331bc5d0477dfd744c962199b72640573fc94ac07d6737b998",
+      "semantic_root": "0af48a9aa9ade9d1dc7f9ef9e8a168bddad45d6ad3c651e21f1576c99619c742",
+      "native_artifact_digest": "ba0a24825038d6e7603b771aa5443269ddb0f990d74106cbbbd01a7ccc579e57",
       "requested_authority": "xax",
       "actual_authority": "xax",
       "fallback_occurred": false,
@@ -3462,7 +3519,7 @@
     "verification:store-verifier": {
       "component": "verification:store-verifier",
       "store_verification": "memoized",
-      "record": "verified-store-verifier-7434489ef6c4c972e466e905e2eaf5062e2e65041fb2bfaf918a03ba689d280f.bin"
+      "record": "verified-store-verifier-8675e0ac43b54e23363cbb621800229432a17ada80585cc49c470bf0bbaff18d.bin"
     },
     "store-verifier": {
       "component": "store-verifier",
@@ -3472,12 +3529,7 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null,
-      "declined_inputs": 58728
-    },
-    "verification:xax_x86_64_general": {
-      "component": "verification:xax_x86_64_general",
-      "store_verification": "memoized",
-      "record": "verified-xax_x86_64_general-b75f5538f4ac1596398271a2c2403724fcf19139c6986090c06541e9d3ea972a.bin"
+      "declined_inputs": 62852
     },
     "x86-64-general-frontend": {
       "component": "x86-64-general-frontend",
@@ -3488,11 +3540,6 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
-    "verification:riscv64-encoder": {
-      "component": "verification:riscv64-encoder",
-      "store_verification": "memoized",
-      "record": "verified-riscv64-encoder-ba12f72b31187af22b84e1452bc2d6b2e56f1b25a2eb288a6a04ba2880c33d76.bin"
-    },
     "riscv64-encoder": {
       "component": "riscv64-encoder",
       "semantic_root": "2f1cdd6cea169e7ff788d43b7e11068ccf802a2b090ee918128e81b9f7b2884f",
@@ -3501,11 +3548,6 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null
-    },
-    "verification:xax_riscv64_backend": {
-      "component": "verification:xax_riscv64_backend",
-      "store_verification": "memoized",
-      "record": "verified-xax_riscv64_backend-fdbddbc7739aea16c30411590953b18a09706fa9718070bd799720ef68cd882e.bin"
     },
     "riscv64-backend": {
       "component": "riscv64-backend",
@@ -3516,11 +3558,6 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
-    "verification:xax_aarch64_general": {
-      "component": "verification:xax_aarch64_general",
-      "store_verification": "memoized",
-      "record": "verified-xax_aarch64_general-347fcdb473f80f04defc6c856ec3ded6c076346c665b86593bbd5ccd914a01d0.bin"
-    },
     "aarch64-general": {
       "component": "aarch64-general",
       "semantic_root": "fc7225b0fb852e64e636841abd74e3e767b2c51bbae8ea1657c2104c7d09c0b7",
@@ -3529,11 +3566,6 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null
-    },
-    "verification:xax_android_elf": {
-      "component": "verification:xax_android_elf",
-      "store_verification": "memoized",
-      "record": "verified-xax_android_elf-c916e22cb601cd6ad054f7a08b0ef987e6471682c78c6f6dd9ddcaf682ab249a.bin"
     },
     "android-elf": {
       "component": "android-elf",
@@ -3544,11 +3576,6 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
-    "verification:xax_dex_bridge": {
-      "component": "verification:xax_dex_bridge",
-      "store_verification": "memoized",
-      "record": "verified-xax_dex_bridge-52a4ee45ccb0c9e57285a8b8eb2079f2a805d90e83d3bb86513317c915057e56.bin"
-    },
     "dex-bridge": {
       "component": "dex-bridge",
       "semantic_root": "f12fab81bbb72e0f6333f2b56e837e180060b54ddca3e18916d788d2d1200e70",
@@ -3557,11 +3584,6 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null
-    },
-    "verification:xax_android_rules": {
-      "component": "verification:xax_android_rules",
-      "store_verification": "memoized",
-      "record": "verified-xax_android_rules-76fe25be2a3ec259e3760a14ee7df7498c47ee92dc9308d62ad3f7cbf631579b.bin"
     },
     "android-rules": {
       "component": "android-rules",
@@ -3572,11 +3594,6 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
-    "verification:xax_android_resources": {
-      "component": "verification:xax_android_resources",
-      "store_verification": "memoized",
-      "record": "verified-xax_android_resources-a7785b3b6584f09f4428fcbf8e7cd0c49e6a37f00538f8da86f6c031ac0f4d22.bin"
-    },
     "android-resources": {
       "component": "android-resources",
       "semantic_root": "8ddea017fc9e996438c8bafb0fdee1b401476ca29d9775844abf959175681446",
@@ -3585,11 +3602,6 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null
-    },
-    "verification:xax_apk_container": {
-      "component": "verification:xax_apk_container",
-      "store_verification": "memoized",
-      "record": "verified-xax_apk_container-4b7f6e4968f7941952ec3bb7fefa1f41f0ac2697ad409cb4f4d0da891f9f4991.bin"
     },
     "apk-container": {
       "component": "apk-container",
@@ -3600,11 +3612,6 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
-    "verification:xax_dex_jvm": {
-      "component": "verification:xax_dex_jvm",
-      "store_verification": "memoized",
-      "record": "verified-xax_dex_jvm-9a47bebc443218b4bcbf9f32026b8b6932657854f59010c55b7fafeec43c53c7.bin"
-    },
     "dex-jvm": {
       "component": "dex-jvm",
       "semantic_root": "09f93f66e0bbb8d829fb22a447ef950f213d98e8f69e90423e05c863036e6c31",
@@ -3613,11 +3620,6 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null
-    },
-    "verification:xax_dex_writer": {
-      "component": "verification:xax_dex_writer",
-      "store_verification": "memoized",
-      "record": "verified-xax_dex_writer-0a17170371c868d47e12d5cdced4f8939cbb7fe5e3f63737fc72f46596bd9dcf.bin"
     },
     "dex-writer": {
       "component": "dex-writer",

@@ -736,3 +736,13 @@ the ABI (calling convention, tape ownership and lazily committed views, threads,
 DLL and no COFF object or static library are built: the callback form covers the whole-input form, and BBC#15's x64
 binaries both load a DLL. The liveness budget of #267 is in the same DLL since release 0048 (status 6).
 
+
+## JNI-IO target — 2026-12-09
+
+`bbc compile` and `bbc bind` take `android-arm64-jio:<symbol>`: the callback decision behind a Java method
+`static native int run(Object host, Method io, byte[] kept, long limits)` ([JNI.md](JNI.md#jni-io-the-callback-form-from-java-release-0053-issue-342),
+ADR-449, issue #342). The other five targets give byte-identical output. The usage message's last line is now:
+
+```text
+Targets: android-arm64, windows-x86_64, android-arm64-io, windows-x86_64-io, android-arm64-jni:<symbol>, android-arm64-jio:<symbol>
+```

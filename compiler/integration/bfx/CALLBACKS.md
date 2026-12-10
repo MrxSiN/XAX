@@ -14,7 +14,8 @@ bbc bind    <android-arm64-io|windows-x86_64-io> [-O0|-O1] < program.bf > progra
 ```
 
 The existing targets, the importer they use and every decision they produce are unchanged. Decision: ADR-438
-(its 0048 amendment adds the liveness budget).
+(its 0048 amendment adds the liveness budget). A Java caller gets the same decision through
+`android-arm64-jio:<symbol>` (release 0053, [JNI.md](JNI.md#jni-io-the-callback-form-from-java-release-0053-issue-342)).
 
 ## C interface
 
