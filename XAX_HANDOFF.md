@@ -4556,3 +4556,37 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   2. Draft comments on #339 and #340 wait for the owner's approval.
   3. Rejection fixtures for the 0053 verifier hardening wait for the owner (OI-68's are in #361).
   4. The owner's priorities 3–10, and #330 step 1 for release 0054.
+
+## Release 0054 rotated: verifier hardening, constant-compare fold, security documents — 2026-12-10
+
+- **Done:**
+  - **Verifier hardening** (#363, ledgers `0054-stored-provenance` and `-typing`, ADR-450).
+  - **#330 step 1** (#364, ledgers `0054-fold-unsigned-compare` and `-x86-64`, ADR-451): the x86-64 general backend
+    folds `int.compare` with an unsigned or equality predicate and constant operands, in the native backend and the
+    reference allocator. The self-built Linux compiler shrinks from 34,488,495 to 29,418,153 bytes (5,070,342 bytes,
+    14.7 %).
+  - **Documents** (#362): `SECURITY.md`, `docs/TRUST_BOUNDARY.md`, `docs/SAFETY_SCOPE.md`, `XAX_SPEC.md` FND-011.
+  - **BBC** (#365): `bbc.xax` and its request rebuilt for 0054.
+  - **Merged on `main` and into the release**: #313 (CI), #316 (closes #266 and #269), #361 (OI-68 fixtures), #270
+    (XAX-MCP tests).
+  - **Rotation** (branch `rotation-0054`): seeds Linux `bf054a5b…` (29,418,153 bytes), Windows `60033563…`
+    (29,468,672 bytes); evidence `f2c7d87e…`; B0–B6 hold. V1 and closure records regenerated for the 0054 typing store.
+- **Evidence:**
+  - Rotation on WSL 2: EXECUTED. Build, confirm on both targets, refsnap (request equals the committed one), evidence
+    (replayed 309 of 309), validate.
+  - Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`): EXECUTED, 1,702 passed, 1 failed, 341 skipped (45 min). The failure was
+    `test_declared_rejections` expecting 46 fixtures: the release branch took `main` in before #361 changed it to 49.
+    Fixed the same way; that test file then passed (9 tests, 1,336 subtests).
+  - BBC step with the 0054 Windows seed: EXECUTED. `bbc.xax` verifies; `bbc.exe` `e78c59d8…` (34,201,088 bytes)
+    compiles BBC's `tests/*.bf` at `-O1` to the same 4 executables as the 0053 `bbc.exe` `7846a12b…`, with the same
+    output; 108 of 108 `bind` outputs (six targets, 9 programs, -O0 and -O1) are identical.
+- **Decisions** (taken autonomously):
+  - Verifier hardening went before #330, so the fold was built on the hardened driver.
+  - Not in 0054: #359 and #330 steps 2–4 (the hand-edited functions they touch have no generator, so each needs hand
+    extension), #335 (the native evidence tool cannot measure another process's RSS), and the larger feature issues.
+  - Branch protection with CI as a required check is left to the owner (#346).
+  - The WSL distribution used by earlier rotations was corrupted (ext4 damage in system libraries and the dpkg
+    database) and was replaced by a fresh Ubuntu 24.04 with the same toolchain; the rotation ran on the new one.
+- **Next:**
+  1. Pin release 0054 in BBC (after BBC#28 pins 0053).
+  2. #330 steps 2–4; #359; the remaining open issues.
