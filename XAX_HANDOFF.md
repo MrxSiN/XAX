@@ -4590,3 +4590,30 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Next:**
   1. Pin release 0054 in BBC (after BBC#28 pins 0053).
   2. #330 steps 2–4; #359; the remaining open issues.
+
+## Release 0055 in progress: #330 steps 2–4, #331 step 1 — 2026-12-11
+
+- **Done** (each a pull request into `release/0055`):
+  - **#330 steps 2–4** (#368, #369, #370; ADR-453, ADR-454, ADR-455): the x86-64 general backend bounds the clamp idiom,
+    lowers it to `cmp` + `cmovae` and folds `x * s | x * s` into the SIB scale. The self-built Linux compiler shrinks
+    from 29,418,153 to 21,798,884 bytes. #330 closes when the release merges.
+  - **#331 step 1** (ADR-456, ledgers `0055-size-report` and `-x86-64`): `build-report` writes a per-function size
+    report keyed by CID whose sections sum to the artifact's size.
+- **Evidence** (WSL 2, the candidate seeds C1 to C3 built from the candidate request):
+  - #331 step 1: EXECUTED. C2 = C3 = 21,801,348 bytes; `build-report` of the compiler's own snapshot makes the same
+    compiler and a report of 1,082 functions whose offsets do not overlap and whose sections sum to 21,801,348 bytes;
+    1,076 of the 1,082 CIDs are functions of the previous driver store (the other six are the ones this change rewrites).
+  - Ledger apply and `evolve.sh check`: EXECUTED, 0. Tests with C2 as the seed (`test_store_regeneration`, the general
+    build, commands and driver tests, `test_x86_64_optimizations`): EXECUTED, 112 passed, 1 failed, 284 skipped (the ledger's
+    batch replays), 291 subtests passed. The failure was `test_size_report` expecting every row to be a store function;
+    jsonmin's report has 8 rows, its 6 functions and 2 the backend makes. With that expectation corrected it passed
+    (rerun with the two Linux executable tests: 4 passed); with the 0054 seed it is skipped (NOT RUN).
+- **Decisions** (taken autonomously):
+  - The owner asked (2026-12-11) for every open issue to be fixed before 0055 is rotated, working through the night
+    without stopping to ask.
+  - #331's report is a separate command matched as `build` with four files, not a request flag: a flag would change the
+    request's identity for an output that does not change the artifact.
+  - The report's CID words keep the backend's big-endian word order (ADR-456), so the backend writes them unconverted.
+  - `test_size_report` skips (NOT RUN) on a compiler that predates `build-report`, that is on the 0054 seed until 0055 is
+    rotated; its evidence is the candidate run above.
+- **Next:** #331 steps 2–4, then the remaining open issues, then the 0055 rotation.

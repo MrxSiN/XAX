@@ -454,6 +454,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-453 — x86-64 ranges bound the clamp select idiom and `x | x` (#330 step 2, release 0055, 2026-12-10)](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)
   - [ADR-454 — x86-64 lowers the clamp select idiom to cmp and cmov (#330 step 3, release 0055, 2026-12-10)](#adr-454--x86-64-lowers-the-clamp-select-idiom-to-cmp-and-cmov-330-step-3-release-0055-2026-12-10)
   - [ADR-455 — x86-64 folds `x * s | x * s` into the SIB scale (#330 step 4, release 0055, 2026-12-10)](#adr-455--x86-64-folds-x--s--x--s-into-the-sib-scale-330-step-4-release-0055-2026-12-10)
+  - [ADR-456 — `build-report`: a per-function size report from the native compiler (#331 step 1, release 0055, 2026-12-11)](#adr-456--build-report-a-per-function-size-report-from-the-native-compiler-331-step-1-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4699,4 +4700,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | The driver writes each word offset as `bit.or (clamp * 8) (clamp * 8)` (the `xax_x86_64_general.xax` form truncates instead). That `or` kept the pass from folding the scale, so every driver access computed `shl r, 3; mov r', r; or r', r` before addressing `[base + r']`. |
 | Alternatives | Bound the truncation the same way as the `or`: the driver's offsets reach 2^33 (2^30 words), above a truncation's 2^32 limit, and a truncation is the backend store's form, which already folds. Emit `x | x` as a plain copy: keeps the shift and a `mov`, where the scale removes all three instructions. |
 | Consequences | The self-built Linux compiler shrinks from 22,870,532 to 21,798,884 bytes (C2 = C3). Its `or r, r` fall from 112,554 to 12,745 and its `shl r, 3` from 103,047 to 3,235. Its self-build takes 95 s against 145 s for C1's build of the same request. This completes #330's four steps. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-456 — `build-report`: a per-function size report from the native compiler (#331 step 1, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | The driver takes `build-report <snapshot> <artifact> <provenance> <report> [inputs]`: `build` with the same artifact and provenance, plus a report file. The report is little-endian 64-bit words: version 1, the artifact's size, the section count 5, five (id, bytes) pairs that sum exactly to the size (1 container header, 2 function code, 3 padding between functions, 4 adapters, 5 container trailer), the function count, then one row per function in image order: its CID as four words (each word's big-endian bytes, in order, are the CID's bytes), its file offset and its code bytes. Functions the backend makes itself (no store object has their CID) are rows too. The general image backend's `image_add` keeps each function's code length next to its base (the bases table doubles to 131,072 words) and `image_record` writes the block at word 248 × 2^20 of its view; main writes it when the command asked for it and the build made an image. A build that makes no image writes no report. Ledger `0055-size-report` (driver) and `0055-size-report-x86-64` (`xax_x86_64_general.xax`). |
+| Rationale | #331 asks for sizes attributed to functions by CID, reconciled to the byte. The backend already holds each function's base and code; keeping the length costs one store per function, and matching `build-report` as `build` with one more file reuses `build`'s input and argument checks unchanged. |
+| Alternatives | A flag on the build request: it would change the request object and so every snapshot's identity, for an output that does not change the artifact. A separate `report` command that rebuilds: twice the work. Little-endian CID words: the backend's ordering output already holds big-endian words, and converting costs code for no reader's gain. |
+| Consequences | The self-built Linux compiler grows from 21,798,884 to 21,801,348 bytes (C2 = C3); `build-report` of its own snapshot makes the same compiler and a 52,048-byte report: 1,082 functions, header 176 bytes, code 21,793,025, padding 8,147, adapters 0, trailer 0. Frame sizes, node and check counts per function (#331 step 2), repeated chunks (step 3) and finer PE, Android and dynamic-ELF sections (step 4) follow. |
 | Evidence | See the release 0055 handoff section. |
