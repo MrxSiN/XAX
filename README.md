@@ -188,6 +188,7 @@ to it, and the state and handoff documents record evidence, never requirements. 
 | Development handoffs | [`XAX_HANDOFF.md`](XAX_HANDOFF.md) | The working notes between sessions |
 | Contributor and agent instructions | [`AGENTS.md`](AGENTS.md), [`compiler/AGENTS.md`](compiler/AGENTS.md) | How agents and contributors work here |
 | Documentation style | [`docs/DOCUMENTATION_STYLE.md`](docs/DOCUMENTATION_STYLE.md) | How Markdown documents are formatted |
+| Security | [`SECURITY.md`](SECURITY.md), [`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md), [`docs/SAFETY_SCOPE.md`](docs/SAFETY_SCOPE.md) | How to report a vulnerability; where verified guarantees stop; which safety domains are covered and by what |
 
 ## BFX integration
 
