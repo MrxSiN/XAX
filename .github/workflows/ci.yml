@@ -25,7 +25,7 @@ jobs:
   gate:
     # The checks every pull request must pass: status blocks, the ledger chain and every frozen store's verification,
     # the declared rejection fixtures (memory-safety regressions included), and the indirect-call, C-interop, JNI,
-    # facts and typing tests.
+    # facts and typing tests, and the behavioural-obligation fixtures on the native oracle.
     name: gate (linux x86-64)
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
@@ -61,6 +61,8 @@ jobs:
           tests/test_xax_selfhost_facts.py
           tests/test_xax_selfhost_typing.py
           tests/test_native_startup.py
+      - name: Behavioural-obligation fixtures (ADR-452)
+        run: sh tests/fixtures/obligations/run.sh
 
   full:
     # The whole suite, daily and on demand. Too slow for every pull request.

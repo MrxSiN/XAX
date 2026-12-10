@@ -1,0 +1,1359 @@
+R 1eb80498556828e265319520c54d3bbde680aa67d9646bbfada31ea7045d69cf
+F0
+define @max_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [6]
+cbr N0 B1(P0) B1(P1)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @post_max
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.compare P2 P0 -> T1 [6]
+N1 int.compare P2 P1 -> T1 [6]
+N2 int.compare P2 P0 -> T1 [1]
+N3 int.compare P2 P1 -> T1 [1]
+N4 bit.and N0 N1 -> T1
+N5 bit.or N2 N3 -> T1
+N6 bit.and N4 N5 -> T1
+ret N6
+T0 bits8
+T1 bits1
+end
+define @pre_true
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 constant 1 -> T1
+ret N0
+T0 bits8
+T1 bits1
+end
+define @max_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [6]
+cbr N0 B1(P0) B1(P0)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @avg_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 bit.and P0 P1 -> T0
+N1 bit.xor P0 P1 -> T0
+N2 constant 2 -> T0
+N3 udiv N1 N2 -> T0
+N4 add.wrap N0 N3 -> T0
+ret N4
+T0 bits8
+end
+define @avg_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 add.wrap P0 P1 -> T0
+N1 constant 2 -> T0
+N2 udiv N0 N1 -> T0
+ret N2
+T0 bits8
+end
+define @post_avg
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.zero.extend P0 -> T2
+N1 int.zero.extend P1 -> T2
+N2 int.zero.extend P2 -> T2
+N3 add.wrap N0 N1 -> T2
+N4 add.wrap N2 N2 -> T2
+N5 constant 2 -> T2
+N6 add.wrap N4 N5 -> T2
+N7 int.compare N4 N3 -> T1 [4]
+N8 int.compare N3 N6 -> T1 [3]
+N9 bit.and N7 N8 -> T1
+ret N9
+T0 bits8
+T1 bits1
+T2 bits16
+end
+define @sat_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 add.wrap P0 P1 -> T0
+N1 int.compare N0 P0 -> T1 [3]
+N2 constant 255 -> T0
+cbr N1 B1(N2) B1(N0)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @sat_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 add.wrap P0 P1 -> T0
+N1 int.compare N0 P0 -> T1 [4]
+N2 constant 255 -> T0
+cbr N1 B1(N2) B1(N0)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @sat_eq
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 add.wrap P0 P1 -> T0
+N1 int.compare N0 P1 -> T1 [3]
+N2 constant 255 -> T0
+cbr N1 B1(N2) B1(N0)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @post_sat
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.zero.extend P0 -> T2
+N1 int.zero.extend P1 -> T2
+N2 int.zero.extend P2 -> T2
+N3 add.wrap N0 N1 -> T2
+N4 constant 255 -> T2
+N5 int.compare N3 N4 -> T1 [5]
+cbr N5 B1(N4) B1(N3)
+B1(P3:T2)
+N6 int.compare N2 P3 -> T1 [1]
+ret N6
+T0 bits8
+T1 bits1
+T2 bits16
+end
+define @ad_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [5]
+N1 sub.wrap P0 P1 -> T0
+N2 sub.wrap P1 P0 -> T0
+cbr N0 B1(N1) B1(N2)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @ad_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 sub.wrap P0 P1 -> T0
+ret N0
+T0 bits8
+end
+define @post_ad
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.compare P0 P1 -> T1 [6]
+N1 add.wrap P2 P1 -> T0
+N2 int.compare N1 P0 -> T1 [1]
+N3 bit.and N0 N2 -> T1
+N4 int.compare P0 P1 -> T1 [3]
+N5 add.wrap P2 P0 -> T0
+N6 int.compare N5 P1 -> T1 [1]
+N7 bit.and N4 N6 -> T1
+N8 bit.or N3 N7 -> T1
+ret N8
+T0 bits8
+T1 bits1
+end
+define @f3_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 constant 3 -> T0
+N1 mul.wrap P0 N0 -> T0
+N2 add.wrap N1 P1 -> T0
+ret N2
+T0 bits8
+end
+define @f3_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 constant 2 -> T0
+N1 mul.wrap P0 N0 -> T0
+N2 add.wrap N1 P1 -> T0
+ret N2
+T0 bits8
+end
+define @post_f3
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 add.wrap P0 P0 -> T0
+N1 add.wrap N0 P0 -> T0
+N2 add.wrap N1 P1 -> T0
+N3 int.compare P2 N2 -> T1 [1]
+ret N3
+T0 bits8
+T1 bits1
+end
+define @smin_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [7]
+cbr N0 B1(P0) B1(P1)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @smin_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [3]
+cbr N0 B1(P0) B1(P1)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @post_smin
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.compare P2 P0 -> T1 [8]
+N1 int.compare P2 P1 -> T1 [8]
+N2 int.compare P2 P0 -> T1 [1]
+N3 int.compare P2 P1 -> T1 [1]
+N4 bit.and N0 N1 -> T1
+N5 bit.or N2 N3 -> T1
+N6 bit.and N4 N5 -> T1
+ret N6
+T0 bits8
+T1 bits1
+end
+define @sq
+(T0)->(T0)
+B0(P0:T0)
+N0 mul.wrap P0 P0 -> T0
+ret N0
+T0 bits8
+end
+define @in_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 call.direct entity=@sq P0 -> T0
+N1 add.wrap N0 P1 -> T0
+ret N1
+T0 bits8
+end
+define @in_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 call.direct entity=@sq P1 -> T0
+N1 add.wrap N0 P1 -> T0
+ret N1
+T0 bits8
+end
+define @post_in
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 sub.wrap P2 P1 -> T0
+N1 mul.wrap P0 P0 -> T0
+N2 int.compare N0 N1 -> T1 [1]
+ret N2
+T0 bits8
+T1 bits1
+end
+define @dd_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 bit.xor P0 P1 -> T0
+N1 constant 15 -> T0
+N2 bit.and N0 N1 -> T0
+ret N2
+T0 bits8
+end
+define @dd_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 constant 15 -> T0
+N1 bit.and P0 N0 -> T0
+ret N1
+T0 bits8
+end
+define @post_dd
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 constant 16 -> T0
+N1 int.compare P2 N0 -> T1 [3]
+N2 bit.xor P2 P0 -> T0
+N3 bit.xor N2 P1 -> T0
+N4 constant 15 -> T0
+N5 bit.and N3 N4 -> T0
+N6 constant 0 -> T0
+N7 int.compare N5 N6 -> T1 [1]
+N8 bit.and N1 N7 -> T1
+ret N8
+T0 bits8
+T1 bits1
+end
+define @rem_ok
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 urem P0 P1 -> T0
+ret N0
+T0 bits8
+end
+define @rem_eq
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 udiv P0 P1 -> T0
+N1 mul.wrap N0 P1 -> T0
+N2 sub.wrap P0 N1 -> T0
+ret N2
+T0 bits8
+end
+define @rem_bad
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P0 P1 -> T1 [6]
+N1 sub.wrap P0 P1 -> T0
+cbr N0 B1(N1) B1(P0)
+B1(P2:T0)
+ret P2
+T0 bits8
+T1 bits1
+end
+define @pre_bnz
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 constant 0 -> T0
+N1 int.compare P1 N0 -> T1 [2]
+ret N1
+T0 bits8
+T1 bits1
+end
+define @post_rem
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.compare P2 P1 -> T1 [3]
+N1 int.compare P2 P0 -> T1 [4]
+N2 int.zero.extend P0 -> T2
+N3 int.zero.extend P1 -> T2
+N4 int.zero.extend P2 -> T2
+N5 sub.wrap N2 N4 -> T2
+N6 urem N5 N3 -> T2
+N7 constant 0 -> T2
+N8 int.compare N6 N7 -> T1 [1]
+N9 bit.and N0 N1 -> T1
+N10 bit.and N9 N8 -> T1
+ret N10
+T0 bits8
+T1 bits1
+T2 bits16
+end
+define @isq_ok
+(T0)->(T0)
+B0(P0:T0)
+N0 int.zero.extend P0 -> T2
+N1 constant 0 -> T0
+N2 constant 128 -> T0
+br B1(N1,N2)
+B1(P1:T0,P2:T0)
+N3 bit.or P1 P2 -> T0
+N4 int.zero.extend N3 -> T2
+N5 mul.wrap N4 N4 -> T2
+N6 int.compare N5 N0 -> T1 [4]
+cbr N6 B2(N3) B2(P1)
+B2(P3:T0)
+N7 constant 2 -> T0
+N8 udiv P2 N7 -> T0
+N9 constant 0 -> T0
+N10 int.compare N8 N9 -> T1 [1]
+cbr N10 B3() B1(P3,N8)
+B3()
+ret P3
+T0 bits16
+T1 bits1
+T2 bits32
+end
+define @isq_bad
+(T0)->(T0)
+B0(P0:T0)
+N0 int.zero.extend P0 -> T2
+N1 constant 0 -> T0
+N2 constant 128 -> T0
+br B1(N1,N2)
+B1(P1:T0,P2:T0)
+N3 bit.or P1 P2 -> T0
+N4 int.zero.extend N3 -> T2
+N5 mul.wrap N4 N4 -> T2
+N6 int.compare N5 N0 -> T1 [3]
+cbr N6 B2(N3) B2(P1)
+B2(P3:T0)
+N7 constant 2 -> T0
+N8 udiv P2 N7 -> T0
+N9 constant 0 -> T0
+N10 int.compare N8 N9 -> T1 [1]
+cbr N10 B3() B1(P3,N8)
+B3()
+ret P3
+T0 bits16
+T1 bits1
+T2 bits32
+end
+define @post_isq
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 int.zero.extend P0 -> T2
+N1 int.zero.extend P1 -> T2
+N2 mul.wrap N1 N1 -> T2
+N3 int.compare N2 N0 -> T1 [4]
+N4 constant 1 -> T2
+N5 add.wrap N1 N4 -> T2
+N6 mul.wrap N5 N5 -> T2
+N7 int.compare N6 N0 -> T1 [5]
+N8 bit.and N3 N7 -> T1
+ret N8
+T0 bits16
+T1 bits1
+T2 bits32
+end
+define @pc_ok
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 0 -> T0
+br B1(P0,N0)
+B1(P1:T0,P2:T0)
+N1 constant 0 -> T0
+N2 int.compare P1 N1 -> T1 [1]
+cbr N2 B3(P2) B2()
+B2()
+N3 constant 1 -> T0
+N4 sub.wrap P1 N3 -> T0
+N5 bit.and P1 N4 -> T0
+N6 add.wrap P2 N3 -> T0
+br B1(N5,N6)
+B3(P3:T0)
+ret P3
+T0 bits16
+T1 bits1
+end
+define @pc_bad
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 0 -> T0
+br B1(P0,N0)
+B1(P1:T0,P2:T0)
+N1 constant 1 -> T0
+N2 int.compare P1 N1 -> T1 [4]
+cbr N2 B3(P2) B2()
+B2()
+N3 constant 1 -> T0
+N4 sub.wrap P1 N3 -> T0
+N5 bit.and P1 N4 -> T0
+N6 add.wrap P2 N3 -> T0
+br B1(N5,N6)
+B3(P3:T0)
+ret P3
+T0 bits16
+T1 bits1
+end
+define @post_pc
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 constant 2 -> T0
+N1 udiv P0 N0 -> T0
+N2 constant 21845 -> T0
+N3 bit.and N1 N2 -> T0
+N4 sub.wrap P0 N3 -> T0
+N5 constant 13107 -> T0
+N6 bit.and N4 N5 -> T0
+N7 constant 4 -> T0
+N8 udiv N4 N7 -> T0
+N9 bit.and N8 N5 -> T0
+N10 add.wrap N6 N9 -> T0
+N11 constant 16 -> T0
+N12 udiv N10 N11 -> T0
+N13 add.wrap N10 N12 -> T0
+N14 constant 3855 -> T0
+N15 bit.and N13 N14 -> T0
+N16 constant 256 -> T0
+N17 udiv N15 N16 -> T0
+N18 add.wrap N15 N17 -> T0
+N19 constant 31 -> T0
+N20 bit.and N18 N19 -> T0
+N21 int.compare P1 N20 -> T1 [1]
+ret N21
+T0 bits16
+T1 bits1
+end
+define @chk_max_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@max_ok N1 N2 -> T0
+N7 call.direct entity=@post_max N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7001 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_max_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@max_bad N1 N2 -> T0
+N7 call.direct entity=@post_max N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7002 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_avg_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@avg_ok N1 N2 -> T0
+N7 call.direct entity=@post_avg N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7011 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_avg_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@avg_bad N1 N2 -> T0
+N7 call.direct entity=@post_avg N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7012 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_sat_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@sat_ok N1 N2 -> T0
+N7 call.direct entity=@post_sat N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7021 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_sat_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@sat_bad N1 N2 -> T0
+N7 call.direct entity=@post_sat N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7022 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_sat_eq_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@sat_eq N1 N2 -> T0
+N7 call.direct entity=@post_sat N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7023 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_ad_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@ad_ok N1 N2 -> T0
+N7 call.direct entity=@post_ad N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7031 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_ad_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@ad_bad N1 N2 -> T0
+N7 call.direct entity=@post_ad N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7032 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_f3_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@f3_ok N1 N2 -> T0
+N7 call.direct entity=@post_f3 N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7041 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_f3_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@f3_bad N1 N2 -> T0
+N7 call.direct entity=@post_f3 N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7042 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_smin_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@smin_ok N1 N2 -> T0
+N7 call.direct entity=@post_smin N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7051 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_smin_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@smin_bad N1 N2 -> T0
+N7 call.direct entity=@post_smin N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7052 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_in_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@in_ok N1 N2 -> T0
+N7 call.direct entity=@post_in N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7061 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_in_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@in_bad N1 N2 -> T0
+N7 call.direct entity=@post_in N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7062 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_dd_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@dd_ok N1 N2 -> T0
+N7 call.direct entity=@post_dd N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7071 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_dd_bad_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@dd_bad N1 N2 -> T0
+N7 call.direct entity=@post_dd N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7072 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_rem_ok_pre_bnz
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_bnz N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@rem_ok N1 N2 -> T0
+N7 call.direct entity=@post_rem N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7081 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_rem_bad_pre_bnz
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_bnz N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@rem_bad N1 N2 -> T0
+N7 call.direct entity=@post_rem N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7082 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_rem_eq_pre_bnz
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_bnz N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@rem_eq N1 N2 -> T0
+N7 call.direct entity=@post_rem N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7083 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_rem_ok_pre_true
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 int.truncate P0 -> T0
+N2 int.truncate P1 -> T0
+N3 call.direct entity=@pre_true N1 N2 -> T1
+N4 constant 1 -> T2
+N5 add.wrap P1 N4 -> T2
+cbr N3 B2(P2,P3) B4(P2,P3)
+B2(P4:T2,P5:T2)
+N6 call.direct entity=@rem_ok N1 N2 -> T0
+N7 call.direct entity=@post_rem N1 N2 N6 -> T1
+cbr N7 B4(P4,P5) B3(P4,P5)
+B3(P6:T2,P7:T2)
+N8 add.wrap P6 N4 -> T2
+N9 constant 0 -> T2
+N10 int.compare P7 N9 -> T1 [1]
+cbr N10 B4(N8,N5) B4(N8,P7)
+B4(P8:T2,P9:T2)
+N11 constant 256 -> T2
+N12 int.compare N5 N11 -> T1 [1]
+cbr N12 B5() B1(N5,P8,P9)
+B5()
+N13 constant 7084 -> T2
+ret P8 P9 N13
+T0 bits8
+T1 bits1
+T2 bits64
+end
+define @chk_isq_ok
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 constant 256 -> T2
+N2 mul.wrap P0 N1 -> T2
+N3 add.wrap N2 P1 -> T2
+N4 int.truncate N3 -> T0
+N5 constant 1 -> T2
+N6 add.wrap P1 N5 -> T2
+N7 call.direct entity=@isq_ok N4 -> T0
+N8 call.direct entity=@post_isq N4 N7 -> T1
+cbr N8 B3(P2,P3) B2(P2,P3)
+B2(P4:T2,P5:T2)
+N9 add.wrap P4 N5 -> T2
+N10 constant 0 -> T2
+N11 int.compare P5 N10 -> T1 [1]
+cbr N11 B3(N9,N6) B3(N9,P5)
+B3(P6:T2,P7:T2)
+N12 int.compare N6 N1 -> T1 [1]
+cbr N12 B4() B1(N6,P6,P7)
+B4()
+N13 constant 7091 -> T2
+ret P6 P7 N13
+T0 bits16
+T1 bits1
+T2 bits64
+end
+define @chk_isq_bad
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 constant 256 -> T2
+N2 mul.wrap P0 N1 -> T2
+N3 add.wrap N2 P1 -> T2
+N4 int.truncate N3 -> T0
+N5 constant 1 -> T2
+N6 add.wrap P1 N5 -> T2
+N7 call.direct entity=@isq_bad N4 -> T0
+N8 call.direct entity=@post_isq N4 N7 -> T1
+cbr N8 B3(P2,P3) B2(P2,P3)
+B2(P4:T2,P5:T2)
+N9 add.wrap P4 N5 -> T2
+N10 constant 0 -> T2
+N11 int.compare P5 N10 -> T1 [1]
+cbr N11 B3(N9,N6) B3(N9,P5)
+B3(P6:T2,P7:T2)
+N12 int.compare N6 N1 -> T1 [1]
+cbr N12 B4() B1(N6,P6,P7)
+B4()
+N13 constant 7092 -> T2
+ret P6 P7 N13
+T0 bits16
+T1 bits1
+T2 bits64
+end
+define @chk_pc_ok
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 constant 256 -> T2
+N2 mul.wrap P0 N1 -> T2
+N3 add.wrap N2 P1 -> T2
+N4 int.truncate N3 -> T0
+N5 constant 1 -> T2
+N6 add.wrap P1 N5 -> T2
+N7 call.direct entity=@pc_ok N4 -> T0
+N8 call.direct entity=@post_pc N4 N7 -> T1
+cbr N8 B3(P2,P3) B2(P2,P3)
+B2(P4:T2,P5:T2)
+N9 add.wrap P4 N5 -> T2
+N10 constant 0 -> T2
+N11 int.compare P5 N10 -> T1 [1]
+cbr N11 B3(N9,N6) B3(N9,P5)
+B3(P6:T2,P7:T2)
+N12 int.compare N6 N1 -> T1 [1]
+cbr N12 B4() B1(N6,P6,P7)
+B4()
+N13 constant 7101 -> T2
+ret P6 P7 N13
+T0 bits16
+T1 bits1
+T2 bits64
+end
+define @chk_pc_bad
+(T2)->(T2,T2,T2)
+B0(P0:T2)
+N0 constant 0 -> T2
+br B1(N0,N0,N0)
+B1(P1:T2,P2:T2,P3:T2)
+N1 constant 256 -> T2
+N2 mul.wrap P0 N1 -> T2
+N3 add.wrap N2 P1 -> T2
+N4 int.truncate N3 -> T0
+N5 constant 1 -> T2
+N6 add.wrap P1 N5 -> T2
+N7 call.direct entity=@pc_bad N4 -> T0
+N8 call.direct entity=@post_pc N4 N7 -> T1
+cbr N8 B3(P2,P3) B2(P2,P3)
+B2(P4:T2,P5:T2)
+N9 add.wrap P4 N5 -> T2
+N10 constant 0 -> T2
+N11 int.compare P5 N10 -> T1 [1]
+cbr N11 B3(N9,N6) B3(N9,P5)
+B3(P6:T2,P7:T2)
+N12 int.compare N6 N1 -> T1 [1]
+cbr N12 B4() B1(N6,P6,P7)
+B4()
+N13 constant 7102 -> T2
+ret P6 P7 N13
+T0 bits16
+T1 bits1
+T2 bits64
+end
+define @all
+(T2)->(T2)
+B0(P0:T2)
+N0 call.direct entity=@chk_max_ok_pre_true P0 -> T2,T2,T2
+N1 call.direct entity=@chk_max_bad_pre_true P0 -> T2,T2,T2
+N2 call.direct entity=@chk_avg_ok_pre_true P0 -> T2,T2,T2
+N3 call.direct entity=@chk_avg_bad_pre_true P0 -> T2,T2,T2
+N4 call.direct entity=@chk_sat_ok_pre_true P0 -> T2,T2,T2
+N5 call.direct entity=@chk_sat_bad_pre_true P0 -> T2,T2,T2
+N6 call.direct entity=@chk_sat_eq_pre_true P0 -> T2,T2,T2
+N7 call.direct entity=@chk_ad_ok_pre_true P0 -> T2,T2,T2
+N8 call.direct entity=@chk_ad_bad_pre_true P0 -> T2,T2,T2
+N9 call.direct entity=@chk_f3_ok_pre_true P0 -> T2,T2,T2
+N10 call.direct entity=@chk_f3_bad_pre_true P0 -> T2,T2,T2
+N11 call.direct entity=@chk_smin_ok_pre_true P0 -> T2,T2,T2
+N12 call.direct entity=@chk_smin_bad_pre_true P0 -> T2,T2,T2
+N13 call.direct entity=@chk_in_ok_pre_true P0 -> T2,T2,T2
+N14 call.direct entity=@chk_in_bad_pre_true P0 -> T2,T2,T2
+N15 call.direct entity=@chk_dd_ok_pre_true P0 -> T2,T2,T2
+N16 call.direct entity=@chk_dd_bad_pre_true P0 -> T2,T2,T2
+N17 call.direct entity=@chk_rem_ok_pre_bnz P0 -> T2,T2,T2
+N18 call.direct entity=@chk_rem_bad_pre_bnz P0 -> T2,T2,T2
+N19 call.direct entity=@chk_rem_eq_pre_bnz P0 -> T2,T2,T2
+N20 call.direct entity=@chk_rem_ok_pre_true P0 -> T2,T2,T2
+N21 call.direct entity=@chk_isq_ok P0 -> T2,T2,T2
+N22 call.direct entity=@chk_isq_bad P0 -> T2,T2,T2
+N23 call.direct entity=@chk_pc_ok P0 -> T2,T2,T2
+N24 call.direct entity=@chk_pc_bad P0 -> T2,T2,T2
+ret N0
+T2 bits64
+end
+define @main
+(T0,T1,T2)->(T3,T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2)
+N0 constant 65536 -> T4
+N1 call.foreign entity=d2ab6da2a2c7760febc915176eee30adb7deaf0164642fb0cbab62740aab5d57 N0 P2 -> T5,T6,T2
+N2 heap.view N1 N1.R1 N1.R2 -> T5,T7,T2 [65536,1]
+N3 constant 1048576 -> T4
+N4 call.foreign entity=d2ab6da2a2c7760febc915176eee30adb7deaf0164642fb0cbab62740aab5d57 N3 N2.R2 -> T5,T6,T2
+N5 heap.view N4 N4.R1 N4.R2 -> T5,T8,T2 [1048576,1]
+N6 constant 268435456 -> T4
+N7 call.foreign entity=d2ab6da2a2c7760febc915176eee30adb7deaf0164642fb0cbab62740aab5d57 N6 N5.R2 -> T5,T6,T2
+N8 heap.view N7 N7.R1 N7.R2 -> T5,T9,T2 [268435456,1]
+N9 constant 1 -> T4
+N10 call.foreign entity=95b9f4cd5c613e7e345c132b43d74c8e5f2a518999b9a1331274f975d845c00c N9 N2 N8.R2 -> T4,T2
+N11 pointer.cast N2 -> T10
+N12 constant 4294967196 -> T3
+N13 constant 0 -> T3
+N14 constant 0 -> T3
+N15 call.foreign entity=6c2c231f440408a9f71b3adf4cd033199eb93d252da64e02d1ec0f9618bc0cb3 N12 N11 N13 N14 P1 N10.R1 -> T4,T1,T2
+N16 int.truncate N15 -> T3
+N17 constant 65536 -> T4
+N18 call.foreign entity=a2ec858abb6c96ff5a0e5ece0b6a329f25ca35a8bb617959cf7eb1543aa66ca7 N16 N2 N17 N15.R1 N15.R2 -> T4,T1,T2
+N19 constant 1 -> T3
+N20 call.foreign entity=8492ebafd8b957353335ec2e64676ac65cbf374df897aada72299e9585f2d37e N19 N11 N18 N18.R1 N18.R2 -> T4,T1,T2
+N21 call.foreign entity=bc6de0fc2f9b4382d221a8d7b0ef3c0eb83fe724ebf5263035e26dc00bc2d685 N16 N20.R1 -> T4,T1
+N22 call.foreign entity=9e907c65f411319d33248c419df8c3444d5fe6a249b75d26fb9a84a5751f57ab N2 N2.R1 N20.R2 -> T4,T2
+N23 call.foreign entity=237cd5c92079d28050a682a81fa1b36f725e968566d4d94b4b33f1a15aaad89c N5 N5.R1 N22.R1 -> T4,T2
+N24 call.foreign entity=ad09bab189f988bab3ff2063ff02695c346d7a62041ac9c5ec369141e4e927c8 N8 N8.R1 N23.R1 -> T4,T2
+N25 constant 0 -> T3
+N26 call.foreign entity=5d5071125f01d292b590cd994ca90d3a531408f8e39031ff2f0537209abff1ac N25 P0 -> T0
+N27 constant 0 -> T3
+N28 call.direct entity=@all N9 -> T4
+ret N27 N26 N21.R1 N24.R1
+T0 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T1 form3 c0bccc4581f6497319c020d4f090f292851eaca295e91a3814668574aa3ec567
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits32
+T4 bits64
+T5 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T6 form4 933b152d7a3ae1cbd182fd6ece7825ad5a2536c7395b404382763b99acb94833
+T7 form4 3f5c8e3779860667ed838f1c7bb30d71b46ddd4f748ba76b5572e95efbed172c
+T8 form4 fa9bd62ea14b1905accb9b5eba8bf112696d2e9948af7ca7d28521b5b6eaaee4
+T9 form4 4776812445978ecc4336796680f50d1e24bc77be09ec5fdaca1098edd630d6f7
+T10 form2 f615ad96e3f3b84a7bfab041dde4598988ff2ff45d2c382c57a507016ef60f6b
+end
+replace F0 @main
