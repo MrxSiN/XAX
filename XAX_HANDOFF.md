@@ -4637,3 +4637,23 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - #331 step 3 (repeated 16- and 32-byte chunks) can be computed from the report and the artifact by any reader, so
     it goes into the test and the evidence rather than into the compiler; step 4 (PE, Android and dynamic-ELF sections)
     follows.
+
+## Release 0055: #331 steps 3 and 4, container sections — 2026-12-11
+
+- **Done:** report version 3 (ADR-458, ledger `0055-size-report-containers`, driver only): eight sections that sum to the
+  file size; the driver reads the artifact back and splits a PE by its section table and an APK by its ZIP entries.
+  The repeated-chunk counts (item 3) are left to readers of the report and the artifact (ADR-458).
+- **Evidence** (WSL 2, candidate seeds C1 to C3):
+  - EXECUTED. C2 = C3 = 21,813,668 bytes; `build-report` of its own snapshot makes the same compiler. Its report:
+    headers 176, code 21,805,360, padding 8,132, nothing else; 1,082 rows.
+  - EXECUTED. Windows PE (the hosted fixture, 2,048 bytes): headers 512, code 600, padding 624, imports 312.
+    Android APK (the Activity fixture, 34,010 bytes): headers 462, code 19,352 (two DEX files and the shared object),
+    padding 13,064 (the shared object's page alignment), data 1,132 (the manifest); no function rows.
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0. The build, commands, driver and store-regeneration tests with C2
+    as the seed: 100 passed, 0 failed, 287 skipped; `test_size_report`, `test_size_report_containers` and
+    `test_android_apks` with C2 passed (3 passed). With the 0054 seed the two report tests are skipped (NOT RUN).
+- **Decisions:**
+  - #331's acceptance is met for x86-64 Linux, Windows PE and an Android APK. Per-function rows on arm64 (Android)
+    are not recorded: the arm64 backend has no function table. That is the one part of item 1 left; it is recorded
+    in ADR-458 and on #331.
+  - Next: #359 (the hot-reload lifecycle entries), then the rest of the 0055 list.
