@@ -452,6 +452,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-449 — BFX callback decisions behind a JNI export: `android-arm64-jio` (issue #342, release 0053, 2026-12-09)](#adr-449--bfx-callback-decisions-behind-a-jni-export-android-arm64-jio-issue-342-release-0053-2026-12-09)
   - [ADR-452 — Behavioural obligations outside program identity (proposal, 2026-12-10)](#adr-452--behavioural-obligations-outside-program-identity-proposal-2026-12-10)
   - [ADR-453 — x86-64 ranges bound the clamp select idiom and `x | x` (#330 step 2, release 0055, 2026-12-10)](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)
+  - [ADR-454 — x86-64 lowers the clamp select idiom to cmp and cmov (#330 step 3, release 0055, 2026-12-10)](#adr-454--x86-64-lowers-the-clamp-select-idiom-to-cmp-and-cmov-330-step-3-release-0055-2026-12-10)
 
 ## ADR-001 — The language is XAX
 
@@ -4675,4 +4676,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | Every word access in the compiler's own graphs clamps its index (`E._offset`), then scales it by 8 and, in the driver's form, passes it through `bit.or x x`. Neither step was bounded, so `access_proven` kept the limit check (`movabs r11, imm; cmp; ja`) after a clamp that already keeps the offset in range. With both rules the check goes. The clamp itself stays: it is program meaning (#330). |
 | Alternatives | Bound `t` by its own range as well (`min(max t, c - 1)`): needs two more `maximum` calls per `add`, which turns the analysis's binary recursion into a quaternary one at depth 8; constant `f` and `c` cover every clamp `E._offset` writes. A variable limit keeps the width limit. Apply the rules with the AArch64 analysis's `bitwise` flag on too: the AArch64 backends are unchanged in this release, so their reference keeps its rules; the native rule tests the same flag. |
 | Consequences | The self-built Linux compiler shrinks from 29,418,153 to 24,571,620 bytes (C2 = C3); its limit checks go from 233,796 to 814. Steps 3 (`cmp` + `cmov`) and 4 (the `bit.or` pair after the scale) of #330 remain. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-454 — x86-64 lowers the clamp select idiom to cmp and cmov (#330 step 3, release 0055, 2026-12-10)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | The general x86-64 backend lowers the clamp select idiom `add(f, mul(int.zero_extend(int.compare ULT (t, c)), sub(t, f)))` to `cmp t, c; mov dst, t; mov r11d, c - 1; cmovae dst, r11`. The add must be width 32 or 64. `f` and `c` must be constants with `f = c - 1` and `2 <= c`, and `c` must stay below the compare immediate's limit: 2^31 at width 64, 2^32 at width 32. Each inner node must belong to the add's block, be used once, and be neither erased nor a value table. The add is recorded as a member value with mask 0: subject `t`, and low `c`, with 2^32 added at width 64. Its inner nodes are erased. The member-value emitter selects the cmov form when the mask is 0 and skips its `setc`. Native: `member_value` gains an entry block for `add` roots, the `folding` loop admits them, and `em_node_a` selects the operands of its existing emit calls. Ledger `0055-clamp-cmov` (driver) and `0055-clamp-cmov-x86-64` (`xax_x86_64_general.xax`). |
+| Rationale | Every word access in the compiler's own graphs clamps its index (`E._offset`). The clamp was emitted as `cmp; setb; movzx; sub; imul; add`, about 35 bytes, while the cmov form is at most 20. A real membership mask always has bits set, so mask 0 marks the new form without a new table. Reusing the member-value tables gives the uses, register assignment and audit the subject-only operand they already handle. |
+| Alternatives | A new table and emitter path: more native code for the same uses rule. Dropping the REX prefix where it is 0x40: saves about one byte per 32-bit clamp, at the price of more selects in the emitter; the compiler's clamps are 64-bit, where REX.W is needed anyway. A clamp whose `f` is not `c - 1` keeps its arithmetic: `E._offset` writes only `c - 1`. |
+| Consequences | The self-built Linux compiler shrinks from 24,571,620 to 22,870,532 bytes (C2 = C3). It has 121,717 `cmovae` from `r11`, and its `setb` fall from 154,141 to 32,512. Its self-build takes 108 s against 148 s for C1's build of the same request. A defining batch must name a new callee as `@name`: `replace` does not rewrite references inside functions the same batch defines. Step 4 of #330 (the `bit.or` pair after the scale) remains. |
 | Evidence | See the release 0055 handoff section. |
