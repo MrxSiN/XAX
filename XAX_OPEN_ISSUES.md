@@ -42,7 +42,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-11](#oi-11--non-native-atomic-synthesis-policy) | Non-native atomic synthesis policy | CLOSED |
 | [OI-12](#oi-12--timing-proof-representation) | Timing-proof representation | CLOSED |
 | [OI-13](#oi-13--gpuaccelerator-synchronization-scope-normalization) | GPU/accelerator synchronization-scope normalization | CLOSED |
-| [OI-14](#oi-14--compile-time-fuel-units-and-introspection-authority-granularity) | Compile-time fuel units and introspection authority granularity | OPEN |
+| [OI-14](#oi-14--compile-time-fuel-units-and-introspection-authority-granularity) | Compile-time fuel units and introspection authority granularity | CLOSED |
 | [OI-15](#oi-15--specialization-object-boundaries) | Specialization object boundaries | CLOSED |
 | [OI-16](#oi-16--target-semanticinstruction-granularity-and-opaque-contract-minimums) | Target semantic/instruction granularity and opaque-contract minimums | OPEN |
 | [OI-17](#oi-17--target-cost-model-representation-and-calibration) | Target cost-model representation and calibration | OPEN |
@@ -67,7 +67,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-36](#oi-36--standard-semantic-library-granularity) | Standard semantic library granularity | CLOSED |
 | [OI-37](#oi-37--pointer-values-stored-in-memory) | Pointer values stored in memory | CLOSED |
 | [OI-38](#oi-38--x86-64-register-allocation-convergence-and-remaining-code-quality-gap) | x86-64 register allocation: convergence and remaining code-quality gap | OPEN |
-| [OI-39](#oi-39--shift-and-sign-extension-selection-versus-kernel-operations) | Shift and sign-extension selection versus kernel operations | OPEN |
+| [OI-39](#oi-39--shift-and-sign-extension-selection-versus-kernel-operations) | Shift and sign-extension selection versus kernel operations | CLOSED |
 | [OI-40](#oi-40--breadth-of-the-sysv-c-abi-on-linux) | Breadth of the SysV C ABI on Linux | OPEN |
 | [OI-41](#oi-41--check-free-pointer-reloads-typed-mixed-storage) | Check-free pointer reloads (typed mixed storage) | CLOSED |
 | [OI-42](#oi-42--effectful-foreign-entries-callbacks-that-touch-memory-or-effects) | Effectful foreign entries (callbacks that touch memory or effects) | CLOSED |
@@ -96,7 +96,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-65](#oi-65--scheduling-resource-detail-in-target-packages) | Scheduling-resource detail in target packages | OPEN |
 | [OI-66](#oi-66--callindirect-trusts-a-heap-view-triple-it-never-checks) | `call.indirect` trusts a heap-view triple it never checks | CLOSED |
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | CLOSED |
-| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | OPEN |
+| [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | CLOSED |
 | [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
@@ -928,6 +928,8 @@ M13 adds one non-CPU target package with explicit device/workgroup execution sco
 </details>
 
 ## OI-14 — Compile-time fuel units and introspection authority granularity
+
+**Status:** CLOSED (2026-12-04): ADR-421 is accepted with its clause (1) amended; the budget policy and the interface/body authority split are both in force. The earlier status line follows.
 
 **Status:** OPEN (2026-11-25): ADR-421 proposes adopting the function-interface/body authority split; this stays open until the owner accepts it. The original record has no status line; it states "OI-14 remains open until that split is adopted".
 
@@ -2399,6 +2401,8 @@ PE now uses the Linux allocator first, with Win64 calls, stack storage, function
 </details>
 
 ## OI-39 — Shift and sign-extension selection versus kernel operations
+
+**Status:** CLOSED (2026-12-04): the decision (ADR-084) stands. Its falsification condition, that lowering cannot select shifts reliably on another target, is not met: x86-64 selects `shl` for a multiply by a power of two and `shr` for an unsigned divide by one, and a constant power of two is a fixed pattern any backend can match. AArch64 and RISC-V 64 still emit a multiply; that is a code-quality gap tracked with OI-38, not a reason to add kernel shift operations. The earlier status line follows.
 
 **Status:** OPEN
 
@@ -3992,6 +3996,8 @@ for the fixtures (`e023`–`e025`) and the runs.
 
 ## OI-68 — `call.indirect` skips the stack-owner pointer bounds check
 
+**Status:** CLOSED (2026-12-10): fixed in release 0051; rejection fixtures `e026`–`e028` added. The earlier status line follows.
+
 **Status:** OPEN (2026-12-05): fixed in release 0051 (#314, ledgers `0051-oi68-indirect-bounds` and `-typing`), which releases 0051 and 0052 validated; rejection fixtures pending. The earlier status line follows.
 
 **Status:** OPEN (2026-12-04)
@@ -4061,11 +4067,13 @@ engine on the next release branch, and make the same change in the reference.
 
 ### Closure Criteria
 
-- [ ] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
+- [x] The production `verify` and the reference reject `clobber-after`, `clobber-before` and `offset-end` with
   `MEMORY-CALL-POINTER-BOUNDS` (or a new, stable rule); `valid` still verifies.
-- [ ] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
-  results.
-- [ ] Rejection fixtures for the cases, EXECUTED against the rotated seed.
+- [x] The self-build, the corpus, the host layers and the indirect-call, C-interop and JNI tests give the same
+  results (the full suites of the 0051, 0052 and 0053 rotations).
+- [x] Rejection fixtures for the cases, EXECUTED against the rotated seed: `e026` (`clobber-after`), `e027`
+  (`clobber-before`) and `e028` (`offset-end`) reject with `MEMORY-CALL-POINTER-BOUNDS` in the reference and with
+  the pinned seeds of releases 0052 (Windows and Linux x86-64) and 0053 (Windows candidate); `valid` verifies.
 
 ## OI-69 — `call.indirect` calls an XAX function under another function's contract
 
