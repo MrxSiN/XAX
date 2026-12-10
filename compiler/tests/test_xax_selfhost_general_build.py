@@ -147,7 +147,8 @@ class GeneralBuildTests(unittest.TestCase):
         """#331 step 1 (ADR-456): ``build-report`` is ``build`` plus a size report file of little-endian words: the
         version, the file size, the five sections (id, bytes) that sum to it, the function count, then each function of
         the image in order: its CID as four words (each word's big-endian bytes, in order), its file offset, its code
-        bytes.  Functions the backend makes itself are rows too; no store object has their CID."""
+        bytes, and (#331 step 2, ADR-457, version 2) its frame bytes and the bound checks emitted in it.  Functions the
+        backend makes itself are rows too; no store object has their CID."""
         from benchmarks.jsonmin import build_jsonmin
 
         jsonmin = build_jsonmin()
@@ -167,13 +168,13 @@ class GeneralBuildTests(unittest.TestCase):
         data = Path(report).read_bytes()
         words = [int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]
         version, size, sections = words[0:3]
-        self.assertEqual((version, size, sections), (1, len(image), 5))
+        self.assertEqual((version, size, sections), (2, len(image), 5))
         sizes = dict(zip(words[3:13:2], words[4:13:2]))
         self.assertEqual(sorted(sizes), [1, 2, 3, 4, 5])  # header, code, padding, adapters, trailer
         self.assertEqual(sum(sizes.values()), len(image))
         members = words[13]
-        rows = [words[14 + 6 * k:20 + 6 * k] for k in range(members)]
-        self.assertEqual(len(words), 14 + 6 * members)
+        rows = [words[14 + 8 * k:22 + 8 * k] for k in range(members)]
+        self.assertEqual(len(words), 14 + 8 * members)
         functions = {item.cid for item in reader.objects() if item.kind == X.Kind.FUNCTION}
         self.assertGreater(members, 1)
         cids = [b"".join(word.to_bytes(8, "big") for word in row[:4]) for row in rows]
@@ -186,6 +187,17 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual(rows[0][4], sizes[1])
         self.assertEqual(sum(row[5] for row in rows), sizes[2])
         self.assertLessEqual(end, sizes[1] + sizes[2] + sizes[3])
+        import re
+
+        for row in rows:
+            code = image[row[4]:row[4] + row[5]]
+            reserve = code.find(b"\x48\x81\xec", 0, 32)  # sub rsp, imm32 after the saved registers' pushes
+            self.assertEqual(row[6], int.from_bytes(code[reserve + 3:reserve + 7], "little") if reserve >= 0 else 0)
+            # a bound check ends in ``ja`` to the function's ``ud2`` trap stub
+            traps = [match.end() + int.from_bytes(match.group(1), "little", signed=True) for match in re.finditer(rb"\x0f\x87(....)", code, re.S)]
+            self.assertEqual(row[7], sum(code[target:target + 2] == b"\x0f\x0b" for target in traps))
+        self.assertGreater(sum(row[6] for row in rows), 0)
+        self.assertGreater(sum(row[7] for row in rows), 0)
 
     def test_the_request_names_the_entry(self):
         """Several build entries, a dependency package, and feature and configuration bindings: the request's entry is

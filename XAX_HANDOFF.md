@@ -4617,3 +4617,23 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - `test_size_report` skips (NOT RUN) on a compiler that predates `build-report`, that is on the 0054 seed until 0055 is
     rotated; its evidence is the candidate run above.
 - **Next:** #331 steps 2–4, then the remaining open issues, then the 0055 rotation.
+
+## Release 0055: #331 step 2, frame bytes and bound checks per function — 2026-12-11
+
+- **Done:** report version 2 (ADR-457, ledgers `0055-size-report-frames` and `-x86-64`): each function's row adds its
+  `sub rsp` frame bytes and its emitted bound checks.
+- **Evidence** (WSL 2, candidate seeds C1 to C3):
+  - EXECUTED. C2 = C3 = 21,801,908 bytes; `build-report` of its own snapshot makes the same compiler. All 1,082 frames
+    equal their prologue's `sub rsp` immediate (898 have a frame); all 1,082 check counts equal the function's `ja` to
+    `ud2` sites (4,927 in all).
+  - Ledger apply and `evolve.sh check`: EXECUTED, 0. Tests with C2 as the seed (same set as step 1): EXECUTED, 112
+    passed, 1 failed, 286 skipped. The failure was `test_size_report` bounding each function's checks by its checked
+    accesses (one function has 2 checks for 1 access); the test now requires the count to equal the function's `ja` to
+    `ud2` sites and passed in a rerun (4 passed); with the 0054 seed it is skipped (NOT RUN).
+  - Two earlier candidates were wrong and were not committed: counting at the `cmp` emission gave 7,886, because 15
+    functions are emitted twice and the second pass added to the first, and it missed the `movabs` and register forms.
+- **Decisions:**
+  - Node and checked-access counts stay out of the report: they are facts of the function object its CID names.
+  - #331 step 3 (repeated 16- and 32-byte chunks) can be computed from the report and the artifact by any reader, so
+    it goes into the test and the evidence rather than into the compiler; step 4 (PE, Android and dynamic-ELF sections)
+    follows.
