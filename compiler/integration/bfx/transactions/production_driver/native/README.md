@@ -212,3 +212,9 @@ Release 0053's driver transactions follow with `rebuild.sh`, in ledger order: `0
 to its request, and then the [`transactions/jio/`](../../jio/README.md) batches (issue #342) apply on top. Both end
 stores pass `xaxc verify`. `bbc.exe` built from the request with the 0053 Windows candidate compiles BBC's
 `tests/*.bf` at `-O1`. The programs it produces print the same output as those from the 0052 `bbc.exe`.
+
+## Release 0054: two driver transactions (2026-12-10)
+
+Release 0054's driver transactions follow with `rebuild.sh`, in ledger order: `0054-stored-provenance` and
+`0054-fold-unsigned-compare`. Their `-typing` and `-x86-64` batches change stores BBC does not hold. Each step applies
+to `bbc.xax` and to its request, and both end stores pass `xaxc verify` (the pinned 0053 Windows seed).
