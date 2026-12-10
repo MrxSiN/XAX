@@ -79,6 +79,43 @@ def _parts(reader):
     return objects, entry
 
 
+def _android_snapshot(*, ui_semantics=None, xposed=False, activity="xax.generated.XaxActivity", drop_export=False):
+    """An Android APK request's snapshot: the Activity UI fixture, optionally with the libxposed module profile."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import xax_libxposed as L
+    from benchmarks.bench_android_libxposed_managed import _managed_callbacks
+    from benchmarks.bench_android_managed_bridge import ui_activity_fixture
+    from xax_manifest import AndroidManifestSpec, android_manifest_semantics
+
+    ui = ui_activity_fixture()
+    carriers = [ui_semantics or ui["ui_semantics"],
+                android_manifest_semantics(AndroidManifestSpec("xax.generated", activity, min_sdk=28, target_sdk=35))]
+    functions = [ui["activity_callback"], ui["listener_callback"]]
+    exports = [ui["activity_export"], ui["listener_export"]]
+    extra = list(ui["reader"].objects())
+    if xposed:
+        managed = _managed_callbacks()
+        carriers += [L.libxposed_module_semantics(L.LibxposedModuleDescription(
+                         min_api_version=102, target_api_version=102, java_entries=("xax.generated.XaxModule",), scopes=("com.example.target",))),
+                     managed["managed"],
+                     L.libxposed_hook_adapter_semantics(L.LibxposedHookAdapterDescription(java_class_name="xax.generated.XaxHooker",
+                                                                                          inspected_argument_index=None)),
+                     L.libxposed_hook_installation_semantics(L.LibxposedHookInstallationDescription(
+                         target_class_name="android.app.Activity", target_method_name="onResume", hooker_class_name="xax.generated.XaxHooker"))]
+        functions += list(managed["callbacks"])
+        exports += list(managed["exports"])
+        extra += [*managed["types"], *managed["graphs"]]
+    if drop_export:
+        exports = exports[1:]
+    module = X.object_with_refs(X.Kind.MODULE, (*functions, *exports, *carriers))
+    app = package(b"android-app", (module,), build_entries=((b"apk", ui["activity_callback"]),))
+    target, profile, policy = X.android_arm64_shared_target(), build_profile(), trust_policy()
+    request = build_request(app, b"apk", target, profile, requested_artifacts=(ArtifactKind.ANDROID_UNSIGNED_APK,))
+    objects = tuple({item.cid: item for item in (*extra, *functions, *exports, *carriers, module, app, target, profile, policy, request)}.values())
+    resolution = resolve_packages(request, objects, policy, b"android-resolver-v1")
+    return snapshot_store(resolution, objects)
+
+
 @unittest.skipUnless(LINUX_X86_64, "UNAVAILABLE: the driver image runs on Linux x86-64 only")
 class GeneralBuildTests(unittest.TestCase):
     @classmethod
@@ -143,17 +180,8 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual(kind, "image")
         self.assertEqual(run_linux_executable(artifact).returncode, 7)
 
-    def test_size_report(self):
-        """#331 step 1 (ADR-456): ``build-report`` is ``build`` plus a size report file of little-endian words: the
-        version, the file size, the five sections (id, bytes) that sum to it, the function count, then each function of
-        the image in order: its CID as four words (each word's big-endian bytes, in order), its file offset, its code
-        bytes, and (#331 step 2, ADR-457, version 2) its frame bytes and the bound checks emitted in it.  Functions the
-        backend makes itself are rows too; no store object has their CID."""
-        from benchmarks.jsonmin import build_jsonmin
-
-        jsonmin = build_jsonmin()
-        objects, entry = _parts(jsonmin.reader)
-        reader = _program(objects, {b"image": entry}, jsonmin.target)
+    def build_report(self, reader):
+        """``build-report`` of ``reader``: the artifact and the report's little-endian words (skipped before #331)."""
         snapshot, artifact, provenance, report = (os.path.join(self.directory, name) for name in ("snapshot.xax", "artifact.bin", "provenance.bin",
                                                                                                   "report.bin"))
         Path(snapshot).write_bytes(reader.data)
@@ -167,14 +195,32 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual(("image", image, Path(provenance).read_bytes()), _expected(reader))  # the report changes nothing
         data = Path(report).read_bytes()
         words = [int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]
+        if words[:1] == [2]:
+            self.skipTest("NOT RUN: this compiler writes report version 2 (#331 step 2); the 0055 seed writes version 3")
         version, size, sections = words[0:3]
-        self.assertEqual((version, size, sections), (2, len(image), 5))
-        sizes = dict(zip(words[3:13:2], words[4:13:2]))
-        self.assertEqual(sorted(sizes), [1, 2, 3, 4, 5])  # header, code, padding, adapters, trailer
-        self.assertEqual(sum(sizes.values()), len(image))
-        members = words[13]
-        rows = [words[14 + 8 * k:22 + 8 * k] for k in range(members)]
-        self.assertEqual(len(words), 14 + 8 * members)
+        self.assertEqual((version, size, sections), (3, len(image), 8))
+        sizes = dict(zip(words[3:19:2], words[4:19:2]))
+        self.assertEqual(sorted(sizes), list(range(1, 9)))
+        self.assertEqual(sum(sizes.values()), len(image))  # to the byte
+        return image, words, sizes
+
+    def test_size_report(self):
+        """#331 (ADR-456, ADR-457, ADR-458): ``build-report`` is ``build`` plus a size report file of little-endian
+        words: the version (3), the file size, the section count (8) and the sections (id, bytes), which sum to the
+        file size: 1 headers, 2 code, 3 alignment padding, 4 adapters, 5 unattributed, 6 data, 7 relocations, 8
+        imports and exports.  Then the function count and each function of the image in order: its CID as four words
+        (each word's big-endian bytes, in order), its file offset, its code bytes, its frame bytes and the bound checks
+        emitted in it.  Functions the backend makes itself are rows too; no store object has their CID."""
+        from benchmarks.jsonmin import build_jsonmin
+
+        jsonmin = build_jsonmin()
+        objects, entry = _parts(jsonmin.reader)
+        reader = _program(objects, {b"image": entry}, jsonmin.target)
+        image, words, sizes = self.build_report(reader)
+        self.assertEqual((sizes[5], sizes[6], sizes[7], sizes[8]), (0, 0, 0, 0))  # a static ELF: nothing past the code
+        members = words[19]
+        rows = [words[20 + 8 * k:28 + 8 * k] for k in range(members)]
+        self.assertEqual(len(words), 20 + 8 * members)
         functions = {item.cid for item in reader.objects() if item.kind == X.Kind.FUNCTION}
         self.assertGreater(members, 1)
         cids = [b"".join(word.to_bytes(8, "big") for word in row[:4]) for row in rows]
@@ -198,6 +244,24 @@ class GeneralBuildTests(unittest.TestCase):
             self.assertEqual(row[7], sum(code[target:target + 2] == b"\x0f\x0b" for target in traps))
         self.assertGreater(sum(row[6] for row in rows), 0)
         self.assertGreater(sum(row[7] for row in rows), 0)
+
+    def test_size_report_containers(self):
+        """#331 step 4 (ADR-458): a Windows PE's import section and an APK's entries are their own sections, and
+        both reports still sum to the file size."""
+        from test_xax_pe import hosted_fixture
+
+        reader, _entry, target = hosted_fixture()
+        objects, entry = _parts(reader)
+        _image, words, sizes = self.build_report(_program(tuple(item for item in objects if item.cid != target.cid), {b"image": entry}, target))
+        self.assertGreater(sizes[8], 0)  # .idata
+        self.assertEqual(sizes[5], 0)
+        self.assertGreater(words[19], 0)
+        image, words, sizes = self.build_report(_android_snapshot())
+        self.assertEqual(image[:4], b"PK\x03\x04")
+        self.assertGreater(sizes[1], 0)  # the ZIP headers and central directory
+        self.assertGreater(sizes[2], 0)  # classes.dex and the shared object
+        self.assertEqual(sizes[5], 0)
+        self.assertEqual(words[19], 0)  # the arm64 backend records no functions yet
 
     def test_the_request_names_the_entry(self):
         """Several build entries, a dependency package, and feature and configuration bindings: the request's entry is
@@ -752,51 +816,17 @@ class GeneralBuildTests(unittest.TestCase):
         """S15e.6h.3 (ADR-356): an unsigned APK on an Android shared-object target is the XAX Android program's: the
         artifact and provenance are ``build``'s, for the Activity UIs, the components and the libxposed module profiles;
         the activity-identity and missing-export rejections are the program's, with ``build``'s diagnostics."""
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-        import xax_libxposed as L
-        from benchmarks.bench_android_libxposed_managed import _managed_callbacks
-        from benchmarks.bench_android_managed_bridge import ui_activity_fixture
         from xax_android import android_activity_method_ui_semantics
-        from xax_manifest import AndroidManifestSpec, android_manifest_semantics
-
-        def snapshot(*, ui_semantics=None, xposed=False, activity="xax.generated.XaxActivity", drop_export=False):
-            ui = ui_activity_fixture()
-            carriers = [ui_semantics or ui["ui_semantics"],
-                        android_manifest_semantics(AndroidManifestSpec("xax.generated", activity, min_sdk=28, target_sdk=35))]
-            functions = [ui["activity_callback"], ui["listener_callback"]]
-            exports = [ui["activity_export"], ui["listener_export"]]
-            extra = list(ui["reader"].objects())
-            if xposed:
-                managed = _managed_callbacks()
-                carriers += [L.libxposed_module_semantics(L.LibxposedModuleDescription(
-                                 min_api_version=102, target_api_version=102, java_entries=("xax.generated.XaxModule",), scopes=("com.example.target",))),
-                             managed["managed"],
-                             L.libxposed_hook_adapter_semantics(L.LibxposedHookAdapterDescription(java_class_name="xax.generated.XaxHooker",
-                                                                                                  inspected_argument_index=None)),
-                             L.libxposed_hook_installation_semantics(L.LibxposedHookInstallationDescription(
-                                 target_class_name="android.app.Activity", target_method_name="onResume", hooker_class_name="xax.generated.XaxHooker"))]
-                functions += list(managed["callbacks"])
-                exports += list(managed["exports"])
-                extra += [*managed["types"], *managed["graphs"]]
-            if drop_export:
-                exports = exports[1:]
-            module = X.object_with_refs(X.Kind.MODULE, (*functions, *exports, *carriers))
-            app = package(b"android-app", (module,), build_entries=((b"apk", ui["activity_callback"]),))
-            target, profile, policy = X.android_arm64_shared_target(), build_profile(), trust_policy()
-            request = build_request(app, b"apk", target, profile, requested_artifacts=(ArtifactKind.ANDROID_UNSIGNED_APK,))
-            objects = tuple({item.cid: item for item in (*extra, *functions, *exports, *carriers, module, app, target, profile, policy, request)}.values())
-            resolution = resolve_packages(request, objects, policy, b"android-resolver-v1")
-            return snapshot_store(resolution, objects)
 
         cases = {
-            "activity": snapshot(),
-            "method ui": snapshot(ui_semantics=android_activity_method_ui_semantics()),
-            "libxposed hook": snapshot(xposed=True),
+            "activity": _android_snapshot(),
+            "method ui": _android_snapshot(ui_semantics=android_activity_method_ui_semantics()),
+            "libxposed hook": _android_snapshot(xposed=True),
         }
         for name, reader in cases.items():
             with self.subTest(case=name):
                 self.assertBuild(reader)
-        for name, reader in (("activity identity", snapshot(activity="xax.generated.Other")), ("missing export", snapshot(drop_export=True))):
+        for name, reader in (("activity identity", _android_snapshot(activity="xax.generated.Other")), ("missing export", _android_snapshot(drop_export=True))):
             with self.subTest(case=name):
                 self.assertEqual(self.assertBuild(reader)[0], "rejected")
 
