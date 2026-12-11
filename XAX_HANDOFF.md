@@ -4908,3 +4908,13 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
 - **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
   the specification and the driver.
+
+## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
+
+- **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
+  that running calls must not share a tape.
+- **Evidence:** EXECUTED on Windows 11 (scratch ctypes harness): the DLL has no writable section; 800 calls on 8
+  threads, 80 of them nested inside `io`, all correct. The Android `-io` object's only writable segment is `.dynamic`.
+- **JNI:** the JNI object's only writable data besides `.dynamic` are GOT slots for `calloc` and `free`, so its
+  "calls on different threads are independent" holds by construction; `JNI.md` now says why.
+- **Open in #350:** the thread model, the race rule and the lock library are verifier and specification work.

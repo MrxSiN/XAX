@@ -71,6 +71,13 @@ AAPCS64 on Android, Win64 on Windows; all four arguments travel in registers.
   charge). The decision writes only the tape and calls only `io`.
 - **Threads:** a call runs on the caller's thread; with separate tapes, calls on several threads at once are
   independent.
+- **Reentrancy (#350):** `io` may call `bfc_io_v1` again, of the same DLL or another, with another tape: the DLL has
+  no writable section and keeps no state outside the tape. Two calls that are running at the same time must not share
+  a tape; that is a data race on the tape, and its result is undefined. Checked on Windows 11 (2026-12-11, EXECUTED):
+  the PE has only `.text` and `.edata`, neither writable, and 800 calls of `,[.>,]` on 8 threads at once, 80 of them
+  re-entering the DLL from inside `io`, all returned status 4 with their own input echoed.
+  The Android shared object (`android-arm64-io`) has one writable segment, and it is exactly its `.dynamic` section,
+  so the same holds by construction; it has not been run on several threads.
 - **Unwinding:** the DLL has no unwind data (`.pdata`), so `io` must return normally: no C++ exception, SEH
   unwind or `longjmp` may cross the decision. To stop a run from `io`, return -1 at a read or a nonzero value
   at a write.
