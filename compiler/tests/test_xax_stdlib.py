@@ -7,10 +7,10 @@ import platform
 import sys
 import unittest
 
-from xax_compiler import Kind, Operation, XaxError, heap_view_type, verify_object, x86_64_linux_exec_target
+from xax_compiler import IntCompare, Kind, Operation, XaxError, heap_view_type, verify_object, x86_64_linux_exec_target
 from xax_graph_builder import program_store
-from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, sandbox_package, text_package
-from xax_structured import B32, B64, Proc
+from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, sandbox_package, text_package, topk_package
+from xax_structured import B1, B32, B64, Proc
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 
@@ -124,6 +124,147 @@ class StandardLibraryTests(unittest.TestCase):
                 reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *sandbox.objects))
                 executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
                 self.assertEqual(run_linux_executable(executable.data).returncode, code)
+
+    def test_topk_selection(self):
+        """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
+        self.assertTrue(topk_package(16, 48).name.endswith(".insertion"))
+        self.assertTrue(topk_package(17, 48).name.endswith(".heap"))
+        self.assertTrue(topk_package(1024, 48, "size").name.endswith(".insertion"))
+        for bad, rule in (((0, 48), "TOPK-K"), ((4, 44), "TOPK-EXTENT"), ((4, 48, "fast"), "TOPK-OBJECTIVE")):
+            with self.assertRaisesRegex(ValueError, rule):
+                topk_package(*bad)
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_topk_against_the_model(self):
+        """#337: both implementations against the contract: exhaustive for n <= 6 over {0, 1, 2, 2^64-1} and k in 1..7,
+        then seeded random runs; the trap on n > extent/8 is the same in both; an off-by-one instance fails."""
+        import itertools
+        import random
+        import struct
+
+        values = (0, 1, 2, (1 << 64) - 1)
+        exhaustive = [list(case) for n in range(7) for case in itertools.product(values, repeat=n)]
+        for implementation in ("insertion", "heap"):
+            for k in range(1, 8):
+                with self.subTest(implementation=implementation, k=k):
+                    self.assertEqual(*_run_topk(_topk_library(implementation, k, 48), k, 48, exhaustive))
+        rng = random.Random(337)
+        for implementation, k in itertools.product(("insertion", "heap"), (1, 8, 64)):
+            cases = [[rng.choice((rng.getrandbits(64), rng.getrandbits(3))) for _ in range(rng.randrange(301))] for _ in range(100)]
+            with self.subTest(implementation=implementation, k=k, random=True):
+                self.assertEqual(*_run_topk(_topk_library(implementation, k, 2400), k, 2400, cases))
+        traps = {implementation: _run_topk(_topk_library(implementation, 4, 48), 4, 48, [[1] * 7], raw=True) for implementation in ("insertion", "heap")}
+        self.assertNotEqual(traps["insertion"].returncode, 0)
+        self.assertEqual(traps["insertion"].stdout, b"")
+        self.assertEqual((traps["heap"].returncode, traps["heap"].stdout), (traps["insertion"].returncode, b""))
+        mutant = _topk_library("heap", 4, 48, k_node=3)
+        got, want = _run_topk(mutant, 4, 48, exhaustive)
+        self.assertNotEqual(got, want)
+
+
+SENTINEL = 0xA5A5A5A5A5A5A5A5
+
+
+def _topk_library(implementation: str, k: int, extent: int, k_node: int | None = None):
+    """An instance of one implementation regardless of the selection rule; ``k_node`` writes a wrong k into node 0."""
+    import xax_selfhost_stdlib as stdlib
+
+    family = stdlib._TOPK[implementation]
+    if k_node is not None:
+        family = stdlib._Family(family.name + "", family.parameters, family.template, family.extents,
+                                {"topk": ((0, lambda v: k_node), (1, lambda v: v[1] // 8))})
+    return stdlib._instance(family, (k, extent))
+
+
+def _run_topk(library, k: int, extent: int, cases, raw: bool = False):
+    """Runs a harness over ``cases`` (each a list of words); returns (output, model output) or the completed process."""
+    import struct
+
+    from xax_linux import compile_linux_executable, linux_api, run_linux_executable
+
+    api, target = linux_api(), x86_64_linux_exec_target()
+    data = b"".join(struct.pack(f"<{len(case) + 1}Q", len(case), *case) for case in cases)
+    blob, vin, vout, vm = (len(data) + 4096) & ~4095, heap_view_type(extent), heap_view_type(8 * k), heap_view_type(8)
+    read_words = topk_read_pointer()
+    proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m1", MEM), ("m2", MEM), ("m3", MEM), ("m4", MEM)))
+    for memory, size, pointer, name in (("m1", blob, BYTES, "b"), ("m2", extent, WORDS, "i"), ("m3", 8 * k, WORDS, "o"), ("m4", 8, WORDS, "r")):
+        raw_pointer, owner, effect = proc.op(Operation.CALL_FOREIGN, (proc.const(size, B64), proc.drop(memory)), (api.bytes_rw, api.heap_owner, MEM), entity=api.mmap_anonymous)
+        p, v, m = proc.op(Operation.HEAP_VIEW, (raw_pointer, owner, effect), (pointer, heap_view_type(size), MEM), attributes=(size, 1 if pointer is BYTES else 8))
+        for suffix, value, type_ in (("p", p, pointer), ("v", v, heap_view_type(size)), ("m", m, MEM)):
+            proc.let(name + suffix, type_, value)
+    base = proc.op1(Operation.POINTER_ADDRESS, (proc["bp"],), B64, attributes=(1,))
+    proc.let("total", B64, proc.const(0, B64))
+    proc.let("go", B1, proc.const(1, B1))
+
+    def read(p):
+        window = p.op1(Operation.POINTER_REBASE, (p["bp"], p.bin(Operation.ADD_WRAP, base, p["total"], B64)), BYTES, attributes=(4096,))
+        count, p["fs"], p["bm"] = p.op(Operation.CALL_FOREIGN, (p.const(0), window, p.const(4096, B64), p["fs"], p["bm"]), (B64, api.filesystem_effect, MEM), entity=api.read)
+        p.if_(p.cmp(IntCompare.EQ, count, 0, B64), lambda q: q.__setitem__("go", q.const(0, B1)), lambda q: q.__setitem__("total", q.bin(Operation.ADD_WRAP, q["total"], count, B64)))
+
+    going = lambda p: p.cmp(IntCompare.NE, p.widen(p["go"]), 0)  # noqa: E731
+    proc.while_(going, read)
+
+    def word(p, offset):
+        value = p.const(0, B64)
+        for index in range(8):
+            byte, p["bm"] = p.op(Operation.CHECKED_LOAD_BITS_LE, (p["bp"], p.op1(Operation.INT_TRUNCATE, (p.bin(Operation.ADD_WRAP, offset, index, B64),), B32), p["bm"]), (api.b8, MEM), attributes=(1, 1))
+            value = p.bin(Operation.BIT_OR, value, p.bin(Operation.SHIFT_LEFT, p.widen(byte, B64), 8 * index, B64), B64)
+        return value
+
+    def offset(p, index):
+        return p.op1(Operation.INT_TRUNCATE, (p.bin(Operation.MUL_WRAP, index, 8, B64),), B32)
+
+    def loop(p, name, limit, body):
+        p.let(name, B64, p.const(0, B64))
+
+        def step(q):
+            body(q)
+            q[name] = q.bin(Operation.ADD_WRAP, q[name], 1, B64)
+
+        p.while_(lambda q: q.cmp(IntCompare.ULT, q[name], limit, B64), step)
+
+    proc.let("pos", B64, proc.const(0, B64))
+
+    def case(p):
+        n = word(p, p["pos"])
+        copied = p.const(extent // 8, B64)
+        p.let("c", B64, n)
+        p.if_(p.cmp(IntCompare.UGT, n, copied, B64), lambda q: q.__setitem__("c", copied))
+
+        def copy(q):
+            value = word(q, q.bin(Operation.ADD_WRAP, q["pos"], q.bin(Operation.MUL_WRAP, q.bin(Operation.ADD_WRAP, q["j"], 1, B64), 8, B64), B64))
+            q["im"] = q.op1(Operation.CHECKED_STORE_BITS_LE, (q["ip"], offset(q, q["j"]), value, q["im"]), MEM, attributes=(8, 1))
+
+        loop(p, "j", p["c"], copy)
+        loop(p, "j2", k, lambda q: q.__setitem__("om", q.op1(Operation.CHECKED_STORE_BITS_LE, (q["op"], offset(q, q["j2"]), q.const(SENTINEL, B64), q["om"]), MEM, attributes=(8, 1))))
+        reader = p.op1(Operation.POINTER_CAST, (p["ip"],), read_words)
+        m, _reader, p["iv"], p["im"], p["op"], p["ov"], p["om"] = p.op(Operation.CALL_DIRECT, (n, reader, p["iv"], p["im"], p["op"], p["ov"], p["om"]), (B64, read_words, vin, MEM, WORDS, vout, MEM), entity=library["topk"])
+        p["rm"] = p.op1(Operation.CHECKED_STORE_BITS_LE, (p["rp"], p.const(0), m, p["rm"]), MEM, attributes=(8, 1))
+        for pointer, size, memory in (("rp", 8, "rm"), ("op", 8 * k, "om")):
+            readable = p.op1(Operation.POINTER_CAST, (p[pointer],), api.bytes_read)
+            _count, p["fs"], p[memory] = p.op(Operation.CALL_FOREIGN, (p.const(1), readable, p.const(size, B64), p["fs"], p[memory]), (B64, api.filesystem_effect, MEM), entity=api.write)
+        p["pos"] = p.bin(Operation.ADD_WRAP, p["pos"], p.bin(Operation.MUL_WRAP, p.bin(Operation.ADD_WRAP, n, 1, B64), 8, B64), B64)
+
+    proc.while_(lambda p: p.cmp(IntCompare.ULT, p["pos"], p["total"], B64), case)
+    for name, pointer, size in (("b", BYTES, blob), ("i", WORDS, extent), ("o", WORDS, 8 * k), ("r", WORDS, 8)):
+        _result, proc[name + "m"] = proc.op(Operation.CALL_FOREIGN, (proc[name + "p"], proc[name + "v"], proc[name + "m"]), (B64, MEM), entity=api.munmap_view(pointer, size))
+    code = proc.const(0)
+    process = proc.op1(Operation.CALL_FOREIGN, (code, proc["proc"]), api.process_effect, entity=api.exit_group)
+    proc.ret(code, process, proc["fs"], proc["bm"], proc["im"], proc["om"], proc["rm"])
+    entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM, MEM, MEM, MEM))
+    reader = program_store(entry, target, (*api.types, read_words, vm, *proc.graph.objects.values(), *library.objects))
+    executable = compile_linux_executable(reader, entry.cid, target.cid)
+    completed = run_linux_executable(executable.data, stdin=data, timeout=600)
+    if raw:
+        return completed
+    want = b"".join(struct.pack(f"<{k + 1}Q", min(len(case), k), *sorted(case, reverse=True)[:k], *[SENTINEL] * (k - min(len(case), k))) for case in cases)
+    return (completed.returncode, completed.stdout), (0, want)
+
+
+def topk_read_pointer():
+    from xax_compiler import Permission, pointer_type
+
+    return pointer_type(B64, Permission.READ, 8, space=2)
 
 
 if __name__ == "__main__":
