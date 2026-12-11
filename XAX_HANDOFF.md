@@ -4900,6 +4900,15 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
   lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
 
+## Release 0055: #352 step: the compiler's input limits, measured — 2026-12-11
+
+- **Done:** docs/09 §16 "Input limits" states what `xaxc` does with malformed and oversized stores and batches, with
+  a measured table (scratch probe, Windows 0054 seed).
+- **Evidence:** MEASURED on Windows 11: every malformed input exits 1 within 0.12 s using at most 108 MiB (for a
+  100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
+- **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
+  the specification and the driver.
+
 ## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
 
 - **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
