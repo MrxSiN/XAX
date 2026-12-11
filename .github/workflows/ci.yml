@@ -1,5 +1,5 @@
 # CI for XAX. Declarative config only: every step runs a tool the repository already has (pytest over compiler/tests,
-# the pinned Linux seed, the XAX-hosted helper images). XAX_REQUIRE_NATIVE=1: a run that falls back to Python fails.
+# the pinned Linux and Windows seeds, the XAX-hosted helper images). XAX_REQUIRE_NATIVE=1: a run that falls back to Python fails.
 name: ci
 
 on:
@@ -89,3 +89,73 @@ jobs:
       - run: mkdir -p "$XAX_NATIVE_CACHE" && chmod 700 "$XAX_NATIVE_CACHE"
       # 2 workers: one worker of the self-hosting tests has reached 9.5 GB, and the runner has 16 GB.
       - run: python -m pytest -q -n 2 -p no:cacheprovider -rfE tests
+
+  gate-windows:
+    # The same native checks on Windows x86-64 (OI-70 WP3), run by the pinned Windows seed through the same scripts:
+    # status blocks, the ledger chains and the derived request, verification of every generated Windows store, and the
+    # behavioural-obligation fixtures on the native oracle. Git for Windows' sh only starts the processes (transitional
+    # until native process tools, OI-70 WP8). Every pull request runs it, so no path filter can miss a component.
+    # Each generated *_windows.xax store must be generate.sh's output here too, as test_windows_generator.py checks on
+    # Linux, so the hosting route is checked on the host it serves.
+    name: gate (windows x86-64)
+    if: github.event_name != 'schedule'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+        working-directory: compiler
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ runner.temp }}
+      - uses: actions/checkout@v4
+      - name: Status blocks
+        run: sh bootstrap/status-tool/status.sh check
+      - name: Ledger chains and the derived request
+        run: sh bootstrap/evolution/evolve.sh check
+      - name: Verify every generated Windows store
+        run: |
+          for f in $(git ls-files '*_windows.xax'); do
+            bootstrap/windows/xaxc-windows-x86_64.exe verify "$f" "$RUNNER_TEMP/verify.record" || { echo "rejected: $f"; exit 1; }
+            echo "verified: $f"
+          done
+      - name: Generated Windows stores are generate.sh's output
+        run: |
+          for store in bootstrap/evidence/xax_evidence bootstrap/evolution/ledger-tool/xax_ledger \
+              bootstrap/evolution/request-tool/xax_request bootstrap/oracle/xax_oracle bootstrap/seed/rotate-tool/xax_rotate \
+              bootstrap/status-tool/xax_status bootstrap/verdict-tool/xax_verdict bootstrap/windows/generator/xax_hosting \
+              integration/bfx/transactions/production_driver/native/tools/xax_bbc_check; do
+            sh bootstrap/windows/generator/generate.sh "$store.xax" "$RUNNER_TEMP/hosted.xax"
+            cmp "$RUNNER_TEMP/hosted.xax" "${store}_windows.xax" || { echo "stale: ${store}_windows.xax"; exit 1; }
+            echo "generated: ${store}_windows.xax"
+          done
+      - name: Behavioural-obligation fixtures (ADR-452)
+        run: sh tests/fixtures/obligations/run.sh
+
+  full-windows:
+    # Daily on Windows x86-64: the Windows seed rebuilds itself twice from the Windows request it generates, both
+    # generations must be identical, the request must be the latest release's, and the whole ledger replays.
+    name: full (windows x86-64)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-2025
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+        working-directory: compiler
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: ${{ runner.temp }}
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Self-build fixed point
+        run: sh bootstrap/seed/selfbuild.sh "$RUNNER_TEMP/selfbuild"
+      - name: The generated Windows request is the released one
+        run: |
+          confirm=$(ls bootstrap/evidence/confirm/*-x86_64-windows-pe-v1.txt | sort | tail -n 1)
+          made="$(sha256sum < "$RUNNER_TEMP/selfbuild/request.xax" | cut -c1-64):$(wc -c < "$RUNNER_TEMP/selfbuild/request.xax")"
+          grep -qx "request $made" "$confirm" || { echo "request $made differs from $confirm"; exit 1; }
+      - name: Ledger replay
+        # 3 workers: the runner has 4 CPUs and 16 GB, and a worker on the driver store peaks near 2.4 GB.
+        run: sh bootstrap/evolution/evolve.sh replay --jobs 3
