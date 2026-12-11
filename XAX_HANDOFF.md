@@ -4892,7 +4892,14 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
   speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
 
-<<<<<<< HEAD
+## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
+
+- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
+  exact model in the reference executor and on x86-64.
+- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
+- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
+  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
+
 ## Release 0055: #352 step: the compiler's input limits, measured — 2026-12-11
 
 - **Done:** docs/09 §16 "Input limits" states what `xaxc` does with malformed and oversized stores and batches, with
@@ -4901,12 +4908,3 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
 - **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
   the specification and the driver.
-=======
-## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
-
-- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
-  exact model in the reference executor and on x86-64.
-- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
-- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
-  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
->>>>>>> origin/release/0055
