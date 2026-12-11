@@ -190,6 +190,48 @@ def _member_bit_test(register: int, low: int, mask: int, temporary: int) -> byte
     return lea + clamp + _load_constant(temporary, mask) + bytes((0x4C | (temporary >= 8), 0x0F, 0xA3, 0xD8 | (temporary & 7)))  # bt tmp, r11
 
 
+def _clamp_select(node, block_index: int, width, definition, constants, use_count, erased, value_tables):
+    """(t, c with 2^32 set at width 64, internal nodes) when ``node`` is ``f + zext(t <u c) * (t - f)`` with ``f = c - 1``, 2 <= c below the
+    width's imm32, every internal node of block ``block_index`` used once and not already folded; None otherwise."""
+    if width not in (32, 64):
+        return None
+
+    def local(value):
+        node = definition.get(value) if value.tag == 1 and value.block == block_index and value.result == 0 else None
+        return None if node is None or use_count[value] != 1 or value in erased or value in value_tables else node
+
+    f, m = node.operands
+    mul = local(m)
+    if f not in constants or mul is None or mul.operation != Operation.MUL_WRAP:
+        return None
+    z, d = mul.operands
+    extend, difference = local(z), local(d)
+    if extend is None or extend.operation != Operation.INT_ZERO_EXTEND or difference is None or difference.operation != Operation.SUB_WRAP:
+        return None
+    k = extend.operands[0]
+    compare = local(k)
+    if compare is None or compare.operation != Operation.INT_COMPARE or compare.attributes[0] != IntCompare.ULT:
+        return None
+    t, c = compare.operands
+    if tuple(difference.operands) != (t, f) or c not in constants or t in constants or f not in constants:
+        return None
+    limit = 1 << 31 if width > 32 else 1 << 32  # cmp's imm32 sign-extends at 64 bits
+    if not 2 <= constants[c] < limit or constants[f] != constants[c] - 1:
+        return None
+    return t, constants[c] | (1 << 32 if width > 32 else 0), (m, z, d, k)
+
+
+def _clamp_cmov(register: int, low: int, destination: int) -> bytes:
+    """A member value with mask 0 (``_clamp_select``): ``cmp t, c; mov dst, t; mov r11d, c - 1; cmovae dst, r11``,
+    each REX present (the native emitter's slots)."""
+    w, low = (8 if low >> 32 else 0), low & 0xFFFFFFFF
+    code = bytes((0x40 | w | (register >= 8), 0x81, 0xF8 | (register & 7))) + low.to_bytes(4, "little")
+    if destination != register:
+        code += bytes((0x40 | w | (register >= 8) << 2 | (destination >= 8), 0x89, 0xC0 | (register & 7) << 3 | (destination & 7)))
+    code += _load_constant(_SCRATCH, low - 1)
+    return code + bytes((0x40 | w | (destination >= 8) << 2 | 1, 0x0F, 0x43, 0xC0 | (destination & 7) << 3 | 3))
+
+
 def _group1_immediate(operation: Operation, register: int, value: int, width: int) -> bytes:
     """``op r, imm`` for add/or/and/sub/xor (and cmp as digit 7); imm8 when it sign-extends to ``value``."""
     digit = 7 if operation is None else _GROUP1[operation]
@@ -814,9 +856,11 @@ def compile_register_resident(
             continue
         node = definition.get(value)
         chain = [value]
-        if node is not None and node.operation == Operation.INT_TRUNCATE and maximum(node.operands[0]) is not None and maximum(node.operands[0]) < 1 << 32:
+        # #330 step 4 (ADR-455): ``x | x`` is ``x``, so the index may also be ``bit.or`` of the scale with itself.
+        same = node is not None and node.operation == Operation.BIT_OR and node.operands[0] == node.operands[1]
+        if node is not None and (same or node.operation == Operation.INT_TRUNCATE and maximum(node.operands[0]) is not None and maximum(node.operands[0]) < 1 << 32):
             inner = node.operands[0]
-            if use_count[inner] != 1 or inner.tag != 1 or inner.block != value.block:
+            if use_count[inner] != 1 + same or inner.tag != 1 or inner.block != value.block:
                 continue
             chain.append(inner)
             node = definition.get(inner)
@@ -875,9 +919,17 @@ def compile_register_resident(
     for block_index, block in enumerate(graph.blocks):
         for node_index in range(len(block.nodes) - 1, -1, -1):
             root = ValueRef.node_result(block_index, node_index)
-            if block.nodes[node_index].operation != Operation.BIT_OR or root in member_erased or root not in widths or root in table_erased or root in value_tables:
+            if block.nodes[node_index].operation not in (Operation.BIT_OR, Operation.ADD_WRAP) or root in member_erased or root not in widths or root in table_erased or root in value_tables:
                 continue
             if block_index in membership and node_index in membership[block_index][3]:
+                continue
+            if block.nodes[node_index].operation == Operation.ADD_WRAP:
+                # #330 step 3 (ADR-454): the clamp select idiom ``f + zext(t <u c) * (t - f)`` with ``f = c - 1`` is
+                # ``min(t, c - 1)``: a member value with mask 0 (subject t, low c), emitted as cmp + cmov.
+                clamp = _clamp_select(block.nodes[node_index], block_index, widths.get(root), definition, constants, use_count, erased_index_nodes, value_tables)
+                if clamp is not None:
+                    member_values[root] = (clamp[0], clamp[1], 0)
+                    member_erased.update(clamp[2])
                 continue
             tests, internal, leaves, pending = [], [], [], [root]
             while pending and tests is not None:
@@ -1620,8 +1672,11 @@ def compile_register_resident(
                 register = ensure(subject, node_index)
                 retire(node_index, subject)
                 destination = acquire(node_index, {subject} if subject in register_for else set())
-                emit(_member_bit_test(register, low, mask, destination))
-                emit(_setcc_register(IntCompare.ULT, destination))  # setc: the tested bit
+                if mask == 0:
+                    emit(_clamp_cmov(register, low, destination))
+                else:
+                    emit(_member_bit_test(register, low, mask, destination))
+                    emit(_setcc_register(IntCompare.ULT, destination))  # setc: the tested bit
                 define(result, destination)
                 if assembler is not None and ranges is not None:
                     ranges.append(ArtifactSemanticRange(function.cid, block_index, node_index, start, len(assembler.code)))

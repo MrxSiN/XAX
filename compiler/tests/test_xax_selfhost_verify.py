@@ -19,7 +19,7 @@ import unittest
 
 from xax_compiler import (
     EffectDomain, IntCompare, Kind, Operation, SemanticObject, StoreReader, XaxError, bits_type, call_contract, effect_type, object_with_refs,
-    write_store,
+    verify_store, write_store,
 )
 from xax_graph_builder import GraphBuilder
 
@@ -113,6 +113,36 @@ def _verify(reader, use_xax: bool):
         return ("reject", d.code, d.rule, d.entity, repr(d.expected), repr(d.actual))
     finally:
         xax_compiler._xax_verify_store = saved
+
+
+# #347: a graph fragment that references a type the store does not hold (a fuzzed input, 863 bytes). The store
+# verifier's contract diagnostic quoted the missing type by its NONE index and crashed (IndexError) instead of
+# rejecting.
+MISSING_TYPE_STORE = bytes.fromhex(
+    "58415800010001c437e777ca3ee7b24fdfda4d9a1adf19036214db60b913ffe1a616a74be77fc3060000ac0128f1deec106cba698cce"
+    "c0c1124346f2bef9199319cf928f5377975640f0c6320601008701187838365f36342d6c696e75782d656c662d657865632d76310201"
+    "050540401020040102080900020a0b3e01020305060708090a0b0c0d0e0f101112131415161718262728292a2b2c2d2e2f3031323334"
+    "35363738393a3b3c3d3e3f42434445464748494a4b4c4d4e04010203040220400101050102030405010101000001010102010b802001"
+    "675abb4f95595656155d00bda6661d3056953bf20905250ad0f7af4f7f6f4f979b02010228f1deec106cba698ccec0c1124346f2bef9"
+    "199319cf928f5377975640f0c632d295ae61e8e2de5acad4a12673d5a89fc47ae2ceaf37b7c8ec90d7b5160f9820030200012670bc72"
+    "1413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6c04010002012046c437e777ca3ee7b24fdfda4d9a1adf190362"
+    "14db60b913ffe1a616a74be77fc30101015abb4f95595656155d00bda6661d3056953bf20905250ad0f7af4f7f6f4f979b02010069d2"
+    "95ae61e8e2de5acad4a12673d5a89fc47ae2ceaf37b7c8ec90d7b5160f982003010270bc721413a0e348b918104f74735b38a2f0fa24"
+    "d6faaf4597eff803ef931a6ce7def63174af360b0b4675733cef525c09c5c997175f02718e9081e5edf80e460501010001004ee7def6"
+    "3174af360b0b4675733cef525c09c5c997175f02718e9081e5edf80e46070101f4238495d658896facccbbb6800ad4e5a80f498e3040"
+    "00c85247fa1116aa11410a01000100000301000000d20128f1deec106cba698ccec0c1124346f2bef9199319cf928f5377975640f0c6"
+    "322aac015abb4f95595656155d00bda6661d3056953bf20905250ad0f7af4f7f6f4f979bd8016770bc721413a0e348b918104f74735b"
+    "38a2f0fa24d6faaf4597eff803ef931a6cc00226c437e777ca3ee7b24fdfda4d9a1adf19036214db60b913ffe1a616a74be77fc3e702"
+    "46d295ae61e8e2de5acad4a12673d5a89fc47ae2ceaf37b7c8ec90d7b5160f9820ae0369e7def63174af360b0b4675733cef525c09c5"
+    "c997175f02718e9081e5edf80e4698044ea1f7455e2fbaf61066d2e5be3d2d6e611e42898a8ec54a81eb7282860dfe0a0658415845"
+)
+
+
+class MissingReferenceTests(unittest.TestCase):
+    def test_missing_reference_rejects_without_crashing(self):
+        with self.assertRaises(XaxError) as caught:
+            verify_store(StoreReader(MISSING_TYPE_STORE))
+        self.assertEqual(caught.exception.diagnostic.rule, "ID-REFERENCE-RESOLVED")
 
 
 @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")

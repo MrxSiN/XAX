@@ -58,6 +58,33 @@ def _function(parameters, returns, body):
     return graph.function(parameters, returns), tuple(graph.objects.values())
 
 
+class ClampBoundTests(unittest.TestCase):
+    def test_clamp_bound_is_sound_and_tight(self):
+        """#330 step 2 in ``xax_ranges``: for every 8-bit ``t`` and ``c`` (``f = c - 1``) the clamp's value is at most
+        the bound, and the bound is reached, so a bound one lower fails."""
+        from xax_prefetch import _widths_and_constants
+        from xax_ranges import upper_bounds
+
+        for c in range(256):
+            f = (c - 1) & 0xFF
+
+            def body(g, b, c=c, f=f):
+                t, low = b.params[0], b.const(B8, f)
+                flag = b.op1(Operation.INT_COMPARE, (t, b.const(B8, c)), B1, attributes=(IntCompare.ULT,))
+                chosen = b.op1(Operation.MUL_WRAP, (b.op1(Operation.INT_ZERO_EXTEND, (flag,), B8),
+                                                    b.op1(Operation.SUB_WRAP, (t, low), B8)), B8)
+                b.ret(b.op1(Operation.ADD_WRAP, (low, chosen), B8))
+
+            function, objects = _function((B8,), (B8,), body)
+            entry, items = _process([(function, ((B8, 0),), (B8,))])
+            reader = program_store(entry, x86_64_linux_exec_target(), (*items, *objects))
+            resolve = store_resolver(reader)
+            graph = parse_function_graph(function, resolve)
+            bound = upper_bounds(graph, *_widths_and_constants(graph, resolve))(graph.blocks[0].terminator.values[0])
+            values = {(f + (t < c) * ((t - f) & 0xFF)) & 0xFF for t in range(256)}
+            self.assertEqual(bound, max(values), c)
+
+
 @unittest.skipUnless(LINUX_X86_64, "UNAVAILABLE: native XAX helper images run on Linux x86-64 only")
 class GeneralViewTests(unittest.TestCase):
     target = x86_64_linux_exec_target()
@@ -126,6 +153,39 @@ class GeneralViewTests(unittest.TestCase):
         caller, c = _function((B32, B32), (B32,), use)
         reader, entry = self.store([(caller, ((B32, 5), (B32, 9)), (B32,))], *a, *c)
         self.assertGreaterEqual(self.assertViews(reader, entry), 1)
+
+    def test_clamp_select_bounds(self):
+        """#330 step 2: ``add(f, mul(zext(t < c), sub(t, f)))`` with constant ``f``, ``c`` is bounded by
+        ``max(f, c - 1)`` and ``x | x`` by ``x``, in the program as in ``xax_ranges``; shapes that differ (``UGE``,
+        swapped ``sub``, a variable ``f``) keep the width limit."""
+        def clamps(width):
+            type_ = bits_type(width)
+            top = (1 << width) - 1
+
+            def body(g, b):
+                t, v = b.params
+                total = b.const(type_, 0)
+                for f, c, kind, swap, variable in ((4, 5, IntCompare.ULT, False, False), (0, 1, IntCompare.ULT, False, False),
+                                                   (top - 1, top, IntCompare.ULT, False, False), (3, 0, IntCompare.ULT, False, False),
+                                                   (9, 3, IntCompare.ULT, False, False), (4, 5, IntCompare.UGE, False, False),
+                                                   (4, 5, IntCompare.ULT, True, False), (4, 5, IntCompare.ULT, False, True)):
+                    low = v if variable else b.const(type_, f)
+                    flag = b.op1(Operation.INT_COMPARE, (t, b.const(type_, c)), B1, attributes=(kind,))
+                    difference = b.op1(Operation.SUB_WRAP, (low, t) if swap else (t, low), type_)
+                    chosen = b.op1(Operation.MUL_WRAP, (b.op1(Operation.INT_ZERO_EXTEND, (flag,), type_), difference), type_)
+                    picked = b.op1(Operation.ADD_WRAP, (low, chosen), type_)
+                    total = b.op1(Operation.BIT_XOR, (total, b.op1(Operation.BIT_OR, (picked, picked), type_)), type_)
+                b.ret(total)
+
+            return _function((type_, type_), (type_,), body)
+
+        calls, objects = [], []
+        for width in (8, 16, 32, 64):
+            function, items = clamps(width)
+            calls.append((function, ((bits_type(width), 7), (bits_type(width), 2)), (bits_type(width),)))
+            objects += items
+        reader, entry = self.store(calls, *objects)
+        self.assertViews(reader, entry)
 
     def test_forwarding_blocks_and_dead_code(self):
         def body(g, b):

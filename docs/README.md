@@ -87,6 +87,7 @@ matches their task:
 | [`10_TARGET_MODEL.md`](10_TARGET_MODEL.md) | Target packages: the machine facts code generation needs |
 | [`11_ABI_PLATFORM.md`](11_ABI_PLATFORM.md) | ABIs, foreign interoperability, platform capabilities and hosted environments |
 | [`TRUST_BOUNDARY.md`](TRUST_BOUNDARY.md) | Where verified guarantees stop: what each foreign edge checks and what it trusts |
+| [`VERIFIER_THREAT_MODEL.md`](VERIFIER_THREAT_MODEL.md) | What an accepted program may never do, the verifier's assumptions, and the release gate on soundness gaps |
 | [`18_BFX_IMPORT.md`](18_BFX_IMPORT.md) | The BFX module import used by the BBC integration |
 
 ## Compiler, build and bootstrap

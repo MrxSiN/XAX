@@ -99,6 +99,51 @@ end
 
 A missing output or field is `-`. A record without `end` is unfinished.
 
+## Resource figures
+
+After the record, `run.sh` writes `<out>/resources` (#335, ADR-461). It is not part of the record: nothing hashes it,
+`levels` never reads it, and it gates nothing. A release copies it to `records/<n>.resources` beside
+`records/<n>.record`.
+
+```text
+xax-resources-v1
+host <uname -srm> cpus=<n>
+seed linux <bytes> windows <bytes>
+stores <bytes of every compiler/bootstrap/*.xax> driver <bytes> request <bytes>
+app <status|crc|jsonmin|chains> <bytes>   the corpus's first four cases as the seed builds them (context C0)
+edit <wall s> <peak RSS KB> <exit status>     three lines each, one process at a time, by /usr/bin/time:
+verify ...                               `edit` replaces the driver's first function with itself; `verify` checks the
+resolve ...                              driver; `resolve` and `build` are the seed's build of the compiler request
+build ...                                (`selfbuild.sh`'s two steps)
+```
+
+Sizes are exact, so the release PR lists every size change with its reason. A median wall time or peak RSS that moves
+by more than 10% is listed too. That threshold is provisional: revisit it after three releases' samples.
+
+## Fuzzing figures
+
+Each release also records its fuzzing (#347): `records/<n>.fuzz`, counts only. Like `resources` it is not part of the
+record and gates nothing. The fuzzers, their corpus and every finding's bytes stay outside the public repository
+until the finding is triaged; a vulnerability goes to a private security advisory, never to an issue.
+
+```text
+xax-fuzz-v1
+commit <the release candidate's commit>
+run <date> <surface> inputs=<n> outcomes=<distinct outcomes seen> findings=<n> open=<n>
+...
+soundness fixes=<n> open=<n>
+```
+
+The surfaces are `verify` (mutated stores: the native `xaxc verify` against the reference verifier, verdict and
+rule), `batch` (mutated `xaxc edit` batches and selectors: crash and hang), `bfx-info` (mutated BFX records through
+BBC's decoder: crash, hang, peak memory over 4 GiB, and acceptance against the BFX contract's decoder status),
+`bfx-check` and `bfx-emit` (mutated Brainfuck sources through BBC's front: crash, hang, memory). `outcomes` is the
+coverage measure: the number of distinct (verdict, rule) or (surface, exit status) pairs the run reached. `open`
+counts findings not yet fixed or triaged as not a bug. A private nightly run on the owner's machine feeds the
+record; the release candidate's own run is the one the record names. The `soundness` line counts the verifier
+soundness fixes the release carries and the known gaps still open; the release gate on it is in
+[`docs/VERIFIER_THREAT_MODEL.md`](../../../docs/VERIFIER_THREAT_MODEL.md) §5.
+
 ## The levels of a V2 record
 
 `levels` computes every level from the record, the corpus's expectations and the snapshot list; nothing is read

@@ -218,3 +218,18 @@ stores pass `xaxc verify`. `bbc.exe` built from the request with the 0053 Window
 Release 0054's driver transactions follow with `rebuild.sh`, in ledger order: `0054-stored-provenance` and
 `0054-fold-unsigned-compare`. Their `-typing` and `-x86-64` batches change stores BBC does not hold. Each step applies
 to `bbc.xax` and to its request, and both end stores pass `xaxc verify` (the pinned 0053 Windows seed).
+
+## Release 0055: eleven driver transactions, the entry's size report left out (2026-12-12)
+
+Release 0055's eleven driver transactions follow with `rebuild.sh`, in ledger order. Four of them change the production
+entry and the size-report printer only the entry calls (`@rout` and its host wrappers for open, write, close and exit),
+which BBC does not hold: BBC's entry is its own Windows variants. Those parts were taken out of each batch before
+`rebuild.sh`: a define was dropped when it calls a production function BBC lacks, or a dropped define, and a `replace`
+when its target or its define was dropped; no kept define calls a dropped one. Dropped: `0055-size-report`'s `@main`
+and `@rout`, and the `@rout` of `-containers` (nothing else in it), `stack-bound` and `import-sites`. Everything else
+applied. Porting the entry's size report into BBC's variants is #395.
+
+Both end stores pass `xaxc verify` (`bbc.xax` `4ac3a5db…`, `bbc_request.xax` `2a88161a…`), and the production chain
+ends at the release driver. EXECUTED, Windows 11: `bbc.exe` `2446c358…` (26,463,744 bytes, 235 s) from the request
+with the 0055 Windows seed. Against the 0054 `bbc.exe` `e78c59d8…`: 96 of 96 `bind` outputs equal (8 programs, the
+six targets, `-O0` and `-O1`), and BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte.

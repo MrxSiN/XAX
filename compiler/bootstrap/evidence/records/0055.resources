@@ -1,0 +1,20 @@
+xax-resources-v1
+host Linux 6.18.58.1-microsoft-standard-WSL2 x86_64 cpus=16
+seed linux 21883860 windows 21938688
+stores 157112626 driver 65917087 request 65917407
+app status 230
+app crc 952
+app jsonmin 17472
+app chains 1257
+edit 21.66 2361020 0
+edit 21.70 2361020 0
+edit 20.41 2360892 0
+verify 16.96 1658112 0
+verify 17.87 1658496 0
+verify 17.82 1658496 0
+resolve 18.99 1788288 0
+resolve 18.21 1788160 0
+resolve 20.20 1788288 0
+build 97.57 2919228 0
+build 95.44 2918972 0
+build 97.16 2918972 0

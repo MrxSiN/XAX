@@ -36,7 +36,10 @@ xax_hosting r <hosted> <template> - <out>    the ledger 0032 PE target record fo
    - the startup read `arg_copy` becomes a call of `@w_argcopy`, which also takes and returns the argument view.
      In every later line its value becomes `.R3`, its memory `.R2`, and the view parameter `.R1`;
 4. the layer's tail, `@XAXC`, the process entry;
-5. `replace F<main> @XAXC`.
+5. `replace F<main> @XAXC`;
+6. `replace F<h> @w_open` (and `@w_read`, `@w_write`, `@w_close`, `@w_exit`) for each host function the listing holds,
+   so a function other than `main` that calls one calls its Windows body too (`hosts.batch`, 2026-12-11). Where only
+   `main` calls them the lines change nothing: every hosted store made before is made byte for byte again.
 
 **The target** is replaced by a batch (2026-11-25): `generate.sh` writes the hosted store's root line and `F0` before
 `pe_target.batch`, which supplies the `x86_64-windows-pe-v1` target (`define @pe` / `object 6 0x…`) and replaces the
@@ -55,6 +58,10 @@ How it was made, without a generator of its logic:
   package's layout, and so missed the ledger program's entry. It now reads it after the package identity and the entry
   name (one module, no dependencies, one entry, as every hosted request has). `xax_hosting.xax` is `generator.batch`
   then `entry.batch` on the ledger seed.
+- `hosts.batch` (2026-12-11, release 0055) is item 6 above: `@mb` loops over the five host handles it already saved
+  and writes a `replace` line for each one found. In release 0055 a driver function other than `main` (`2dfeea38…`)
+  calls them, so without it the Windows request kept the Linux system calls and `build` declined
+  (`NATIVE-FOREIGN-ABI`).
 - `driver.batch` (2026-11-25) gives `main` the general driver's entry and host functions; every store `generate.sh`
   made before (the compiler request and the status, ledger, request and release tools) is made byte for byte again.
 

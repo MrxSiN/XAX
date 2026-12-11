@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0054.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0054's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 29,418,153 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0055.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0055's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 21,883,860 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -4590,3 +4590,372 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Next:**
   1. Pin release 0054 in BBC (after BBC#28 pins 0053).
   2. #330 steps 2–4; #359; the remaining open issues.
+
+## Release 0055 in progress: #330 steps 2–4, #331 step 1 — 2026-12-11
+
+- **Done** (each a pull request into `release/0055`):
+  - **#330 steps 2–4** (#368, #369, #370; ADR-453, ADR-454, ADR-455): the x86-64 general backend bounds the clamp idiom,
+    lowers it to `cmp` + `cmovae` and folds `x * s | x * s` into the SIB scale. The self-built Linux compiler shrinks
+    from 29,418,153 to 21,798,884 bytes. #330 closes when the release merges.
+  - **#331 step 1** (ADR-456, ledgers `0055-size-report` and `-x86-64`): `build-report` writes a per-function size
+    report keyed by CID whose sections sum to the artifact's size.
+- **Evidence** (WSL 2, the candidate seeds C1 to C3 built from the candidate request):
+  - #331 step 1: EXECUTED. C2 = C3 = 21,801,348 bytes; `build-report` of the compiler's own snapshot makes the same
+    compiler and a report of 1,082 functions whose offsets do not overlap and whose sections sum to 21,801,348 bytes;
+    1,076 of the 1,082 CIDs are functions of the previous driver store (the other six are the ones this change rewrites).
+  - Ledger apply and `evolve.sh check`: EXECUTED, 0. Tests with C2 as the seed (`test_store_regeneration`, the general
+    build, commands and driver tests, `test_x86_64_optimizations`): EXECUTED, 112 passed, 1 failed, 284 skipped (the ledger's
+    batch replays), 291 subtests passed. The failure was `test_size_report` expecting every row to be a store function;
+    jsonmin's report has 8 rows, its 6 functions and 2 the backend makes. With that expectation corrected it passed
+    (rerun with the two Linux executable tests: 4 passed); with the 0054 seed it is skipped (NOT RUN).
+- **Decisions** (taken autonomously):
+  - The owner asked (2026-12-11) for every open issue to be fixed before 0055 is rotated, working through the night
+    without stopping to ask.
+  - #331's report is a separate command matched as `build` with four files, not a request flag: a flag would change the
+    request's identity for an output that does not change the artifact.
+  - The report's CID words keep the backend's big-endian word order (ADR-456), so the backend writes them unconverted.
+  - `test_size_report` skips (NOT RUN) on a compiler that predates `build-report`, that is on the 0054 seed until 0055 is
+    rotated; its evidence is the candidate run above.
+- **Next:** #331 steps 2–4, then the remaining open issues, then the 0055 rotation.
+
+## Release 0055: #331 step 2, frame bytes and bound checks per function — 2026-12-11
+
+- **Done:** report version 2 (ADR-457, ledgers `0055-size-report-frames` and `-x86-64`): each function's row adds its
+  `sub rsp` frame bytes and its emitted bound checks.
+- **Evidence** (WSL 2, candidate seeds C1 to C3):
+  - EXECUTED. C2 = C3 = 21,801,908 bytes; `build-report` of its own snapshot makes the same compiler. All 1,082 frames
+    equal their prologue's `sub rsp` immediate (898 have a frame); all 1,082 check counts equal the function's `ja` to
+    `ud2` sites (4,927 in all).
+  - Ledger apply and `evolve.sh check`: EXECUTED, 0. Tests with C2 as the seed (same set as step 1): EXECUTED, 112
+    passed, 1 failed, 286 skipped. The failure was `test_size_report` bounding each function's checks by its checked
+    accesses (one function has 2 checks for 1 access); the test now requires the count to equal the function's `ja` to
+    `ud2` sites and passed in a rerun (4 passed); with the 0054 seed it is skipped (NOT RUN).
+  - Two earlier candidates were wrong and were not committed: counting at the `cmp` emission gave 7,886, because 15
+    functions are emitted twice and the second pass added to the first, and it missed the `movabs` and register forms.
+- **Decisions:**
+  - Node and checked-access counts stay out of the report: they are facts of the function object its CID names.
+  - #331 step 3 (repeated 16- and 32-byte chunks) can be computed from the report and the artifact by any reader, so
+    it goes into the test and the evidence rather than into the compiler; step 4 (PE, Android and dynamic-ELF sections)
+    follows.
+
+## Release 0055: #331 steps 3 and 4, container sections — 2026-12-11
+
+- **Done:** report version 3 (ADR-458, ledger `0055-size-report-containers`, driver only): eight sections that sum to the
+  file size; the driver reads the artifact back and splits a PE by its section table and an APK by its ZIP entries.
+  The repeated-chunk counts (item 3) are left to readers of the report and the artifact (ADR-458).
+- **Evidence** (WSL 2, candidate seeds C1 to C3):
+  - EXECUTED. C2 = C3 = 21,813,668 bytes; `build-report` of its own snapshot makes the same compiler. Its report:
+    headers 176, code 21,805,360, padding 8,132, nothing else; 1,082 rows.
+  - EXECUTED. Windows PE (the hosted fixture, 2,048 bytes): headers 512, code 600, padding 624, imports 312.
+    Android APK (the Activity fixture, 34,010 bytes): headers 462, code 19,352 (two DEX files and the shared object),
+    padding 13,064 (the shared object's page alignment), data 1,132 (the manifest); no function rows.
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0. The build, commands, driver and store-regeneration tests with C2
+    as the seed: 100 passed, 0 failed, 287 skipped; `test_size_report`, `test_size_report_containers` and
+    `test_android_apks` with C2 passed (3 passed). With the 0054 seed the two report tests are skipped (NOT RUN).
+- **Decisions:**
+  - #331's acceptance is met for x86-64 Linux, Windows PE and an Android APK. Per-function rows on arm64 (Android)
+    are not recorded: the arm64 backend has no function table. That is the one part of item 1 left; it is recorded
+    in ADR-458 and on #331.
+  - Next: #359 (the hot-reload lifecycle entries), then the rest of the 0055 list.
+
+## Release 0055: #359, hot-reload lifecycle entries — 2026-12-11
+
+- **Done:** two more v3 `entries`, `hot_reloading` and `hot_reloaded` (ADR-459; ledgers
+  `0055-libxposed-hot-reload-android` on `xax_android.xax` and `0055-libxposed-hot-reload` on the driver, the same
+  edit to each program's J2b and `@lcm`). The Module gets `onHotReloading(HotReloadingParam)Z`, which returns its
+  entry's result, and `onHotReloaded(HotReloadedParam)V`. ADR-415 (2) is corrected: `autoHotReload=true` without these
+  callbacks makes Vector refuse the reload.
+- **Evidence** (WSL 2; candidate seeds C1 to C3 from the edited driver):
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0; both stores equal the tested candidates. C2 = C3 = 21,869,876
+    bytes.
+  - EXECUTED. `test_libxposed_lifecycle.py` with C2 as the seed and the new Android store: 9 passed, nothing skipped.
+    The Android program builds every combination of `module_loaded`, `system_server_starting`, `hot_reloading` and
+    `hot_reloaded` with each entry's class in the code DEX; `dexdump` (build-tools 36.0.0) verifies both DEX files and
+    shows `onHotReloading` as `invoke-static {v0, v1} …entry(…HotReloadingParam;)I`, `move-result v0`, `return v0`.
+    `xaxc build` (C2) of a module with `auto_hot_reload` and both entries writes `autoHotReload=true`, and XAX's Vector
+    contract check reports no `VECTOR-HOT-RELOAD` or `VECTOR-CALLBACK` violation.
+  - EXECUTED. With C2 as the pinned seed and the new stores: the build, commands, driver, x86-64 optimization and
+    store-regeneration tests, 114 passed, 0 failed, 289 skipped; the Android program, Android JVM, records, rules and
+    Vector contract tests, 0 failed.
+  - NOT RUN: an on-device reload under Vector (needs a signed module, a scoped app and an update cycle); the consumer
+    in #359 (PixelStatusBarEvolved) is the natural first device run.
+- **Decisions:**
+  - A `jvm:Z` result lowers to an `I` entry, as every `bits<1>` result does, so the Z method returns the int (ART accepts
+    int for a boolean return). The entry check compares with `…)I`; the rejection still names the callback's `…)Z`.
+  - The record's kind word stays 1 for both new entries (it separates `module_loaded` from the rest; 2 and 3 made the
+    program decline). The Z flag is record word 11.
+  - J2b's epilogue was unrolled for two records and its merge buffer sat on record 3; it now merges four and the
+    buffer is at 264,247,400. New texts use SLOT_AT + 2626 to + 2999 (below `@ahr`'s + 3000) and + 4072 to + 4397.
+  - Not changed: the `expected` text of the `LIBXPOSED-JVM-ENTRIES` rejections still lists only `module_loaded` and
+    `system_server_starting` (one packed constant in eight diagnostic blocks); the `actual` field names the problem.
+  - Repaired here: ADR-458's record had not reached `XAX_DECISIONS.md` in #373 (only the handoff had); it is added.
+
+## Release 0055: #332 profile and #333 first change, MAP_NORESERVE — 2026-12-11
+
+- **#332 done:** measurement only (PR #375). Results are in `XAX_STATE.md`, "Profile of the driver `edit`, `verify`,
+  `resolve` and `build` (#332)". *Correction to that section:* its last bullet says `MAP_NORESERVE` would make the
+  reservation safe under strict overcommit. Mode 2 ignores the flag; the benefit is under heuristic overcommit
+  (ADR-460).
+- **#333, change 1:** `xax-host-v1` `reserve` maps with `MAP_NORESERVE` on Linux x86-64; `commit` is unchanged
+  (ADR-460). Ledgers `0055-host-noreserve-x86-64` (`xax_x86_64_general.xax`) and `0055-host-noreserve` (driver) make
+  the same edit to each program's `@host_record`. The reference `host_syscall_name` follows.
+- **Evidence** (WSL 2; candidates C1 to C3 from the edited driver):
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0; the request equals its derivation. C2 = C3 = 21,869,888 bytes
+    (+12 bytes).
+  - MEASURED, `verify` of the driver store, three runs each (wall s / peak RSS KB / `Committed_AS` rise KB):
+    - Before (0055 after #359): 17.46, 17.49, 17.37 / 1,658,660–1,658,824 / 21,592,000, 21,591,860, 21,591,860.
+    - After: 17.37, 18.99, 18.57 / 1,658,932–1,659,172 / 5,940 each.
+  - MEASURED, `build` of the compiler snapshot, one run each: before 98.67 s, 2,919,416 KB, `Committed_AS` +21,591,860
+    KB; after 102.56 s, 2,919,812 KB, +14,132 KB.
+  - So the change is in accounting only. RSS and wall time are unchanged within noise; the mapped regions are the same.
+  - EXECUTED. With the new stores: `test_xax_host_abi.py` (the new `reserve` test, both frontends: the image differs
+    from `commit` in the one flags byte, `0x00` to `0x40`, and runs), `test_xax_linux.py` and store regeneration, 93
+    passed, 0 failed. With C2 as the pinned seed: the general build, commands and driver tests, the driver,
+    x86-64 optimization and store-regeneration tests, 125 passed, 0 failed, 291 skipped.
+- **Decisions:**
+  - `MAP_NORESERVE` for `reserve` only. `commit` sites are buffers the kernel reads or writes, which keeps ADR-400's
+    split.
+  - #333's other items (byte-per-word buffers, `VCAP` tables, region sizes) need in-compiler use counters, which #332
+    could not measure. They come next, one sub-batch each.
+
+## Release 0055: #335, resource figures in release evidence — 2026-12-11
+
+- **Done:** `evidence/run.sh` writes `<out>/resources` after the record (ADR-461; format in
+  `compiler/bootstrap/evidence/README.md`, "Resource figures"). A release copies it to `records/<n>.resources`
+  (`compiler/AGENTS.md`). The record, its hash and its levels are unchanged.
+- **Evidence:**
+  - EXECUTED. `sh run.sh <out> quick` in WSL 2 at `3e5b2f4`, with `XAXC` set to the candidate built from that request
+    (as after rotation): exit 0 in 650 s. The record has 221 lines ending in `end`. `resources` holds:
+    - Sizes: seed 21,869,888 bytes (Windows 29,468,672); stores 157,088,749; driver 65,893,210; request 65,893,530.
+    - Applications: status 230, crc 952, jsonmin 17,472, chains 1,257 bytes.
+  - MEASURED, from that file (wall s / peak RSS KB, three samples each, all exit 0):
+    - `edit`: 20.59, 19.08, 21.10 / 2,361,008–2,361,264.
+    - `verify`: 15.65, 15.67, 18.18 / 1,659,136–1,659,264.
+    - `resolve`: 17.04, 19.36, 17.11 / 1,789,056–1,789,312.
+    - `build`: 90.58, 91.73, 92.20 / 2,919,600–2,919,856.
+- **Found, not changed:** with a seed that is not yet rotated (C1 differs from the seed), `run.sh` stops with exit 3:
+  the generation file `C1` collides with the context directory `C1`. A release runs after `rotate.sh build`, where C1
+  equals the seed, so release evidence is not affected.
+- **Decisions:**
+  - The figures live in a separate file, not the record, so they cannot gate a release.
+  - Sizes come from `wc -c` and times from `/usr/bin/time`; there is no native `size` command because the evidence
+    program's dispatch on first letters makes `size` collide with `sha`.
+  - The four corpus applications stand in for filestat and BBC's mandelbrot, which are not in the corpus.
+  - The 10% threshold for times and RSS is provisional; revisit it after three releases.
+
+## Release 0055: #339, Windows keeps the reference Android path — 2026-12-11
+
+- **Done:** on Windows, `xax_selfhost_android.android_with_xax` uses the reference path unless native is required
+  (`required=True`, `XAX_REQUIRE_NATIVE=1`) or forced (`XAX_ANDROID_PYTHON=0`). Linux is unchanged. This is the second
+  option #339 offers ("keep the reference path on Windows until it is" as fast).
+- **Evidence** (Windows 11, Python 3.12, `release/0055` after #377; workload: PixelPhotosEvolved's module store,
+  235 functions and 2,302 objects, with its three inputs, through `xax_android_libxposed_jvm.build_module`):
+  - MEASURED, before the change, three alternating samples: native 31.51, 31.82, 31.55 s; reference
+    (`XAX_ANDROID_PYTHON=1`) 13.23, 13.18, 13.25 s. Both APKs equal the committed `pixel_photos_module-unsigned.apk`
+    (3,561,660 bytes).
+  - MEASURED, after: default 13.23, 13.26, 13.19 s; forced native 31.81, 31.76, 31.56 s; same APK.
+  - MEASURED, under cProfile with `XAX_REQUIRE_NATIVE=1`: `android_with_xax` 30.9 s, of which two native runs take
+    28.8 s. The 0052 figure (636 s) is no longer seen: the native run is now 2.4x the reference, not 7x.
+  - MEASURED, Linux (WSL 2, same workload, native): 30.3 s wall. The slowness is the program's, not the Windows
+    hosting (commit-on-touch faults are 64 KiB each).
+- **Decisions:**
+  - Linux keeps native as the default: it is what evidence and the R levels measure. Only the Windows default moves.
+  - Not done: making the native Android program as fast as the reference. It needs a per-function profile of the
+    in-process image, which has no function map yet (the build report covers `xaxc build` artifacts only).
+
+## Release 0055: #347, first differential fuzzing runs — 2026-12-11
+
+- **Fixed:** the store verifier's diagnostic decoder (`compiler/src/xax_selfhost_verify.py`) quoted an object index the
+  verifier reports as unresolved (a reference the store does not hold) by indexing the object list, and raised
+  `IndexError` instead of rejecting. Quoted indices past the list now read `unresolved`; the native `xaxc verify` was
+  not affected. Regression test: `MissingReferenceTests` (one 863-byte fuzzed store), which fails without the fix.
+- **EXECUTED** (WSL 2 Ubuntu 24.04, release/0055 after #378, `xaxc` = C2 of the #333 change):
+  - Verifier differential: 5,000 inputs, each a single mutation (bit flip, byte insert or delete, kind change,
+    reference swap, byte increment) of one object in one of 58 small valid stores from `bootstrap/evidence/inputs`, with
+    every referrer's CID re-derived so the mutation reaches the verifier. Reference `verify_store` against native
+    `xaxc verify`: 4,193 reject/reject with the same rule, 123 accept/accept, 305 reference reject / native decline
+    (exit 2, safe), 365 not writable, 14 reference crashes (the bug above; all 14 reject with the native rule after the
+    fix). No accept/reject disagreement, no native crash or hang; every native run took under 1 s.
+  - `xaxc edit` batch parser: 2,000 mutated batches (line drop, duplicate, swap, bit flip, token and number swaps,
+    bad selectors) on `xax_evidence.xax`: every run exited 0 or 1 in under 20 s; no crash or hang. Constants past
+    2^64−1 are rejected (WORKSPACE-BATCH-DEFINE).
+- **Decisions:**
+  - The generators stay outside the repository for now, with their corpus and findings (issue: keep findings private
+    until triaged). They are Python; a committed fuzzer must be XAX under the language rule.
+  - Not done from #347: BFX and BBC importer fuzzing, a nightly run, and a per-release fuzz evidence record with
+    coverage.
+
+## Release 0055: #334, per-function stack bounds in the size report — 2026-12-11
+
+- **Done:** report version 4 (ADR-462) adds four words to each function row of `xaxc build-report`: the function's
+  own stack bytes, the class of its stack bound (1 proven, 2 recursion, 3 `call.indirect`, 4 foreign call), the
+  bound, and the row that is the reason. One driver transaction (ledger `0055-stack-bound`); the request is derived.
+- **Evidence** (WSL 2 Ubuntu 24.04, `release/0055` at `87698f2`):
+  - EXECUTED. C1 29,593,449 bytes (175 s); C2 21,881,076 bytes (188 s); C3 = C2. C2's `build-report` of its own
+    request: a 104,032-byte v4 report, 1,082 rows, all class 1 (the driver has no recursion, indirect or foreign
+    call). Own bytes agree with an independent prologue scan on every row.
+  - The stack figures below were measured with the first candidate (C2 21,880,996 bytes), which differed only in
+    `report_out`'s read-back check: it marked a function within 16 bytes of the file's end as not computed.
+  - MEASURED. The compiler entry's bound is 227,976 bytes (own 47,480). The smallest `RLIMIT_STACK` (KiB, empty
+    environment) under which C2 exits as at 8 MiB: `verify` of the evidence store 74, `resolve` 72, `build` 74;
+    `verify` of the driver store 75 (122 s of probes); `resolve` of the request 75; self-build `build-report`
+    76 (652 s of probes). Every run fits in the bound (222.6 KiB plus the kernel's start-up pages).
+  - Tests: `test_stack_bound` (jsonmin's recursion group, every direct call's inequality, a run of the status
+    program under its bound) and `test_stack_bound_unknown` (factorial recursion, `call.indirect`, a dynamic image's
+    imports). They need a v4 compiler, so with the 0054 seed they skip; with C2 they pass, as does the rest of `test_xax_selfhost_general_build.py` and
+    `test_store_regeneration.py`.
+- **Decisions:**
+  - Indirect calls are counted where the backend emits them; a byte scan would mark most functions unknown.
+  - The arm64 backend has no function rows yet (ADR-458), so APKs have no stack bound; #352 tracks the rest of
+    resource bounds.
+  - Probing under a low stack limit makes `xaxc` segfault on purpose. WSL's crash handler copies the core (22 GB) to
+    the Windows drive even with `ulimit -c 0`; probe with `prlimit --core=1:1` instead.
+
+## Release 0055: #355, import sites in the size report — 2026-12-11
+
+- **Done:** report version 5 (ADR-463) ends with the image's import sites: each site's caller row and the CID of the
+  `foreign-function-v1` object it calls, which is the contract it was trusted under. `docs/TRUST_BOUNDARY.md` §4
+  describes the audit view. One driver transaction (ledger `0055-import-sites`); the request is derived.
+- **Evidence** (WSL 2 Ubuntu 24.04, `release/0055` after #381):
+  - EXECUTED. C1 29,596,217 bytes (184 s); C2 21,883,860 bytes (166 s); C3 = C2. C2's `build-report` of its own
+    request is version 5 with 1,082 rows and 0 import sites (a static image).
+  - Tests with C2: `test_import_sites` (the dynamic crc program: one site, its entry calling libz `crc32`, with the
+    declaration's CID), the static jsonmin image with no sites, and the rest of
+    `test_xax_selfhost_general_build.py` and `test_store_regeneration.py` pass. With the 0054 seed they skip.
+- **Decisions:**
+  - The site names the contract by CID, not by library and symbol strings: the object holds them, so strings would
+    be a second copy.
+  - Not done from #355: the isolation mode for untrusted native libraries. Inline system calls and APK/JNI calls are
+    not listed (ADR-463, Limits).
+- **Method note:** handles in a batch can be found without dumping views: the workspace's `F<n>` list is the store's
+  functions in CID order, so an old view can be re-handled by CID. A callee whose CID changed keeps a stale handle;
+  the first attempt here failed verification (`GRAPH-CALL-CONTRACT`) for that reason.
+
+## Release 0055: #336, library instances made natively — 2026-12-11
+
+- **Done:** `xax.text` and `xax.collections.hashset_u64` instances are native workspace transactions on template
+  stores in `compiler/stdlib/` (ADR-464). `compiler/src/xax_selfhost_stdlib.py` replaces `reference/xax_stdlib.py`,
+  which is deleted; `uniqcount` and `test_xax_stdlib.py` import the new module.
+- **Evidence:**
+  - EXECUTED (Windows 11, the pinned Windows seed): the seven instances the tests and `uniqcount` use (text 32, 64,
+    128 and 1,114,112; hashset 8, 16 and 65,536) have the package CIDs the Python construction gave, so every
+    function, type, module and package is byte-identical. All seven take 2.1 s together. `test_xax_stdlib.py`: 4
+    passed, 1 skipped (the native uniqcount run needs Linux x86-64).
+  - EXECUTED (WSL 2 Ubuntu 24.04, Linux seed): `test_xax_stdlib.py` and `test_python_authority_inventory.py`, 10
+    passed, including uniqcount built and run against `reference_uniqcount`.
+- **Decisions:** no generator program and no per-instance files; the runner keeps each family's parameter sites
+  (node numbers in the template's views), found by diffing two instances' views.
+- **Unblocks:** #337 (build-time choice between implementations) needs families instantiated natively.
+
+## Release 0055: #355, isolation mode — 2026-12-11
+
+- **Done:** the `xax.sandbox.seccomp` library family (ADR-465): `enter` installs a seccomp filter that allows only
+  the instance's system calls (others fail with `EPERM`). `docs/TRUST_BOUNDARY.md` §5 describes the isolation mode,
+  which completes #355 with the audit view (ADR-463).
+- **Evidence:**
+  - EXECUTED (WSL 2 Ubuntu 24.04, kernel seccomp, pinned Linux seed): `test_sandbox_denies_calls_outside_its_set`
+    builds a program that enters the sandbox and calls `close(99)`: exit 1 (`EPERM`) when close is not allowed, exit 9
+    (`EBADF`) when it is. `test_sandbox_instances` passes on Windows and Linux.
+- **Decisions:** 64 fixed filter slots so an instance is only `const` edits; the default action is `EPERM`, not kill,
+  so a denied call is observable and testable. The template store was made by one native batch on the text template
+  (scratch generator, not committed); the store is the source from now on.
+
+## Release 0055: #337, top-k with a build-time choice — 2026-12-11
+
+- **Done:** two template stores for one top-k contract (insertion and a binary heap) and `topk_package(k, extent,
+  objective)`, which chooses at instantiation (ADR-466): `"time"` is the heap, `"size"` insertion. The runner now
+  takes families with several parameters and view types (two view types may swap extents; they go through temporary
+  extents below 2^32, since a 2^40 extent made later edits fail). A C twin is the baseline arm
+  (`compiler/benchmarks/topk_c_twin/topk.c`).
+- **Evidence** (WSL 2 Ubuntu 24.04, pinned Linux seed, `XAX_REQUIRE_NATIVE=1`, gcc 13.3 `-O2`):
+  - EXECUTED. `test_topk_against_the_model`: both implementations, exhaustive for `n <= 6` over {0, 1, 2, 2^64-1}
+    and `k` 1..7 (5,461 cases each), 100 random cases at `k` 1, 8 and 64; the `n > extent/8` trap gives the same exit
+    and no output in both; the wrong-`k` mutant fails. `test_topk_selection` on Windows and Linux.
+  - MEASURED, median of 5 wall times in seconds (raw samples in `compiler/benchmarks/topk_evidence.json`), whole
+    process including input generation:
+    - Ascending input, n = 2^20 (insertion's worst case), k = 1 / 8 / 64 / 1024: XAX insertion 0.0080 / 0.0166 /
+      0.0875 / 1.305; XAX heap 0.0074 / 0.0152 / 0.0354 / 0.0648; C insertion 0.0059 / 0.0084 / 0.0328 / 0.269;
+      C heap 0.0069 / 0.0098 / 0.0245 / 0.0385. A second pass at k = 12, 16, 24, 32 has the heap faster in XAX at each.
+    - Random input, n = 2^24: 0.078–0.130 for every arm and k; generating the input dominates.
+    - Code bytes of the function: XAX insertion 450–480, heap 1,920–2,000; C (gcc `-O2`) 156 and 251.
+    - Peak RSS: the input storage (131,072 KB at n = 2^24, 8,192 KB at 2^20) in both XAX arms; C adds about 1.3 MB.
+      A first measurement from `wait4` counted the forking Python process and was discarded; the figures are from
+      `/usr/bin/time`.
+- **Decisions:** the selection rule follows the data, not the issue's guess that insertion wins for small `k`. The
+  XAX heap is 1.0–1.7x the C heap; XAX insertion is 1.4–4.8x C insertion (checked accesses in the inner loop).
+
+## Release 0055: #351 step: OS randomness and zeroizing — 2026-12-11
+
+- **Done:** `xax.platform.random` (ADR-467): `fill` (one `getrandom` call, at most 256 bytes) and `zeroize`, a template
+  store plus `random_package(extent)`; the test runs on Linux x86-64.
+- **Evidence:** EXECUTED on WSL 2: `test_random_fill_and_zeroize` and the instance tests pass (3 passed).
+- **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
+  speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
+
+## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
+
+- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
+  exact model in the reference executor and on x86-64.
+- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
+- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
+  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
+
+## Release 0055: #352 step: the compiler's input limits, measured — 2026-12-11
+
+- **Done:** docs/09 §16 "Input limits" states what `xaxc` does with malformed and oversized stores and batches, with
+  a measured table (scratch probe, Windows 0054 seed).
+- **Evidence:** MEASURED on Windows 11: every malformed input exits 1 within 0.12 s using at most 108 MiB (for a
+  100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
+- **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
+  the specification and the driver.
+
+## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
+
+- **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
+  that running calls must not share a tape.
+- **Evidence:** EXECUTED on Windows 11 (scratch ctypes harness): the DLL has no writable section; 800 calls on 8
+  threads, 80 of them nested inside `io`, all correct. The Android `-io` object's only writable segment is `.dynamic`.
+- **JNI:** the JNI object's only writable data besides `.dynamic` are GOT slots for `calloc` and `free`, so its
+  "calls on different threads are independent" holds by construction; `JNI.md` now says why.
+- **Open in #350:** the thread model, the race rule and the lock library are verifier and specification work.
+
+## Release 0055: the Windows request reaches every host call — 2026-12-11
+
+- **Found by the rotation:** `rotate.sh build 0055` reached the Linux fixed point (21,883,860 bytes), but cross-building
+  the Windows seed declined with `NATIVE-FOREIGN-ABI`: a 0055 driver function other than `main` calls the host I/O
+  functions, and the Windows hosting batch redirected only `main`'s calls. The release candidates were tested with C1
+  on Linux only, so this showed up first in the rotation.
+- **Fixed:** `windows/generator/hosts.batch` makes the hosting tool also write `replace F<h> @w_<name>` for each host
+  function. Every earlier hosted store (the 0054 request, the rotate, ledger and request tools) is made byte for byte
+  again; the 0055 Windows request then builds (21,938,688 bytes, with the candidate Linux compiler).
+- **Lesson:** a release candidate's checks should include the Windows cross-build (`rotate.sh build --dry` style)
+  before the rotation, not only C1 on Linux.
+
+## Release 0055 rotated, validated and checked — 2026-12-12
+
+- **Rotation (EXECUTED, WSL 2):** build from `d6c536e`; Linux seed `acb7b3ab…` (21,883,860 bytes, down from 29,418,153
+  in 0054), Windows seed `1c464197…` (21,938,688), each confirmed on its own target; reference snapshot; evidence run
+  (replayed the whole ledger); `validated 0055 evidence=6b054d40…`. The 0054 seed built C1, C1 built C2 equal to the
+  0055 seed (the SECURITY.md recipe, #393).
+- **Follow-up commits:** `test_rotate_tool` pin, status blocks (`status.sh write`), V1 records
+  (`bench_python_free_seed`, `bench_full_selfhost`, `XAX_REQUIRE_NATIVE=1`), `records/0055.fuzz`, `records/0055.checker`.
+- **Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`, 58 min):** 1,709 passed, 9 failed, 411 skipped. Eight failures were
+  the WSL host: no Linux `node` (a Windows `node.exe` was on `PATH`) and no `llvm-readelf`; with Node 22 and the NDK's
+  `llvm-readelf` on `PATH` those 22 tests pass. The ninth, `test_mutated_stores_render_exactly` (14 unrendered
+  rejection records), fails the same way with the 0054 seed: filed as #394 for 0056 (a driver transaction).
+- **Fuzzing (`records/0055.fuzz`):** verify 5,000 inputs, 103 outcomes, 7 findings: 6 are both-reject with another
+  first rule (rule order is unspecified), 1 is open and tracked privately; it is not a soundness gap (no invalid store
+  accepted), so the gate in `docs/VERIFIER_THREAT_MODEL.md` §5 is met. Batch 2,000 inputs, none. `bfx-info` 3,000
+  inputs, 1 finding, not a bug (`05` is GMUL, #296; the fuzzer's model now has it).
+- **Independent checker (`records/0055.checker`):** container mode passes the 0055 driver, request, `bbc.xax` and the
+  8 stdlib stores; semantic mode stays not qualified (it decodes object kinds 4, 6, 7 only).
+- **BBC:** driver and request rebuilt with the eleven 0055 transactions; the production entry's size-report parts are
+  left out (BBC holds its entry as Windows variants; README "Release 0055", #395). `bbc.exe` `2446c358…` (26,463,744
+  bytes) from the 0055 Windows seed equals the 0054 one on 96 `bind` outputs and 4 executables.
+- **Decisions** (taken autonomously):
+  - #394 and #395 go to 0056; neither changes what is accepted or what BBC compiles.
+  - A verify finding that is not a soundness gap does not block the release; it is fixed in 0056.
+  - The open issues that need specification or driver work beyond 0055's scope (#298–#301, #353, #356, and the
+    remaining items of #333, #338, #348–#352, #354, #358) get a status comment and stay open.
+- **Next:** merge release 0055 into `main`; pin 0055 in BBC; 0056: #394, #395, the private verify finding, then the
+  remaining open issues.
