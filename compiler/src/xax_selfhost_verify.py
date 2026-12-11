@@ -850,7 +850,7 @@ def _composite_rule_diagnostic(obj, rule, words, item, extra, objects, more):
     listed, quoted = words if isinstance(words, tuple) else (words, None)
     by_cid = {item_.cid: item_ for item_ in objects}
     resolve = by_cid.__getitem__
-    h = lambda index: objects[index].cid.hex()  # noqa: E731
+    h = lambda index: _quoted(objects, index)  # noqa: E731
     stream = iter(listed)
     take = stream.__next__
 
@@ -940,6 +940,12 @@ def _composite_rule_diagnostic(obj, rule, words, item, extra, objects, more):
     raise ValueError(f"unknown build rule {rule}")
 
 
+def _quoted(objects, index):
+    """An object index a diagnostic quotes, as its CID; ``unresolved`` for an index past the store's objects (the
+    verifier's NONE for a reference the store does not hold, #347)."""
+    return objects[index].cid.hex() if 0 <= index < len(objects) else "unresolved"
+
+
 def object_diagnostic(obj, record, objects=()):
     """S8c.19: the bootstrap's ``(code, rule, expected, actual)`` for a rejected object (rendering only: the verifier
     decided the check and its values).  ``objects``: the object table, for quoted object indices."""
@@ -978,19 +984,19 @@ def object_diagnostic(obj, record, objects=()):
         first = listed[1:1 + listed[0]]
         second = listed[2 + listed[0]:2 + listed[0] + listed[1 + listed[0]]]
         if name == "GROUP_ENTRY_CONTRACT":
-            return "XAX.STRUCT.ENTRY_CONTRACT", "GRAPH-ENTRY-CONTRACT", [objects[i].cid.hex() for i in first], [objects[i].cid.hex() for i in second]
-        return "XAX.STRUCT.RETURN_CONTRACT", "GRAPH-RETURN-CONTRACT", [objects[i].cid.hex() for i in first], [objects[i].cid.hex() for i in second]
+            return "XAX.STRUCT.ENTRY_CONTRACT", "GRAPH-ENTRY-CONTRACT", [_quoted(objects, i) for i in first], [_quoted(objects, i) for i in second]
+        return "XAX.STRUCT.RETURN_CONTRACT", "GRAPH-RETURN-CONTRACT", [_quoted(objects, i) for i in first], [_quoted(objects, i) for i in second]
     if name == "GROUP_MEMBER_RANGE":
         return "XAX.STRUCT.RECURSION_MEMBER", "GRAPH-RECURSION-MEMBER", f"< {listed[0]}", y
     if name == "GROUP_CALL_CONTRACT":
-        quote = lambda indices: [objects[i].cid.hex() for i in indices]  # noqa: E731
+        quote = lambda indices: [_quoted(objects, i) for i in indices]  # noqa: E731
         parameters, returns, operands, results = listed
         return ("XAX.STRUCT.CALL_CONTRACT", "GRAPH-CALL-CONTRACT", [quote(parameters), quote(returns)], [quote(operands), quote(results)])
     if name == "GROUP_ORDER":
         return "XAX.CANON.RECURSION_ORDER", "GRAPH-RECURSION-ORDER", list(listed), list(range(len(listed)))
     if name == "GROUP_SCC":
         return "XAX.STRUCT.RECURSION_SCC", "GRAPH-RECURSION-SCC", "one recursive strongly connected component", [list(calls) for calls in listed]
-    hexes = lambda indices: [objects[index].cid.hex() for index in indices]  # noqa: E731
+    hexes = lambda indices: [_quoted(objects, index) for index in indices]  # noqa: E731
     if name == "GROUP_EMPTY":
         return "XAX.STRUCT.RECURSION_GROUP_EMPTY", "GRAPH-RECURSION-GROUP-NONEMPTY", ">= 1", 0
     if name == "GROUP_REF_INDEX":
