@@ -184,7 +184,7 @@ def _run_topk(library, k: int, extent: int, cases, raw: bool = False):
 
     api, target = linux_api(), x86_64_linux_exec_target()
     data = b"".join(struct.pack(f"<{len(case) + 1}Q", len(case), *case) for case in cases)
-    blob, vin, vout = (len(data) + 4096) & ~4095, heap_view_type(extent), heap_view_type(8 * k)
+    blob, vin, vout = (len(data) + 8191) & ~4095, heap_view_type(extent), heap_view_type(8 * k)
     read_words = topk_read_pointer()
     proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m1", MEM), ("m2", MEM), ("m3", MEM), ("m4", MEM)))
     for memory, size, pointer, name in (("m1", blob, BYTES, "b"), ("m2", extent, WORDS, "i"), ("m3", 8 * k, WORDS, "o"), ("m4", 8 * (k + 1), BYTES, "w")):
