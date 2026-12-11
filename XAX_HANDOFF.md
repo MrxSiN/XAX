@@ -4906,6 +4906,6 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   that running calls must not share a tape.
 - **Evidence:** EXECUTED on Windows 11 (scratch ctypes harness): the DLL has no writable section; 800 calls on 8
   threads, 80 of them nested inside `io`, all correct. The Android `-io` object's only writable segment is `.dynamic`.
-- **Open in #350:** the JNI object (`android-arm64-jni`) has 16 writable bytes before `.dynamic` whose use is not yet
-  identified, so its "calls on different threads are independent" is not re-checked here; the thread model, the race
-  rule and the lock library are verifier and specification work.
+- **JNI:** the JNI object's only writable data besides `.dynamic` are GOT slots for `calloc` and `free`, so its
+  "calls on different threads are independent" holds by construction; `JNI.md` now says why.
+- **Open in #350:** the thread model, the race rule and the lock library are verifier and specification work.
