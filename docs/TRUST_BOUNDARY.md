@@ -55,10 +55,16 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
 
 A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
 
-## 4. Not yet provided
+## 4. Audit view
+
+`xaxc build-report` (report version 5, [ADR-463](../XAX_DECISIONS.md#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11))
+lists every import site of an x86-64 image: the calling function's row and the CID of the `foreign-function-v1`
+object it calls. That object is the contract: its identity holds the ABI, library, symbol, typed interface and heap
+contracts. System calls and `xax-host-v1` calls are lowered inline and are not sites; APKs have no list yet.
+
+## 5. Not yet provided
 
 Tracked in [#355](https://github.com/MrxSiN/XAX/issues/355):
 
-- A per-artifact audit view: every foreign symbol an artifact calls and the contract each was trusted under.
 - An isolation mode for untrusted native libraries (a separate process, or a sandbox with a capability set) behind the
   same contracts.
