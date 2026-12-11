@@ -78,6 +78,7 @@ Dated sections (historical records; a later section supersedes an earlier figure
 - [Release 0036: catching JVM calls lower (#49 parts 2–3, ADR-406) — 2026-11-16](#release-0036-catching-jvm-calls-lower-49-parts-23-adr-406--2026-11-16)
 - [Release 0036: catching JVM calls on the JVM and Android, seeds rotated — 2026-11-18](#release-0036-catching-jvm-calls-on-the-jvm-and-android-seeds-rotated--2026-11-18)
 - [ADR-410 pin retirement; release 0037 in progress (OI-61, #55) — 2026-11-18](#adr-410-pin-retirement-release-0037-in-progress-oi-61-55--2026-11-18)
+- [Profile of the driver `edit`, `verify`, `resolve` and `build` (#332) — 2026-12-11](#profile-of-the-driver-edit-verify-resolve-and-build-332--2026-12-11)
 
 ## Current status
 
@@ -2773,3 +2774,102 @@ android and driver stores). The seed is not rotated.
 | EXECUTED | OI-61 (#104, `release/0037`, ledger 0037 `jvm-throwable`): the catch tests pass (the new rejection test fails 6 of 6 on the old stores); store regeneration and the JVM/Android/DEX selfhost tests: 84 passed, 1 failed (`test_callback_programs`); C1 `e61543f9…` verifies the three stores; seed against C1 on the corpus: 0 of 198 differ |
 | EXECUTED | #55 (#105, `release/0037`): `bbc.exe` `e1fb321b…` on Windows 11: ThreadsHideAds' six programs pass `check`, `emit-bfx -O0`/`-O1` and `info`; 524,289 commands exits 2; `check.py`: 372 of 372 compiles, 488 runs, 0 mismatches, 5 of 5 error paths |
 | NOT RUN | release 0037's build, confirm, V2 evidence and rotation; BBC's fixture move (waits for release 0037 on `main`); #48; C-cap; native oracle slice 3 |
+
+## Profile of the driver `edit`, `verify`, `resolve` and `build` (#332) — 2026-12-11
+
+Measurement only; no code changed. This answers #332's six questions and updates
+[Phase 2 profile](#phase-2-profile-driver-xaxc-edit-and-verify--2026-11-15).
+
+**Setup**
+
+- Host: WSL 2 (kernel 6.18.58.1-microsoft-standard-WSL2, 16 logical CPUs, 29 GB).
+- Compiler: the release 0055 candidate after #359, `xaxc3`, 21,869,876 bytes (sha256 `f9b866f8…`). `build-report` of its
+  own snapshot rebuilds it byte for byte. This is not a pinned release: 0054's seed has no build report, so its
+  functions cannot be named.
+- Store: `xax_compiler_driver_general.xax` at `e0950d2`, 65,446,878 bytes (sha256 `6403dc37…`).
+- Edit input: a one-node batch (one constant changed in `F630`, 2,024 bytes).
+- `resolve` reads the compiler request; `build` turns the 65,893,449-byte snapshot into the compiler.
+  `selfbuild.sh` is `resolve` then `build`, so it was not profiled as a whole.
+- Sampler: a scratch ptrace sampler (outside the repository). Every 10 ms it stops the process and reads RIP, and every
+  second it reads `VmRSS`/`VmHWM`, `/proc/<pid>/smaps` and `/proc/<pid>/pagemap`.
+- Attribution: from the image's ELF load segment and the build report's function rows (offset, size), with CIDs
+  matched to `F<n>` by the driver's function list. No sample fell outside a function.
+
+**MEASURED, unsampled runs, three each** (wall s, user s, peak RSS KB):
+
+| Command | Wall | User | Peak RSS |
+|---|---|---|---|
+| `edit` | 21.26, 21.18, 21.20 | 18.10, 18.07, 18.03 | 2,326,576 |
+| `verify` | 19.00, 18.98, 18.92 | 16.47, 16.35, 16.41 | 1,650,816 |
+| `resolve` | 20.55, 20.83, 20.57 | 17.78, 17.93, 17.78 | 1,786,752 |
+| `build` | 104.38, 103.78, 103.66 | 93.17, 92.63, 92.51 | 2,919,680 |
+
+`edit` and `verify` take about half the 2026-11-15 times (39.76 s and 39.54 s) on a larger store. Peak RSS is about the
+same.
+
+**MEASURED, instrumentation overhead** (sampled run against the unsampled mean): `edit` +2.7% (21.82 s), `verify` +2.1%,
+`resolve` +1.4%, `build` +2.6% (106.61 s). Peak RSS is unchanged.
+
+**MEASURED, CPU by function** (10 ms samples: `edit` 1,963, `verify` 1,746, `resolve` 1,886, `build` 9,588):
+
+| Function | Code bytes | `edit` | `verify` | `resolve` | `build` | Marker operations (inferred role) |
+|---|---|---|---|---|---|---|
+| `F431` | 83,250 | 21.9% | 25.0% | 21.9% | 4.6% | 171 compares with 128 (decoding) |
+| `F725` | 31,265 | 12.3% | 15.5% | 15.0% | 2.6% | 474 loads, 191 stores |
+| `F759` | 172,468 | 9.6% | 11.1% | 11.7% | 2.0% | 1,586 compares with 128; calls `F431` (decoding) |
+| `F1015` | 7,088 | 8.5% | 9.2% | 6.4% | 1.4% | |
+| `F761` | 976 | 6.6% | 6.7% | 6.3% | 1.4% | 18 stores, no frame |
+| `F273` | 19,744 | 7.1% | 3.7% | 8.3% | 0.7% | 224 rotates and the BLAKE3 IV (BLAKE3 compression) |
+| `F845`, `F486` | 24,678 each | 5.0% | 2.7% | 4.4% | 0.7% | each calls `F273` three times (BLAKE3 chunks) |
+| `F70` | 93,286 | 4.3% | 5.3% | 4.6% | 0.9% | |
+| `F287` | 1,747 | — | — | — | 25.8% | loop over the words at 28 × 2^20 + 48…60 |
+| `F573` | 2,339 | — | — | — | 20.2% | same region |
+| `F685` | 7,227 | — | — | — | 9.4% | same region |
+
+- **`edit`, `verify` and `resolve` have the same profile.** Decoding and indexing (`F431`, `F759` and the functions
+  they reach) take about 60–65%. BLAKE3 takes 9–13%.
+- **The edit itself is not visible.** A one-node `edit` costs what a whole-store `verify` costs, which confirms the
+  2026-11-15 inference.
+- **`build` is dominated by three small functions.** `F287`, `F573` and `F685` take 55% of `build`. They work on the
+  region at 28 × 2^20. Which generator pass owns them is *not measured*.
+
+**Not measured by phase.** Only per-function attribution is measured. Splitting the time into the phases #332 lists
+(decode, CID checks, index, verification, ranges, lowering, emission) would need named functions. The roles in the
+table are inferred from operation counts in each function's view; they are not symbols.
+
+**MEASURED, memory** (`smaps` and `pagemap` near the end of each sampled run):
+
+- **Reserved versus touched.** Every run reserves one 21,080 MiB anonymous span, made by 22 `mmap` calls (18 of 1 MiB
+  or more). `edit` touches 1,608 MiB of it; `build` touches 2,688 MiB. PSS equals RSS: nothing is shared.
+- **Touched per mapping** (in call order, `build` / `edit`, MiB):
+
+  | Mapping | Reserved | `build` | `edit` |
+  |---|---|---|---|
+  | #1 | 256 | 62 | 62 |
+  | #8 | 1,024 | 417 | 16 |
+  | #9 | 8,192 | 1,212 | 539 |
+  | #12 | 1,024 | 873 | 868 |
+  | #13 | 8,192 | 68 | 68 |
+  | #14 | 128 | 16 | 16 |
+  | #18 | 32 | 13 | 13 |
+
+  Mappings #19 to #22 (784 MiB) are never touched.
+- **Not measured:** peak arena and views use against their capacities, and `VCAP` use against value counts. These need
+  counters inside the compiler.
+
+**MEASURED, items 4 and 5:**
+
+- **Table clearing (item 4).** No function in any top-25 list is a zero-fill loop, so per-function clearing does not
+  show at 10 ms resolution. Whether the other tables are cleared per function is not answered by samples.
+- **`MAP_NORESERVE` and arena page return (item 5): not done.** strace of `build` and `edit` shows 22 anonymous
+  `mmap` calls with `MAP_PRIVATE|MAP_ANONYMOUS` only (no `MAP_NORESERVE`), and 22 `munmap` calls, all at exit. No
+  compiler source calls `madvise`.
+
+**Consequences:**
+
+- **For #333 (memory).** 784 MiB of reservation is never touched in these four commands. Mapping #13 (8 GiB) touches
+  68 MiB. Mapping #12 is 85% touched by every command, so it is the real working set. `MAP_NORESERVE` would make the
+  21 GB reservation safe under strict overcommit; it would not change RSS.
+- **For speed.** Decoding (`F431`/`F759`) and BLAKE3 are the targets for `edit`, `verify` and `resolve`. For `build`
+  the target is the three loops over the 28 × 2^20 region.
+
