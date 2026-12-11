@@ -1,0 +1,11 @@
+xax-checker-v1
+release 0055
+checker compiler/bootstrap/oi27_independent_checker.go sha256=b8a2099298784c73 go1.22.10 linux/amd64
+host WSL 2 (Linux x86-64), 2026-12-12
+container xax_compiler_driver_general.xax pass objects=16196
+container seed/xax_compiler_request.xax pass objects=16198
+container integration/bfx/bbc.xax pass objects=21682
+container stdlib/* pass 8 of 8
+verify not-qualified: the checker decodes object kinds 4, 6 and 7 only; every current store holds kinds 5 and 9
+declared_rejections rejected 49 of 49 (for the same reason, so not evidence of semantic coverage)
+label EXECUTED
