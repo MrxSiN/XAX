@@ -4891,3 +4891,13 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Evidence:** EXECUTED on WSL 2: `test_random_fill_and_zeroize` and the instance tests pass (3 passed).
 - **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
   speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
+
+## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
+
+- **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
+  that running calls must not share a tape.
+- **Evidence:** EXECUTED on Windows 11 (scratch ctypes harness): the DLL has no writable section; 800 calls on 8
+  threads, 80 of them nested inside `io`, all correct. The Android `-io` object's only writable segment is `.dynamic`.
+- **Open in #350:** the JNI object (`android-arm64-jni`) has 16 writable bytes before `.dynamic` whose use is not yet
+  identified, so its "calls on different threads are independent" is not re-checked here; the thread model, the race
+  rule and the lock library are verifier and specification work.
