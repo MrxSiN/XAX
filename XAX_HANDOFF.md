@@ -4892,7 +4892,14 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
   speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
 
-<<<<<<< HEAD
+## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
+
+- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
+  exact model in the reference executor and on x86-64.
+- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
+- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
+  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
+
 ## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
 
 - **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
@@ -4902,12 +4909,3 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Open in #350:** the JNI object (`android-arm64-jni`) has 16 writable bytes before `.dynamic` whose use is not yet
   identified, so its "calls on different threads are independent" is not re-checked here; the thread model, the race
   rule and the lock library are verifier and specification work.
-=======
-## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
-
-- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
-  exact model in the reference executor and on x86-64.
-- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
-- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
-  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
->>>>>>> origin/release/0055
