@@ -4762,3 +4762,25 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - Linux keeps native as the default: it is what evidence and the R levels measure. Only the Windows default moves.
   - Not done: making the native Android program as fast as the reference. It needs a per-function profile of the
     in-process image, which has no function map yet (the build report covers `xaxc build` artifacts only).
+
+## Release 0055: #347, first differential fuzzing runs — 2026-12-11
+
+- **Fixed:** the store verifier's diagnostic decoder (`compiler/src/xax_selfhost_verify.py`) quoted an object index the
+  verifier reports as unresolved (a reference the store does not hold) by indexing the object list, and raised
+  `IndexError` instead of rejecting. Quoted indices past the list now read `unresolved`; the native `xaxc verify` was
+  not affected. Regression test: `MissingReferenceTests` (one 863-byte fuzzed store), which fails without the fix.
+- **EXECUTED** (WSL 2 Ubuntu 24.04, release/0055 after #378, `xaxc` = C2 of the #333 change):
+  - Verifier differential: 5,000 inputs, each a single mutation (bit flip, byte insert or delete, kind change,
+    reference swap, byte increment) of one object in one of 58 small valid stores from `bootstrap/evidence/inputs`, with
+    every referrer's CID re-derived so the mutation reaches the verifier. Reference `verify_store` against native
+    `xaxc verify`: 4,193 reject/reject with the same rule, 123 accept/accept, 305 reference reject / native decline
+    (exit 2, safe), 365 not writable, 14 reference crashes (the bug above; all 14 reject with the native rule after the
+    fix). No accept/reject disagreement, no native crash or hang; every native run took under 1 s.
+  - `xaxc edit` batch parser: 2,000 mutated batches (line drop, duplicate, swap, bit flip, token and number swaps,
+    bad selectors) on `xax_evidence.xax`: every run exited 0 or 1 in under 20 s; no crash or hang. Constants past
+    2^64−1 are rejected (WORKSPACE-BATCH-DEFINE).
+- **Decisions:**
+  - The generators stay outside the repository for now, with their corpus and findings (issue: keep findings private
+    until triaged). They are Python; a committed fuzzer must be XAX under the language rule.
+  - Not done from #347: BFX and BBC importer fuzzing, a nightly run, and a per-release fuzz evidence record with
+    coverage.
