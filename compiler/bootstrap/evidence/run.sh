@@ -102,3 +102,46 @@ else
     echo "replay $? $(tail -n 1 "$out/replay.log")" >> "$rec"
 fi
 echo "end" >> "$rec"
+
+# Resource figures (#335, ADR-461): <out>/resources, beside the record and never part of it or its levels. Sizes in
+# bytes; the timed probes are the seed's own commands, three samples each as "<wall s> <peak RSS KB> <exit status>"
+# (/usr/bin/time),
+# run one at a time after everything above. The edit replaces the driver's first function with itself, so it needs
+# no batch tied to one store.
+res=$out/resources
+bytes() { wc -c < "$1" 2>/dev/null | tr -d ' ' || echo -; }
+timed() {  # timed <name> <command>...: three "<name> <wall> <rss> <status>" lines, or "<name> - - -" without /usr/bin/time
+    name=$1; shift
+    for k in 1 2 3; do
+        if [ -x /usr/bin/time ]; then
+            /usr/bin/time -f "%e %M %x" -o "$out/res.t" "$@" >/dev/null 2>&1
+            echo "$name $(tail -n 1 "$out/res.t")"
+        else
+            echo "$name - - -"
+        fi
+    done
+}
+driver=xax_compiler_driver_general.xax
+mkdir -p "$out/res"
+: > "$out/res/empty"
+"$seed" edit "$driver" "$out/res/empty" "$out/res/list" >/dev/null 2>&1
+f=$(sed -n 2p "$out/res/list" | cut -d' ' -f1)
+echo "$f" > "$out/res/sel"
+"$seed" edit "$driver" "$out/res/sel" "$out/res/view" >/dev/null 2>&1
+{ sed -n 1p "$out/res/view"; echo "$f"; echo "define @r"; tail -n +3 "$out/res/view"; echo end; echo "replace $f @r"; } > "$out/res/batch"
+{
+    echo "xax-resources-v1"
+    echo "host $(uname -srm) cpus=$(nproc 2>/dev/null || echo -)"
+    echo "seed linux $(bytes "$seed") windows $(bytes windows/xaxc-windows-x86_64.exe)"
+    echo "stores $(cat ./*.xax | wc -c | tr -d ' ') driver $(bytes $driver) request $(bytes "$request")"
+    i=0
+    for app in status crc jsonmin chains; do  # the corpus's first four cases, as the seed (C0) builds them
+        echo "app $app $(bytes "$out/C0/$i.0")"; i=$((i + 1))
+    done
+} > "$res"
+{
+    timed edit "$seed" edit "$driver" "$out/res/batch" "$out/res/edited"
+    timed verify "$seed" verify "$driver" "$out/res/verified"
+    timed resolve "$seed" resolve "$request" "$out/res/snapshot"
+    timed build "$seed" build "$out/res/snapshot" "$out/res/compiler" "$out/res/provenance"
+} >> "$res"

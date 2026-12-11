@@ -99,6 +99,27 @@ end
 
 A missing output or field is `-`. A record without `end` is unfinished.
 
+## Resource figures
+
+After the record, `run.sh` writes `<out>/resources` (#335, ADR-461). It is not part of the record: nothing hashes it,
+`levels` never reads it, and it gates nothing. A release copies it to `records/<n>.resources` beside
+`records/<n>.record`.
+
+```text
+xax-resources-v1
+host <uname -srm> cpus=<n>
+seed linux <bytes> windows <bytes>
+stores <bytes of every compiler/bootstrap/*.xax> driver <bytes> request <bytes>
+app <status|crc|jsonmin|chains> <bytes>   the corpus's first four cases as the seed builds them (context C0)
+edit <wall s> <peak RSS KB> <exit status>     three lines each, one process at a time, by /usr/bin/time:
+verify ...                               `edit` replaces the driver's first function with itself; `verify` checks the
+resolve ...                              driver; `resolve` and `build` are the seed's build of the compiler request
+build ...                                (`selfbuild.sh`'s two steps)
+```
+
+Sizes are exact, so the release PR lists every size change with its reason. A median wall time or peak RSS that moves
+by more than 10% is listed too. That threshold is provisional: revisit it after three releases' samples.
+
 ## The levels of a V2 record
 
 `levels` computes every level from the record, the corpus's expectations and the snapshot list; nothing is read

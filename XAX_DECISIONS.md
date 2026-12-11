@@ -459,6 +459,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-458 — The size report splits the container: PE sections and APK entries (#331 steps 3 and 4, release 0055, 2026-12-11)](#adr-458--the-size-report-splits-the-container-pe-sections-and-apk-entries-331-steps-3-and-4-release-0055-2026-12-11)
   - [ADR-459 — libxposed JVM modules: `hot_reloading` and `hot_reloaded` lifecycle entries (issue #359, release 0055, 2026-12-11)](#adr-459--libxposed-jvm-modules-hot_reloading-and-hot_reloaded-lifecycle-entries-issue-359-release-0055-2026-12-11)
   - [ADR-460 — `xax-host-v1` `reserve` maps with MAP_NORESERVE on Linux (issue #333, release 0055, 2026-12-11)](#adr-460--xax-host-v1-reserve-maps-with-map_noreserve-on-linux-issue-333-release-0055-2026-12-11)
+  - [ADR-461 — Release evidence records resource figures beside the record (issue #335, release 0055, 2026-12-11)](#adr-461--release-evidence-records-resource-figures-beside-the-record-issue-335-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4760,5 +4761,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Memory contract | Unchanged: the pages are zeroed and usable. A touched page can run out of memory only as before. Strict accounting (mode 2) ignores the flag, so behavior there is unchanged. |
 | Implementation | Ledger `0055-host-noreserve-x86-64` (`xax_x86_64_general.xax`) and `0055-host-noreserve` (driver). The same edit to each program's `@host_record` (ADR-400's template record, view `B3`): the flags word is `34 + (kind - 1) × 16384`, where `kind` is the record's existing `commit` (1) or `reserve` (2) value. Reference: `xax_x86_64.host_syscall_name`. Test: `test_xax_host_abi.test_linux_reserve_adds_noreserve`. |
 | Alternatives | `MAP_NORESERVE` for `commit` as well: `commit` sites are buffers the kernel reads or writes, and keeping them accounted keeps ADR-400's split. Smaller reservations: that is #333's next item, which needs the arena and `VCAP` use counters that the profile could not measure. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-461 — Release evidence records resource figures beside the record (issue #335, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. |
+| Decision | `evidence/run.sh` writes `<out>/resources` after the record. It holds the seeds' bytes, the bytes of every bootstrap store, of the driver and of the request, the image bytes of the corpus's four applications (status, crc, jsonmin, chains), and three samples each of wall time, peak RSS and exit status for the seed's `edit` (an identity replace of the driver's first function), `verify`, `resolve` and `build`. A release copies the file to `records/<n>.resources`. The release PR lists every size change, and any median time or RSS that moves by more than 10% (provisional), each with its reason. |
+| Rationale | Seed growth was invisible: release 0044 added 2,167,054 bytes with no note. A file beside the record keeps the record's hash, its `levels` and validation unchanged, so the figures can never gate a release. |
+| Alternatives | A `resource` line in the record, written by `xax_evidence`: the record is hashed into `RELEASES`, and `levels` would need to accept new lines. A native `size` command in `xax_evidence`: its main dispatches on first letters, and `size` collides with `sha`. Sizes and times come from `wc -c` and `/usr/bin/time` instead, which `run.sh` only runs, as it runs `xaxc`. BBC's mandelbrot and filestat: not in the corpus; the four corpus applications are built by every run already. |
+| Limits | The figures are one host's, named on the file's `host` line. The edit and verify probes run on the release's own driver store, so they move with it; that is the measurement wanted. |
 | Evidence | See the release 0055 handoff section. |
 
