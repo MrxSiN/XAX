@@ -184,10 +184,10 @@ def _run_topk(library, k: int, extent: int, cases, raw: bool = False):
 
     api, target = linux_api(), x86_64_linux_exec_target()
     data = b"".join(struct.pack(f"<{len(case) + 1}Q", len(case), *case) for case in cases)
-    blob, vin, vout, vm = (len(data) + 4096) & ~4095, heap_view_type(extent), heap_view_type(8 * k), heap_view_type(8)
+    blob, vin, vout = (len(data) + 4096) & ~4095, heap_view_type(extent), heap_view_type(8 * k)
     read_words = topk_read_pointer()
     proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m1", MEM), ("m2", MEM), ("m3", MEM), ("m4", MEM)))
-    for memory, size, pointer, name in (("m1", blob, BYTES, "b"), ("m2", extent, WORDS, "i"), ("m3", 8 * k, WORDS, "o"), ("m4", 8, WORDS, "r")):
+    for memory, size, pointer, name in (("m1", blob, BYTES, "b"), ("m2", extent, WORDS, "i"), ("m3", 8 * k, WORDS, "o"), ("m4", 8 * (k + 1), BYTES, "w")):
         raw_pointer, owner, effect = proc.op(Operation.CALL_FOREIGN, (proc.const(size, B64), proc.drop(memory)), (api.bytes_rw, api.heap_owner, MEM), entity=api.mmap_anonymous)
         p, v, m = proc.op(Operation.HEAP_VIEW, (raw_pointer, owner, effect), (pointer, heap_view_type(size), MEM), attributes=(size, 1 if pointer is BYTES else 8))
         for suffix, value, type_ in (("p", p, pointer), ("v", v, heap_view_type(size)), ("m", m, MEM)):
@@ -239,20 +239,30 @@ def _run_topk(library, k: int, extent: int, cases, raw: bool = False):
         loop(p, "j2", k, lambda q: q.__setitem__("om", q.op1(Operation.CHECKED_STORE_BITS_LE, (q["op"], offset(q, q["j2"]), q.const(SENTINEL, B64), q["om"]), MEM, attributes=(8, 1))))
         reader = p.op1(Operation.POINTER_CAST, (p["ip"],), read_words)
         m, _reader, p["iv"], p["im"], p["op"], p["ov"], p["om"] = p.op(Operation.CALL_DIRECT, (n, reader, p["iv"], p["im"], p["op"], p["ov"], p["om"]), (B64, read_words, vin, MEM, WORDS, vout, MEM), entity=library["topk"])
-        p["rm"] = p.op1(Operation.CHECKED_STORE_BITS_LE, (p["rp"], p.const(0), m, p["rm"]), MEM, attributes=(8, 1))
-        for pointer, size, memory in (("rp", 8, "rm"), ("op", 8 * k, "om")):
-            readable = p.op1(Operation.POINTER_CAST, (p[pointer],), api.bytes_read)
-            _count, p["fs"], p[memory] = p.op(Operation.CALL_FOREIGN, (p.const(1), readable, p.const(size, B64), p["fs"], p[memory]), (B64, api.filesystem_effect, MEM), entity=api.write)
+        def put(q, at, value):
+            for index in range(8):
+                byte = q.op1(Operation.INT_TRUNCATE, (q.bin(Operation.UDIV, value, 1 << 8 * index, B64),), api.b8)
+                q["wm"] = q.op1(Operation.CHECKED_STORE_BITS_LE, (q["wp"], q.op1(Operation.INT_TRUNCATE, (q.bin(Operation.ADD_WRAP, at, index, B64),), B32), byte, q["wm"]), MEM, attributes=(1, 1))
+
+        put(p, p.const(0, B64), m)
+
+        def out(q):
+            value, q["om"] = q.op(Operation.CHECKED_LOAD_BITS_LE, (q["op"], offset(q, q["j3"]), q["om"]), (B64, MEM), attributes=(8, 1))
+            put(q, q.bin(Operation.MUL_WRAP, q.bin(Operation.ADD_WRAP, q["j3"], 1, B64), 8, B64), value)
+
+        loop(p, "j3", k, out)
+        readable = p.op1(Operation.POINTER_CAST, (p["wp"],), api.bytes_read)
+        _count, p["fs"], p["wm"] = p.op(Operation.CALL_FOREIGN, (p.const(1), readable, p.const(8 * (k + 1), B64), p["fs"], p["wm"]), (B64, api.filesystem_effect, MEM), entity=api.write)
         p["pos"] = p.bin(Operation.ADD_WRAP, p["pos"], p.bin(Operation.MUL_WRAP, p.bin(Operation.ADD_WRAP, n, 1, B64), 8, B64), B64)
 
     proc.while_(lambda p: p.cmp(IntCompare.ULT, p["pos"], p["total"], B64), case)
-    for name, pointer, size in (("b", BYTES, blob), ("i", WORDS, extent), ("o", WORDS, 8 * k), ("r", WORDS, 8)):
+    for name, pointer, size in (("b", BYTES, blob), ("i", WORDS, extent), ("o", WORDS, 8 * k), ("w", BYTES, 8 * (k + 1))):
         _result, proc[name + "m"] = proc.op(Operation.CALL_FOREIGN, (proc[name + "p"], proc[name + "v"], proc[name + "m"]), (B64, MEM), entity=api.munmap_view(pointer, size))
     code = proc.const(0)
     process = proc.op1(Operation.CALL_FOREIGN, (code, proc["proc"]), api.process_effect, entity=api.exit_group)
-    proc.ret(code, process, proc["fs"], proc["bm"], proc["im"], proc["om"], proc["rm"])
+    proc.ret(code, process, proc["fs"], proc["bm"], proc["im"], proc["om"], proc["wm"])
     entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM, MEM, MEM, MEM))
-    reader = program_store(entry, target, (*api.types, read_words, vm, *proc.graph.objects.values(), *library.objects))
+    reader = program_store(entry, target, (*api.types, read_words, *proc.graph.objects.values(), *library.objects))
     executable = compile_linux_executable(reader, entry.cid, target.cid)
     completed = run_linux_executable(executable.data, stdin=data, timeout=600)
     if raw:
