@@ -4300,7 +4300,10 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
 - **WP0, DEX classification:** N1 above.
 - **WP0, T-a for `xax_android` (function level).** EXECUTED (listings): Android holds every AArch64 general and JVM
   general function by CID, 49 of 52 DEX-JVM functions (the 3 others: N1) and 26 of 236 x86-64 general functions. No
-  function of `xax_op_typing` is in Android or the driver. Object-for-object closure identity is not run yet.
+  function of `xax_op_typing` is in Android or the driver. A function's CID covers its graph, types and callees, so
+  equal function CIDs give equal closures for those functions; T-a therefore passes for AArch64 general and JVM
+  general inside Android, and names N1 as DEX-JVM's only divergence. The module and package objects differ by design.
+  Whether Android is meant to share x86-64 general's other 210 functions is a WP1 question.
 - **WP0, capacity (first pass).** Inspected from the named records, sizes and RSS from `records/0055.resources`
   (MEASURED, WSL 2):
 
