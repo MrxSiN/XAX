@@ -4891,3 +4891,11 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Evidence:** EXECUTED on WSL 2: `test_random_fill_and_zeroize` and the instance tests pass (3 passed).
 - **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
   speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
+
+## Release 0055: #349 step 1: checked and saturating arithmetic library — 2026-12-11
+
+- **Done:** `xax.int.checked` (ADR-468): five overflow predicates and four saturating operations, checked against an
+  exact model in the reference executor and on x86-64.
+- **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
+- **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
+  lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).

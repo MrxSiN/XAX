@@ -465,6 +465,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
   - [ADR-465 — Isolation mode: a seccomp sandbox library family (issue #355, release 0055, 2026-12-11)](#adr-465--isolation-mode-a-seccomp-sandbox-library-family-issue-355-release-0055-2026-12-11)
   - [ADR-466 — Top-k: one contract, two implementations, chosen at instantiation (issue #337, release 0055, 2026-12-11)](#adr-466--top-k-one-contract-two-implementations-chosen-at-instantiation-issue-337-release-0055-2026-12-11)
+  - [ADR-468 — Checked and saturating 64-bit arithmetic as a library before kernel operations (issue #349 step 1, release 0055, 2026-12-11)](#adr-468--checked-and-saturating-64-bit-arithmetic-as-a-library-before-kernel-operations-issue-349-step-1-release-0055-2026-12-11)
   - [ADR-467 — OS randomness and zeroizing as a standard-library family (issue #351 item 3, release 0055, 2026-12-11)](#adr-467--os-randomness-and-zeroizing-as-a-standard-library-family-issue-351-item-3-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
@@ -4843,4 +4844,14 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | The kernel CSPRNG is the only source a program needs, and up to 256 bytes `getrandom` fills the request completely once its pool is ready, so one call with no retry loop is exact. Zeroizing returns the memory its stores produced, so the verifier's effect order keeps them: no pass may drop a store whose memory reaches the result. |
 | Evidence | EXECUTED on WSL 2 (Linux x86-64): `test_random_fill_and_zeroize` runs one program twice; both return `n = 32`, the two filled views differ, and the zeroized view is 32 zero bytes. Instances 64 and 256 build through the runner. |
 | Limits | Linux x86-64 only (the call is a Linux system call). Zeroizing does not cover copies a program made elsewhere or register contents; that needs the `secret` qualifier of #351 item 1. |
+
+## ADR-468 — Checked and saturating 64-bit arithmetic as a library before kernel operations (issue #349 step 1, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Adopted (release 0055) as #349's first step. The kernel operations, signed division, the per-target lowering obligation and the wrap-intended profile rule stay open there. |
+| Decision | `xax.int.checked` (`compiler/stdlib/xax.int.checked.xax`, `checked_package()`) exports overflow predicates `add_overflows_u64`, `sub_overflows_u64`, `mul_overflows_u64`, `add_overflows_s64`, `sub_overflows_s64` (1 when the exact result does not fit) and saturating `add_sat_u64`, `sub_sat_u64`, `add_sat_s64`, `sub_sat_s64`. The wrapped result stays the kernel's `*.wrap`. Each function returns one value, because the general x86-64 backend returns one machine value. |
+| Rationale | One tested definition of each check replaces hand-built ones until kernel operations exist, and the library's tests become the conformance model for them. Signed overflow uses the sign of `(a ^ r) & (b ^ r)` (add) and `(a ^ b) & (a ^ r)` (sub); unsigned multiply overflow is `a != 0 and r / a != b`. |
+| Evidence | EXECUTED: the reference executor agrees with an exact-integer model for every function on all 484 pairs of 22 values (11 edges, 11 seeded random); on WSL 2 the x86-64 build agrees on 36 pairs per function (25 subtests pass). |
+| Limits | No signed multiply check and no trap form: a caller branches on the predicate. Kernel operations would let backends use the flags register; this library costs a compare and a branch. |
 
