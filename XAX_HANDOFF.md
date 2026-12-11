@@ -4811,6 +4811,26 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - Probing under a low stack limit makes `xaxc` segfault on purpose. WSL's crash handler copies the core (22 GB) to
     the Windows drive even with `ulimit -c 0`; probe with `prlimit --core=1:1` instead.
 
+## Release 0055: #355, import sites in the size report — 2026-12-11
+
+- **Done:** report version 5 (ADR-463) ends with the image's import sites: each site's caller row and the CID of the
+  `foreign-function-v1` object it calls, which is the contract it was trusted under. `docs/TRUST_BOUNDARY.md` §4
+  describes the audit view. One driver transaction (ledger `0055-import-sites`); the request is derived.
+- **Evidence** (WSL 2 Ubuntu 24.04, `release/0055` after #381):
+  - EXECUTED. C1 29,596,217 bytes (184 s); C2 21,883,860 bytes (166 s); C3 = C2. C2's `build-report` of its own
+    request is version 5 with 1,082 rows and 0 import sites (a static image).
+  - Tests with C2: `test_import_sites` (the dynamic crc program: one site, its entry calling libz `crc32`, with the
+    declaration's CID), the static jsonmin image with no sites, and the rest of
+    `test_xax_selfhost_general_build.py` and `test_store_regeneration.py` pass. With the 0054 seed they skip.
+- **Decisions:**
+  - The site names the contract by CID, not by library and symbol strings: the object holds them, so strings would
+    be a second copy.
+  - Not done from #355: the isolation mode for untrusted native libraries. Inline system calls and APK/JNI calls are
+    not listed (ADR-463, Limits).
+- **Method note:** handles in a batch can be found without dumping views: the workspace's `F<n>` list is the store's
+  functions in CID order, so an old view can be re-handled by CID. A callee whose CID changed keeps a stale handle;
+  the first attempt here failed verification (`GRAPH-CALL-CONTRACT`) for that reason.
+
 ## Release 0055: #336, library instances made natively — 2026-12-11
 
 - **Done:** `xax.text` and `xax.collections.hashset_u64` instances are native workspace transactions on template

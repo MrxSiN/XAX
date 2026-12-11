@@ -461,6 +461,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-460 — `xax-host-v1` `reserve` maps with MAP_NORESERVE on Linux (issue #333, release 0055, 2026-12-11)](#adr-460--xax-host-v1-reserve-maps-with-map_noreserve-on-linux-issue-333-release-0055-2026-12-11)
   - [ADR-461 — Release evidence records resource figures beside the record (issue #335, release 0055, 2026-12-11)](#adr-461--release-evidence-records-resource-figures-beside-the-record-issue-335-release-0055-2026-12-11)
   - [ADR-462 — The size report gives each function's stack bound (issue #334, release 0055, 2026-12-11)](#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)
+  - [ADR-463 — The size report lists every import site with its foreign contract (issue #355, release 0055, 2026-12-11)](#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11)
   - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
@@ -4786,6 +4787,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | Find indirect calls by scanning the code for `FF D0` and `41 FF D3`: those bytes occur in immediates and displacements, so most functions would be unknown. Record the pushes at emission: the prologue is the only place the backend pushes, so its bytes are exact and need no emitter change. Compute the bound in a reader: the call graph lives only in the compiler's fixups. A depth-first search: the sweeps need no stack or visited set, and with no recursion they stop after a few sweeps. |
 | Limits | The bound covers the function's own code and its direct callees, not the kernel's start-up stack (arguments, environment, auxiliary vector) or signal frames. The arm64 backend records no function rows (ADR-458), so APKs and the board profile have no bound yet. Process entries count a return address they do not have (8 bytes high). |
 | Evidence | See the release 0055 handoff section. |
+
+## ADR-463 — The size report lists every import site with its foreign contract (issue #355, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. Extends ADR-462. |
+| Decision | Report version 5 is version 4 followed by the import sites: their count, then per site five words: the row of the function that holds the call, and the CID (four words, as a row's) of the `foreign-function-v1` object it calls. That object is the contract the call was trusted under: its identity holds the ABI, library, symbol, typed interface and heap contracts (§12.3), so the CID names all of it and a reader takes the fields from the snapshot. Sites are in image order, one per call the image binds through its imports (the dynamic ELF's GOT, the PE import table). Only the driver changes (ledger `0055-import-sites`): `imported` (the image assembly's import recording) also copies the foreign object's CID words from the backend's input record into a table after the bases tables (the bases table grows to 393,220 words), and `report_out` writes a site for each foreign fixup in the sweep that #334 already makes, with the caller row it already finds. |
+| Rationale | #355 asks for a per-artifact audit view: every foreign symbol an artifact calls and the contract it was trusted under. The build report is the per-artifact record keyed by CID; the import recording already sees each foreign object, and the report's fixup sweep already finds the caller. |
+| Alternatives | A new command: it would rebuild or re-resolve to find what `build-report` already holds. Symbol and library strings in the report: they are in the object the CID names, and a reader that has the CID can check them against the store; strings would duplicate them in a second encoding. One entry per distinct import: a site list also says who calls it, and the distinct set is one pass over it. |
+| Limits | Calls lowered inline are not sites: Linux system calls (`linux-x86_64-syscall-v1` templates), start-up reads and `xax-host-v1` memory calls. They are fixed instruction templates the compiler emits, not foreign code; the store still names their declarations. The first 16,384 sites are listed; past that the count stops at 16,384. The arm64 backend has no rows (ADR-458), so APKs and JNI calls are not listed yet. The isolation mode #355 also asks for is not part of this decision. |
 
 ## ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)
 

@@ -221,8 +221,9 @@ class GeneralBuildTests(unittest.TestCase):
         data = Path(report).read_bytes()
         words = [int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]
         version, size, sections = words[0:3]
-        self.assertEqual((version, size, sections), (4, len(image), 8))
-        self.assertEqual(len(words), 20 + ROW * words[19])
+        self.assertEqual((version, size, sections), (5, len(image), 8))
+        end = 20 + ROW * words[19]
+        self.assertEqual(len(words), end + 1 + 5 * words[end])  # the import sites (#355)
         sizes = dict(zip(words[3:19:2], words[4:19:2]))
         self.assertEqual(sorted(sizes), list(range(1, 9)))
         self.assertEqual(sum(sizes.values()), len(image))  # to the byte
@@ -230,12 +231,12 @@ class GeneralBuildTests(unittest.TestCase):
 
     def test_size_report(self):
         """#331 (ADR-456, ADR-457, ADR-458): ``build-report`` is ``build`` plus a size report file of little-endian
-        words: the version (4), the file size, the section count (8) and the sections (id, bytes), which sum to the
+        words: the version (5), the file size, the section count (8) and the sections (id, bytes), which sum to the
         file size: 1 headers, 2 code, 3 alignment padding, 4 adapters, 5 unattributed, 6 data, 7 relocations, 8
         imports and exports.  Then the function count and each function of the image in order: its CID as four words
         (each word's big-endian bytes, in order), its file offset, its code bytes, its frame bytes, the bound checks
         emitted in it, and its stack words (#334, ``test_stack_bound``).  Functions the backend makes itself are rows
-        too; no store object has their CID."""
+        too; no store object has their CID.  Then the import sites (#355, ``test_import_sites``)."""
         from benchmarks.jsonmin import build_jsonmin
 
         jsonmin = build_jsonmin()
@@ -245,6 +246,7 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual((sizes[5], sizes[6], sizes[7], sizes[8]), (0, 0, 0, 0))  # a static ELF: nothing past the code
         members = words[19]
         rows = [words[20 + ROW * k:20 + ROW * (k + 1)] for k in range(members)]
+        self.assertEqual(words[20 + ROW * members], 0)  # a static image imports nothing
         functions = {item.cid for item in reader.objects() if item.kind == X.Kind.FUNCTION}
         self.assertGreater(members, 1)
         cids = [b"".join(word.to_bytes(8, "big") for word in row[:4]) for row in rows]
@@ -372,6 +374,24 @@ class GeneralBuildTests(unittest.TestCase):
         objects, entry = _parts(_crc_program(X.x86_64_linux_dynamic_exec_target())[0])
         _image, rows = self.stack_rows(_program(objects, {b"image": entry}, X.x86_64_linux_dynamic_exec_target()))
         self.assertIn(4, {row[9] for row in rows})
+
+    def test_import_sites(self):
+        """#355 (ADR-463): report version 5 ends with the image's import sites: their count, then per site the row of
+        the function that makes the call and the CID (four words, as a row's) of the ``foreign-function-v1`` object it
+        calls, which is the contract the call is trusted under.  System calls are lowered inline and are not sites."""
+        from test_xax_linux import _crc_program
+
+        target = X.x86_64_linux_dynamic_exec_target()
+        reader, entry, _ = _crc_program(target)
+        objects, root = _parts(reader)
+        _image, words, _sizes = self.build_report(_program(objects, {b"image": root}, target))
+        end = 20 + ROW * words[19]
+        cid = lambda ws: b"".join(word.to_bytes(8, "big") for word in ws)
+        rows = [cid(words[20 + ROW * k:24 + ROW * k]) for k in range(words[19])]
+        sites = [(rows[words[end + 1 + 5 * j]], cid(words[end + 2 + 5 * j:end + 6 + 5 * j])) for j in range(words[end])]
+        crc32 = next(item for item in reader.objects() if item.kind == X.Kind.TARGET and b"crc32" in item.body)
+        self.assertIn(b"foreign-function-v1", crc32.body)
+        self.assertEqual(sites, [(entry.cid, crc32.cid)])
 
     def test_size_report_containers(self):
         """#331 step 4 (ADR-458): a Windows PE's import section and an APK's entries are their own sections, and
