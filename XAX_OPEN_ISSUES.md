@@ -98,6 +98,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-67](#oi-67--untracked-pointers-reach-foreign-calls-after-their-storage-ended) | Untracked pointers reach foreign calls after their storage ended | CLOSED |
 | [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | CLOSED |
 | [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
+| [OI-70](#oi-70--unified-xax-cross-platform-native-ecosystem-and-host-capability-architecture) | Unified XAX Cross-Platform Native Ecosystem and Host Capability Architecture | OPEN |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -4165,3 +4166,299 @@ EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its 
 `25688114…`), `evolve.sh check` passes, and the verify-exact, general-language, C-interop, self-host
 (rejects, facts, typing, general, general build), JVM, web and JNI tests pass with the built compiler
 (141 passed, 1 skipped).
+
+## OI-70 — Unified XAX Cross-Platform Native Ecosystem and Host Capability Architecture
+
+**Status:** OPEN (2026-12-11). The owner approved the architecture direction below on 2026-12-11. No ADR is adopted,
+no work package has started, and implementation waits for the owner's separate authorization.
+
+**Related Issues:** [OI-20](#oi-20--abiplatform-capability-and-classification-representation),
+[OI-25](#oi-25--bootstrap-fixed-point-comparison-level), [OI-27](#oi-27--bootstrap-trust-diversity-threshold),
+[OI-33](#oi-33--hosted-process-lifecycle-unwind-and-tls-contracts),
+[OI-36](#oi-36--standard-semantic-library-granularity),
+[OI-44](#oi-44--hardware-versus-emulated-execution-as-replacement-evidence),
+[OI-51](#oi-51--windows-native-driver-coverage-and-diagnostic-parity),
+[OI-60](#oi-60--host-portability-gaps-left-after-the-2026-11-13-audit)
+
+### Summary
+
+What does XAX still need so that every capability of the language and its development ecosystem has one authoritative
+semantic implementation, specialized only where an architecture, ABI, container, operating system, runtime or device
+requires it, and so that ordinary development on every supported development host needs native XAX only? It covers
+the compiler, verification, semantic editing, construction, libraries, package resolution, builds, tests, benchmarks,
+bootstrap, maintenance, evidence, replacement validation, installation and release, for every platform of
+`XAX_REPLACEMENT_MATRIX.json`. Linux and Windows are the first hosts, not the limit.
+
+The compiler is already one program for every target. The gaps are the host capabilities that XAX programs can use,
+specialized component variants that are maintained separately, two Windows hosting routes, and Python and shell
+orchestration around the native compiler.
+
+### Current Findings
+
+Two read-only audits on 2026-12-11, at `3e5b2f4` (the release 0055 line; its stores equal `origin/release/0055`
+`b72697f`) and `main` `eb253c1`. "Inspected" means read from the files named; it is not an evidence label.
+
+| # | Finding | Source | Label |
+|---|---|---|---|
+| F1 | One compiler program, one ledger and one release record serve every target: the driver builds x86-64 ELF and PE, AArch64 ELF and raw images, APKs, JARs, Wasm modules and pages, RISC-V images and SPIR-V. | Roadmap S15e, S15f (DONE); `compiler/bootstrap/evolution/LEDGER`; `compiler/bootstrap/RELEASES` (0054 validated) | Recorded |
+| F2 | The Windows seed is built from the shared request plus a hosting step; the Linux seed cross-builds it byte for byte. | [ADR-402](XAX_DECISIONS.md); `seed/rotate.sh build` | Recorded |
+| F3 | XAX programs reach the host only through `host_open`, `host_read`, `host_write`, `host_close`, `host_exit`, the Linux startup reads `argc` and `arg_copy`, and `xax-host-v1` memory (owned by x86-64 targets only). No program can read arguments portably, read the environment, list a directory, stat, rename, delete, start a process, read a clock or measure resources, so every orchestrator is `sh`. | [ADR-400](XAX_DECISIONS.md), [ADR-402](XAX_DECISIONS.md); `compiler/bootstrap/windows/host_layer.txt`; `compiler/tests/fixtures/obligations/run.sh` header | Inspected |
+| F4 | Windows hosting rewrites `main`: `windows/generator/generate.sh` with `xax_hosting.xax` and `host_layer.txt` routes host calls to Windows bodies, replaces the startup reads and adds the process entry. It generates nine `*_windows.xax` stores (hosting, ledger, request, rotate, evidence, status, verdict, oracle, BBC check). Their drift tests are Python and run on Linux x86-64 only. | `compiler/bootstrap/windows/generator/README.md`; `compiler/tests/test_windows_generator.py` | Inspected |
+| F5 | BBC hosts the driver by a second route: `1_windows_host.batch` (from `port_main.awk`) and `rebuild.sh`, which carries each production batch to `bbc.xax`. | `compiler/integration/bfx/transactions/production_driver/native/README.md`, `rebuild.sh` | Inspected |
+| F6 | The driver (1,082 functions) shares no function CID with `xax_x86_64_general` (236), `xax_aarch64_general` (146), `xax_android` (490), `xax_jvm_general` (98), `xax_op_typing` (88) or `xax_dex_jvm` (52). `xax_android` holds all 146 AArch64 and all 98 JVM functions by CID and 49 of the 52 `xax_dex_jvm` functions. Standalone functions embed layout constants (for example `xax_jvm_general` F0 starts with constants 29360137 and 268435456), so these are specialized variants rather than copies; equal behaviour does not give equal CIDs. 55 ledger numbers change more than one store, and no test compares the variants. The 3 DEX functions that differ are not classified yet: they may be intended specialization. | `xaxc edit <store> <empty> <listing>` with the release 0054 Windows seed at `3e5b2f4`; `evolution/LEDGER` | EXECUTED (listing) |
+| F7 | Capacity: the request is 65,893,530 bytes on `release/0055` `b72697f`, 166,758 below the 63 MiB file limit of the hosting generator; on `main` `eb253c1` it is 747,972 below. Other limits: 64 MiB store files and snapshots ([ADR-319](XAX_DECISIONS.md)), the edit engine's 16 MiB region (OI-51), fixed arenas ([ADR-423](XAX_DECISIONS.md) amendments). A composite request holds its whole dependency closure ([ADR-283](XAX_DECISIONS.md)), so splitting components alone does not remove the request's limit. | `windows/generator/README.md` "Limits"; `git cat-file -s` | Inspected |
+| F8 | CI is one Linux job running pytest. `XAX_REQUIRE_NATIVE=1` governs helper images run inside CPython (`compiler/src/xax_native.py`, [ADR-445](XAX_DECISIONS.md)); it does not make a run Python-free. The daily full suite has been on `main` since 2026-12-04 and the workflow is `active`, but the run history holds no `schedule` or `workflow_dispatch` run (25 runs, all `pull_request` or `push`). The cause is not determined. There is no Windows job. | `.github/workflows/ci.yml`; `gh run list`, `gh workflow list` (2026-12-11) | Inspected |
+| F9 | `rotate.sh build`, `confirm` and `evidence/run.sh` run on Linux x86-64 only. The 0054 Windows confirmation ran the Windows seed through WSL interop. `rotate.sh gate` runs `python -m pytest`. | `compiler/bootstrap/seed/rotate.sh`; `evidence/confirm/0054-x86_64-windows-pe-v1.txt` | Recorded |
+| F10 | Replacement levels are decided by `compiler/src/xax_replacement.py` (Python, ADR-207). The native `xax_verdict` implements ADR-207 and ADR-430 but is not wired in; [ADR-430](XAX_DECISIONS.md) is accepted and not implemented. | `compiler/bootstrap/verdict-tool/README.md` | Inspected |
+| F11 | Python: `compiler/src` 58 files (35,759 lines), `compiler/reference` 57 (54,491), `compiler/tests` 235 (48,584), `compiler/benchmarks` 87 (27,866), `compiler/integration` 13 (5,872). About 157 test files import the reference compiler and about 105 gate on Linux x86-64; 62 benchmark files import the reference and 2 call the seed. pytest features in use: `subTest` (103 files), seeded random generators (52), temporary directories (51), `subprocess` (47), skips (134). | `grep` counts by pattern (approximate) | Inspected |
+| F12 | The native oracle covers slices 1-4; the roadmap's Part IV still says "Not started". | `compiler/bootstrap/oracle/README.md`; `XAX_IMPLEMENTATION_ROADMAP.md` Part IV | Inspected |
+| F13 | The native `construct` decoder builds windows-x86_64 programs only and the driver does not dispatch it. Standard semantic packages are built only by `compiler/reference/xax_stdlib.py`. | `compiler/integration/construct/README.md`; `XAX_SPEC.md` §21.10 | Inspected |
+| F14 | `oi27_independent_checker.go` is independent (another language, no shared code) and covers BLAKE3, canonical store, index and CID validation, bounded M11/M14 verification and re-emission. Whether it reads the current store format and what current bootstrap trust obligations it covers is not verified. | `compiler/bootstrap/README.md`; OI-27 | Inspected |
+| F15 | Ledger replay reads earlier stores with `git cat-file`, and ledger and release records name git blob ids. | `compiler/bootstrap/evolution/evolve.sh` | Inspected |
+| F16 | `integration/windows_helpers/` (153 files) is the superseded Windows driver prototype (OI-51), but `hash_request.xax` is an input of `benchmarks/vulkan_gpu_evidence.json`, which the matrix cites for the GPU row, and `call_elision.edit` is cited by `integration/bfx/native_compile_evidence.json`. The per-ledger helper scripts under `evolution/native/` and `evolution/n0/` (75 files) wrote committed batches; replay does not run them, and dated records link them. | `grep` over the repository | Inspected |
+| F17 | No compiler is hosted on AArch64 or any other architecture than x86-64: `xax-host-v1` is lowered only by x86-64 targets. | [ADR-400](XAX_DECISIONS.md) | Inspected |
+| F18 | Output streams differ by host: on Windows the host layer's `_write` is text mode, so the oracle prints CR LF, and `status.sh` and `obligations/run.sh` strip carriage returns. | `compiler/bootstrap/oracle/README.md`; the two scripts | Inspected |
+| F19 | Construction of R6 applications and the protocol's local mutation session are Python (`xax_construct.construct`, `xax_local_protocol`). | `compiler/AGENTS.md` | Inspected |
+
+### Fixed Constraints
+
+- No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
+- A foreign ABI is owned by the targets that lower it; any other target rejects it (§21.9). An unavailable capability is a build rejection with a named rule, never silent emulation or runtime dispatch.
+- Capability requirements stay verifier-visible and narrowly authorized (§15.5); effects stay explicit tokens; resource ownership and memory-safety obligations are unchanged.
+- One ledger and one release record ([ADR-404](XAX_DECISIONS.md), [ADR-408](XAX_DECISIONS.md), [ADR-410](XAX_DECISIONS.md)). B levels come only from validated release records and R levels only from evidence (§21.2-21.4); this record awards none.
+- Bootstrap trust (§16.3) and fixed-point rules ([OI-25](#oi-25--bootstrap-fixed-point-comparison-level)); hermetic reproducibility (§15.4).
+- The correctness oracle stays independent of the compiler, and the Python reference retires only per area once the native oracle agrees ([ADR-405](XAX_DECISIONS.md)).
+- ADR-207, ADR-430 and `XAX_BENCHMARKS.md` Part I are unchanged. Comparison workloads stay in their own languages.
+- Unavailable, skipped or emulated execution is reported as `NOT RUN`, `BLOCKED` or emulated, never as passed or as hardware.
+- Historical records are never rewritten (`AGENTS.md`). Ecosystem ownership is unchanged: XAX-MCP owns MCP transport, tool schemas, sandbox and permissions; BBC owns the Brainfuck frontend.
+
+### Architecture Direction
+
+Approved by the owner on 2026-12-11 as a direction. It becomes normative only through the ADRs listed below.
+
+```text
+One authoritative semantic implementation per capability
+    -> shared semantic packages
+    -> deterministic dependency resolution and specialization
+    -> explicit capability, architecture, ABI and target contracts
+    -> minimal platform-specific implementation
+    -> native host and target artifacts
+    -> shared verification, testing and evidence
+```
+
+**Shared versus specialized.** Semantics, verification, editing, resolution, optimization, the oracle, tools and test
+and benchmark logic are shared. Code is specialized only for an instruction set, an ABI, a container, an operating
+system interface's lowering, a runtime adapter or a device. Generated specialization is allowed when it is
+deterministic, checked and never edited by hand. A separately maintained copy of common functionality is not allowed,
+except an independent correctness or trust implementation with a stated reason.
+
+**Component ownership.** Each capability is one authoritative component package. Layout facts (workspace bases,
+capacities) become instance parameters, following [ADR-130](XAX_DECISIONS.md)'s instantiation. Consumers name exact
+instance roots, and composite requests are derived as the request is today. A common change is one transaction on one
+component store, followed by derived recomposition and validation. This does not require one physical store. Three
+consistency checks:
+
+- **T-a, identity:** where sharing is intended, the consumer's dependency closure equals the dependency's committed closure, object for object.
+- **T-b, derivation:** a specialized instance equals its deterministic derivation from the component and its parameters.
+- **T-c, behaviour:** shared corpora and the native oracle agree across instances and targets. This detects divergence; it does not prove equivalence.
+
+**Host capability families.** Independently versioned ABI families, each owned and lowered per target, each member
+authorized narrowly. They are the minimum groups, not a universal host interface:
+
+| Tier | Family | Unblocks |
+|---|---|---|
+| H1 | process entry and arguments; exit; the existing open, read, write and close | Retiring the rewrite of `main` |
+| H2 | extended filesystem (stat, directory iteration, mkdir, unlink, replace, temporary directories) and environment (variables, working directory) | Native workspace and maintenance tools |
+| H3 | process lifecycle with monotonic deadlines | Native test and release orchestration |
+| H4 | clocks and resource measurement, as separate families | Native benchmarks |
+| — | memory (`xax-host-v1`, existing); threads, networking and devices later, when a workflow needs them | — |
+
+Each family's ADR defines its semantic contract, the representation of inputs and outputs, ownership and lifetime,
+effect and capability checks, structured errors (portable classes with the native code only in a designated field),
+behaviour where it is unsupported, platform differences, blocking semantics, target lowering, versioning, security
+and test obligations. The process family must cover:
+- argument round trips, environment inheritance and isolation, and working directories;
+- handle and descriptor ownership, concurrent draining of standard output and standard error, and pipe backpressure without deadlock;
+- timeouts, cancellation, process-tree termination, child cleanup and resource accounting;
+- structured exit outcomes.
+
+It must state guarantees that are weaker on a platform rather than promise equal ones. For example, a Linux process
+group or pidfd alone does not reach every descendant. A test runner must be able to supervise failing, hanging and
+very verbose processes safely.
+
+**Native values.** Portable text, platform-native paths, platform-native arguments, binary data and human-readable
+diagnostics are distinct. Native paths and arguments are kept without lossy conversion:
+- Linux values are bytes without NUL;
+- Windows values are UTF-16 code units, for which WTF-8 is a candidate encoding;
+- whether this is a typed native-path value or an explicitly tagged encoding is an ADR question.
+
+Comparison, case sensitivity, normalization, cross-platform serialization and the rendering in deterministic
+diagnostics are defined per target. Nothing is normalized silently.
+
+**Determinism.**
+
+| Case | Requirement |
+|---|---|
+| A | The same request for the same target, compiled on different hosts, produces the same artifact under the normative reproducibility rules, and the same provenance in hermetic mode unless the provenance is shown to name the builder host. |
+| B | The same program for different targets shows the same specified behaviour, subject to declared target differences. |
+| C | A changed seed need not equal the previous one. It needs the bootstrap trust obligations, a fixed point, valid provenance, the V2 levels and unchanged corpus outcomes except declared ones. |
+| D | Diagnostic records and structured fields (code, entity, rule, expected, actual) are identical across hosts. Only designated fields (paths, native error codes, measurements) may differ, removed by a declared, versioned projection. |
+
+**Retirement policy.** Mandatory XAX development dependencies in another language are retired. Comparison workloads,
+interoperability fixtures, independent correctness and trust implementations, platform-mandated tools, required
+historical artifacts and minimal declarative CI configuration stay, each with a stated reason. A native executable that
+still starts Python, or depends on something that does, in an ordinary workflow does not count; dependency-closure
+checks and clean-environment runs prove it. A port, an independent interpreter, the same interpreter built by two
+backends, and an independent implementation with its own trust chain are different levels of diversity, and none
+substitutes for a stronger one the specification requires.
+
+**Version control.** Git stays a repository tool. Ordinary compilation, tests and maintenance should take the records
+they replay from an explicit import (release archives or exported objects) into native replay and verification,
+without implementing a Git client in XAX. Any workflow that still needs Git is documented separately.
+
+### Scope Across the Replacement Matrix
+
+Re-read on 2026-12-11 (`main` `eb253c1`: 14 rows, levels unchanged). Host classes: full development host, future host
+candidate, restricted environment (a reduced toolchain is possible but not planned), target-only.
+
+| Row (level) | Sub-platforms | Host class | Disposition |
+|---|---|---|---|
+| `linux-x86_64` (R6) | — | Full development host | This record |
+| `windows-x86_64-pe` (R3) | — | Full development host (transitional `sh`) | This record |
+| `linux-aarch64` (R6) | — | Future host candidate, first priority | Expansion E1 |
+| `android-arm64` (R3) | — | Restricted environment | Target work in existing issues; hosting not planned |
+| `macos-ios-apple` (NONE) | macOS; iOS, iPadOS, watchOS, tvOS, visionOS | macOS: future host candidate (second priority). Others: target-only, with SDK, provisioning and signing needs | Expansion E2 (macOS host), E4 (Apple targets) |
+| `bsd-unix` (NONE) | FreeBSD, NetBSD, OpenBSD, other Unix | Future host candidates | Expansion E5 |
+| `rtos-embedded-mcu` (NONE) | Cortex-M, RISC-V MCU | Target-only | Expansion E8 |
+| `aarch64-baremetal` (R3) | QEMU virt board | Target-only (emulated, OI-44) | Existing work; OI-44 |
+| `riscv64` (R1) | RV64IM raw; Linux RISC-V later | Target-only; Linux RISC-V is a future host candidate | Expansion E9 |
+| `wasm32-wasi` (R3) | — | Restricted (wasm32 memory, no process start in WASI preview 1) | Not planned |
+| `browser-web` (R3) | — | Restricted | Not planned |
+| `jvm` (R6) | — | Restricted (the memory profile allocates below 2^31 bytes, §21.9c) | Not planned |
+| `dotnet-clr` (NONE) | — | Target-only | Expansion E6 |
+| `gpu-spirv-cuda-metal-dxil` (R3) | SPIR-V/Vulkan; CUDA/PTX; Metal; DXIL | Target-only | SPIR-V: OI-34; PTX, Metal, DXIL: expansion E7 |
+
+Windows AArch64 (E3) and Linux RISC-V (E9) are combinations outside today's rows, kept open as future host candidates
+without a support commitment. The guarantee is that another platform does not need a copied compiler or ecosystem; a
+platform may still need its own runtime, security, deployment or ABI integration.
+
+### Work Packages
+
+Within this record; none has started. "Now" means it has no dependency inside this record.
+
+| WP | Objective | Depends on | Acceptance |
+|---|---|---|---|
+| WP0 | Baseline and checks: capacity investigation (below); T-a for `xax_android` and its components; classification of the 3 DEX functions; why the scheduled suite never ran; a Case A provenance comparison; a list of every direct and transitive Python and shell caller; the stale roadmap line through its owner | Now | Each item recorded with evidence; T-a passes or names each divergence; scheduled runs observed or the cause fixed |
+| WP1 | Component ownership: parameterized component packages, exact-root composition, derived requests, T-a/T-b/T-c checks; the Android store becomes a composition | WP0 capacity results; ADR-A | One transaction per common change; checks pass; a Case C seed; no new limit at the composite request (below) |
+| WP2 | Native replacement-matrix validator: port `xax_replacement.py`, wire `xax_verdict`, implement ADR-430 | Now | Same levels as the Python validator on the current matrix before the switch |
+| WP3 | Transitional native Windows CI: a Windows job with Git for Windows `sh` running status check, `evolve.sh check` and `replay`, the obligations fixtures, oracle tests and validation of every generated `*_windows.xax` tool on Windows; generation equality stays a Linux check until WP6; selfbuild daily | Now | The same shared commands pass on Linux and Windows; a Windows gate on changes to shared compiler, host, platform, tool or validation code; path filtering only where it cannot miss an affected component |
+| WP4 | Oracle coverage by area; diversity (the oracle built for a second backend, labelled as backend diversity); the Go checker's coverage of the current store format and bootstrap trust obligations | Now | Per-area agreement (ADR-405); a recorded scope for the Go checker, extended where the owner decides |
+| WP5 | H1: entry and argument, exit and existing file families; the native-value representation; the PE entry contract for `xax-host-v1` reserve (with OI-33) | ADR-B, ADR-C | One tool store builds for Linux and Windows targets with no rewrite; Case A, B and D hold |
+| WP6 | Retire the rewrite of `main`; per-target requests from the request tool; BBC hosted by the same path (BBC's own layer stays BBC's) | WP5; WP1 for BBC as a package; ADR-D | No hosting by semantic rewriting; any generated per-target request is deterministic and checked; Case C for the new seeds |
+| WP7 | H2 and native maintenance tools (ledger apply, check and replay, request, status write, workspace); unified evolution history for the compiler and tools; replay from imported records | WP5; ADR-E | Outputs equal to the `sh` versions on both hosts; replay runs with no Git on the path given imported records |
+| WP8 | H3: process supervision with deadlines, tree termination, pipes and accounting | WP5 | Tests for argument round trips, isolation, concurrent draining, backpressure, timeouts, cancellation, descendant cleanup and declared weaker guarantees, on both hosts |
+| WP9 | Native test runner: command cases (extending the `evidence/CORPUS` form) and XAX test stores; discovery, parameters, fixtures, temporary workspaces, expected diagnostics, negative and differential tests, scheduling, isolation, limits, failure classes and reproduction commands | WP8, WP7 | Coverage parity per Python test group by operation, diagnostic and target coverage, not test counts; expected results never come from the compiler under test |
+| WP10 | Native release orchestration (`rotate` build, confirm, gate and validate; evidence) | WP2, WP7, WP8, WP9 | A release made on each host with no `sh`, Python or WSL interop |
+| WP11 | H4: monotonic and CPU clocks, resource measurement with metric identities | WP8; ADR-G | Recorded metric definitions per host; no comparison across different metric identities |
+| WP12 | Native benchmark runner: interleaving, randomization, warm-up, cold and warm series, null arm, raw samples, environment record | WP9, WP11, WP2 | Re-measured evidence reproduces the recorded verdicts under unchanged thresholds |
+| WP13 | Native construction and its XAX-MCP integration: the driver dispatches `construct` for every supported platform | WP5 | Stores byte-identical to `xax_construct`'s; the XAX-MCP side tracked in XAX-MCP |
+| WP14 | Native standard-library package construction | WP1 pattern | Packages byte-identical to `xax_stdlib.py`'s |
+| WP15 | Python retirement: retire each mandatory use; the reference per oracle area | WP1, WP2, WP4, WP6, WP7, WP9, WP10, WP12, WP13, WP14, WP16 | A dependency-closure check and clean-environment runs show no required Python in any ordinary workflow |
+| WP16 | Native distribution: release archives, checksums, install layout, per host | WP10 | Installed and used in a clean environment on each host |
+| WP17 | Final native CI | WP9, WP10, WP15 | Linux and Windows CI run every ordinary validation step with no Python, pytest, WSL, Wine, Git Bash or MSYS2; only the CI service's own command launcher remains |
+
+**Capacity investigation (WP0, WP1).** Measure memory and size limits along component store, dependency closure,
+composite request, resolved snapshot, verification, compilation and artifact generation. Separate generator file
+limits, store-format limits, edit-engine limits, verification capacity, fixed arenas, resolver limits, backend memory,
+bootstrap constraints, temporary implementation limits and normative constraints. Find out whether composition,
+incremental processing, parameterization or memory management address them. Do not move the bottleneck from the
+driver to the composite request, weaken a normative constraint, or raise a fixed capacity without understanding it.
+
+**Parallel work.** WP0, WP2, WP3 and WP4 can start now; WP1 starts after WP0's capacity results. Target backends do
+not depend on host work and proceed under their own issues.
+
+### Required ADRs
+
+- **ADR-A**, component ownership: packages with parameterized instances, exact-root composition, T-a/T-b/T-c.
+- **ADR-B**, host capability families. [ADR-422](XAX_DECISIONS.md) (proposed) already proposes parameterized capability families for OI-20. The owner decides whether to accept ADR-422 first, amend it, or let ADR-B incorporate its family rule by reference after acceptance. There is to be one capability classification system, and no proposed ADR is treated as adopted.
+- **ADR-C**, native path and argument values: encoding, comparison, case sensitivity, normalization, serialization and diagnostic rendering (may be part of ADR-B).
+- **ADR-D**, hosting by target lowering: supersedes [ADR-402](XAX_DECISIONS.md) (2) and the Consequences of [ADR-397](XAX_DECISIONS.md).
+- **ADR-E**, one evolution and provenance history for the compiler and tools, if the ledger's scope changes. The tools' batch mechanism stays until then if it meets the integrity, replay and provenance obligations.
+- **ADR-F**, the test-definition format, unless [ADR-452](XAX_DECISIONS.md) is accepted and covers it.
+- **ADR-G**, resource metric identities, with the matching note in `XAX_BENCHMARKS.md` Part I for the owner's review.
+
+### Exclusions and Dependent Work
+
+- **Excluded from closure:** implementing new hosts and targets (expansions below), hardware evidence (OI-44), TLS, unwind and foreign exceptions (OI-33), the edit engine's flag-record limit (OI-51), and XAX-MCP's own code (its repository).
+- **Not excluded:** WP13 and WP14 may move to dependent issues, but this record does not close while any ordinary workflow still needs Python because of them.
+- **Expansion issues**, created only when authorized, in the approved priority after WP17:
+
+| ID | Expansion |
+|---|---|
+| E1 | Linux AArch64 development host |
+| E2 | macOS development host |
+| E3 | Windows AArch64 |
+| E4 | Apple mobile targets |
+| E5 | BSD and other Unix |
+| E6 | .NET CLR |
+| E7 | PTX, Metal, DXIL |
+| E8 | RTOS and MCU |
+| E9 | Linux RISC-V |
+
+- **Retirement candidates, not removed:**
+  - the Windows driver prototype in `integration/windows_helpers/`, except `hash_request.xax`, `call_elision.edit` and every other input of cited evidence;
+  - `compiler/setup.py` and `compiler/pyproject.toml` after WP16;
+  - the BBC rewrite route after WP6.
+
+  A removal cites "see git before `<sha>`" only where the rules allow it, the revision stays available, evidence still reproduces, provenance stays valid and replay is not broken. The per-ledger helper scripts are preserved historical artifacts.
+
+### Risks
+
+- Process semantics differ across hosts (quoting, handle inheritance, descendant termination); a wrong contract would become a hidden compatibility layer.
+- Parameterizing components touches about 157 test files and every backend; no area may lose its oracle during the change.
+- Composite requests may hit store, resolver or arena limits before the driver does (F7).
+- AArch64 hosting may meet x86-64-tuned arenas and capacities.
+- Gate time and runner memory on Windows (a full-suite worker has reached 9.5 GB, `ci.yml`).
+- A port's agreement can be mistaken for independent verification.
+
+### Decision
+
+Not decided as normative. Owner decisions of 2026-12-11:
+- the architecture direction and work packages above;
+- component packages with T-a/T-b/T-c;
+- separate host capability families H1-H4;
+- lossless native values;
+- one evolution history for compiler and tools;
+- historical artifacts preserved;
+- the independent Go checker retained and its scope investigated;
+- Git kept as a repository tool only;
+- expansion priority Linux AArch64, then macOS;
+- a native Windows pull-request gate.
+
+### Closure Criteria
+
+- [ ] Each shared capability has one authoritative semantic implementation (ADR-A).
+- [ ] No common compiler or tool functionality has a separately maintained platform copy.
+- [ ] Component composition and specialization are deterministic and checked by T-a and T-b for every consumer.
+- [ ] Case A holds for the compiler and every tool built on Linux x86-64 and Windows x86-64.
+- [ ] Case B holds on the shared corpora for the targets that run in CI, with differences declared.
+- [ ] Case D holds on the evidence corpus and the verify-exact corpora; only designated fields differ.
+- [ ] Every changed seed has trust, provenance and fixed-point evidence (Case C).
+- [ ] On Linux x86-64 and Windows x86-64, editing, verification, construction, resolution, builds, ledger work, tests, benchmarks, evidence, validation, rotation, release and installation run with no Python, shell, WSL, Wine or other compatibility environment.
+- [ ] Every retired Python test group has a coverage-parity report.
+- [ ] Native benchmarks keep fairness, metric definitions, thresholds and raw samples.
+- [ ] Native evidence generation and the native matrix validator decide the levels.
+- [ ] Every host-family declaration is rejected with a named rule on a target that does not own it (vectors for browser, WASI and bare metal).
+- [ ] No skipped, unavailable or emulated execution is reported as passed or as hardware.
+- [ ] A clean-environment install and ordinary development run on each host.
+- [ ] Every remaining foreign-language file is listed with its category and reason.
+- [ ] A dependency-closure check finds no mandatory dependency behind a native executable.
+- [ ] No material regression in verification, correctness, compile time, run time, artifact size or AI maintenance efficiency without a recorded review.
+- [ ] No universal runtime, compatibility layer or kernel operation is added.
+- [ ] Every row of the matrix has a recorded disposition, and the expansion issues exist when authorized.
+- [ ] Linux and Windows CI run the same validation definitions, including the scheduled full suite.
+
+### References
+
+- [ADR-130](XAX_DECISIONS.md), [ADR-207](XAX_DECISIONS.md), [ADR-224](XAX_DECISIONS.md), [ADR-283](XAX_DECISIONS.md), [ADR-397](XAX_DECISIONS.md), [ADR-400](XAX_DECISIONS.md), [ADR-402](XAX_DECISIONS.md), [ADR-404](XAX_DECISIONS.md), [ADR-405](XAX_DECISIONS.md), [ADR-410](XAX_DECISIONS.md), [ADR-422](XAX_DECISIONS.md) (proposed), [ADR-430](XAX_DECISIONS.md), [ADR-445](XAX_DECISIONS.md), [ADR-452](XAX_DECISIONS.md) (proposed)
+- [`docs/proposals/build-bootstrap-rotation-rfc.md`](docs/proposals/build-bootstrap-rotation-rfc.md), [`docs/proposals/native-oracle.md`](docs/proposals/native-oracle.md)
