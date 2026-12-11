@@ -236,16 +236,16 @@ def _signed(value):
 
 
 def _flag(exact, low, high):
-    return exact % (1 << 64), int(not low <= exact <= high)
+    return (int(not low <= exact <= high),)
 
 
 U64, S64 = (0, (1 << 64) - 1), (-(1 << 63), (1 << 63) - 1)
 CHECKED_MODEL = {
-    "add_u64": lambda a, b: _flag(a + b, *U64),
-    "sub_u64": lambda a, b: _flag(a - b, *U64),
-    "mul_u64": lambda a, b: _flag(a * b, *U64),
-    "add_s64": lambda a, b: _flag(_signed(a) + _signed(b), *S64),
-    "sub_s64": lambda a, b: _flag(_signed(a) - _signed(b), *S64),
+    "add_overflows_u64": lambda a, b: _flag(a + b, *U64),
+    "sub_overflows_u64": lambda a, b: _flag(a - b, *U64),
+    "mul_overflows_u64": lambda a, b: _flag(a * b, *U64),
+    "add_overflows_s64": lambda a, b: _flag(_signed(a) + _signed(b), *S64),
+    "sub_overflows_s64": lambda a, b: _flag(_signed(a) - _signed(b), *S64),
     "add_sat_u64": lambda a, b: (min(a + b, U64[1]),),
     "sub_sat_u64": lambda a, b: (max(a - b, 0),),
     "add_sat_s64": lambda a, b: (min(max(_signed(a) + _signed(b), S64[0]), S64[1]) % (1 << 64),),

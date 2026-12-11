@@ -203,8 +203,10 @@ def topk_package(k: int, extent: int, objective: str = "time") -> Library:
 
 
 def checked_package() -> Library:
-    """#349: overflow-checked and saturating 64-bit arithmetic.  ``add_u64``, ``sub_u64``, ``mul_u64``, ``add_s64`` and
-    ``sub_s64`` map ``(a, b)`` to ``(r, o)``: the wrapped result and 1 when the exact result does not fit, else 0.
+    """#349: overflow-checked and saturating 64-bit arithmetic.  ``add_overflows_u64``, ``sub_overflows_u64``,
+    ``mul_overflows_u64``, ``add_overflows_s64`` and ``sub_overflows_s64`` return 1 when the exact result of ``(a, b)``
+    does not fit, else 0; the wrapped result is ``add.wrap``, ``sub.wrap`` or ``mul.wrap``.  (One result each: the
+    general x86-64 backend returns one machine value.)
     ``add_sat_u64``, ``sub_sat_u64``, ``add_sat_s64`` and ``sub_sat_s64`` return the exact result clamped to the range."""
     return _instance(_CHECKED, ())
 
