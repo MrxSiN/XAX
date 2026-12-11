@@ -4821,7 +4821,8 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     128 and 1,114,112; hashset 8, 16 and 65,536) have the package CIDs the Python construction gave, so every
     function, type, module and package is byte-identical. All seven take 2.1 s together. `test_xax_stdlib.py`: 4
     passed, 1 skipped (the native uniqcount run needs Linux x86-64).
-  - EXECUTED on Linux x86-64: see the PR (uniqcount against its reference).
+  - EXECUTED (WSL 2 Ubuntu 24.04, Linux seed): `test_xax_stdlib.py` and `test_python_authority_inventory.py`, 10
+    passed, including uniqcount built and run against `reference_uniqcount`.
 - **Decisions:** no generator program and no per-instance files; the runner keeps each family's parameter sites
   (node numbers in the template's views), found by diffing two instances' views.
 - **Unblocks:** #337 (build-time choice between implementations) needs families instantiated natively.
