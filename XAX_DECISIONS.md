@@ -461,6 +461,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-460 — `xax-host-v1` `reserve` maps with MAP_NORESERVE on Linux (issue #333, release 0055, 2026-12-11)](#adr-460--xax-host-v1-reserve-maps-with-map_noreserve-on-linux-issue-333-release-0055-2026-12-11)
   - [ADR-461 — Release evidence records resource figures beside the record (issue #335, release 0055, 2026-12-11)](#adr-461--release-evidence-records-resource-figures-beside-the-record-issue-335-release-0055-2026-12-11)
   - [ADR-462 — The size report gives each function's stack bound (issue #334, release 0055, 2026-12-11)](#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)
+  - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4784,4 +4785,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | #334 asks for a bound the reader can trust, or `unknown` with its reason, per function and from each entry. Every input is already in the build: the frame (ADR-457), the prologue bytes, and the fixups the image binds. Counting indirect calls where they are emitted is the one fact the image does not hold. |
 | Alternatives | Find indirect calls by scanning the code for `FF D0` and `41 FF D3`: those bytes occur in immediates and displacements, so most functions would be unknown. Record the pushes at emission: the prologue is the only place the backend pushes, so its bytes are exact and need no emitter change. Compute the bound in a reader: the call graph lives only in the compiler's fixups. A depth-first search: the sweeps need no stack or visited set, and with no recursion they stop after a few sweeps. |
 | Limits | The bound covers the function's own code and its direct callees, not the kernel's start-up stack (arguments, environment, auxiliary vector) or signal frames. The arm64 backend records no function rows (ADR-458), so APKs and the board profile have no bound yet. Process entries count a return address they do not have (8 bytes high). |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. Replaces ADR-130's "generic instantiation is Python-side construction". |
+| Decision | Each library family is a committed template store in `compiler/stdlib/` (`xax.text` at extent 64, `xax.collections.hashset_u64` at capacity 8; the root is the instance's package). Another instance is made by the pinned seed's `xaxc edit` (docs/09 §16): one batch per export whose graph holds the parameter as constants (`const N<i> <value>`; the hashset's `8c`, `c - 1` and `c`), then one batch that supplies the instance's heap-view type (`object 4`) and `replace`s the template's, which rebuilds every export, the module and the package. The package's identity text names the parameter, so `xax_build.package` remakes it over the rebuilt module and build entries. `compiler/src/xax_selfhost_stdlib.py` holds the families' parameter sites and checks, writes the batches and runs the seed (the Windows seed on Windows); `compiler/reference/xax_stdlib.py` is deleted. |
+| Rationale | #336 asks for native instantiation with the CIDs Python builds today. Compile-time XAX (`META_*`) has no native evaluator; workspace transactions are the compiler's own authoring path, and an instance differs from the template only in one type and a few constants. All seven instances the tests and `uniqcount` use come out with the Python package CIDs, so every existing store and record stays valid. |
+| Alternatives | A batch per instance that redefines each export: textual substitution of whole functions (ADR-041 rejects templating). A native generator program that writes batches: a new tool to build per host for two families. Committing every instance as a store: not instantiation. |
+| Limits | A new family needs its parameter sites found once (two instances' views differ only there). A parameter that changes control flow, not only types and constants, is out of reach of `const` and `replace`; such a family needs `define`. The package object is still made by the reference `xax_build.package`. |
 | Evidence | See the release 0055 handoff section. |

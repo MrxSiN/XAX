@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from xax_compiler import IntCompare, Operation, SemanticObject, StoreReader, heap_view_type
 from xax_graph_builder import program_store
-from xax_stdlib import BYTES, MEM, WORDS, Library, hashset_package, hashset_table_extent, text_package
+from xax_selfhost_stdlib import BYTES, MEM, WORDS, Library, hashset_package, hashset_table_extent, text_package
 from xax_structured import B1, B32, B64, Proc
 
 CAPACITY = 1 << 20

@@ -295,6 +295,11 @@
       "note": "Builder of the S10e semantic-verification marshal functions inside the driver store (ADR-266).",
       "release": true
     },
+    "xax_selfhost_stdlib.py": {
+      "class": "F",
+      "note": "Standard library instances as native workspace transactions on the template stores in stdlib/ (issue #336, ADR-464): it writes the batch numbers, runs the pinned seed's edit and rebuilds the package object; the graphs come from the store.",
+      "release": true
+    },
     "xax_selfhost_seed.py": {
       "class": "F",
       "note": "Paths of the XAX-built compiler seed (bootstrap/seed/), and the pins and B levels as the native release and evidence tools read them from RELEASES and the validated V2 record; it builds and derives nothing itself (S15a, ADR-286, ADR-410).",
@@ -422,12 +427,6 @@
       "class": "A",
       "components": [
         "spirv-backend"
-      ]
-    },
-    "xax_stdlib.py": {
-      "class": "B",
-      "components": [
-        "semantic-libraries"
       ]
     },
     "xax_strings.py": {
@@ -902,7 +901,7 @@
       "recommended_step": "S15d.1-S15d.3 (EXECUTED for Linux x86-64); S15d.4"
     },
     "semantic-libraries": {
-      "python_authority": "xax_stdlib, xax_strings (package construction)",
+      "python_authority": "xax_strings (package construction); xax_stdlib retired by #336 (ADR-464)",
       "xax_hosted": "the packages themselves are canonical XAX",
       "target_dependency": "none",
       "prerequisite": "S9",
