@@ -4959,3 +4959,24 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     remaining items of #333, #338, #348–#352, #354, #358) get a status comment and stay open.
 - **Next:** merge release 0055 into `main`; pin 0055 in BBC; 0056: #394, #395, the private verify finding, then the
   remaining open issues.
+
+## OI-70 started: baseline at release 0055, Windows CI gate — 2026-12-12
+
+- **Gate:** release 0055 is validated on `main` `4e702fa` (candidate, both confirmations, validated line, confirm
+  files, and `records/0055.record` hashing to the validated digest). OI-70 implementation is authorized from there.
+- **Baseline:** recorded in OI-70 ("Baseline at release 0055"): F1–F19 classified, new findings N1–N7.
+- **Done (EXECUTED):** Case A for the compiler's Linux target (Windows and Linux hosts give identical snapshot, seed
+  and provenance); the 3 DEX functions classified (one hand-maintained input-source specialization, two callers);
+  `xax_verdict` and Python agree on the ADR-207 verdict of all 36 evidence files; the Windows gate's four steps run
+  natively on Windows 11.
+- **PRs:** the baseline record (this section's PR); the Windows CI gate and daily Windows self-build, #397.
+- **Decisions taken autonomously:**
+  - ADR-207 keeps deciding levels in WP2 until the owner rules on ADR-430's effect (N6: all three R6 rows would fall
+    to R3 without re-measured null-arm evidence).
+  - The Windows gate runs on every pull request with no path filter.
+  - A `workflow_dispatch` full-suite run on `4e702fa` (48863754610) was started to settle N3.
+- **Needs the owner:** N6 (ADR-430 and re-measurement); N7 (142,881 bytes of hosting-tool headroom: raise the tool's
+  views before 0056 adds driver code).
+- **Next:** raise the hosting tool's capacity (N7); WP0's Python and shell caller closure and object-level T-a; WP2's
+  native port of `xax_replacement.validate` (labels, paths, derived levels) beside `xax_verdict`; WP4 oracle area
+  table and Go checker semantic scope.

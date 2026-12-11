@@ -820,4 +820,6 @@ Done (STRUCTURAL): exact JNI floats and typed-record argument packs, platform de
 
 ### Native correctness oracle (2026-11-16, ADR-405)
 
-Not started. A native XAX reference executor, independent of the compiler (an interpreter of canonical graph semantics that shares no code with the backends), replaces `compiler/reference/` as the oracle. Order: the `src/` runners are retired first; then the executor; then comparison tests move area by area (x86-64 register lowering first), each only after both oracles agree on that area's corpus (EXECUTED evidence); a Python reference module is deleted when nothing imports it.
+In progress: the executor covers slices 1–4 and gives the expected values of the x86-64 register-lowering, narrow
+compare, recursion and stack-memory tests (`compiler/bootstrap/oracle/README.md`); no Python reference module is
+retired yet (OI-70 WP4). A native XAX reference executor, independent of the compiler (an interpreter of canonical graph semantics that shares no code with the backends), replaces `compiler/reference/` as the oracle. Order: the `src/` runners are retired first; then the executor; then comparison tests move area by area (x86-64 register lowering first), each only after both oracles agree on that area's corpus (EXECUTED evidence); a Python reference module is deleted when nothing imports it.
