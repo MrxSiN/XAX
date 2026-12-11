@@ -4373,6 +4373,14 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
 - **N7, owner attention.** The request has 142,881 bytes below the hosting tool's limit and about 1.19 MB below the
   driver's 64 MiB views, less than two releases of typical driver growth. A driver capacity release (ADR-319's
   procedure) should be planned before release 0056 adds driver code; it is release work, so this record only flags it.
+- **WP3, native Windows CI (#397).** A `gate (windows x86-64)` job on every pull request runs `status.sh check`,
+  `evolve.sh check`, `xaxc verify` of every `*_windows.xax`, `generate.sh` equality for the 9 generated tool stores,
+  and the obligation fixtures; a daily `full (windows x86-64)` job runs `selfbuild.sh`, checks the generated Windows
+  request against the latest confirmation, and replays the ledger. Generation equality runs natively on Windows
+  (about 1 s per tool store, 2 min for the compiler request, equal to `f4c7000a…:65935054`), so it need not wait for
+  WP6. EXECUTED on GitHub Actions `windows-2025`: the gate passed (runs 48864475985, 48866037512); the daily job's
+  self-build and request steps passed (run 48866029087). Remaining for WP3: the pytest-only Linux checks have no
+  Windows counterpart yet (WP9).
 - **WP2, parity of the ADR-207 verdict.** EXECUTED on Windows 11: `xax_verdict` (built from
   `xax_verdict_windows.xax` by the 0055 Windows seed) and `xax_replacement.recompute_runtime_verdict` agree on all 36
   `compiler/benchmarks/*.json` files with a `results` key (10 pass, 26 fail). Not compared: the published-ratio check,
