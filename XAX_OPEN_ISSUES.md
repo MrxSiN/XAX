@@ -4169,8 +4169,9 @@ EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its 
 
 ## OI-70 — Unified XAX Cross-Platform Native Ecosystem and Host Capability Architecture
 
-**Status:** OPEN (2026-12-11). The owner approved the architecture direction below on 2026-12-11. No ADR is adopted,
-no work package has started, and implementation waits for the owner's separate authorization.
+**Status:** OPEN (2026-12-11). The owner approved the architecture direction below on 2026-12-11 and authorized
+implementation once release 0055 was validated on `main` (it was: "Baseline at release 0055"). No ADR is adopted.
+WP0, WP2, WP3 and WP4 started on 2026-12-12 ("Progress").
 
 **Related Issues:** [OI-20](#oi-20--abiplatform-capability-and-classification-representation),
 [OI-25](#oi-25--bootstrap-fixed-point-comparison-level), [OI-27](#oi-27--bootstrap-trust-diversity-threshold),
@@ -4219,6 +4220,184 @@ Two read-only audits on 2026-12-11, at `3e5b2f4` (the release 0055 line; its sto
 | F17 | No compiler is hosted on AArch64 or any other architecture than x86-64: `xax-host-v1` is lowered only by x86-64 targets. | [ADR-400](XAX_DECISIONS.md) | Inspected |
 | F18 | Output streams differ by host: on Windows the host layer's `_write` is text mode, so the oracle prints CR LF, and `status.sh` and `obligations/run.sh` strip carriage returns. | `compiler/bootstrap/oracle/README.md`; the two scripts | Inspected |
 | F19 | Construction of R6 applications and the protocol's local mutation session are Python (`xax_construct.construct`, `xax_local_protocol`). | `compiler/AGENTS.md` | Inspected |
+
+### Baseline at release 0055 (2026-12-12)
+
+The owner authorized implementation once release 0055 was validated on `main`. Gate, checked on `origin/main`
+`4e702fa` (merge of #396): `RELEASES` holds `candidate 0055` (ledger `0055-import-sites.batch`, driver blob
+`540fd113…`), `confirmed 0055` for `x86_64-linux-elf-exec-v1` and `x86_64-windows-pe-v1`, and `validated 0055
+evidence=6b054d40…`; `evidence/confirm/0055-*.txt` exist for both targets, and `evidence/records/0055.record` hashes
+to the validated digest (sha256, EXECUTED).
+
+| Fact | Value |
+|---|---|
+| Baseline commit | `origin/main` `4e702fa5327acfb228d9165aa331a7f25e96bf0a` |
+| Linux seed | `acb7b3ab…`, 21,883,860 bytes (0054: 29,418,153) |
+| Windows seed | `1c464197…`, 21,938,688 bytes |
+| Driver store `xax_compiler_driver_general.xax` | 65,917,087 bytes, 1,082 functions |
+| Request `seed/xax_compiler_request.xax` | 65,917,407 bytes; 142,881 below the generator's 63 MiB limit |
+| Windows request (generated; `confirm/0055-x86_64-windows-pe-v1.txt`) | 65,935,054 bytes; 1,173,810 below the 64 MiB store limit |
+
+Each finding re-checked at `4e702fa`. Listings are `xaxc edit <store> <empty> <listing>` with the 0055 Windows seed on
+Windows 11, written outside the repository.
+
+| # | Classification | Evidence at `4e702fa` |
+|---|---|---|
+| F1 | Still applicable | 0055 is the validated release; the ledger and release record are still one. |
+| F2 | Changed by 0055 | Still one request plus hosting, but `windows/generator/hosts.batch` now redirects host calls in every function, not only `main` (the 0055 rotation declined `NATIVE-FOREIGN-ABI` without it; handoff 2026-12-11). |
+| F3 | Still applicable | No new host family. 0055 added Linux-only `linux-x86_64-syscall-v1` libraries (ADR-465 sandbox, ADR-467 `getrandom`) and changed `reserve`'s Linux lowering (ADR-460); none is portable. They are inputs to ADR-B's single classification. |
+| F4 | Changed by 0055 | Same rewrite route, now at every host-call site (F2). `git ls-files '*_windows.xax'` lists 11 files (hosting, ledger, request, rotate, evidence, status, verdict, oracle, BBC check, `bfx/compile_windows`, `bfx/standalone_windows`). |
+| F5 | Changed by 0055 | Same second route. The 0055 BBC rebuild left the production entry's size-report parts out because BBC holds its entry as Windows variants (#395), a cost of the second route. |
+| F6 | Still applicable, newly discovered detail | EXECUTED (listing): the same function counts (driver 1,082, x86-64 general 236, AArch64 146, Android 490, JVM 98, op typing 88, DEX-JVM 52); the driver and the request share all 1,082 CIDs and none with any component. Android holds all 146 AArch64, all 98 JVM, 49 of 52 DEX-JVM and also **26 of the 236** x86-64 general functions, which F6 did not list. |
+| F7 | Changed by 0055 | Headroom shrank: the request is 142,881 bytes below 63 MiB, against 166,758 on `b72697f`. The seed shrank 25%, the stores did not. Capacity table under "Progress". |
+| F8 | Changed | One `schedule` run exists: 2026-12-11 09:46 UTC on `78d05a5`, about 14.5 h after its 19:17 slot; it failed (1,677 passed, 2 failed: N3). No other scheduled run in 7 days; GitHub's scheduler delays and drops runs, and that is the only cause seen. Still no Windows job. The `workflow_dispatch` run on `4e702fa` (48863754610) failed only on #394 (N3). |
+| F9 | Still applicable | `confirm/0055-x86_64-windows-pe-v1.txt`: "the seed ran as a Windows process through WSL interop". `rotate.sh gate` still runs pytest. |
+| F10 | Still applicable | `verdict-tool/README.md`: the matrix check does not call `xax_verdict`. |
+| F11 | Changed (counts) | Python files and lines: `src` 59 (35,995), `reference` 56 (54,197; `xax_stdlib.py` deleted by ADR-464), `tests` 235 (49,070), `benchmarks` 87 (27,866), `integration` 13 (5,872). Other languages tracked: 28 `.sh`, 28 `.awk`, 20 `.c`, 1 `.go`. Files importing a `reference/` module by name: tests 200, benchmarks 78; tests naming Linux x86-64: 110 (different patterns from F11's, approximate). |
+| F12 | Still applicable | Oracle slices 1–4; four test areas take their expected values from it (oracle README). Roadmap Part IV said "Not started"; corrected through its owner in this entry's PR. |
+| F13 | Partially resolved | ADR-464: library instances are native `xaxc edit` transactions on committed template stores and `reference/xax_stdlib.py` is deleted. Still Python: the orchestration (`src/xax_selfhost_stdlib.py`) and the package object (`xax_build.package`). `construct` unchanged. |
+| F14 | Partially resolved | `evidence/records/0055.checker` (EXECUTED, WSL 2): container mode passes the driver, the request, `bbc.xax` and the 8 stdlib stores; semantic verification is not qualified (it decodes object kinds 4, 6 and 7; every current store holds kinds 5 and 9). The scope is now recorded; the semantic gap is open. |
+| F15 | Still applicable | `evolve.sh` still reads earlier stores with `git cat-file`. |
+| F16 | Still applicable | `integration/windows_helpers/` still 153 files, with `hash_request.xax` and `call_elision.edit`. |
+| F17 | Still applicable | No change to ADR-400's owners. |
+| F18 | Still applicable | `status.sh` and `obligations/run.sh` still strip carriage returns. |
+| F19 | Still applicable | `compiler/AGENTS.md` still names `xax_construct.construct` and `xax_local_protocol`. |
+
+New findings:
+
+- **N1, DEX classification (WP0 item).** EXECUTED (views): of the 3 `xax_dex_jvm` functions not in `xax_android`, F6
+  and F46 differ from Android F60 and F24 only by calling the third (with handles mapped to CIDs). The third, DEX-JVM
+  F24 (`772c3b97…`) against Android F224 (`78c4b80b…`), increments the same cursor (workspace word 115,343,360) but
+  reads the next input word from a different place: DEX-JVM from the input view (word index clamped below 2^27),
+  Android from a copy in the workspace at word 264,241,152 + cursor. It is an intended specialization of the input
+  source, maintained by hand: a WP1 instance parameter, not a divergence to fix.
+- **N2.** Android holds 26 x86-64 general functions (F6 row).
+- **N3, resolved by 0055.** The one scheduled run (at `78d05a5`, before 0055) failed in
+  `test_xax_android_bionic::test_committed_evidence_matches_current_libraries` (a committed hash differs) and
+  `test_xax_selfhost_evolution::test_checkpointed_and_parallel_replays_print_the_serial_line` (`StopIteration`). At
+  `4e702fa` both pass: EXECUTED in WSL 2 (3 passed) and in the `workflow_dispatch` full suite on GitHub Actions (run
+  48863754610: 1,700 passed, 383 skipped, 1 failed in 65 min). The one failure is
+  `test_xax_selfhost_render::test_mutated_stores_render_exactly`, already filed as #394 for release 0056.
+- **N4.** ADR-464 (0055) is the first native instantiation of a parameterized component: template store, `const` and
+  `replace` transactions, the parameter in the package identity. ADR-A can build on it rather than define a new
+  mechanism; its limits (a parameter that changes control flow needs `define`) apply to N1's input-source parameter.
+- **N5.** The 0055 rotation found the `NATIVE-FOREIGN-ABI` decline only at rotation, because no check builds the
+  Windows request before it. The daily Windows self-build of WP3 covers it.
+
+Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 checker scope (F14).
+
+### Progress (2026-12-12)
+
+- **WP0, Case A (artifact).** EXECUTED: on Windows 11 the 0055 Windows seed resolved and built
+  `seed/xax_compiler_request.xax` into `acb7b3ab…` (21,883,860 bytes, 118 s), byte for byte the 0055 Linux seed that
+  the Linux seed built of itself. EXECUTED in WSL 2: the 0055 Linux seed resolved and built the same request; the
+  two hosts' snapshots (`3e06b2c0…`, 65,917,688 bytes), artifacts (`acb7b3ab…`) and provenance files (`f9fdfe6c…`, 268
+  bytes) are identical. Case A holds for the compiler's Linux target; the Windows target's cross-host equality is the
+  release confirmation (F2). Tools, EXECUTED the same way: the 8
+  Linux-target tool stores (evidence, ledger, request, oracle, rotate, status, verdict, hosting) and 9 of the 11
+  `*_windows.xax` stores give identical snapshots, artifacts and provenance on both hosts (51 files compared). The other
+  two, BBC's `bfx/compile_windows.xax` and `bfx/standalone_windows.xax`, are program stores BBC builds by its own route
+  (`bfx/WINDOWS_STANDALONE.md`), not build requests: `resolve` declines them on both hosts alike.
+- **WP0, DEX classification:** N1 above.
+- **WP0, T-a for `xax_android` (function level).** EXECUTED (listings): Android holds every AArch64 general and JVM
+  general function by CID, 49 of 52 DEX-JVM functions (the 3 others: N1) and 26 of 236 x86-64 general functions. No
+  function of `xax_op_typing` is in Android or the driver. A function's CID covers its graph, types and callees, so
+  equal function CIDs give equal closures for those functions; T-a therefore passes for AArch64 general and JVM
+  general inside Android, and names N1 as DEX-JVM's only divergence. The module and package objects differ by design.
+  Whether Android is meant to share x86-64 general's other 210 functions is a WP1 question.
+- **WP0, capacity (first pass).** Inspected from the named records, sizes and RSS from `records/0055.resources`
+  (MEASURED, WSL 2):
+
+  | Stage | Limit | Kind | At 0055 | Source |
+  |---|---|---|---|---|
+  | Hosting tool (`xax_hosting e` reads the shared request) | each file under 63 MiB | temporary implementation limit (tool views) | request 65,917,407 bytes: **142,881 left** | generator README, `generate.sh` |
+  | Driver store read and write, `resolve` snapshot | 64 MiB views | implementation capacity, raised before by a dedicated release | Windows request 65,935,054 bytes: 1,173,810 left; snapshot 65,917,688: 1,191,176 left | ADR-319 |
+  | Edit engine | 16 MiB batch or record file; 4,096 mutations; 2^26-byte preimage region | edit-engine limit | whole-driver retyping does not fit one batch | ADR-423 amendment 4, docs/09 §16 |
+  | Writer batch region | 81,920,000 words | edit-engine region | above the largest store | ADR-423 amendment 4 |
+  | x86-64 arena | fixed word range in the 8 GiB workspace | fixed arena | moved in 0045 | ADR-423 amendments 5–6 |
+  | Memory | 21 GiB reserved, at most about 2.7 GiB touched | backend memory | peak RSS: edit 2.36 GB, verify 1.66, resolve 1.79, build 2.92 | ADR-460, `0055.resources` |
+
+  None is normative. The request holds its whole closure, so its snapshot is about the driver store's size (+601
+  bytes): decomposing components (WP1) does not shrink it. The binding limit is the hosting tool's: release 0054 to 0055
+  grew the request by 605,091 bytes, so **a release that adds about 143 KB to the driver breaks the Windows hosting
+  route** (N7). Remedies: raising the hosting tool's limit buys at most about 1 MiB, because its views are 64 MiB (`xax_hosting` main
+  reserves four 67,108,864-byte views and keeps scratch words near 60 MiB) and the driver's own store views are 64 MiB
+  too; the lasting remedy is a capacity release raising the driver's views (as ADR-319 did, before the old seed can no
+  longer build the request), or retiring the generator (WP6), which still leaves the driver limit. Not yet measured: resolver
+  and verifier table capacities, per-stage limits of composite requests other than the compiler's.
+- **WP2, the port's scope (from `xax_replacement.py` v3, 298 lines).** What a native validator must decide to replace
+  `validate` and `derived_level` with the same result: (1) row shape: unique `id`, non-empty `name` and `summary`,
+  known field names, a field either `UNIMPLEMENTED`, `NOT_APPLICABLE` (with a `not_applicable` justification) or
+  `[LABEL, path...]` with a known label; `competitive` `[bool, path...]`; a known `level`. (2) Every cited path exists
+  (`host_open`). (3) Label strength by path text alone: suffix `.md .png .jpg .svg .sh` or prefix `compiler/src/`,
+  `compiler/reference/`, `compiler/integration/`, `compiler/benchmarks/bench_`, `XAX_` is supporting; `MEASURED`
+  needs a `.json` or `.csv`; `MEASURED` performance needs some list of 5+ numbers under a key containing `samples`,
+  at any depth. (4) The R4 verdict: `xax_verdict`'s ADR-207 line, plus the published-ratio check it lacks
+  (`time_ratio_vs_fastest`, `time_ratio_vs_fastest_competitor` within half a unit of their own last decimal place,
+  at least 10^-3, plus 10^-12), which is exact in the verdict's 10^-12 fixed point and 128-bit products; a row whose
+  `blockers` contain "not hardware" fails it. (5) The cumulative `REQUIREMENTS` table and the claimed-versus-derived
+  check. The status tool's matrix reader keeps only strings of four keys, so the port needs a reader of each row's
+  `fields` arrays and `competitive`; the verdict tool already parses evidence JSON. Parity before the switch: the same
+  error list as `validate` (error text may differ; the set of failing rows and fields may not) on the committed matrix
+  and on mutated copies, one per rule.
+- **WP0, foreign-language callers (first pass, Inspected by `grep` at `4e702fa`).** Which ordinary workflows still
+  need something other than the XAX tools:
+
+  | Workflow | Entry | Needs |
+  |---|---|---|
+  | edit, verify, resolve, build | `xaxc` | nothing else |
+  | ledger apply, check, replay | `evolution/evolve.sh` | `sh`, Git (`cat-file`, F15) |
+  | request derivation, status blocks, Windows hosting, oracle, obligation fixtures | `request.sh`, `status.sh`, `generate.sh`, `oracle.sh`, `obligations/run.sh` | `sh` (process start, `cmp`, `tr`) |
+  | release build, confirm, validate | `seed/rotate.sh` | `sh`; `gate` runs pytest |
+  | release evidence | `evidence/run.sh` | `sh`, `/usr/bin/time`, `wc` |
+  | matrix validation, R4 verdicts | `src/xax_replacement.py` | Python (WP2) |
+  | tests, benchmarks | pytest, `benchmarks/*.py` | Python (WP9, WP12) |
+  | construction, library instances, local protocol | `xax_construct`, `src/xax_selfhost_stdlib.py`, `xax_local_protocol` | Python (WP13, WP14) |
+  | BBC hosting | `bfx/.../native/rebuild.sh` | `sh` (F5; its awk was retired by ledger 0026) |
+  | Android device validation | `integration/android/*.sh` | `sh`, Android SDK tools (platform-mandated) |
+
+  Shell scripts that start Python: `rotate.sh` (gate), `integration/android/validate_platform_contracts.sh`,
+  `vector/validate_vector_runtime.sh`. Python files that start a shell script: 3 in `src/` (`xax_replacement`,
+  `xax_selfhost_driver`, `xax_selfhost_seed`), 11 test files, 9 benchmark files. The 28 `.awk` files are per-ledger
+  historical helpers and two BBC importer directories; the 20 `.c` files are comparison workloads and Android
+  interoperability fixtures (kept categories). Through imports, 46 of the 59 `src/` modules import a `reference/`
+  module, so retiring the reference (WP15) reaches nearly every Python tool; the 13 that do not include
+  `xax_replacement` (WP2) and `xax_selfhost_seed`. A full transitive closure is not computed yet.
+- **WP4, oracle areas (first pass, Inspected).** Seven agreement records (`benchmarks/oracle_*_evidence.json`, all
+  EXECUTED, ADR-405): x86-64 register lowering, narrow and signed compares, recursion, stack memory, aggregates and
+  sums, floats, and the Windows-hosted build. Six test files take expected values through `oracle_execute`
+  (`test_native_oracle`'s helper): branch fusion, sign-extend composition, narrow signed compare, general language,
+  recursion, and the oracle test itself. Twelve test files still call the Python executor directly, among them the
+  AArch64 register-lowering differential, RISC-V 64, BLAKE3, the standard library, float authoring and the local
+  protocol; these are the next areas, in that order. Not covered by any slice: `pointer.address`, `pointer.rebase`,
+  heap views and growable accesses (`oracle_memory_evidence.json` notes). Backend diversity (the oracle built by a
+  second backend) is not run. Go checker: container mode only (F14); its semantic mode needs object kinds 5 and 9,
+  which is the owner's scope decision.
+- **N7, owner attention.** The request has 142,881 bytes below the hosting tool's limit and about 1.19 MB below the
+  driver's 64 MiB views, less than two releases of typical driver growth. A driver capacity release (ADR-319's
+  procedure) should be planned before release 0056 adds driver code; it is release work, so this record only flags it.
+- **WP3, native Windows CI (#397).** A `gate (windows x86-64)` job on every pull request runs `status.sh check`,
+  `evolve.sh check`, `xaxc verify` of every `*_windows.xax`, `generate.sh` equality for the 9 generated tool stores,
+  and the obligation fixtures; a daily `full (windows x86-64)` job runs `selfbuild.sh`, checks the generated Windows
+  request against the latest confirmation, and replays the ledger. Generation equality runs natively on Windows
+  (about 1 s per tool store, 2 min for the compiler request, equal to `f4c7000a…:65935054`), so it need not wait for
+  WP6. EXECUTED on GitHub Actions `windows-2025`: the gate passed (runs 48864475985, 48866037512); the daily job's
+  self-build (7.7 min) and request steps passed (run 48866029087); its serial replay ran over 2 h and was cancelled,
+  so the job uses `--jobs 3`, and with it the whole job passed (run 48888247756: self-build 4.8 min, replay 43 min).
+  EXECUTED on Windows 11: `evolve.sh replay --jobs 6` replays 326 of 326 transactions in
+  35 min (`LEDGER=7798c924…`); F9's evidence run still replays on Linux only. Remaining for WP3: the pytest-only Linux checks have no
+  Windows counterpart yet (WP9).
+- **WP2, parity of the ADR-207 verdict.** EXECUTED on Windows 11: `xax_verdict` (built from
+  `xax_verdict_windows.xax` by the 0055 Windows seed) and `xax_replacement.recompute_runtime_verdict` agree on all 36
+  `compiler/benchmarks/*.json` files with a `results` key (10 pass, 26 fail). Not compared: the published-ratio check,
+  which only Python makes (verdict README "Limits"), and the rest of `validate` (labels, paths, derived levels).
+- **N6, owner decision (WP2).** Under ADR-430 `xax_verdict` passes 1 of the 36 files; 21 fail for "no null arm", 8
+  for "no per-arm results", 2 for no host identity, 2 for too few samples, 1 for no declared role and 1 for a
+  contradicted role. Every file the three R6 rows cite for R4 (`linux-x86_64`: `u1_linux_filestat_evidence.json`, `oi37_chains_evidence.json`, `jsonmin_evidence.json`;
+  `linux-aarch64`: `android_jsonmin_evidence.json`, `android_jsonmin_pixel1_evidence.json`; `jvm`:
+  `jvm_jsonmin_evidence.json`) passes ADR-207 and fails ADR-430 for "no null arm". Implementing ADR-430 in the matrix
+  check as written would take those rows from R6 to R3 unless that evidence is re-measured with a null arm. WP2 keeps ADR-207 deciding until
+  the owner chooses: re-measure first, or grandfather recorded evidence.
 
 ### Fixed Constraints
 

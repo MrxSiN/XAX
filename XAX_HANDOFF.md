@@ -4959,3 +4959,29 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     remaining items of #333, #338, #348–#352, #354, #358) get a status comment and stay open.
 - **Next:** merge release 0055 into `main`; pin 0055 in BBC; 0056: #394, #395, the private verify finding, then the
   remaining open issues.
+
+## OI-70 started: baseline at release 0055, Windows CI gate — 2026-12-12
+
+- **Gate:** release 0055 is validated on `main` `4e702fa` (candidate, both confirmations, validated line, confirm
+  files, and `records/0055.record` hashing to the validated digest). OI-70 implementation is authorized from there.
+- **Baseline:** recorded in OI-70 ("Baseline at release 0055"): F1–F19 classified, new findings N1–N7.
+- **Done (EXECUTED):** Case A for the compiler's Linux target (Windows and Linux hosts give identical snapshot, seed
+  and provenance); the 3 DEX functions classified (one hand-maintained input-source specialization, two callers);
+  `xax_verdict` and Python agree on the ADR-207 verdict of all 36 evidence files; the Windows gate's four steps run
+  natively on Windows 11.
+- **PRs:** the baseline record, #398; the Windows CI gate and daily Windows job, #397 (gate passed on GitHub
+  Actions, generation equality now also native on Windows); ADR-469 (ADR-A, Proposed), #399.
+- **Decisions taken autonomously:**
+  - ADR-207 keeps deciding levels in WP2 until the owner rules on ADR-430's effect (N6: all three R6 rows would fall
+    to R3 without re-measured null-arm evidence).
+  - The Windows gate runs on every pull request with no path filter.
+  - A `workflow_dispatch` full-suite run on `4e702fa` (48863754610) settled N3: only #394 fails.
+- **Needs the owner:** merging #397, #398, #399; ADR-469 (ADR-A); for ADR-B, whether ADR-422 (2) (parameterized
+  families) is accepted apart from (1) (ABI carriers, which still need SysV and one more platform measured), so host
+  families can build on it; N6 (ADR-430 and re-measurement); N7 (the request is 142,881 bytes below the hosting tool's
+  limit and about 1.19 MB below the driver's 64 MiB views: plan a driver capacity release before 0056 adds code).
+- **Native on Windows now (EXECUTED):** generation equality of the 9 generated tool stores and of the compiler's
+  Windows request; whole-ledger replay (`--jobs 6`, 35 min locally; `--jobs 3`, 43 min on `windows-2025`).
+- **Next:** WP2's native port of `xax_replacement.validate` (scope in OI-70 "Progress"), as a batch on
+  `xax_verdict.xax`; WP0's transitive Python import closure; WP4's next oracle area (the AArch64 register-lowering
+  differential onto `oracle_execute`); the Go checker's semantic scope once the owner decides it.
