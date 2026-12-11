@@ -4859,3 +4859,27 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Decisions:** 64 fixed filter slots so an instance is only `const` edits; the default action is `EPERM`, not kill,
   so a denied call is observable and testable. The template store was made by one native batch on the text template
   (scratch generator, not committed); the store is the source from now on.
+
+## Release 0055: #337, top-k with a build-time choice — 2026-12-11
+
+- **Done:** two template stores for one top-k contract (insertion and a binary heap) and `topk_package(k, extent,
+  objective)`, which chooses at instantiation (ADR-466): `"time"` is the heap, `"size"` insertion. The runner now
+  takes families with several parameters and view types (two view types may swap extents; they go through temporary
+  extents below 2^32, since a 2^40 extent made later edits fail). A C twin is the baseline arm
+  (`compiler/benchmarks/topk_c_twin/topk.c`).
+- **Evidence** (WSL 2 Ubuntu 24.04, pinned Linux seed, `XAX_REQUIRE_NATIVE=1`, gcc 13.3 `-O2`):
+  - EXECUTED. `test_topk_against_the_model`: both implementations, exhaustive for `n <= 6` over {0, 1, 2, 2^64-1}
+    and `k` 1..7 (5,461 cases each), 100 random cases at `k` 1, 8 and 64; the `n > extent/8` trap gives the same exit
+    and no output in both; the wrong-`k` mutant fails. `test_topk_selection` on Windows and Linux.
+  - MEASURED, median of 5 wall times in seconds (raw samples in `compiler/benchmarks/topk_evidence.json`), whole
+    process including input generation:
+    - Ascending input, n = 2^20 (insertion's worst case), k = 1 / 8 / 64 / 1024: XAX insertion 0.0080 / 0.0166 /
+      0.0875 / 1.305; XAX heap 0.0074 / 0.0152 / 0.0354 / 0.0648; C insertion 0.0059 / 0.0084 / 0.0328 / 0.269;
+      C heap 0.0069 / 0.0098 / 0.0245 / 0.0385. A second pass at k = 12, 16, 24, 32 has the heap faster in XAX at each.
+    - Random input, n = 2^24: 0.078–0.130 for every arm and k; generating the input dominates.
+    - Code bytes of the function: XAX insertion 450–480, heap 1,920–2,000; C (gcc `-O2`) 156 and 251.
+    - Peak RSS: the input storage (131,072 KB at n = 2^24, 8,192 KB at 2^20) in both XAX arms; C adds about 1.3 MB.
+      A first measurement from `wait4` counted the forking Python process and was discarded; the figures are from
+      `/usr/bin/time`.
+- **Decisions:** the selection rule follows the data, not the issue's guess that insertion wins for small `k`. The
+  XAX heap is 1.0–1.7x the C heap; XAX insertion is 1.4–4.8x C insertion (checked accesses in the inner loop).
