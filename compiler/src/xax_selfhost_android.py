@@ -2997,13 +2997,19 @@ def android_with_xax(reader, package_view, target_object, build_entry_function, 
     bootstrap then decides), unless ``required``.  S15e.6i.2b: ``external_inputs`` (digest to bytes) follow the
     identity, sorted by digest, as the driver gives them."""
     import os
+    import sys
 
     import xax_native
     from xax_compiler import Diagnostic, XaxError
     from xax_riscv64 import _cid_words
     from xax_selfhost_x86_64_general import general_object_table
 
-    native = None if os.environ.get(OPT_OUT) == "1" else _PROGRAM.native(OPT_OUT)
+    # #339: on Windows the native program is slower than the reference path (MEASURED 31.5 s against 13.2 s on a
+    # 235-function libxposed module, identical APKs), so Windows keeps the reference unless native is required,
+    # XAX_REQUIRE_NATIVE=1, or XAX_ANDROID_PYTHON=0.  ponytail: lift once the native program is as fast.
+    windows_default = (sys.platform == "win32" and not required and os.environ.get(OPT_OUT) != "0"
+                       and os.environ.get("XAX_REQUIRE_NATIVE") != "1")
+    native = None if os.environ.get(OPT_OUT) == "1" or windows_default else _PROGRAM.native(OPT_OUT)
     apk = None
     if native is not None:
         table = general_object_table(reader, build_entry_function, target_object)
