@@ -4969,12 +4969,13 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   and provenance); the 3 DEX functions classified (one hand-maintained input-source specialization, two callers);
   `xax_verdict` and Python agree on the ADR-207 verdict of all 36 evidence files; the Windows gate's four steps run
   natively on Windows 11.
-- **PRs:** the baseline record, #398; the Windows CI gate and daily Windows self-build, #397.
+- **PRs:** the baseline record, #398; the Windows CI gate and daily Windows job, #397 (gate passed on GitHub
+  Actions, generation equality now also native on Windows); ADR-469 (ADR-A, Proposed), #399.
 - **Decisions taken autonomously:**
   - ADR-207 keeps deciding levels in WP2 until the owner rules on ADR-430's effect (N6: all three R6 rows would fall
     to R3 without re-measured null-arm evidence).
   - The Windows gate runs on every pull request with no path filter.
-  - A `workflow_dispatch` full-suite run on `4e702fa` (48863754610) was started to settle N3.
+  - A `workflow_dispatch` full-suite run on `4e702fa` (48863754610) settled N3: only #394 fails.
 - **Needs the owner:** N6 (ADR-430 and re-measurement); N7 (the request is 142,881 bytes below the hosting tool's
   limit and about 1.19 MB below the driver's 64 MiB views: plan a driver capacity release before 0056 adds code).
 - **Next:** WP0's Python and shell caller closure and object-level T-a; WP2's

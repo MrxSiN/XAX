@@ -4250,7 +4250,7 @@ Windows 11, written outside the repository.
 | F5 | Changed by 0055 | Same second route. The 0055 BBC rebuild left the production entry's size-report parts out because BBC holds its entry as Windows variants (#395), a cost of the second route. |
 | F6 | Still applicable, newly discovered detail | EXECUTED (listing): the same function counts (driver 1,082, x86-64 general 236, AArch64 146, Android 490, JVM 98, op typing 88, DEX-JVM 52); the driver and the request share all 1,082 CIDs and none with any component. Android holds all 146 AArch64, all 98 JVM, 49 of 52 DEX-JVM and also **26 of the 236** x86-64 general functions, which F6 did not list. |
 | F7 | Changed by 0055 | Headroom shrank: the request is 142,881 bytes below 63 MiB, against 166,758 on `b72697f`. The seed shrank 25%, the stores did not. Capacity table under "Progress". |
-| F8 | Changed | One `schedule` run exists: 2026-12-11 09:46 UTC on `78d05a5`, about 14.5 h after its 19:17 slot; it failed (1,677 passed, 2 failed: N3). No other scheduled run in 7 days; GitHub's scheduler delays and drops runs, and that is the only cause seen. Still no Windows job. A `workflow_dispatch` run on `4e702fa` was started (run 48863754610). |
+| F8 | Changed | One `schedule` run exists: 2026-12-11 09:46 UTC on `78d05a5`, about 14.5 h after its 19:17 slot; it failed (1,677 passed, 2 failed: N3). No other scheduled run in 7 days; GitHub's scheduler delays and drops runs, and that is the only cause seen. Still no Windows job. The `workflow_dispatch` run on `4e702fa` (48863754610) failed only on #394 (N3). |
 | F9 | Still applicable | `confirm/0055-x86_64-windows-pe-v1.txt`: "the seed ran as a Windows process through WSL interop". `rotate.sh gate` still runs pytest. |
 | F10 | Still applicable | `verdict-tool/README.md`: the matrix check does not call `xax_verdict`. |
 | F11 | Changed (counts) | Python files and lines: `src` 59 (35,995), `reference` 56 (54,197; `xax_stdlib.py` deleted by ADR-464), `tests` 235 (49,070), `benchmarks` 87 (27,866), `integration` 13 (5,872). Other languages tracked: 28 `.sh`, 28 `.awk`, 20 `.c`, 1 `.go`. Files importing a `reference/` module by name: tests 200, benchmarks 78; tests naming Linux x86-64: 110 (different patterns from F11's, approximate). |
@@ -4272,11 +4272,12 @@ New findings:
   Android from a copy in the workspace at word 264,241,152 + cursor. It is an intended specialization of the input
   source, maintained by hand: a WP1 instance parameter, not a divergence to fix.
 - **N2.** Android holds 26 x86-64 general functions (F6 row).
-- **N3, requires further verification.** The one scheduled run failed in
+- **N3, resolved by 0055.** The one scheduled run (at `78d05a5`, before 0055) failed in
   `test_xax_android_bionic::test_committed_evidence_matches_current_libraries` (a committed hash differs) and
-  `test_xax_selfhost_evolution::test_checkpointed_and_parallel_replays_print_the_serial_line` (`StopIteration`), at
-  `78d05a5`, before 0055. The release 0055 suite ran in WSL and did not report them. The dispatch run on `4e702fa`
-  decides whether they remain.
+  `test_xax_selfhost_evolution::test_checkpointed_and_parallel_replays_print_the_serial_line` (`StopIteration`). At
+  `4e702fa` both pass: EXECUTED in WSL 2 (3 passed) and in the `workflow_dispatch` full suite on GitHub Actions (run
+  48863754610: 1,700 passed, 383 skipped, 1 failed in 65 min). The one failure is
+  `test_xax_selfhost_render::test_mutated_stores_render_exactly`, already filed as #394 for release 0056.
 - **N4.** ADR-464 (0055) is the first native instantiation of a parameterized component: template store, `const` and
   `replace` transactions, the parameter in the package identity. ADR-A can build on it rather than define a new
   mechanism; its limits (a parameter that changes control flow needs `define`) apply to N1's input-source parameter.
