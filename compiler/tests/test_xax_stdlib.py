@@ -9,7 +9,7 @@ import unittest
 
 from xax_compiler import IntCompare, Kind, Operation, XaxError, heap_view_type, verify_object, x86_64_linux_exec_target
 from xax_graph_builder import program_store
-from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, random_package, sandbox_package, text_package, topk_package
+from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, checked_package, hashset_package, hashset_table_extent, random_package, sandbox_package, text_package, topk_package
 from xax_structured import B1, B32, B64, Proc
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
@@ -154,6 +154,45 @@ class StandardLibraryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "RANDOM-EXTENT"):
             random_package(257)
 
+    def test_checked_arithmetic_against_the_model(self):
+        """#349: every function on every pair of 22 edge and random values, in the reference executor."""
+        from xax_compiler import StoreReader, execute, write_store
+
+        library = checked_package()
+        reader = StoreReader(write_store(library.package.cid, library.objects))
+        for name, model in CHECKED_MODEL.items():
+            with self.subTest(name=name):
+                for a in CHECKED_VALUES:
+                    for b in CHECKED_VALUES:
+                        self.assertEqual(execute(reader, library[name].cid, (a, b)), model(a, b), (name, a, b))
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_checked_arithmetic_native(self):
+        """#349: the x86-64 build agrees with the model: the program exits 0 only when the folded results all match."""
+        from xax_linux import compile_linux_executable, linux_api, run_linux_executable
+
+        api, library = linux_api(), checked_package()
+        proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m", MEM)))
+        proc.let("sum", B64, proc.const(0, B64))
+        expected = 0
+        for name, model in CHECKED_MODEL.items():
+            for a in CHECKED_VALUES[::3]:
+                for b in CHECKED_VALUES[1::3]:
+                    want = model(a, b)
+                    got = proc.op(Operation.CALL_DIRECT, (proc.const(a, B64), proc.const(b, B64)), (B64,) * len(want), entity=library[name])
+                    for value, result in zip(got, want):
+                        mixed = proc.bin(Operation.MUL_WRAP, proc["sum"], proc.const(31, B64), B64)
+                        proc["sum"] = proc.bin(Operation.ADD_WRAP, mixed, value, B64)
+                        expected = (expected * 31 + result) % (1 << 64)
+        proc.let("code", B32, proc.const(1))
+        proc.if_(proc.cmp(IntCompare.EQ, proc["sum"], proc.const(expected, B64), B64), lambda q: q.__setitem__("code", q.const(0)))
+        process = proc.op1(Operation.CALL_FOREIGN, (proc["code"], proc["proc"]), api.process_effect, entity=api.exit_group)
+        proc.ret(proc["code"], process, proc["fs"], proc["m"])
+        entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
+        reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *library.objects))
+        executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
+        self.assertEqual(run_linux_executable(executable.data).returncode, 0)
+
     def test_topk_selection(self):
         """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
         self.assertTrue(topk_package(1, 48).name.endswith(".heap"))
@@ -189,6 +228,30 @@ class StandardLibraryTests(unittest.TestCase):
         mutant = _topk_library("heap", 4, 48, k_node=3)
         got, want = _run_topk(mutant, 4, 48, exhaustive)
         self.assertNotEqual(got, want)
+
+
+def _signed(value):
+    return value - (1 << 64) if value >> 63 else value
+
+
+def _flag(exact, low, high):
+    return exact % (1 << 64), int(not low <= exact <= high)
+
+
+U64, S64 = (0, (1 << 64) - 1), (-(1 << 63), (1 << 63) - 1)
+CHECKED_MODEL = {
+    "add_u64": lambda a, b: _flag(a + b, *U64),
+    "sub_u64": lambda a, b: _flag(a - b, *U64),
+    "mul_u64": lambda a, b: _flag(a * b, *U64),
+    "add_s64": lambda a, b: _flag(_signed(a) + _signed(b), *S64),
+    "sub_s64": lambda a, b: _flag(_signed(a) - _signed(b), *S64),
+    "add_sat_u64": lambda a, b: (min(a + b, U64[1]),),
+    "sub_sat_u64": lambda a, b: (max(a - b, 0),),
+    "add_sat_s64": lambda a, b: (min(max(_signed(a) + _signed(b), S64[0]), S64[1]) % (1 << 64),),
+    "sub_sat_s64": lambda a, b: (min(max(_signed(a) - _signed(b), S64[0]), S64[1]) % (1 << 64),),
+}
+CHECKED_VALUES = (0, 1, 2, 3, 0xFFFFFFFF, 1 << 32, (1 << 63) - 1, 1 << 63, (1 << 63) + 1, (1 << 64) - 2, (1 << 64) - 1,
+                  *(__import__("random").Random(349).getrandbits(64) for _ in range(11)))
 
 
 SENTINEL = 0xA5A5A5A5A5A5A5A5

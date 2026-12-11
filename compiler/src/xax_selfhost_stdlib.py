@@ -103,6 +103,7 @@ def _topk(implementation: str) -> _Family:
 
 
 _TOPK = {name: _topk(name) for name in ("insertion", "heap")}
+_CHECKED = _Family("xax.int.checked", (), (), lambda v: (), {})
 RANDOM_MAX = 256  # getrandom(2) fills a request of at most 256 bytes completely once the pool is ready
 _RANDOM = _Family("xax.platform.random", ("extent",), (32,), lambda v: (v[0],), {
     "fill": ((0, lambda v: v[0]),), "zeroize": ((1, lambda v: v[0]),),
@@ -199,6 +200,13 @@ def topk_package(k: int, extent: int, objective: str = "time") -> Library:
         raise ValueError(f"TOPK-OBJECTIVE: no implementation is chosen for objective {objective!r}")
     implementation = "insertion" if objective == "size" else "heap"
     return _instance(_TOPK[implementation], (k, extent))
+
+
+def checked_package() -> Library:
+    """#349: overflow-checked and saturating 64-bit arithmetic.  ``add_u64``, ``sub_u64``, ``mul_u64``, ``add_s64`` and
+    ``sub_s64`` map ``(a, b)`` to ``(r, o)``: the wrapped result and 1 when the exact result does not fit, else 0.
+    ``add_sat_u64``, ``sub_sat_u64``, ``add_sat_s64`` and ``sub_sat_s64`` return the exact result clamped to the range."""
+    return _instance(_CHECKED, ())
 
 
 def random_package(extent: int) -> Library:
