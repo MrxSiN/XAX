@@ -4171,7 +4171,7 @@ EXECUTED 2026-12-05, Linux x86-64 (WSL 2): this branch's self-build reaches its 
 
 **Status:** OPEN (2026-12-11). The owner approved the architecture direction below on 2026-12-11 and authorized
 implementation once release 0055 was validated on `main` (it was: "Baseline at release 0055"). No ADR is adopted.
-WP0, WP2 and WP3 started on 2026-12-12 ("Progress").
+WP0, WP2, WP3 and WP4 started on 2026-12-12 ("Progress").
 
 **Related Issues:** [OI-20](#oi-20--abiplatform-capability-and-classification-representation),
 [OI-25](#oi-25--bootstrap-fixed-point-comparison-level), [OI-27](#oi-27--bootstrap-trust-diversity-threshold),
@@ -4317,6 +4317,37 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   too; the lasting remedy is a capacity release raising the driver's views (as ADR-319 did, before the old seed can no
   longer build the request), or retiring the generator (WP6), which still leaves the driver limit. Not yet measured: resolver
   and verifier table capacities, per-stage limits of composite requests other than the compiler's.
+- **WP0, foreign-language callers (first pass, Inspected by `grep` at `4e702fa`).** Which ordinary workflows still
+  need something other than the XAX tools:
+
+  | Workflow | Entry | Needs |
+  |---|---|---|
+  | edit, verify, resolve, build | `xaxc` | nothing else |
+  | ledger apply, check, replay | `evolution/evolve.sh` | `sh`, Git (`cat-file`, F15) |
+  | request derivation, status blocks, Windows hosting, oracle, obligation fixtures | `request.sh`, `status.sh`, `generate.sh`, `oracle.sh`, `obligations/run.sh` | `sh` (process start, `cmp`, `tr`) |
+  | release build, confirm, validate | `seed/rotate.sh` | `sh`; `gate` runs pytest |
+  | release evidence | `evidence/run.sh` | `sh`, `/usr/bin/time`, `wc` |
+  | matrix validation, R4 verdicts | `src/xax_replacement.py` | Python (WP2) |
+  | tests, benchmarks | pytest, `benchmarks/*.py` | Python (WP9, WP12) |
+  | construction, library instances, local protocol | `xax_construct`, `src/xax_selfhost_stdlib.py`, `xax_local_protocol` | Python (WP13, WP14) |
+  | BBC hosting | `bfx/.../native/rebuild.sh` | `sh` (F5; its awk was retired by ledger 0026) |
+  | Android device validation | `integration/android/*.sh` | `sh`, Android SDK tools (platform-mandated) |
+
+  Shell scripts that start Python: `rotate.sh` (gate), `integration/android/validate_platform_contracts.sh`,
+  `vector/validate_vector_runtime.sh`. Python files that start a shell script: 3 in `src/` (`xax_replacement`,
+  `xax_selfhost_driver`, `xax_selfhost_seed`), 11 test files, 9 benchmark files. The 28 `.awk` files are per-ledger
+  historical helpers and two BBC importer directories; the 20 `.c` files are comparison workloads and Android
+  interoperability fixtures (kept categories). Transitive closure through Python imports is not computed yet.
+- **WP4, oracle areas (first pass, Inspected).** Seven agreement records (`benchmarks/oracle_*_evidence.json`, all
+  EXECUTED, ADR-405): x86-64 register lowering, narrow and signed compares, recursion, stack memory, aggregates and
+  sums, floats, and the Windows-hosted build. Six test files take expected values through `oracle_execute`
+  (`test_native_oracle`'s helper): branch fusion, sign-extend composition, narrow signed compare, general language,
+  recursion, and the oracle test itself. Twelve test files still call the Python executor directly, among them the
+  AArch64 register-lowering differential, RISC-V 64, BLAKE3, the standard library, float authoring and the local
+  protocol; these are the next areas, in that order. Not covered by any slice: `pointer.address`, `pointer.rebase`,
+  heap views and growable accesses (`oracle_memory_evidence.json` notes). Backend diversity (the oracle built by a
+  second backend) is not run. Go checker: container mode only (F14); its semantic mode needs object kinds 5 and 9,
+  which is the owner's scope decision.
 - **N7, owner attention.** The request has 142,881 bytes below the hosting tool's limit and about 1.19 MB below the
   driver's 64 MiB views, less than two releases of typical driver growth. A driver capacity release (ADR-319's
   procedure) should be planned before release 0056 adds driver code; it is release work, so this record only flags it.
