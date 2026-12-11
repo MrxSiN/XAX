@@ -4891,3 +4891,12 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Evidence:** EXECUTED on WSL 2: `test_random_fill_and_zeroize` and the instance tests pass (3 passed).
 - **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
   speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.
+
+## Release 0055: #352 step: the compiler's input limits, measured — 2026-12-11
+
+- **Done:** docs/09 §16 "Input limits" states what `xaxc` does with malformed and oversized stores and batches, with
+  a measured table (scratch probe, Windows 0054 seed).
+- **Evidence:** MEASURED on Windows 11: every malformed input exits 1 within 0.12 s using at most 108 MiB (for a
+  100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
+- **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
+  the specification and the driver.
