@@ -4689,3 +4689,31 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   - Not changed: the `expected` text of the `LIBXPOSED-JVM-ENTRIES` rejections still lists only `module_loaded` and
     `system_server_starting` (one packed constant in eight diagnostic blocks); the `actual` field names the problem.
   - Repaired here: ADR-458's record had not reached `XAX_DECISIONS.md` in #373 (only the handoff had); it is added.
+
+## Release 0055: #332 profile and #333 first change, MAP_NORESERVE — 2026-12-11
+
+- **#332 done:** measurement only (PR #375). Results are in `XAX_STATE.md`, "Profile of the driver `edit`, `verify`,
+  `resolve` and `build` (#332)". *Correction to that section:* its last bullet says `MAP_NORESERVE` would make the
+  reservation safe under strict overcommit. Mode 2 ignores the flag; the benefit is under heuristic overcommit
+  (ADR-460).
+- **#333, change 1:** `xax-host-v1` `reserve` maps with `MAP_NORESERVE` on Linux x86-64; `commit` is unchanged
+  (ADR-460). Ledgers `0055-host-noreserve-x86-64` (`xax_x86_64_general.xax`) and `0055-host-noreserve` (driver) make
+  the same edit to each program's `@host_record`. The reference `host_syscall_name` follows.
+- **Evidence** (WSL 2; candidates C1 to C3 from the edited driver):
+  - EXECUTED. Ledger apply and `evolve.sh check`: 0; the request equals its derivation. C2 = C3 = 21,869,888 bytes
+    (+12 bytes).
+  - MEASURED, `verify` of the driver store, three runs each (wall s / peak RSS KB / `Committed_AS` rise KB):
+    - Before (0055 after #359): 17.46, 17.49, 17.37 / 1,658,660–1,658,824 / 21,592,000, 21,591,860, 21,591,860.
+    - After: 17.37, 18.99, 18.57 / 1,658,932–1,659,172 / 5,940 each.
+  - MEASURED, `build` of the compiler snapshot, one run each: before 98.67 s, 2,919,416 KB, `Committed_AS` +21,591,860
+    KB; after 102.56 s, 2,919,812 KB, +14,132 KB.
+  - So the change is in accounting only. RSS and wall time are unchanged within noise; the mapped regions are the same.
+  - EXECUTED. With the new stores: `test_xax_host_abi.py` (the new `reserve` test, both frontends: the image differs
+    from `commit` in the one flags byte, `0x00` to `0x40`, and runs), `test_xax_linux.py` and store regeneration, 93
+    passed, 0 failed. With C2 as the pinned seed: the general build, commands and driver tests, the driver,
+    x86-64 optimization and store-regeneration tests, 125 passed, 0 failed, 291 skipped.
+- **Decisions:**
+  - `MAP_NORESERVE` for `reserve` only. `commit` sites are buffers the kernel reads or writes, which keeps ADR-400's
+    split.
+  - #333's other items (byte-per-word buffers, `VCAP` tables, region sizes) need in-compiler use counters, which #332
+    could not measure. They come next, one sub-batch each.

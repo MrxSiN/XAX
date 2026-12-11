@@ -458,6 +458,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-457 — The size report gives frame bytes and bound checks per function (#331 step 2, release 0055, 2026-12-11)](#adr-457--the-size-report-gives-frame-bytes-and-bound-checks-per-function-331-step-2-release-0055-2026-12-11)
   - [ADR-458 — The size report splits the container: PE sections and APK entries (#331 steps 3 and 4, release 0055, 2026-12-11)](#adr-458--the-size-report-splits-the-container-pe-sections-and-apk-entries-331-steps-3-and-4-release-0055-2026-12-11)
   - [ADR-459 — libxposed JVM modules: `hot_reloading` and `hot_reloaded` lifecycle entries (issue #359, release 0055, 2026-12-11)](#adr-459--libxposed-jvm-modules-hot_reloading-and-hot_reloaded-lifecycle-entries-issue-359-release-0055-2026-12-11)
+  - [ADR-460 — `xax-host-v1` `reserve` maps with MAP_NORESERVE on Linux (issue #333, release 0055, 2026-12-11)](#adr-460--xax-host-v1-reserve-maps-with-map_noreserve-on-linux-issue-333-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4748,3 +4749,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Implementation | Ledger `0055-libxposed-hot-reload-android` (`xax_android.xax`) and `0055-libxposed-hot-reload` (driver), the same edit to each program's copy of J2b (the v3 entry reader) and `@lcm` (the Module's lifecycle methods). J2b: the new texts at SLOT_AT + 2626 to + 2999 and + 4072 to + 4397; two more keys in the known-key check; the `system_server_starting` section (from its lookup to its end) cloned once per new key, each with its own texts and a Z flag in record word 11; the epilogue, which merged the dependency lists of records 0 and 1 only, also merges records 2 and 3, and its merge buffer moves from 264,247,312 (record 3) to 264,247,400. `@lcm`: for a record with the Z flag, the method's return type is `Z`, the invoked entry's is `I`, the body has three instructions and ends `move-result v0; return v0`; the flag is cleared after use. |
 | Alternatives | Convert to a strict boolean in the Module (`if-eqz`, two `const/4`, two returns): the native DEX assembler has no branch form, and ART accepts the int. Map the entry's result to `Z` in the JVM lowering: changes every function that returns `bits<1>`. |
 | Evidence | See the release 0055 handoff section. |
+
+## ADR-460 — `xax-host-v1` `reserve` maps with MAP_NORESERVE on Linux (issue #333, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. Refines ADR-400's Linux lowering. |
+| Decision | On Linux x86-64, `reserve` lowers to `mmap(0, n, 3, 0x4022, -1, 0)`: ADR-400's private anonymous mapping plus `MAP_NORESERVE`. `commit` keeps flags 34. The flags immediate is the only byte that differs between the two images. PE is unchanged (it already reserves with `MEM_RESERVE`). |
+| Rationale | The #332 profile shows 21,080 MiB reserved and at most 2,688 MiB touched by `edit`, `verify`, `resolve` and `build`. Without `MAP_NORESERVE` every mapping is charged to `Committed_AS`. Under the default heuristic overcommit (mode 0), the kernel refuses a single mapping larger than RAM plus swap, so the compiler's 8 GiB regions fail to map on a small host. With the flag the charge drops from 21.6 GB to about 6 MB (measured). `reserve` already means "address space, committed on touch" on PE; Linux now matches. |
+| Memory contract | Unchanged: the pages are zeroed and usable. A touched page can run out of memory only as before. Strict accounting (mode 2) ignores the flag, so behavior there is unchanged. |
+| Implementation | Ledger `0055-host-noreserve-x86-64` (`xax_x86_64_general.xax`) and `0055-host-noreserve` (driver). The same edit to each program's `@host_record` (ADR-400's template record, view `B3`): the flags word is `34 + (kind - 1) × 16384`, where `kind` is the record's existing `commit` (1) or `reserve` (2) value. Reference: `xax_x86_64.host_syscall_name`. Test: `test_xax_host_abi.test_linux_reserve_adds_noreserve`. |
+| Alternatives | `MAP_NORESERVE` for `commit` as well: `commit` sites are buffers the kernel reads or writes, and keeping them accounted keeps ADR-400's split. Smaller reservations: that is #333's next item, which needs the arena and `VCAP` use counters that the profile could not measure. |
+| Evidence | See the release 0055 handoff section. |
+
