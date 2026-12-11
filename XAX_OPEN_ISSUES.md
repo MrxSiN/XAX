@@ -4317,6 +4317,21 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   too; the lasting remedy is a capacity release raising the driver's views (as ADR-319 did, before the old seed can no
   longer build the request), or retiring the generator (WP6), which still leaves the driver limit. Not yet measured: resolver
   and verifier table capacities, per-stage limits of composite requests other than the compiler's.
+- **WP2, the port's scope (from `xax_replacement.py` v3, 298 lines).** What a native validator must decide to replace
+  `validate` and `derived_level` with the same result: (1) row shape: unique `id`, non-empty `name` and `summary`,
+  known field names, a field either `UNIMPLEMENTED`, `NOT_APPLICABLE` (with a `not_applicable` justification) or
+  `[LABEL, path...]` with a known label; `competitive` `[bool, path...]`; a known `level`. (2) Every cited path exists
+  (`host_open`). (3) Label strength by path text alone: suffix `.md .png .jpg .svg .sh` or prefix `compiler/src/`,
+  `compiler/reference/`, `compiler/integration/`, `compiler/benchmarks/bench_`, `XAX_` is supporting; `MEASURED`
+  needs a `.json` or `.csv`; `MEASURED` performance needs some list of 5+ numbers under a key containing `samples`,
+  at any depth. (4) The R4 verdict: `xax_verdict`'s ADR-207 line, plus the published-ratio check it lacks
+  (`time_ratio_vs_fastest`, `time_ratio_vs_fastest_competitor` within half a unit of their own last decimal place,
+  at least 10^-3, plus 10^-12), which is exact in the verdict's 10^-12 fixed point and 128-bit products; a row whose
+  `blockers` contain "not hardware" fails it. (5) The cumulative `REQUIREMENTS` table and the claimed-versus-derived
+  check. The status tool's matrix reader keeps only strings of four keys, so the port needs a reader of each row's
+  `fields` arrays and `competitive`; the verdict tool already parses evidence JSON. Parity before the switch: the same
+  error list as `validate` (error text may differ; the set of failing rows and fields may not) on the committed matrix
+  and on mutated copies, one per rule.
 - **WP0, foreign-language callers (first pass, Inspected by `grep` at `4e702fa`).** Which ordinary workflows still
   need something other than the XAX tools:
 
