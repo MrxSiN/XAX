@@ -42,11 +42,11 @@ def host_free(api, extent, name=None):
                                    (B64, api.memory_effect), abi=XAX_HOST_ABI, deallocator=ForeignDeallocatorContract(0, 1))
 
 
-def program(host: bool, windows: bool = False, free_name=None):
+def program(host: bool, windows: bool = False, free_name=None, alloc_name=b"commit"):
     """Sum DATA through one heap page; ``host`` picks xax-host-v1 over the Linux syscalls."""
     api = linux_api()
     exit_call = win32_kernel32_api().exit_process if windows else api.exit_group
-    allocate = host_alloc(api) if host else api.mmap_anonymous
+    allocate = host_alloc(api, alloc_name) if host else api.mmap_anonymous
     release = host_free(api, 4096, free_name) if host else api.munmap_view(api.bytes_rw, 4096)
     graph = GraphBuilder()
     graph.track(*api.types)
@@ -107,6 +107,22 @@ class HostAbiTests(unittest.TestCase):
                 self.assertEqual(images[0].data, images[1].data)
                 if LINUX_X86_64:
                     self.assertEqual(run_linux_executable(images[0].data).returncode, STATUS)
+
+    def test_linux_reserve_adds_noreserve(self):
+        """ADR-460: ``reserve`` is ``commit``'s image with MAP_NORESERVE (0x4000) in the flags immediate, nothing else."""
+        from xax_selfhost_x86_64_general import native_general
+
+        frontends = ("python", "xax") if native_general() is not None else ("python",)
+        for frontend in frontends:
+            commit, reserve = (compile_linux_executable(*(lambda r, e, t: (r, e.cid, t.cid))(*program(True, alloc_name=name)),
+                                                        frontend=frontend).data for name in (b"commit", b"reserve"))
+            with self.subTest(frontend=frontend):
+                diff = [k for k in range(len(commit)) if commit[k] != reserve[k]]
+                self.assertEqual(len(commit), len(reserve))
+                self.assertEqual(len(diff), 1)
+                self.assertEqual((commit[diff[0]], reserve[diff[0]], commit[diff[0] - 1]), (0x00, 0x40, 0x22))
+                if LINUX_X86_64:
+                    self.assertEqual(run_linux_executable(reserve).returncode, STATUS)
 
     def test_other_names_reject(self):
         from xax_pe import compile_pe_executable
