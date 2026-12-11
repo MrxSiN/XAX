@@ -9,7 +9,7 @@ import unittest
 
 from xax_compiler import IntCompare, Kind, Operation, XaxError, heap_view_type, verify_object, x86_64_linux_exec_target
 from xax_graph_builder import program_store
-from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, sandbox_package, text_package, topk_package
+from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, random_package, sandbox_package, text_package, topk_package
 from xax_structured import B1, B32, B64, Proc
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
@@ -124,6 +124,35 @@ class StandardLibraryTests(unittest.TestCase):
                 reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *sandbox.objects))
                 executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
                 self.assertEqual(run_linux_executable(executable.data).returncode, code)
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_random_fill_and_zeroize(self):
+        """#351: ``fill`` returns the extent and two runs differ; after ``zeroize`` every byte is 0."""
+        from xax_linux import compile_linux_executable, linux_api, run_linux_executable
+
+        extent = 32
+        api, view, random = linux_api(), heap_view_type(extent), random_package(extent)
+        proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m", MEM)))
+        raw, owner, effect = proc.op(Operation.CALL_FOREIGN, (proc.const(extent, B64), proc["m"]), (api.bytes_rw, api.heap_owner, MEM), entity=api.mmap_anonymous)
+        p, v, m = proc.op(Operation.HEAP_VIEW, (raw, owner, effect), (BYTES, view, MEM), attributes=(extent, 1))
+        count, p, v, m, proc["proc"] = proc.op(Operation.CALL_DIRECT, (p, v, m, proc["proc"]), (B64, BYTES, view, MEM, api.process_effect), entity=random["fill"])
+        for step in ("filled", "zeroized"):
+            _n, proc["fs"], m = proc.op(Operation.CALL_FOREIGN, (proc.const(1), proc.op1(Operation.POINTER_CAST, (p,), api.bytes_read), proc.const(extent, B64), proc["fs"], m), (B64, api.filesystem_effect, MEM), entity=api.write)
+            if step == "filled":
+                p, v, m = proc.op(Operation.CALL_DIRECT, (p, v, m), (BYTES, view, MEM), entity=random["zeroize"])
+        exit_code = proc.op1(Operation.INT_TRUNCATE, (proc.bin(Operation.SUB_WRAP, count, proc.const(extent, B64), B64),), B32)
+        _unmapped, m = proc.op(Operation.CALL_FOREIGN, (p, v, m), (B64, MEM), entity=api.munmap_view(BYTES, extent))
+        process = proc.op1(Operation.CALL_FOREIGN, (exit_code, proc["proc"]), api.process_effect, entity=api.exit_group)
+        proc.ret(exit_code, process, proc["fs"], m)
+        entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
+        reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *random.objects))
+        executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
+        runs = [run_linux_executable(executable.data) for _ in range(2)]
+        for run in runs:
+            self.assertEqual((run.returncode, len(run.stdout), run.stdout[extent:]), (0, 2 * extent, bytes(extent)))
+        self.assertNotEqual(runs[0].stdout[:extent], runs[1].stdout[:extent])
+        with self.assertRaisesRegex(ValueError, "RANDOM-EXTENT"):
+            random_package(257)
 
     def test_topk_selection(self):
         """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
