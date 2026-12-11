@@ -4360,7 +4360,9 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   `vector/validate_vector_runtime.sh`. Python files that start a shell script: 3 in `src/` (`xax_replacement`,
   `xax_selfhost_driver`, `xax_selfhost_seed`), 11 test files, 9 benchmark files. The 28 `.awk` files are per-ledger
   historical helpers and two BBC importer directories; the 20 `.c` files are comparison workloads and Android
-  interoperability fixtures (kept categories). Transitive closure through Python imports is not computed yet.
+  interoperability fixtures (kept categories). Through imports, 46 of the 59 `src/` modules import a `reference/`
+  module, so retiring the reference (WP15) reaches nearly every Python tool; the 13 that do not include
+  `xax_replacement` (WP2) and `xax_selfhost_seed`. A full transitive closure is not computed yet.
 - **WP4, oracle areas (first pass, Inspected).** Seven agreement records (`benchmarks/oracle_*_evidence.json`, all
   EXECUTED, ADR-405): x86-64 register lowering, narrow and signed compares, recursion, stack memory, aggregates and
   sums, floats, and the Windows-hosted build. Six test files take expected values through `oracle_execute`
