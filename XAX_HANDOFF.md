@@ -4742,3 +4742,23 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     program's dispatch on first letters makes `size` collide with `sha`.
   - The four corpus applications stand in for filestat and BBC's mandelbrot, which are not in the corpus.
   - The 10% threshold for times and RSS is provisional; revisit it after three releases.
+
+## Release 0055: #339, Windows keeps the reference Android path — 2026-12-11
+
+- **Done:** on Windows, `xax_selfhost_android.android_with_xax` uses the reference path unless native is required
+  (`required=True`, `XAX_REQUIRE_NATIVE=1`) or forced (`XAX_ANDROID_PYTHON=0`). Linux is unchanged. This is the second
+  option #339 offers ("keep the reference path on Windows until it is" as fast).
+- **Evidence** (Windows 11, Python 3.12, `release/0055` after #377; workload: PixelPhotosEvolved's module store,
+  235 functions and 2,302 objects, with its three inputs, through `xax_android_libxposed_jvm.build_module`):
+  - MEASURED, before the change, three alternating samples: native 31.51, 31.82, 31.55 s; reference
+    (`XAX_ANDROID_PYTHON=1`) 13.23, 13.18, 13.25 s. Both APKs equal the committed `pixel_photos_module-unsigned.apk`
+    (3,561,660 bytes).
+  - MEASURED, after: default 13.23, 13.26, 13.19 s; forced native 31.81, 31.76, 31.56 s; same APK.
+  - MEASURED, under cProfile with `XAX_REQUIRE_NATIVE=1`: `android_with_xax` 30.9 s, of which two native runs take
+    28.8 s. The 0052 figure (636 s) is no longer seen: the native run is now 2.4x the reference, not 7x.
+  - MEASURED, Linux (WSL 2, same workload, native): 30.3 s wall. The slowness is the program's, not the Windows
+    hosting (commit-on-touch faults are 64 KiB each).
+- **Decisions:**
+  - Linux keeps native as the default: it is what evidence and the R levels measure. Only the Windows default moves.
+  - Not done: making the native Android program as fast as the reference. It needs a per-function profile of the
+    in-process image, which has no function map yet (the build report covers `xaxc build` artifacts only).
