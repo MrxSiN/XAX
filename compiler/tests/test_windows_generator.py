@@ -24,13 +24,16 @@ LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() i
 class WindowsGeneratorTests(unittest.TestCase):
     def test_the_store_is_its_batches(self):
         """generator.batch on the ledger seed, then entry.batch (2026-11-25: the package entry is read after the package
-        identity and the entry name, not at a fixed byte), then driver.batch (the general driver's entry)."""
+        identity and the entry name, not at a fixed byte), then driver.batch (the general driver's entry), then hosts.batch
+        (2026-12-11: every caller of a host function calls its Windows body, not only main)."""
         with tempfile.TemporaryDirectory() as directory:
             first, out = Path(directory) / "first.xax", Path(directory) / "tool.xax"
             subprocess.run([str(SEED), "edit", str(BOOTSTRAP / "evolution" / "ledger-tool" / "seed.xax"), str(GENERATOR / "generator.batch"), str(first)], check=True)
             second = Path(directory) / "second.xax"
             subprocess.run([str(SEED), "edit", str(first), str(GENERATOR / "entry.batch"), str(second)], check=True)
-            subprocess.run([str(SEED), "edit", str(second), str(GENERATOR / "driver.batch"), str(out)], check=True)
+            third = Path(directory) / "third.xax"
+            subprocess.run([str(SEED), "edit", str(second), str(GENERATOR / "driver.batch"), str(third)], check=True)
+            subprocess.run([str(SEED), "edit", str(third), str(GENERATOR / "hosts.batch"), str(out)], check=True)
             self.assertEqual(out.read_bytes(), (GENERATOR / "xax_hosting.xax").read_bytes())
 
     def test_the_hosted_tools_are_generated(self):
