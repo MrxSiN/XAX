@@ -4930,3 +4930,32 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   again; the 0055 Windows request then builds (21,938,688 bytes, with the candidate Linux compiler).
 - **Lesson:** a release candidate's checks should include the Windows cross-build (`rotate.sh build --dry` style)
   before the rotation, not only C1 on Linux.
+
+## Release 0055 rotated, validated and checked — 2026-12-12
+
+- **Rotation (EXECUTED, WSL 2):** build from `d6c536e`; Linux seed `acb7b3ab…` (21,883,860 bytes, down from 29,418,153
+  in 0054), Windows seed `1c464197…` (21,938,688), each confirmed on its own target; reference snapshot; evidence run
+  (replayed the whole ledger); `validated 0055 evidence=6b054d40…`. The 0054 seed built C1, C1 built C2 equal to the
+  0055 seed (the SECURITY.md recipe, #393).
+- **Follow-up commits:** `test_rotate_tool` pin, status blocks (`status.sh write`), V1 records
+  (`bench_python_free_seed`, `bench_full_selfhost`, `XAX_REQUIRE_NATIVE=1`), `records/0055.fuzz`, `records/0055.checker`.
+- **Full suite (`-n 4`, `XAX_REQUIRE_NATIVE=1`, 58 min):** 1,709 passed, 9 failed, 411 skipped. Eight failures were
+  the WSL host: no Linux `node` (a Windows `node.exe` was on `PATH`) and no `llvm-readelf`; with Node 22 and the NDK's
+  `llvm-readelf` on `PATH` those 22 tests pass. The ninth, `test_mutated_stores_render_exactly` (14 unrendered
+  rejection records), fails the same way with the 0054 seed: filed as #394 for 0056 (a driver transaction).
+- **Fuzzing (`records/0055.fuzz`):** verify 5,000 inputs, 103 outcomes, 7 findings: 6 are both-reject with another
+  first rule (rule order is unspecified), 1 is open and tracked privately; it is not a soundness gap (no invalid store
+  accepted), so the gate in `docs/VERIFIER_THREAT_MODEL.md` §5 is met. Batch 2,000 inputs, none. `bfx-info` 3,000
+  inputs, 1 finding, not a bug (`05` is GMUL, #296; the fuzzer's model now has it).
+- **Independent checker (`records/0055.checker`):** container mode passes the 0055 driver, request, `bbc.xax` and the
+  8 stdlib stores; semantic mode stays not qualified (it decodes object kinds 4, 6, 7 only).
+- **BBC:** driver and request rebuilt with the eleven 0055 transactions; the production entry's size-report parts are
+  left out (BBC holds its entry as Windows variants; README "Release 0055", #395). `bbc.exe` `2446c358…` (26,463,744
+  bytes) from the 0055 Windows seed equals the 0054 one on 96 `bind` outputs and 4 executables.
+- **Decisions** (taken autonomously):
+  - #394 and #395 go to 0056; neither changes what is accepted or what BBC compiles.
+  - A verify finding that is not a soundness gap does not block the release; it is fixed in 0056.
+  - The open issues that need specification or driver work beyond 0055's scope (#298–#301, #353, #356, and the
+    remaining items of #333, #338, #348–#352, #354, #358) get a status comment and stay open.
+- **Next:** merge release 0055 into `main`; pin 0055 in BBC; 0056: #394, #395, the private verify finding, then the
+  remaining open issues.
