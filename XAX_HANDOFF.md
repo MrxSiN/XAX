@@ -4918,3 +4918,15 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **JNI:** the JNI object's only writable data besides `.dynamic` are GOT slots for `calloc` and `free`, so its
   "calls on different threads are independent" holds by construction; `JNI.md` now says why.
 - **Open in #350:** the thread model, the race rule and the lock library are verifier and specification work.
+
+## Release 0055: the Windows request reaches every host call — 2026-12-11
+
+- **Found by the rotation:** `rotate.sh build 0055` reached the Linux fixed point (21,883,860 bytes), but cross-building
+  the Windows seed declined with `NATIVE-FOREIGN-ABI`: a 0055 driver function other than `main` calls the host I/O
+  functions, and the Windows hosting batch redirected only `main`'s calls. The release candidates were tested with C1
+  on Linux only, so this showed up first in the rotation.
+- **Fixed:** `windows/generator/hosts.batch` makes the hosting tool also write `replace F<h> @w_<name>` for each host
+  function. Every earlier hosted store (the 0054 request, the rotate, ledger and request tools) is made byte for byte
+  again; the 0055 Windows request then builds (21,938,688 bytes, with the candidate Linux compiler).
+- **Lesson:** a release candidate's checks should include the Windows cross-build (`rotate.sh build --dry` style)
+  before the rotation, not only C1 on Linux.
