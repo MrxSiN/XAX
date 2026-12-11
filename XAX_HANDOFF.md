@@ -4846,3 +4846,16 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Decisions:** no generator program and no per-instance files; the runner keeps each family's parameter sites
   (node numbers in the template's views), found by diffing two instances' views.
 - **Unblocks:** #337 (build-time choice between implementations) needs families instantiated natively.
+
+## Release 0055: #355, isolation mode — 2026-12-11
+
+- **Done:** the `xax.sandbox.seccomp` library family (ADR-465): `enter` installs a seccomp filter that allows only
+  the instance's system calls (others fail with `EPERM`). `docs/TRUST_BOUNDARY.md` §5 describes the isolation mode,
+  which completes #355 with the audit view (ADR-463).
+- **Evidence:**
+  - EXECUTED (WSL 2 Ubuntu 24.04, kernel seccomp, pinned Linux seed): `test_sandbox_denies_calls_outside_its_set`
+    builds a program that enters the sandbox and calls `close(99)`: exit 1 (`EPERM`) when close is not allowed, exit 9
+    (`EBADF`) when it is. `test_sandbox_instances` passes on Windows and Linux.
+- **Decisions:** 64 fixed filter slots so an instance is only `const` edits; the default action is `EPERM`, not kill,
+  so a denied call is observable and testable. The template store was made by one native batch on the text template
+  (scratch generator, not committed); the store is the source from now on.
