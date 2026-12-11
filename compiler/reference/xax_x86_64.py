@@ -758,12 +758,13 @@ def decode_syscall_name(name: bytes, machine_inputs: int) -> tuple[int, tuple[in
 
 def host_syscall_name(declaration, resolve, machine_inputs: int) -> bytes | None:
     """The Linux syscall template an ``xax-host-v1`` declaration with one machine operand means: private anonymous
-    mmap for ``commit`` and ``reserve`` with an allocator contract, munmap of the released view's extent for ``free``
+    mmap for ``commit`` and ``reserve`` (with MAP_NORESERVE) with an allocator contract, munmap of the released view's extent for ``free``
     with a deallocator contract and no allocator; None for any other declaration, which no target owns."""
     if machine_inputs != 1:
         return None
     if declaration.name in (b"commit", b"reserve") and declaration.allocator is not None:
-        return encode_syscall_name(9, (0, "$0", 3, 34, (1 << 64) - 1, 0))
+        # ADR-460: reserve adds MAP_NORESERVE (0x4000): no swap accounting for pages never touched.
+        return encode_syscall_name(9, (0, "$0", 3, 34 | (0x4000 if declaration.name == b"reserve" else 0), (1 << 64) - 1, 0))
     if declaration.name == b"free" and declaration.deallocator is not None and declaration.allocator is None:
         view = _heap_view_info(resolve(declaration.inputs[declaration.deallocator.token_input]))
         if view is not None:
