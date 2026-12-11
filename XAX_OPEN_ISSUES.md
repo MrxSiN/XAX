@@ -4312,11 +4312,14 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   None is normative. The request holds its whole closure, so its snapshot is about the driver store's size (+601
   bytes): decomposing components (WP1) does not shrink it. The binding limit is the hosting tool's: release 0054 to 0055
   grew the request by 605,091 bytes, so **a release that adds about 143 KB to the driver breaks the Windows hosting
-  route** (N7). Remedies, in order of cost: raise the hosting tool's views (a tool batch, no release), raise the driver's
-  views to 128 MiB in a capacity release as ADR-319 did, or retire the generator (WP6). Not yet measured: resolver
+  route** (N7). Remedies: raising the hosting tool's limit buys at most about 1 MiB, because its views are 64 MiB (`xax_hosting` main
+  reserves four 67,108,864-byte views and keeps scratch words near 60 MiB) and the driver's own store views are 64 MiB
+  too; the lasting remedy is a capacity release raising the driver's views (as ADR-319 did, before the old seed can no
+  longer build the request), or retiring the generator (WP6), which still leaves the driver limit. Not yet measured: resolver
   and verifier table capacities, per-stage limits of composite requests other than the compiler's.
-- **N7, owner attention.** The hosting tool's headroom (142,881 bytes) is less than one release's typical driver growth.
-  Raising the tool's limit is a tool batch with no seed impact; it is proposed as the next WP0 item.
+- **N7, owner attention.** The request has 142,881 bytes below the hosting tool's limit and about 1.19 MB below the
+  driver's 64 MiB views, less than two releases of typical driver growth. A driver capacity release (ADR-319's
+  procedure) should be planned before release 0056 adds driver code; it is release work, so this record only flags it.
 - **WP2, parity of the ADR-207 verdict.** EXECUTED on Windows 11: `xax_verdict` (built from
   `xax_verdict_windows.xax` by the 0055 Windows seed) and `xax_replacement.recompute_runtime_verdict` agree on all 36
   `compiler/benchmarks/*.json` files with a `results` key (10 pass, 26 fail). Not compared: the published-ratio check,
