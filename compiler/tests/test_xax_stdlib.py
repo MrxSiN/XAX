@@ -208,7 +208,7 @@ def _run_topk(library, k: int, extent: int, cases, raw: bool = False):
         value = p.const(0, B64)
         for index in range(8):
             byte, p["bm"] = p.op(Operation.CHECKED_LOAD_BITS_LE, (p["bp"], p.op1(Operation.INT_TRUNCATE, (p.bin(Operation.ADD_WRAP, offset, index, B64),), B32), p["bm"]), (api.b8, MEM), attributes=(1, 1))
-            value = p.bin(Operation.BIT_OR, value, p.bin(Operation.SHIFT_LEFT, p.widen(byte, B64), 8 * index, B64), B64)
+            value = p.bin(Operation.BIT_OR, value, p.bin(Operation.MUL_WRAP, p.widen(byte, B64), 1 << 8 * index, B64), B64)
         return value
 
     def offset(p, index):
