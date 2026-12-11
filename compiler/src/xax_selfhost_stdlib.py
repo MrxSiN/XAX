@@ -103,6 +103,10 @@ def _topk(implementation: str) -> _Family:
 
 
 _TOPK = {name: _topk(name) for name in ("insertion", "heap")}
+RANDOM_MAX = 256  # getrandom(2) fills a request of at most 256 bytes completely once the pool is ready
+_RANDOM = _Family("xax.platform.random", ("extent",), (32,), lambda v: (v[0],), {
+    "fill": ((0, lambda v: v[0]),), "zeroize": ((1, lambda v: v[0]),),
+})
 
 
 def _edit(directory: Path, store: bytes, batch: str) -> bytes:
@@ -195,6 +199,15 @@ def topk_package(k: int, extent: int, objective: str = "time") -> Library:
         raise ValueError(f"TOPK-OBJECTIVE: no implementation is chosen for objective {objective!r}")
     implementation = "insertion" if objective == "size" else "heap"
     return _instance(_TOPK[implementation], (k, extent))
+
+
+def random_package(extent: int) -> Library:
+    """#351: ``fill(p, v, m, proc) -> (n, p, v, m, proc)`` writes the whole view from the kernel's CSPRNG
+    (``getrandom``, Linux) and returns the byte count, which equals ``extent`` unless the call failed (a negative
+    errno); ``zeroize(p, v, m) -> (p, v, m)`` writes 0 to every byte, and its stores reach the returned memory."""
+    if not 0 < extent <= RANDOM_MAX:
+        raise ValueError(f"RANDOM-EXTENT: 1 to {RANDOM_MAX} bytes per fill")
+    return _instance(_RANDOM, (extent,))
 
 
 def hashset_table_extent(capacity: int) -> int:
