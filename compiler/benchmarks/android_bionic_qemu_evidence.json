@@ -4,7 +4,7 @@
     "kind": "qemu-aarch64 user mode with Android linker64 and bionic from an official system image; no device, kernel, or ART",
     "ndk": "28.2.13676358",
     "ndk_clang": "Android (13624864, +pgo, +bolt, +lto, +mlgo, based on r530567e) clang version 19.0.1 (https://android.googlesource.com/toolchain/llvm-project 97a699bf4812a18fb657c2779f5296a4ab2694d2)",
-    "qemu": "qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.18)"
+    "qemu": "qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)"
   },
   "format": "xax-android-bionic-qemu-evidence-v1",
   "jni_header_slots": {
@@ -310,14 +310,14 @@
     "pthread_xax_start_routine": {
       "exit": 0,
       "library_bytes": 17424,
-      "library_sha256": "86b89a6f877c077247a81d9d57e43909be6fb8773771e5f101eeda51882a0900",
+      "library_sha256": "96089c37d26c8a3b457aa997d76ff0c9f2fefcfa506b055b592c99824a1744f4",
       "passed": true,
       "stdout": "XAX_THREAD_ENTRY_OK 4/4"
     },
     "pthread_xax_start_routine@packed": {
       "exit": 0,
-      "library_bytes": 1664,
-      "library_sha256": "ec4ed1728ac75107f42916ac9c538f30b60197a5f4e4d22dbc9af674027d978a",
+      "library_bytes": 1632,
+      "library_sha256": "31cf523f35659f29e15e83801db32d22e779ce60a1190cc8585e4bb549b997bd",
       "passed": true,
       "stdout": "XAX_THREAD_ENTRY_OK 4/4"
     }
