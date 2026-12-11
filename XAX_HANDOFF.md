@@ -4830,3 +4830,19 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Method note:** handles in a batch can be found without dumping views: the workspace's `F<n>` list is the store's
   functions in CID order, so an old view can be re-handled by CID. A callee whose CID changed keeps a stale handle;
   the first attempt here failed verification (`GRAPH-CALL-CONTRACT`) for that reason.
+
+## Release 0055: #336, library instances made natively — 2026-12-11
+
+- **Done:** `xax.text` and `xax.collections.hashset_u64` instances are native workspace transactions on template
+  stores in `compiler/stdlib/` (ADR-464). `compiler/src/xax_selfhost_stdlib.py` replaces `reference/xax_stdlib.py`,
+  which is deleted; `uniqcount` and `test_xax_stdlib.py` import the new module.
+- **Evidence:**
+  - EXECUTED (Windows 11, the pinned Windows seed): the seven instances the tests and `uniqcount` use (text 32, 64,
+    128 and 1,114,112; hashset 8, 16 and 65,536) have the package CIDs the Python construction gave, so every
+    function, type, module and package is byte-identical. All seven take 2.1 s together. `test_xax_stdlib.py`: 4
+    passed, 1 skipped (the native uniqcount run needs Linux x86-64).
+  - EXECUTED (WSL 2 Ubuntu 24.04, Linux seed): `test_xax_stdlib.py` and `test_python_authority_inventory.py`, 10
+    passed, including uniqcount built and run against `reference_uniqcount`.
+- **Decisions:** no generator program and no per-instance files; the runner keeps each family's parameter sites
+  (node numbers in the template's views), found by diffing two instances' views.
+- **Unblocks:** #337 (build-time choice between implementations) needs families instantiated natively.
