@@ -23,7 +23,7 @@ and the JNI module (the glue function and its export). Its export:
 3. calls the decision with `in_len | 16,777,216 << 32` (input length, output capacity), as the standard host does;
 4. makes the result with `NewByteArray` and `SetByteArrayRegion` from the output view, and frees the three views.
 
-Nothing persists between calls, and calls on different threads are independent. Each JNIEnv call is a function-table
+Nothing persists between calls, and calls on different threads are independent: the object's only writable data are its `.dynamic` section and two GOT slots for `calloc` and `free` that the loader fills once (`R_AARCH64_GLOB_DAT`), checked on a `bbc compile android-arm64-jni` output (2026-12-11, #350). Each JNIEnv call is a function-table
 load (a target operation, lowered on the AArch64 frame path since ledger `0048-frame-target-op`) in a function of its
 own, and the indirect call in a helper without views, because the frame path declines indirect calls (ADR-438).
 

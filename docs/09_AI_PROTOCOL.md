@@ -935,6 +935,22 @@ transaction is an edit record, applied by the same engine, so a stale root rejec
 runs `verify` on it and publishes it only on success. `move` and `prune-dead` are Python-workspace forms only; a signature change or function-wide retyping is a
 `define` and `replace` of the function and its callers.
 
+**Input limits (#352).** `xaxc` reads its whole input file into memory and then decodes it, so a malformed store or
+batch costs about its own size in memory and is rejected (exit 1) before any further work. A batch holds at most
+4,096 mutations (above). There is no separate limit on store size, object count or graph size: a valid store costs
+time and memory in proportion to its contents. Measured with the 0054 Windows seed on 2026-12-11:
+
+| Input | Exit | Seconds | Peak memory (MiB) |
+|---|---:|---:|---:|
+| `verify` of an empty file, half a store, or a header claiming 2^60 objects | 1 | 0.03 | 6–9 |
+| `verify` of 100 MiB of zeros | 1 | 0.11 | 108 |
+| `edit` with 100,000 batch lines, one 64 MiB token, or a 10,000-digit constant | 1 | 0.03–0.12 | 9–72 |
+| `verify` of the 76 MB driver store (valid) | 0 | 31.4 | 1,631 |
+
+A host that accepts stores from others should cap the input file's size before calling `xaxc` (about 21 MiB of memory
+and 0.4 s per MB of valid store on this machine). Per-graph and per-function limits are target capacity limits, decided
+by `xaxc build` (ADR-426), not by `verify`.
+
 **Rejections.** A rejection record given to `edit` is rendered as `code`, `entity`, `rule`, `expected` and `actual` lines (then
 `dependencies` and `repair` when present), each value as `xax_selfhost_diagnostics.decode_record` reads it.
 

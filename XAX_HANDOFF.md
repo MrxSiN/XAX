@@ -4899,3 +4899,34 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Evidence:** EXECUTED on WSL 2: 3 passed, 25 subtests; on Windows the reference-executor test passes.
 - **Open in #349:** kernel `add.checked`/`sub.checked`/`mul.checked` and `.sat` operations, signed division, their
   lowering on every target, and the wrap-intended profile rule (specification and driver changes, a later release).
+
+## Release 0055: #352 step: the compiler's input limits, measured — 2026-12-11
+
+- **Done:** docs/09 §16 "Input limits" states what `xaxc` does with malformed and oversized stores and batches, with
+  a measured table (scratch probe, Windows 0054 seed).
+- **Evidence:** MEASURED on Windows 11: every malformed input exits 1 within 0.12 s using at most 108 MiB (for a
+  100 MiB input); a valid 76 MB store verifies in 31.4 s at 1,631 MiB.
+- **Open in #352:** a stack bound rejection under a bounded profile, runtime budget operands, and OI-14; these change
+  the specification and the driver.
+
+## Release 0055: #350 item 4: reentrancy of BBC's callback decisions — 2026-12-11
+
+- **Done:** `compiler/integration/bfx/CALLBACKS.md` states that `io` may re-enter `bfc_io_v1` with another tape and
+  that running calls must not share a tape.
+- **Evidence:** EXECUTED on Windows 11 (scratch ctypes harness): the DLL has no writable section; 800 calls on 8
+  threads, 80 of them nested inside `io`, all correct. The Android `-io` object's only writable segment is `.dynamic`.
+- **JNI:** the JNI object's only writable data besides `.dynamic` are GOT slots for `calloc` and `free`, so its
+  "calls on different threads are independent" holds by construction; `JNI.md` now says why.
+- **Open in #350:** the thread model, the race rule and the lock library are verifier and specification work.
+
+## Release 0055: the Windows request reaches every host call — 2026-12-11
+
+- **Found by the rotation:** `rotate.sh build 0055` reached the Linux fixed point (21,883,860 bytes), but cross-building
+  the Windows seed declined with `NATIVE-FOREIGN-ABI`: a 0055 driver function other than `main` calls the host I/O
+  functions, and the Windows hosting batch redirected only `main`'s calls. The release candidates were tested with C1
+  on Linux only, so this showed up first in the rotation.
+- **Fixed:** `windows/generator/hosts.batch` makes the hosting tool also write `replace F<h> @w_<name>` for each host
+  function. Every earlier hosted store (the 0054 request, the rotate, ledger and request tools) is made byte for byte
+  again; the 0055 Windows request then builds (21,938,688 bytes, with the candidate Linux compiler).
+- **Lesson:** a release candidate's checks should include the Windows cross-build (`rotate.sh build --dry` style)
+  before the rotation, not only C1 on Linux.
