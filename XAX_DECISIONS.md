@@ -463,6 +463,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-462 — The size report gives each function's stack bound (issue #334, release 0055, 2026-12-11)](#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)
   - [ADR-463 — The size report lists every import site with its foreign contract (issue #355, release 0055, 2026-12-11)](#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11)
   - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
+  - [ADR-465 — Isolation mode: a seccomp sandbox library family (issue #355, release 0055, 2026-12-11)](#adr-465--isolation-mode-a-seccomp-sandbox-library-family-issue-355-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4807,4 +4808,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | #336 asks for native instantiation with the CIDs Python builds today. Compile-time XAX (`META_*`) has no native evaluator; workspace transactions are the compiler's own authoring path, and an instance differs from the template only in one type and a few constants. All seven instances the tests and `uniqcount` use come out with the Python package CIDs, so every existing store and record stays valid. |
 | Alternatives | A batch per instance that redefines each export: textual substitution of whole functions (ADR-041 rejects templating). A native generator program that writes batches: a new tool to build per host for two families. Committing every instance as a store: not instantiation. |
 | Limits | A new family needs its parameter sites found once (two instances' views differ only there). A parameter that changes control flow, not only types and constants, is out of reach of `const` and `replace`; such a family needs `define`. The package object is still made by the reference `xax_build.package`. |
+| Evidence | See the release 0055 handoff section. |
+
+## ADR-465 — Isolation mode: a seccomp sandbox library family (issue #355, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. Completes #355 with ADR-463. |
+| Decision | `xax.sandbox.seccomp` is a library family (ADR-464) whose parameter is the allowed set of Linux x86-64 system call numbers (`exit_group` always added, at most 64). Its export `enter(ptr, view, memory, process) -> (status, ptr, view, memory, process)` stores a `sock_fprog` and a 70-instruction classic BPF filter into a caller's 576-byte view: check the architecture (kill the process otherwise), then 64 `jeq` slots that jump to allow, else `EPERM`. It then calls `prctl(PR_SET_NO_NEW_PRIVS)` and `seccomp(SECCOMP_SET_MODE_FILTER)` as declared `linux-x86_64-syscall-v1` calls; `status` is the `seccomp` result. Each slot is one constant node, so an instance is 64 `const` edits; unused slots repeat `exit_group`. The template store was made by one native batch (`define` of `enter` with its two system call declarations supplied as `object 6`) on the text template, then repackaged with only `enter`. Process isolation is the caller's: enter the sandbox in the process that calls the untrusted library. |
+| Rationale | #355 asks for an optional isolation mode for untrusted native libraries, behind the same contracts. A filter installed by the program needs no new kernel operation, ABI or verifier rule: the foreign declarations stay as they are, and the filter limits what any code on the thread can ask of the kernel. A library family makes the allowed set a build-time parameter with its own CID. |
+| Alternatives | A separate-process call ABI (marshal each foreign call over a pipe): a new ABI and runtime for one use. A filter interpreted from a runtime list: a loop the template's `const` mechanism cannot vary, and no CID per policy. Argument filtering: not needed by any current caller. |
+| Limits | Linux x86-64 only. The filter covers the calling thread and its later children, not threads started before `enter`. It does not isolate memory inside one process. |
 | Evidence | See the release 0055 handoff section. |

@@ -9,7 +9,7 @@ import unittest
 
 from xax_compiler import Kind, Operation, XaxError, heap_view_type, verify_object, x86_64_linux_exec_target
 from xax_graph_builder import program_store
-from xax_selfhost_stdlib import MEM, WORDS, hashset_package, hashset_table_extent, text_package
+from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, hashset_package, hashset_table_extent, sandbox_package, text_package
 from xax_structured import B32, B64, Proc
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
@@ -91,6 +91,39 @@ class StandardLibraryTests(unittest.TestCase):
         for data in cases:
             completed = run_linux_executable(executable.data, stdin=data)
             self.assertEqual((completed.returncode, completed.stdout), reference_uniqcount(data), data[:40])
+
+    def test_sandbox_instances(self):
+        """#355 (ADR-465): an instance differs from another only in its filter's slot constants."""
+        one, two = sandbox_package((1,)), sandbox_package((3, 1))
+        self.assertEqual(two.parameters, {"allow": (1, 3, 231)})
+        self.assertNotEqual(one["enter"].cid, two["enter"].cid)
+        self.assertEqual(two.manifest(), sandbox_package((1, 3)).manifest())
+        with self.assertRaises(ValueError):
+            sandbox_package(range(64))
+
+    @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
+    def test_sandbox_denies_calls_outside_its_set(self):
+        """After ``enter``, close(99) fails with EPERM (exit 1) unless close is allowed (EBADF, exit 9)."""
+        from xax_linux import compile_linux_executable, linux_api, run_linux_executable
+
+        api, view = linux_api(), heap_view_type(SANDBOX_EXTENT)
+        for allow, code in (((1,), 1), ((1, 3), 9)):
+            with self.subTest(allow=allow):
+                sandbox = sandbox_package(allow)
+                proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m", MEM)))
+                raw, owner, effect = proc.op(Operation.CALL_FOREIGN, (proc.const(SANDBOX_EXTENT, B64), proc["m"]), (api.bytes_rw, api.heap_owner, MEM), entity=api.mmap_anonymous)
+                p, v, m = proc.op(Operation.HEAP_VIEW, (raw, owner, effect), (BYTES, view, MEM), attributes=(SANDBOX_EXTENT, 1))
+                status, p, v, m, proc["proc"] = proc.op(Operation.CALL_DIRECT, (p, v, m, proc["proc"]), (B64, BYTES, view, MEM, api.process_effect), entity=sandbox["enter"])
+                result, proc["fs"] = proc.op(Operation.CALL_FOREIGN, (proc.const(99), proc["fs"]), (B64, api.filesystem_effect), entity=api.close)
+                errno = proc.op1(Operation.INT_TRUNCATE, (proc.bin(Operation.SUB_WRAP, proc.const(0, B64), result, B64),), B32)
+                exit_code = proc.bin(Operation.ADD_WRAP, errno, proc.op1(Operation.INT_TRUNCATE, (status,), B32))
+                _unmapped, m = proc.op(Operation.CALL_FOREIGN, (p, v, m), (B64, MEM), entity=api.munmap_view(BYTES, SANDBOX_EXTENT))
+                process = proc.op1(Operation.CALL_FOREIGN, (exit_code, proc["proc"]), api.process_effect, entity=api.exit_group)
+                proc.ret(exit_code, process, proc["fs"], m)
+                entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
+                reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *sandbox.objects))
+                executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
+                self.assertEqual(run_linux_executable(executable.data).returncode, code)
 
 
 if __name__ == "__main__":

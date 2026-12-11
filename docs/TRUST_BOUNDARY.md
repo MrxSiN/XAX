@@ -62,9 +62,18 @@ lists every import site of an x86-64 image: the calling function's row and the C
 object it calls. That object is the contract: its identity holds the ABI, library, symbol, typed interface and heap
 contracts. System calls and `xax-host-v1` calls are lowered inline and are not sites; APKs have no list yet.
 
-## 5. Not yet provided
+## 5. Isolation mode
 
-Tracked in [#355](https://github.com/MrxSiN/XAX/issues/355):
+`xax.sandbox.seccomp` ([ADR-465](../XAX_DECISIONS.md#adr-465--isolation-mode-a-seccomp-sandbox-library-family-issue-355-release-0055-2026-12-11))
+is a standard library family whose parameter is the set of allowed Linux x86-64 system calls. Its one export,
+`enter`, writes a seccomp filter into a view the caller provides and installs it on the calling thread, after
+`prctl(PR_SET_NO_NEW_PRIVS)`. From then on every other system call of that thread and the threads it starts fails
+with `EPERM`, whether XAX or foreign code makes it, and a call through another architecture's entry ends the process.
+`exit_group` is always allowed. The foreign calls keep their declared contracts; the filter bounds what the foreign
+side can do to the rest of the system.
 
-- An isolation mode for untrusted native libraries (a separate process, or a sandbox with a capability set) behind the
-  same contracts.
+To isolate an untrusted library from the XAX program itself, call it in a separate process: the process calls `enter`
+with the calls the library needs and then the library, and returns results through a pipe or a shared mapping. The
+filter does not protect memory inside one process: a foreign function there can still write any XAX memory (§3).
+
+Limits: Linux x86-64 only; at most 64 allowed calls; system call arguments are not filtered.
