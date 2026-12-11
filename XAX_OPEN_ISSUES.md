@@ -4292,7 +4292,11 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   the Linux seed built of itself. EXECUTED in WSL 2: the 0055 Linux seed resolved and built the same request; the
   two hosts' snapshots (`3e06b2c0…`, 65,917,688 bytes), artifacts (`acb7b3ab…`) and provenance files (`f9fdfe6c…`, 268
   bytes) are identical. Case A holds for the compiler's Linux target; the Windows target's cross-host equality is the
-  release confirmation (F2). Case A for the tools is not run.
+  release confirmation (F2). Tools, EXECUTED the same way: the 8
+  Linux-target tool stores (evidence, ledger, request, oracle, rotate, status, verdict, hosting) and 9 of the 11
+  `*_windows.xax` stores give identical snapshots, artifacts and provenance on both hosts (51 files compared). The other
+  two, BBC's `bfx/compile_windows.xax` and `bfx/standalone_windows.xax`, are not build requests: `resolve` or `build`
+  fails on both hosts alike.
 - **WP0, DEX classification:** N1 above.
 - **WP0, T-a for `xax_android` (function level).** EXECUTED (listings): Android holds every AArch64 general and JVM
   general function by CID, 49 of 52 DEX-JVM functions (the 3 others: N1) and 26 of 236 x86-64 general functions. No
