@@ -4980,8 +4980,8 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
   families) is accepted apart from (1) (ABI carriers, which still need SysV and one more platform measured), so host
   families can build on it; N6 (ADR-430 and re-measurement); N7 (the request is 142,881 bytes below the hosting tool's
   limit and about 1.19 MB below the driver's 64 MiB views: plan a driver capacity release before 0056 adds code).
-- **Native on Windows now (EXECUTED):** generation equality of every `*_windows.xax` and of the compiler's Windows
-  request; whole-ledger replay (`--jobs 6`, 35 min locally; `--jobs 3`, 43 min on `windows-2025`).
-- **Next:** WP0's Python and shell caller closure and object-level T-a; WP2's
-  native port of `xax_replacement.validate` (labels, paths, derived levels) beside `xax_verdict`; WP4 oracle area
-  table and Go checker semantic scope.
+- **Native on Windows now (EXECUTED):** generation equality of the 9 generated tool stores and of the compiler's
+  Windows request; whole-ledger replay (`--jobs 6`, 35 min locally; `--jobs 3`, 43 min on `windows-2025`).
+- **Next:** WP2's native port of `xax_replacement.validate` (scope in OI-70 "Progress"), as a batch on
+  `xax_verdict.xax`; WP0's transitive Python import closure; WP4's next oracle area (the AArch64 register-lowering
+  differential onto `oracle_execute`); the Go checker's semantic scope once the owner decides it.
