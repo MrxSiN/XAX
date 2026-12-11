@@ -117,6 +117,7 @@ class StandardLibraryTests(unittest.TestCase):
                 result, proc["fs"] = proc.op(Operation.CALL_FOREIGN, (proc.const(99), proc["fs"]), (B64, api.filesystem_effect), entity=api.close)
                 errno = proc.op1(Operation.INT_TRUNCATE, (proc.bin(Operation.SUB_WRAP, proc.const(0, B64), result, B64),), B32)
                 exit_code = proc.bin(Operation.ADD_WRAP, errno, proc.op1(Operation.INT_TRUNCATE, (status,), B32))
+                _unmapped, m = proc.op(Operation.CALL_FOREIGN, (p, v, m), (B64, MEM), entity=api.munmap_view(BYTES, SANDBOX_EXTENT))
                 process = proc.op1(Operation.CALL_FOREIGN, (exit_code, proc["proc"]), api.process_effect, entity=api.exit_group)
                 proc.ret(exit_code, process, proc["fs"], m)
                 entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
