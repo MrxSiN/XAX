@@ -157,4 +157,5 @@ jobs:
           made="$(sha256sum < "$RUNNER_TEMP/selfbuild/request.xax" | cut -c1-64):$(wc -c < "$RUNNER_TEMP/selfbuild/request.xax")"
           grep -qx "request $made" "$confirm" || { echo "request $made differs from $confirm"; exit 1; }
       - name: Ledger replay
-        run: sh bootstrap/evolution/evolve.sh replay
+        # 3 workers: the runner has 4 CPUs and 16 GB, and a worker on the driver store peaks near 2.4 GB.
+        run: sh bootstrap/evolution/evolve.sh replay --jobs 3
