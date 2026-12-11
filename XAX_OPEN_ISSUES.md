@@ -4383,7 +4383,8 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   (about 1 s per tool store, 2 min for the compiler request, equal to `f4c7000a…:65935054`), so it need not wait for
   WP6. EXECUTED on GitHub Actions `windows-2025`: the gate passed (runs 48864475985, 48866037512); the daily job's
   self-build (7.7 min) and request steps passed (run 48866029087); its serial replay ran over 2 h and was cancelled,
-  so the job uses `--jobs 3`. EXECUTED on Windows 11: `evolve.sh replay --jobs 6` replays 326 of 326 transactions in
+  so the job uses `--jobs 3`, and with it the whole job passed (run 48888247756: self-build 4.8 min, replay 43 min).
+  EXECUTED on Windows 11: `evolve.sh replay --jobs 6` replays 326 of 326 transactions in
   35 min (`LEDGER=7798c924…`); F9's evidence run still replays on Linux only. Remaining for WP3: the pytest-only Linux checks have no
   Windows counterpart yet (WP9).
 - **WP2, parity of the ADR-207 verdict.** EXECUTED on Windows 11: `xax_verdict` (built from
