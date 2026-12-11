@@ -4883,3 +4883,11 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
       `/usr/bin/time`.
 - **Decisions:** the selection rule follows the data, not the issue's guess that insertion wins for small `k`. The
   XAX heap is 1.0–1.7x the C heap; XAX insertion is 1.4–4.8x C insertion (checked accesses in the inner loop).
+
+## Release 0055: #351 step: OS randomness and zeroizing — 2026-12-11
+
+- **Done:** `xax.platform.random` (ADR-467): `fill` (one `getrandom` call, at most 256 bytes) and `zeroize`, a template
+  store plus `random_package(extent)`; the test runs on Linux x86-64.
+- **Evidence:** EXECUTED on WSL 2: `test_random_fill_and_zeroize` and the instance tests pass (3 passed).
+- **Open in #351:** the `secret` qualifier with `declassify`, the constant-time profile and its backend checks, and
+  speculation hardening. Each changes the verifier or a backend, so each is a driver transaction for a later release.

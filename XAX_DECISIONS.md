@@ -465,6 +465,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
   - [ADR-465 — Isolation mode: a seccomp sandbox library family (issue #355, release 0055, 2026-12-11)](#adr-465--isolation-mode-a-seccomp-sandbox-library-family-issue-355-release-0055-2026-12-11)
   - [ADR-466 — Top-k: one contract, two implementations, chosen at instantiation (issue #337, release 0055, 2026-12-11)](#adr-466--top-k-one-contract-two-implementations-chosen-at-instantiation-issue-337-release-0055-2026-12-11)
+  - [ADR-467 — OS randomness and zeroizing as a standard-library family (issue #351 item 3, release 0055, 2026-12-11)](#adr-467--os-randomness-and-zeroizing-as-a-standard-library-family-issue-351-item-3-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4832,3 +4833,14 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A `k` threshold (insertion for small `k`): rejected by the data. Runtime dispatch: excluded by the contract. Materialize-and-sort (#337's third implementation): needs an `n`-word workspace, so it does not meet the contract; not built. |
 | Limits | Validation is tested, not proven: exhaustive for `n <= 6` over {0, 1, 2, 2^64-1} and `k` in 1..7, seeded random runs at `k` 1, 8 and 64 against a model, the trap compared between the two, and a mutant with a wrong `k` that fails. Measured on one host (WSL 2), where the random input's generation dominates the time. |
 | Evidence | `compiler/benchmarks/topk_evidence.json` (raw samples); the release 0055 handoff section. |
+
+## ADR-467 — OS randomness and zeroizing as a standard-library family (issue #351 item 3, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Adopted (release 0055). Covers the third item of #351 only; the `secret` qualifier, the constant-time profile and speculation hardening stay open there. |
+| Decision | `xax.platform.random` (`compiler/stdlib/xax.platform.random.xax`, instantiated by `random_package(extent)`, 1 to 256 bytes) exports `fill(p, v, m, proc) -> (n, p, v, m, proc)`, one `getrandom(p, extent, 0)` call, and `zeroize(p, v, m) -> (p, v, m)`, a byte loop of stores. Randomness needs the process effect passed in: there is no ambient access, and a sandbox instance (ADR-465) must allow call 318 for it. A caller treats `n != extent` as failure (a negative errno). |
+| Rationale | The kernel CSPRNG is the only source a program needs, and up to 256 bytes `getrandom` fills the request completely once its pool is ready, so one call with no retry loop is exact. Zeroizing returns the memory its stores produced, so the verifier's effect order keeps them: no pass may drop a store whose memory reaches the result. |
+| Evidence | EXECUTED on WSL 2 (Linux x86-64): `test_random_fill_and_zeroize` runs one program twice; both return `n = 32`, the two filled views differ, and the zeroized view is 32 zero bytes. Instances 64 and 256 build through the runner. |
+| Limits | Linux x86-64 only (the call is a Linux system call). Zeroizing does not cover copies a program made elsewhere or register contents; that needs the `secret` qualifier of #351 item 1. |
+
