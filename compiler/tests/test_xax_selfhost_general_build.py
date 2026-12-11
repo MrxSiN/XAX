@@ -35,6 +35,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
+ROW = 12  # report words per function (ADR-462)
+B32 = X.bits_type(32)
 
 
 def _request_root(reader) -> bytes:
@@ -69,6 +71,29 @@ def _program(objects, entries, target, *, artifacts=(ArtifactKind.NATIVE_IMAGE,)
     resolution = resolve_packages(request, everything, policy, b"resolver-v1", signatures=signatures, signature_verifier=verifier,
                                   external_inputs=external_inputs)
     return snapshot_store(resolution, (*everything, *signatures))
+
+
+def _status_with(compute, extra):
+    """``test_xax_linux._status_program`` built for the general driver, with ``extra`` objects its ``compute``
+    names: a snapshot whose process entry exits with the pure callee's value."""
+    from test_xax_linux import _exit_entry
+    from xax_graph_builder import GraphBuilder, program_store
+    from xax_linux import linux_api
+
+    api = linux_api()
+    pure = GraphBuilder()
+    body = pure.block()
+    body.ret(compute(body))
+    value = pure.function((), (B32,))
+    graph = GraphBuilder()
+    block = graph.block(api.process_effect, api.filesystem_effect)
+    computed = block.op1(X.Operation.CALL_DIRECT, (), B32, entity=value)
+    status = block.op1(X.Operation.BIT_AND, (computed, block.const(B32, 0xFF)), B32)
+    entry = _exit_entry(api, graph, block, status)
+    target = X.x86_64_linux_exec_target()
+    reader = program_store(entry, target, (*extra, *pure.objects.values(), *graph.objects.values(), *api.types))
+    objects, entry = _parts(reader)
+    return _program(objects, {b"image": entry}, target)
 
 
 def _parts(reader):
@@ -195,10 +220,9 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertEqual(("image", image, Path(provenance).read_bytes()), _expected(reader))  # the report changes nothing
         data = Path(report).read_bytes()
         words = [int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]
-        if words[:1] == [2]:
-            self.skipTest("NOT RUN: this compiler writes report version 2 (#331 step 2); the 0055 seed writes version 3")
         version, size, sections = words[0:3]
-        self.assertEqual((version, size, sections), (3, len(image), 8))
+        self.assertEqual((version, size, sections), (4, len(image), 8))
+        self.assertEqual(len(words), 20 + ROW * words[19])
         sizes = dict(zip(words[3:19:2], words[4:19:2]))
         self.assertEqual(sorted(sizes), list(range(1, 9)))
         self.assertEqual(sum(sizes.values()), len(image))  # to the byte
@@ -206,11 +230,12 @@ class GeneralBuildTests(unittest.TestCase):
 
     def test_size_report(self):
         """#331 (ADR-456, ADR-457, ADR-458): ``build-report`` is ``build`` plus a size report file of little-endian
-        words: the version (3), the file size, the section count (8) and the sections (id, bytes), which sum to the
+        words: the version (4), the file size, the section count (8) and the sections (id, bytes), which sum to the
         file size: 1 headers, 2 code, 3 alignment padding, 4 adapters, 5 unattributed, 6 data, 7 relocations, 8
         imports and exports.  Then the function count and each function of the image in order: its CID as four words
-        (each word's big-endian bytes, in order), its file offset, its code bytes, its frame bytes and the bound checks
-        emitted in it.  Functions the backend makes itself are rows too; no store object has their CID."""
+        (each word's big-endian bytes, in order), its file offset, its code bytes, its frame bytes, the bound checks
+        emitted in it, and its stack words (#334, ``test_stack_bound``).  Functions the backend makes itself are rows
+        too; no store object has their CID."""
         from benchmarks.jsonmin import build_jsonmin
 
         jsonmin = build_jsonmin()
@@ -219,8 +244,7 @@ class GeneralBuildTests(unittest.TestCase):
         image, words, sizes = self.build_report(reader)
         self.assertEqual((sizes[5], sizes[6], sizes[7], sizes[8]), (0, 0, 0, 0))  # a static ELF: nothing past the code
         members = words[19]
-        rows = [words[20 + 8 * k:28 + 8 * k] for k in range(members)]
-        self.assertEqual(len(words), 20 + 8 * members)
+        rows = [words[20 + ROW * k:20 + ROW * (k + 1)] for k in range(members)]
         functions = {item.cid for item in reader.objects() if item.kind == X.Kind.FUNCTION}
         self.assertGreater(members, 1)
         cids = [b"".join(word.to_bytes(8, "big") for word in row[:4]) for row in rows]
@@ -244,6 +268,110 @@ class GeneralBuildTests(unittest.TestCase):
             self.assertEqual(row[7], sum(code[target:target + 2] == b"\x0f\x0b" for target in traps))
         self.assertGreater(sum(row[6] for row in rows), 0)
         self.assertGreater(sum(row[7] for row in rows), 0)
+
+    def stack_rows(self, reader):
+        """The report's rows of ``reader``'s build, each checked for its own stack bytes: the frame, eight per
+        register its prologue pushes, and the return address."""
+        image, words, _sizes = self.build_report(reader)
+        rows = [words[20 + ROW * k:20 + ROW * (k + 1)] for k in range(words[19])]
+        for k, row in enumerate(rows):
+            at, pushes = row[4], 0
+            while image[at] in range(0x50, 0x58) or (image[at] == 0x41 and image[at + 1] in range(0x50, 0x58)):
+                at, pushes = at + 1 + (image[at] == 0x41), pushes + 1
+            self.assertEqual(row[8], row[6] + 8 * pushes + 8)
+            self.assertIn(row[9], (1, 2, 3, 4))
+            self.assertEqual(row[10] == 0, row[9] != 1)
+            self.assertLess(row[11], len(rows))
+        return image, rows
+
+    @staticmethod
+    def entry_row(image, rows):
+        entry = int.from_bytes(image[24:32], "little") - 0x400000  # the static image's load address
+        return next(k for k, row in enumerate(rows) if row[4] == entry)
+
+    def test_stack_bound(self):
+        """#334 (ADR-462): report version 4 adds four words to each row: the function's own stack bytes (exact: its
+        frame, eight per pushed callee-saved register, and the return address), the class of its stack bound (1 a
+        proven upper bound, 2 unknown: it reaches recursion, 3 unknown: it reaches ``call.indirect``, 4 unknown: it
+        reaches a foreign call), the bound (0 when unknown; the most stack from its entry over the direct-call graph),
+        and the row whose function is the reason (itself for a proven bound).  A run with the entry's bound plus room
+        for the arguments as its stack limit exits as it does without the limit."""
+        import resource
+        import subprocess
+
+        from benchmarks.jsonmin import build_jsonmin
+
+        jsonmin = build_jsonmin()  # its parser is a recursion group (ADR-125)
+        objects, entry = _parts(jsonmin.reader)
+        image, rows = self.stack_rows(_program(objects, {b"image": entry}, jsonmin.target))
+        self.assertEqual({row[9] for row in rows}, {1, 2})
+        self.assertEqual(rows[self.entry_row(image, rows)][9], 2)
+        starts = {row[4]: k for k, row in enumerate(rows)}
+        calls = 0
+        for k, row in enumerate(rows):
+            self.assertGreaterEqual(row[10], row[8] if row[9] == 1 else 0)
+            code = image[row[4]:row[4] + row[5]]
+            for at in range(len(code) - 4):  # a direct call to a row's start: the caller's bound covers the callee's
+                callee = starts.get(row[4] + at + 5 + int.from_bytes(code[at + 1:at + 5], "little", signed=True)) if code[at] == 0xE8 else None
+                if callee is None:
+                    continue
+                calls += 1
+                if rows[callee][9] != 1:
+                    self.assertNotEqual(row[9], 1)
+                elif row[9] == 1:
+                    self.assertGreaterEqual(row[10], row[8] + rows[callee][10])
+        self.assertGreater(calls, 0)
+        from test_xax_linux import _status_program
+
+        reader, _entry, target, _ = _status_program(lambda b: b.const(B32, 7))
+        objects, entry = _parts(reader)
+        image, rows = self.stack_rows(_program(objects, {b"image": entry}, target))
+        self.assertEqual([row[9] for row in rows], [1] * len(rows))
+        k = self.entry_row(image, rows)
+        self.assertGreaterEqual(rows[k][10], rows[k][8])  # the pure callee may be inlined
+        if not LINUX_X86_64:
+            return
+        path = os.path.join(self.directory, "status")
+        Path(path).write_bytes(image)
+        os.chmod(path, 0o755)
+        limit = rows[k][10] + 64 * 1024  # the kernel's argument, environment and auxiliary vector pages
+        held = subprocess.run([path], env={}, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_STACK, (limit, limit)))
+        self.assertEqual(held.returncode, 7)
+
+    def test_stack_bound_unknown(self):
+        """#334: recursion, ``call.indirect`` and a foreign call make the bound unknown, with the reason's row, in the
+        function that has them and in every function that reaches it."""
+        from test_xax_linux import _crc_program
+        from test_xax_recursion import factorial_group
+
+        group, group_objects = factorial_group()
+        member = X.group_member_function(group, 0)
+        reader = _status_with(lambda body: body.op1(X.Operation.CALL_DIRECT, (body.const(B32, 5),), B32, entity=member), (*group_objects, member))
+        image, rows = self.stack_rows(reader)
+        k = self.entry_row(image, rows)
+        self.assertEqual(rows[k][9], 2)
+        self.assertEqual(rows[rows[k][11]][9:12:2], [2, rows[k][11]])  # the culprit's own row names itself
+        self.assertEqual({row[9] for row in rows} - {1}, {2})
+
+        contract = X.call_contract((B32, B32), (B32,), may_return=True, may_trap=False)
+        pointer = X.call_interface_pointer_type((B32, B32), (B32,))
+        callee_graph = X.graph_fragment([X.Block((B32, B32), (X.Node(X.Operation.ADD_WRAP, (X.ValueRef.parameter(0, 0), X.ValueRef.parameter(0, 1)), (B32,)),),
+                                                 X.Terminator.return_((X.ValueRef.node_result(0, 0),)))])
+        callee = X.function(callee_graph, (B32, B32), (B32,))
+
+        def indirect(body):
+            address = body.op1(X.Operation.FUNCTION_ADDRESS, (), pointer, entity=callee)
+            return body.op1(X.Operation.CALL_INDIRECT, (address, body.const(B32, 20), body.const(B32, 22)), B32, entity=contract)
+
+        image, rows = self.stack_rows(_status_with(indirect, (contract, X.call_interface_type((B32, B32), (B32,)), pointer, callee_graph, callee)))
+        k = self.entry_row(image, rows)
+        culprit = rows[k][11]
+        self.assertEqual((rows[k][9], rows[culprit][9], rows[culprit][11]), (3, 3, culprit))
+        self.assertNotEqual(culprit, k)  # the pure callee makes the indirect call; the entry only reaches it
+
+        objects, entry = _parts(_crc_program(X.x86_64_linux_dynamic_exec_target())[0])
+        _image, rows = self.stack_rows(_program(objects, {b"image": entry}, X.x86_64_linux_dynamic_exec_target()))
+        self.assertIn(4, {row[9] for row in rows})
 
     def test_size_report_containers(self):
         """#331 step 4 (ADR-458): a Windows PE's import section and an APK's entries are their own sections, and

@@ -4784,3 +4784,29 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     until triaged). They are Python; a committed fuzzer must be XAX under the language rule.
   - Not done from #347: BFX and BBC importer fuzzing, a nightly run, and a per-release fuzz evidence record with
     coverage.
+
+## Release 0055: #334, per-function stack bounds in the size report — 2026-12-11
+
+- **Done:** report version 4 (ADR-462) adds four words to each function row of `xaxc build-report`: the function's
+  own stack bytes, the class of its stack bound (1 proven, 2 recursion, 3 `call.indirect`, 4 foreign call), the
+  bound, and the row that is the reason. One driver transaction (ledger `0055-stack-bound`); the request is derived.
+- **Evidence** (WSL 2 Ubuntu 24.04, `release/0055` at `87698f2`):
+  - EXECUTED. C1 29,593,449 bytes (175 s); C2 21,881,076 bytes (188 s); C3 = C2. C2's `build-report` of its own
+    request: a 104,032-byte v4 report, 1,082 rows, all class 1 (the driver has no recursion, indirect or foreign
+    call). Own bytes agree with an independent prologue scan on every row.
+  - The stack figures below were measured with the first candidate (C2 21,880,996 bytes), which differed only in
+    `report_out`'s read-back check: it marked a function within 16 bytes of the file's end as not computed.
+  - MEASURED. The compiler entry's bound is 227,976 bytes (own 47,480). The smallest `RLIMIT_STACK` (KiB, empty
+    environment) under which C2 exits as at 8 MiB: `verify` of the evidence store 74, `resolve` 72, `build` 74;
+    `verify` of the driver store 75 (122 s of probes); `resolve` of the request 75; self-build `build-report`
+    76 (652 s of probes). Every run fits in the bound (222.6 KiB plus the kernel's start-up pages).
+  - Tests: `test_stack_bound` (jsonmin's recursion group, every direct call's inequality, a run of the status
+    program under its bound) and `test_stack_bound_unknown` (factorial recursion, `call.indirect`, a dynamic image's
+    imports). They need a v4 compiler, so with the 0054 seed they skip; with C2 they pass, as does the rest of `test_xax_selfhost_general_build.py` and
+    `test_store_regeneration.py`.
+- **Decisions:**
+  - Indirect calls are counted where the backend emits them; a byte scan would mark most functions unknown.
+  - The arm64 backend has no function rows yet (ADR-458), so APKs have no stack bound; #352 tracks the rest of
+    resource bounds.
+  - Probing under a low stack limit makes `xaxc` segfault on purpose. WSL's crash handler copies the core (22 GB) to
+    the Windows drive even with `ulimit -c 0`; probe with `prlimit --core=1:1` instead.
