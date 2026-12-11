@@ -1,0 +1,725 @@
+{
+  "format": "xax-topk-evidence-v1",
+  "label": "MEASURED",
+  "issue": 337,
+  "environment": {
+    "host": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "cpu": "x86_64",
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "xax_native_actual_authority": [
+      "xax"
+    ]
+  },
+  "input_storage_bytes": "8 n (the input view; the same in every arm)",
+  "results": [
+    {
+      "distribution": "random",
+      "n": 16777216,
+      "k": 1,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.161513,
+            0.137448,
+            0.128868,
+            0.13019,
+            0.116302
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 464,
+          "artifact_bytes": 1947,
+          "checksum": "246fc0c062feffff"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.085963,
+            0.124731,
+            0.101786,
+            0.089622,
+            0.123929
+          ],
+          "peak_rss_kb": 132388,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "246fc0c062feffff"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.093185,
+            0.116091,
+            0.092345,
+            0.096471,
+            0.090576
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4640,
+          "checksum": "246fc0c062feffff"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.111856,
+            0.083798,
+            0.10654,
+            0.111306,
+            0.080033
+          ],
+          "peak_rss_kb": 132452,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "246fc0c062feffff"
+        }
+      }
+    },
+    {
+      "distribution": "random",
+      "n": 16777216,
+      "k": 8,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.107156,
+            0.112018,
+            0.121789,
+            0.106922,
+            0.103663
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 464,
+          "artifact_bytes": 1963,
+          "checksum": "35e7b8bba2e7ffff"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.080039,
+            0.077462,
+            0.078278,
+            0.075045,
+            0.079004
+          ],
+          "peak_rss_kb": 132448,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "35e7b8bba2e7ffff"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.081551,
+            0.078099,
+            0.078325,
+            0.078142,
+            0.08135
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4643,
+          "checksum": "35e7b8bba2e7ffff"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.077412,
+            0.079707,
+            0.092794,
+            0.093382,
+            0.075816
+          ],
+          "peak_rss_kb": 132384,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "35e7b8bba2e7ffff"
+        }
+      }
+    },
+    {
+      "distribution": "random",
+      "n": 16777216,
+      "k": 64,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.091175,
+            0.093155,
+            0.09452,
+            0.093243,
+            0.091804
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 466,
+          "artifact_bytes": 2002,
+          "checksum": "11298eddfbecf8ff"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.083117,
+            0.085742,
+            0.075434,
+            0.079443,
+            0.079248
+          ],
+          "peak_rss_kb": 132452,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "11298eddfbecf8ff"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.083365,
+            0.083563,
+            0.085161,
+            0.076209,
+            0.086073
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4784,
+          "checksum": "11298eddfbecf8ff"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.077383,
+            0.075492,
+            0.082634,
+            0.086122,
+            0.081586
+          ],
+          "peak_rss_kb": 132388,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "11298eddfbecf8ff"
+        }
+      }
+    },
+    {
+      "distribution": "random",
+      "n": 16777216,
+      "k": 1024,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.11517,
+            0.106415,
+            0.103058,
+            0.101224,
+            0.103869
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 480,
+          "artifact_bytes": 2011,
+          "checksum": "6a655417470b03f8"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.080953,
+            0.078878,
+            0.077651,
+            0.079786,
+            0.078891
+          ],
+          "peak_rss_kb": 132452,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "6a655417470b03f8"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.077438,
+            0.079139,
+            0.079959,
+            0.077314,
+            0.078618
+          ],
+          "peak_rss_kb": 131072,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4784,
+          "checksum": "6a655417470b03f8"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.080594,
+            0.080943,
+            0.086544,
+            0.078878,
+            0.077932
+          ],
+          "peak_rss_kb": 132388,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "6a655417470b03f8"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 1,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.007988,
+            0.008001,
+            0.007823,
+            0.008214,
+            0.008777
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 464,
+          "artifact_bytes": 1947,
+          "checksum": "ffff0f0000000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.005748,
+            0.006019,
+            0.005737,
+            0.005983,
+            0.005888
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "ffff0f0000000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.007555,
+            0.007433,
+            0.007706,
+            0.007436,
+            0.007384
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4627,
+          "checksum": "ffff0f0000000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.006892,
+            0.007156,
+            0.006937,
+            0.006897,
+            0.006897
+          ],
+          "peak_rss_kb": 9504,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "ffff0f0000000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 8,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.016337,
+            0.016744,
+            0.016511,
+            0.016654,
+            0.01657
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 450,
+          "artifact_bytes": 1954,
+          "checksum": "dcff7f0000000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.008459,
+            0.008398,
+            0.007884,
+            0.008067,
+            0.008753
+          ],
+          "peak_rss_kb": 9572,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "dcff7f0000000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.015292,
+            0.015212,
+            0.015441,
+            0.015044,
+            0.015202
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4656,
+          "checksum": "dcff7f0000000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.010498,
+            0.009811,
+            0.009656,
+            0.009699,
+            0.009861
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "dcff7f0000000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 64,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.085668,
+            0.098911,
+            0.089438,
+            0.084861,
+            0.087498
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 480,
+          "artifact_bytes": 2011,
+          "checksum": "e0f7ff0300000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.028247,
+            0.027444,
+            0.032816,
+            0.032825,
+            0.034761
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "e0f7ff0300000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.034185,
+            0.038393,
+            0.03626,
+            0.035393,
+            0.035249
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4771,
+          "checksum": "e0f7ff0300000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.024491,
+            0.024576,
+            0.023932,
+            0.025683,
+            0.023437
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "e0f7ff0300000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 1024,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            1.332317,
+            1.293187,
+            1.305416,
+            1.291032,
+            1.310495
+          ],
+          "peak_rss_kb": 8064,
+          "function_code_bytes": 480,
+          "artifact_bytes": 2011,
+          "checksum": "00fef73f00000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.290109,
+            0.267187,
+            0.269203,
+            0.265291,
+            0.271709
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "00fef73f00000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.063007,
+            0.065617,
+            0.066993,
+            0.064767,
+            0.06409
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4771,
+          "checksum": "00fef73f00000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.038755,
+            0.038409,
+            0.038522,
+            0.037544,
+            0.038612
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "00fef73f00000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 12,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.026218,
+            0.024563,
+            0.029984,
+            0.025307,
+            0.025552
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 464,
+          "artifact_bytes": 1963,
+          "checksum": "b2ffbf0000000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.01016,
+            0.009851,
+            0.009206,
+            0.009663,
+            0.010024
+          ],
+          "peak_rss_kb": 9572,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "b2ffbf0000000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.01707,
+            0.017459,
+            0.01749,
+            0.018066,
+            0.018407
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4643,
+          "checksum": "b2ffbf0000000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.010916,
+            0.010695,
+            0.010767,
+            0.011038,
+            0.010802
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "b2ffbf0000000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 16,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.03027,
+            0.030038,
+            0.029766,
+            0.030019,
+            0.04412
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 464,
+          "artifact_bytes": 1963,
+          "checksum": "78ffff0000000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.011925,
+            0.012141,
+            0.011753,
+            0.014406,
+            0.011845
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "78ffff0000000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.037581,
+            0.021146,
+            0.019848,
+            0.019653,
+            0.019323
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 1920,
+          "artifact_bytes": 4643,
+          "checksum": "78ffff0000000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.01311,
+            0.018277,
+            0.013988,
+            0.012054,
+            0.011894
+          ],
+          "peak_rss_kb": 9572,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "78ffff0000000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 24,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.037842,
+            0.037437,
+            0.037848,
+            0.037943,
+            0.037446
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 466,
+          "artifact_bytes": 2002,
+          "checksum": "d4fe7f0100000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.0137,
+            0.015464,
+            0.013885,
+            0.015302,
+            0.014949
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "d4fe7f0100000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.021806,
+            0.028559,
+            0.022605,
+            0.022623,
+            0.021284
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4771,
+          "checksum": "d4fe7f0100000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.012975,
+            0.013012,
+            0.012884,
+            0.016943,
+            0.013201
+          ],
+          "peak_rss_kb": 9572,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "d4fe7f0100000000"
+        }
+      }
+    },
+    {
+      "distribution": "ascending",
+      "n": 1048576,
+      "k": 32,
+      "arms": {
+        "xax-insertion": {
+          "wall_seconds_samples": [
+            0.048265,
+            0.047069,
+            0.047581,
+            0.047111,
+            0.046251
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 466,
+          "artifact_bytes": 2002,
+          "checksum": "f0fdff0100000000"
+        },
+        "c-insertion": {
+          "wall_seconds_samples": [
+            0.01614,
+            0.016593,
+            0.01811,
+            0.015624,
+            0.015552
+          ],
+          "peak_rss_kb": 9572,
+          "function_code_bytes": 156,
+          "artifact_bytes": 16248,
+          "checksum": "f0fdff0100000000"
+        },
+        "xax-heap": {
+          "wall_seconds_samples": [
+            0.027381,
+            0.028219,
+            0.027838,
+            0.028107,
+            0.027764
+          ],
+          "peak_rss_kb": 8192,
+          "function_code_bytes": 2000,
+          "artifact_bytes": 4784,
+          "checksum": "f0fdff0100000000"
+        },
+        "c-heap": {
+          "wall_seconds_samples": [
+            0.01839,
+            0.020592,
+            0.020766,
+            0.018699,
+            0.019243
+          ],
+          "peak_rss_kb": 9508,
+          "function_code_bytes": 251,
+          "artifact_bytes": 16248,
+          "checksum": "f0fdff0100000000"
+        }
+      }
+    }
+  ],
+  "selection": "objective time: heap for every k (never measurably slower than insertion here; insertion's inner loop pays a checked load and store per shift); objective size: insertion (464-480 code bytes against 1,920-2,000)"
+}

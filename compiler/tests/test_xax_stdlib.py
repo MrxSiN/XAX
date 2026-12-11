@@ -127,9 +127,9 @@ class StandardLibraryTests(unittest.TestCase):
 
     def test_topk_selection(self):
         """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
-        self.assertTrue(topk_package(16, 48).name.endswith(".insertion"))
-        self.assertTrue(topk_package(17, 48).name.endswith(".heap"))
+        self.assertTrue(topk_package(1, 48).name.endswith(".heap"))
         self.assertTrue(topk_package(1024, 48, "size").name.endswith(".insertion"))
+        self.assertEqual(topk_package(8, 48, "size").package.cid, topk_package(8, 48, "size").package.cid)
         for bad, rule in (((0, 48), "TOPK-K"), ((4, 44), "TOPK-EXTENT"), ((4, 48, "fast"), "TOPK-OBJECTIVE")):
             with self.assertRaisesRegex(ValueError, rule):
                 topk_package(*bad)

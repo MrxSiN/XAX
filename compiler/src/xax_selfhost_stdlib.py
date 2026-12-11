@@ -181,21 +181,19 @@ def sandbox_package(allow) -> Library:
     return _instance(_SANDBOX, (allow,))
 
 
-TOPK_INSERTION_MAX_K = 16  # objective "time": insertion up to this k, the heap above it (measured, ADR-466)
-
-
 def topk_package(k: int, extent: int, objective: str = "time") -> Library:
     """#337 (ADR-466): ``topk(n, input, out) -> m``, the ``m = min(n, k)`` largest words of ``input[0..n)`` in descending
     unsigned order in ``out[0..m)``; ``input`` is a read-only view of ``extent`` bytes, ``out`` a view of ``k`` words.
-    The implementation is chosen here, from ``k`` and the objective: ``"time"`` (insertion for small ``k``, else a
-    binary heap) or ``"size"`` (insertion, the smaller code).  Nothing is chosen at run time."""
+    The implementation is chosen here, from the objective: ``"time"`` (the binary heap: on Linux x86-64 it was never
+    measurably slower than insertion at any measured ``k``, and far faster on inputs that make insertion quadratic) or
+    ``"size"`` (insertion, a quarter of the code).  ``k`` decides only admissibility.  Nothing is chosen at run time."""
     if k < 1:
         raise ValueError("TOPK-K: k must be at least 1")
     if extent % 8 or not 0 <= extent < 1 << 31 or 8 * k >= 1 << 31:
         raise ValueError("TOPK-EXTENT: the input extent is a multiple of 8, and both views are below 2^31 bytes")
     if objective not in ("time", "size"):
         raise ValueError(f"TOPK-OBJECTIVE: no implementation is chosen for objective {objective!r}")
-    implementation = "insertion" if objective == "size" or k <= TOPK_INSERTION_MAX_K else "heap"
+    implementation = "insertion" if objective == "size" else "heap"
     return _instance(_TOPK[implementation], (k, extent))
 
 

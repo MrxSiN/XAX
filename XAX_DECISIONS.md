@@ -464,6 +464,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-463 — The size report lists every import site with its foreign contract (issue #355, release 0055, 2026-12-11)](#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11)
   - [ADR-464 — Library instances are native workspace transactions on template stores (issue #336, release 0055, 2026-12-11)](#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11)
   - [ADR-465 — Isolation mode: a seccomp sandbox library family (issue #355, release 0055, 2026-12-11)](#adr-465--isolation-mode-a-seccomp-sandbox-library-family-issue-355-release-0055-2026-12-11)
+  - [ADR-466 — Top-k: one contract, two implementations, chosen at instantiation (issue #337, release 0055, 2026-12-11)](#adr-466--top-k-one-contract-two-implementations-chosen-at-instantiation-issue-337-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
 
@@ -4820,3 +4821,14 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A separate-process call ABI (marshal each foreign call over a pipe): a new ABI and runtime for one use. A filter interpreted from a runtime list: a loop the template's `const` mechanism cannot vary, and no CID per policy. Argument filtering: not needed by any current caller. |
 | Limits | Linux x86-64 only. The filter covers the calling thread and its later children, not threads started before `enter`. It does not isolate memory inside one process. |
 | Evidence | See the release 0055 handoff section. |
+
+## ADR-466 — Top-k: one contract, two implementations, chosen at instantiation (issue #337, release 0055, 2026-12-11)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide. Answers the #337 experiment. |
+| Decision | The contract `topk_u64` (#337's text: `topk(n, input, out) -> m`, a read-only input view, `out` of `k` words, the precondition `8n <= extent` checked before any write by one checked access one word past the view) has two template stores, `xax.algorithms.topk_u64.insertion` and `.heap` (`compiler/stdlib/`). Both hold `k` and the input's word capacity as the constants N0 and N1, so an instance is a native transaction (ADR-464) with two `const` edits and two view-type replacements. `topk_package(k, extent, objective)` chooses: `"time"` is the heap, `"size"` is insertion; `k = 0`, an extent that is not a whole number of words or not below 2^31, and an unknown objective are refused with a diagnostic (`TOPK-K`, `TOPK-EXTENT`, `TOPK-OBJECTIVE`). Nothing is selected at run time and no AI takes part in the build. |
+| Rationale | The measurements (Evidence) show the heap never measurably slower than insertion in XAX at any measured `k` and 5–20x faster where insertion is quadratic (ascending input, `k` >= 64); insertion's inner loop pays a checked load and store per shift. Insertion is a quarter of the code. So the parameter that matters to the choice is the objective, not `k`: a `k` threshold taken from C intuition would have picked the slower code. |
+| Alternatives | A `k` threshold (insertion for small `k`): rejected by the data. Runtime dispatch: excluded by the contract. Materialize-and-sort (#337's third implementation): needs an `n`-word workspace, so it does not meet the contract; not built. |
+| Limits | Validation is tested, not proven: exhaustive for `n <= 6` over {0, 1, 2, 2^64-1} and `k` in 1..7, seeded random runs at `k` 1, 8 and 64 against a model, the trap compared between the two, and a mutant with a wrong `k` that fails. Measured on one host (WSL 2), where the random input's generation dominates the time. |
+| Evidence | `compiler/benchmarks/topk_evidence.json` (raw samples); the release 0055 handoff section. |
