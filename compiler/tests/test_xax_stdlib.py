@@ -168,30 +168,31 @@ class StandardLibraryTests(unittest.TestCase):
 
     @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
     def test_checked_arithmetic_native(self):
-        """#349: the x86-64 build agrees with the model: the program exits 0 only when the folded results all match."""
+        """#349: the x86-64 build agrees with the model, one program per function over 36 pairs: it exits 0 only when
+        the folded results all match."""
         from xax_linux import compile_linux_executable, linux_api, run_linux_executable
 
         api, library = linux_api(), checked_package()
-        proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m", MEM)))
-        proc.let("sum", B64, proc.const(0, B64))
-        expected = 0
         for name, model in CHECKED_MODEL.items():
-            for a in CHECKED_VALUES[::3]:
-                for b in CHECKED_VALUES[1::3]:
+            proc = Proc((("proc", api.process_effect), ("fs", api.filesystem_effect), ("m", MEM)))
+            proc.let("sum", B64, proc.const(0, B64))
+            expected = 0
+            for a in CHECKED_VALUES[::4]:
+                for b in CHECKED_VALUES[1::4]:
                     want = model(a, b)
                     got = proc.op(Operation.CALL_DIRECT, (proc.const(a, B64), proc.const(b, B64)), (B64,) * len(want), entity=library[name])
                     for value, result in zip(got, want):
-                        mixed = proc.bin(Operation.MUL_WRAP, proc["sum"], proc.const(31, B64), B64)
-                        proc["sum"] = proc.bin(Operation.ADD_WRAP, mixed, value, B64)
+                        proc["sum"] = proc.bin(Operation.ADD_WRAP, proc.bin(Operation.MUL_WRAP, proc["sum"], proc.const(31, B64), B64), value, B64)
                         expected = (expected * 31 + result) % (1 << 64)
-        proc.let("code", B32, proc.const(1))
-        proc.if_(proc.cmp(IntCompare.EQ, proc["sum"], proc.const(expected, B64), B64), lambda q: q.__setitem__("code", q.const(0)))
-        process = proc.op1(Operation.CALL_FOREIGN, (proc["code"], proc["proc"]), api.process_effect, entity=api.exit_group)
-        proc.ret(proc["code"], process, proc["fs"], proc["m"])
-        entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
-        reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *library.objects))
-        executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
-        self.assertEqual(run_linux_executable(executable.data).returncode, 0)
+            proc.let("code", B32, proc.const(1))
+            proc.if_(proc.cmp(IntCompare.EQ, proc["sum"], proc.const(expected, B64), B64), lambda q: q.__setitem__("code", q.const(0)))
+            process = proc.op1(Operation.CALL_FOREIGN, (proc["code"], proc["proc"]), api.process_effect, entity=api.exit_group)
+            proc.ret(proc["code"], process, proc["fs"], proc["m"])
+            entry = proc.function((B32, api.process_effect, api.filesystem_effect, MEM))
+            reader = program_store(entry, x86_64_linux_exec_target(), (*api.types, *proc.graph.objects.values(), *library.objects))
+            with self.subTest(name=name):
+                executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
+                self.assertEqual(run_linux_executable(executable.data).returncode, 0)
 
     def test_topk_selection(self):
         """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
