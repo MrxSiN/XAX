@@ -27,3 +27,22 @@ report it privately, never in a public issue, pull request or discussion.
 
 Only the latest validated release on `main` is supported: the seeds pinned in `compiler/bootstrap/` and recorded in
 `compiler/bootstrap/RELEASES`. Fixes are not backported to earlier releases.
+
+## Checking a release yourself
+
+A release's seeds are reproducible from the repository alone (#354). On Linux x86-64, at the commit that merged the
+release into `main`:
+
+1. `sha256sum compiler/bootstrap/seed/xaxc-linux-x86_64 compiler/bootstrap/windows/xaxc-windows-x86_64.exe` must
+   give the hashes in the release's `candidate` line of `compiler/bootstrap/RELEASES`.
+2. `sh compiler/bootstrap/seed/rotate.sh build --dry` rebuilds both seeds with the pinned seed and fails unless both
+   are byte-identical to the pins (about 10 minutes and 3 GB of memory).
+3. To start from a different binary, take the previous release's seed from history
+   (`git show <previous release commit>:compiler/bootstrap/seed/xaxc-linux-x86_64 > prev`, `chmod 755 prev`), and run
+   `prev resolve compiler/bootstrap/seed/xax_compiler_request.xax s1.xax`, `prev build s1.xax c1 p1`, then the same
+   with `c1` to make `c2`. `c2` must equal the pinned seed byte for byte; `c1` may differ when the release changed
+   code generation. The release build does exactly this from the previous seed, and the confirm records
+   (`compiler/bootstrap/evidence/confirm/<n>-<target>.txt`) show each new seed rebuilding itself.
+
+The release records are not signed yet: a signature needs a key held outside the repository, which the owner has not
+published. Until then, the checks above and the hashes in `RELEASES` are what a consumer can verify.
