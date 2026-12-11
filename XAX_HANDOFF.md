@@ -4717,3 +4717,28 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
     split.
   - #333's other items (byte-per-word buffers, `VCAP` tables, region sizes) need in-compiler use counters, which #332
     could not measure. They come next, one sub-batch each.
+
+## Release 0055: #335, resource figures in release evidence — 2026-12-11
+
+- **Done:** `evidence/run.sh` writes `<out>/resources` after the record (ADR-461; format in
+  `compiler/bootstrap/evidence/README.md`, "Resource figures"). A release copies it to `records/<n>.resources`
+  (`compiler/AGENTS.md`). The record, its hash and its levels are unchanged.
+- **Evidence:**
+  - EXECUTED. `sh run.sh <out> quick` in WSL 2 at `3e5b2f4`, with `XAXC` set to the candidate built from that request
+    (as after rotation): exit 0 in 650 s. The record has 221 lines ending in `end`. `resources` holds:
+    - Sizes: seed 21,869,888 bytes (Windows 29,468,672); stores 157,088,749; driver 65,893,210; request 65,893,530.
+    - Applications: status 230, crc 952, jsonmin 17,472, chains 1,257 bytes.
+  - MEASURED, from that file (wall s / peak RSS KB, three samples each, all exit 0):
+    - `edit`: 20.59, 19.08, 21.10 / 2,361,008–2,361,264.
+    - `verify`: 15.65, 15.67, 18.18 / 1,659,136–1,659,264.
+    - `resolve`: 17.04, 19.36, 17.11 / 1,789,056–1,789,312.
+    - `build`: 90.58, 91.73, 92.20 / 2,919,600–2,919,856.
+- **Found, not changed:** with a seed that is not yet rotated (C1 differs from the seed), `run.sh` stops with exit 3:
+  the generation file `C1` collides with the context directory `C1`. A release runs after `rotate.sh build`, where C1
+  equals the seed, so release evidence is not affected.
+- **Decisions:**
+  - The figures live in a separate file, not the record, so they cannot gate a release.
+  - Sizes come from `wc -c` and times from `/usr/bin/time`; there is no native `size` command because the evidence
+    program's dispatch on first letters makes `size` collide with `sha`.
+  - The four corpus applications stand in for filestat and BBC's mandelbrot, which are not in the corpus.
+  - The 10% threshold for times and RSS is provisional; revisit it after three releases.
