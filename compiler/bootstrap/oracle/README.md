@@ -150,3 +150,9 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**AArch64 register lowering (EXECUTED, 2026-12-12):** both oracles agree on the 288 cases (48 programs, 6 argument
+pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_aarch64_regalloc_evidence.json`). That test's expected values now come from
+`oracle_execute`, and `tests/test_native_oracle.py` keeps checking the agreement. The test itself still needs the NDK,
+`qemu-aarch64` and a bionic root, so it was NOT RUN here.
