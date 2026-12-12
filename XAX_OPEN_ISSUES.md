@@ -4412,6 +4412,37 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   classification system, and (1)'s outstanding ABI measurements do not block host work. WP5 may start once ADR-B and
   ADR-C are written.
 
+### Progress (2026-12-12, after the owner decisions)
+
+- **WP2, the native matrix check (#402).** `xax_verdict <matrix.json> <out>` now checks `XAX_REPLACEMENT_MATRIX.json`
+  as `xax_replacement.validate` does: row identity and fields, labels, evidence paths, MEASURED and performance rules,
+  the `competitive` entries, derived levels and published ratios, with ADR-207 deciding R4 (owner N6). It is
+  `verdict-tool/matrix.batch` on `xax_verdict.xax`, and the tool tells the two uses apart by the file's top-level
+  `platforms` key, so the Windows hosting tool's two `arg_copy` sites stay as they are. EXECUTED on Windows 11 (0055
+  Windows seed) and in WSL 2 (0055 Linux seed): on the committed matrix both the native check and `validate` report
+  nothing; on 26 mutated copies, one per rule, they report the same failing rows and fields line for line (27 of 27
+  cases), and the Linux and Windows builds give the same bytes. The evidence mode still gives the same output on all
+  190 `compiler/benchmarks/*.json` files. Both CI gates run the check. Limits are in the verdict README (lenient JSON,
+  4 MiB matrix, 4,096 paths). Not yet done: `xax_replacement.py` still runs in `test_replacement_matrix`; retiring it
+  follows once the native check has run in CI.
+- **Finding, Windows hosting.** `xax_hosting` rewrites host calls in every function but only the entry function's
+  existing two `arg_copy` startup reads; a store with more `arg_copy` sites is rejected (`WORKSPACE-BATCH-DEFINE`). A
+  tool that needs a third argument on Windows has to take it some other way (WP6).
+- **WP4, AArch64 register lowering (#403).** EXECUTED: the native and Python oracles agree on 288 of 288 cases (48
+  programs, 6 argument pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and in WSL 2
+  (`compiler/benchmarks/oracle_aarch64_regalloc_evidence.json`). That test now takes its expected values from
+  `oracle_execute`, and `test_native_oracle` checks the agreement. NOT RUN: the test's own qemu execution, which needs
+  the NDK, `qemu-aarch64` and a bionic root. Next area: RISC-V 64.
+- **WP0, transitive Python import closure.** Inspected at `2813543` by parsing every `.py` file under `compiler/` (451
+  files) and following `import` statements to `src/`, `reference/`, the importing file's directory and `benchmarks.*`.
+  Transitively, 56 of 59 `src/` modules reach a `reference/` module; only `xax_contract`, `xax_native_blake3_store` and
+  `xax_replacement` do not (`xax_selfhost_seed` does, through other `src/` modules). Also 225 of 235 test files, 80 of
+  87 benchmark files and 7 of 13 integration files. Every one of the 56 `reference/` modules is reached from outside
+  `reference/`. The dependency also runs the other way: `reference/` imports `src/` in 64 statements (63 inside
+  functions), so 44 `src/` and 42 `reference/` modules form one import cycle around `reference/xax_compiler.py`.
+  WP15 therefore cannot retire `reference/` and `src/` separately; each cycle edge has to be cut first. Limits: 27
+  files also import by name at run time (`import_module`, `__import__`) and are counted only by their static imports.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
