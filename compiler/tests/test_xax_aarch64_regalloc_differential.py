@@ -6,8 +6,9 @@ Android's own ``linker64`` and bionic via ``qemu-aarch64``.  Each program has
 straight-line arithmetic, a counted loop whose body uses entry-block values by
 dominance (exercising value homes) and may call earlier programs, and a
 compare-driven diamond using every ``IntCompare`` predicate.  Every result must
-equal the reference executor's.  This is translation validation by execution
-over a fixed corpus, not a proof.
+equal the area's oracle (ADR-405: the native reference executor on Linux and
+Windows x86-64, else the Python one).  This is translation validation by
+execution over a fixed corpus, not a proof.
 """
 
 from __future__ import annotations
@@ -20,13 +21,16 @@ import unittest
 from pathlib import Path
 
 from xax_android import AndroidExport, compile_android_shared
-from xax_compiler import IntCompare, Operation, android_arm64_shared_general_target, bits_type, execute, store_resolver, _decode_function_interface, _parse_graph
+from xax_compiler import IntCompare, Operation, android_arm64_shared_general_target, bits_type, store_resolver, _decode_function_interface, _parse_graph
 from xax_graph_builder import GraphBuilder
 from xax_aarch64 import _register_path_eligible
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks import bench_android_bionic as bionic  # noqa: E402
 from benchmarks.bench_android_arm64 import _reader  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import oracle_execute  # noqa: E402
 
 B1, B32, B64 = bits_type(1), bits_type(32), bits_type(64)
 SEED, COUNT = 20261002, 48
@@ -125,7 +129,9 @@ class AArch64RegisterPathDifferentialTests(unittest.TestCase):
             lines.append(f'  {{ {c_type} (*f)({c_type}, {c_type}) = dlsym(h, "f{index}"); if (!f) return 66; '
                          f'printf("%d %llu\\n", {index}, (unsigned long long) f(({c_type}){a}ULL, ({c_type}){b}ULL)); }}')
         lines += ["  return 0;", "}"]
-        expected = [f"{index} {execute(self.reader, self.functions[index].cid, (a, b))[0]}" for index, a, b in cases]
+        # ADR-405 (4): the area's oracle is the native reference executor since both agreed on this corpus
+        # (benchmarks/oracle_aarch64_regalloc_evidence.json); test_native_oracle keeps checking that agreement.
+        expected = [f"{index} {oracle_execute(self.reader, self.functions[index].cid, (a, b))[0]}" for index, a, b in cases]
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             (work / "libcorpus.so").write_bytes(library)

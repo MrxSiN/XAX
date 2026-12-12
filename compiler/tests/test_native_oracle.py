@@ -171,6 +171,18 @@ class NativeOracleTests(unittest.TestCase):
                 reader = program_store(function, target, objects)
                 self.assertEqual(native_run(reader.data, function.cid, arguments), _reference(reader, function.cid, arguments))
 
+    def test_both_oracles_agree_on_the_aarch64_register_lowering_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import random
+        from test_xax_aarch64_regalloc_differential import SEED, _arguments, corpus
+
+        reader, _target, functions, widths = corpus()
+        rng = random.Random(SEED + 1)
+        for index, width in enumerate(widths):
+            for arguments in _arguments(rng, width):
+                with self.subTest(program=index, arguments=arguments):
+                    self.assertEqual(native_run(reader.data, functions[index].cid, arguments), _reference(reader, functions[index].cid, arguments))
+
     def test_both_oracles_agree_on_the_narrow_compare_corpus(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from test_x86_64_narrow_signed_compare import WIDTHS, _compare_program, _values
