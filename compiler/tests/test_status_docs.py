@@ -76,7 +76,7 @@ class StatusDocsTests(unittest.TestCase):
             run = status("check", root)
             self.assertEqual((run.returncode, run.stdout), (1, "stale: page.md\n"))
             self.assertEqual(status("write", root).stdout, "updated: page.md\n")
-            self.assertRegex(page.read_text(encoding="utf-8"), r"R6: [^;]*linux-x86_64")
+            self.assertRegex(page.read_text(encoding="utf-8"), r"R6: [^;]*jvm")
             run = status("check", root)
             self.assertEqual((run.returncode, run.stdout), (0, ""))
 
@@ -85,7 +85,7 @@ class StatusDocsTests(unittest.TestCase):
             root, page = page_repo(directory, "# Page\n\n<!-- xax-status:targets --><!-- /xax-status:targets -->\n")
             self.assertEqual(status("write", root).stdout, "updated: page.md\n")
             text = page.read_text(encoding="utf-8")
-            self.assertIn("| x86-64 Linux | `linux-x86_64` | R6 |", text)
+            self.assertIn("| JVM | `jvm` | R6 |", text)
             self.assertIn("| .NET CLI/CLR | `dotnet-clr` | \N{EM DASH} |", text)
             self.assertLess(text.index("`linux-x86_64`"), text.index("`dotnet-clr`"))
 

@@ -2,7 +2,7 @@
 
 Each test names the audit failure it keeps from recurring.  Store regeneration is in ``test_store_regeneration.py``,
 derived B status in ``test_full_selfhost_status.py`` and ``test_python_free_seed.py``, the wheel in ``test_wheel_install.py``, evidence validation in
-``test_replacement_matrix.py``, and generated status blocks in ``test_status_docs.py``.
+``bootstrap/verdict-tool`` (run by CI), and generated status blocks in ``test_status_docs.py``.
 """
 import hashlib
 import importlib.util

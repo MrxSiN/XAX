@@ -243,7 +243,7 @@ def evidence(device: dict | None = None) -> dict:
         "kotlin": kotlin,
         "kotlin_behavior_match": xax["badging"] == kotlin["badging"],
         "xax_over_kotlin": {key: round(xax[key] / kotlin[key], 3) for key in SIZE_KEYS if kotlin[key]},
-        # The section 15.0 verdict input (xax_replacement.recompute_runtime_verdict): cold-start TotalTime per arm.
+        # The section 15.0 verdict input (bootstrap/verdict-tool): cold-start TotalTime per arm.
         "host": device["target"] if hardware else None,
         "results": {
             arm: {
