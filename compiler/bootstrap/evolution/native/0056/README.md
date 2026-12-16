@@ -54,3 +54,34 @@ view type). The twin batch is therefore the same batch with that limit and type,
 - An unknown member (`host.process` `quit`) is rejected as `XAX.FOREIGN.ABI` / `NATIVE-FOREIGN-ABI`.
 - A store without the `_setmode` declaration fails the PE build with no diagnostic record. That case gets a rejection
   in WP5's `HOST-FAMILY-UNSUPPORTED` sub-batch.
+
+## Ledger 0056-h1-arguments: the argument members (ADR-474)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-h1-arguments.batch` | the driver | F601 `foreign_call` (whose callees ledger 0056-h1 changed) |
+| `0056-h1-arguments-x86-64.batch` | `xax_x86_64_general.xax` | F234 (the same function) |
+
+`foreign_call` is defined again from its view with two calls added and its three host callees switched to new
+definitions. Replacing only `foreign_call` drops the 0056-h1 wrappers, which nothing else calls.
+
+- In block B704, the Linux branch that chooses a startup read, `fc_start` becomes `h1start(fc_obj, fc_n, fc_start)`.
+  For `argument_count`, `argument_length` and `argument_copy` that is the startup read `argc`, `arg_length` or
+  `arg_copy`.
+- In block B756, on the Windows import path before `host_call`, `h1ext(fc_rec, fc_saved)` stores `argument_copy`'s
+  destination extent (`foreign_call`'s `extent` of operand 1) in the member's record.
+- Windows templates: `GetCommandLineW`, `CommandLineToArgvW` and `LocalFree`. In between, the count, or a walk of the
+  argument's UTF-16 units that sums or writes their WTF-8 bytes. The copy writes only whole sequences that fit the
+  extent, which is an imm32 taken from the record. An index at or past the count is `ud2`.
+
+**Evidence (EXECUTED, 2026-12-17).**
+
+- Program: `h1-arguments-linux.xax` (and `h1-arguments-windows.xax`, the same store with the PE target). It copies
+  argument 1 into a 64-byte view, writes the copied bytes and exits with `count + 16 · (length ≠ copied)`.
+- Results, built by the candidate and identical on Windows 11 and Linux x86-64 (WSL 2):
+  - `"héllo wörld 𝄞"` gives exit 2 and the argument's UTF-8 bytes (the surrogate pair as 4 bytes);
+  - a 70-byte argument gives exit 18 and 64 bytes;
+  - no argument traps (exit 132).
+- Linux keeps bytes that are not UTF-8 (`ff fe`).
+- On Windows an unpaired surrogate `a\uD800b` gives `61 ed a0 80 62`.
+- The 0056-h1 program still exits 37 with the same output on both hosts, and C2 equals C1 on Windows.

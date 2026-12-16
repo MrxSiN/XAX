@@ -4585,6 +4585,15 @@ reached their limits first; the edit engine and the verifier come next.
   copy of the startup state), `HOST-FAMILY-UNSUPPORTED` (also for a missing import declaration, which now fails
   with no diagnostic), the error classes of ADR-471 (3), and ADR-471's test obligations beyond this slice.
 
+### Progress (2026-12-17, WP5 second sub-batch)
+
+- **WP5, H1 argument members.** Ledger `0056-h1-arguments` ([ADR-474](XAX_DECISIONS.md)): `argument_count`,
+  `argument_length` and `argument_copy` are startup reads on Linux (process entry only) and `CommandLineToArgvW` with a
+  WTF-8 walk on Windows. EXECUTED on Windows 11 and Linux x86-64 (WSL 2) with identical results, including a
+  surrogate pair, truncation, a trap past the count, non-UTF-8 bytes on Linux and an unpaired surrogate on Windows
+  (`compiler/bootstrap/evolution/native/0056/README.md`). Still open in WP5: `HOST-FAMILY-UNSUPPORTED` (with the
+  missing-import case) and the error classes of ADR-471 (3).
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
