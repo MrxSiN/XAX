@@ -5146,3 +5146,17 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP
 - **Next:** ADR-471 (3)'s error classes, then the remaining OI-70 work packages, the open issues (#394, #395, #401,
   #405 first) and OIs, then release 0056.
 
+
+## Issues #401 and #394 — 2026-12-17
+
+This continues the section above.
+
+- **#401 (PR #428):** JVM callbacks accept a `Z` parameter (ADR-476). Done in three copies of `jk_callbacks`: the JVM
+  program, the Android program and the driver. EXECUTED on JBR 25. Not run: an Android device.
+- **#394 (branch `issue-394-unresolved-contract-records`, stacked on #428):** the rejection bank quotes `unresolved`
+  (ADR-477). The store verifier and the driver are changed. The render test passes in WSL.
+- **Method:** a small fix in a large native function is a direct view edit. Add the nodes, renumber them densely,
+  `define` the edited view and `replace` the old function in a single transaction. Find each store's copy by CID,
+  else by op-sequence shape.
+- **Next:** #405 (PE icon resources), #395 (BBC size report), then ADR-471 (3)'s error classes and the remaining OI-70
+  work packages and OIs, then release 0056.
