@@ -107,3 +107,17 @@ Two transactions per store, each with one `replace`: the first adds `h1rej` and 
   actual `write`.
 - The file and argument programs above still give the same results on both hosts.
 - C2 equals C1 on Windows for this candidate.
+
+## Ledgers 0056-jvm-callback-boolean: a `Z` parameter in a JVM callback (ADR-476, issue #401)
+
+One transaction per copy of the JVM program (`xax_jvm_general.xax`, `xax_android.xax`, driver). Each widens
+`jk_callbacks`' first `c == 73` test (`I`, in the parameter-code chain) to `c == 73 | c == 90`, so a one-letter `Z`
+parameter takes `I`'s code.
+
+**Evidence (EXECUTED, 2026-12-17, candidate compiler).**
+
+- `jvm-callback-boolean-request.xax` is a JVM library request: callback `bits<1> -> bits<32>` = `zext(b) + 5` as
+  `p/BoolFn.apply(Z)I`, entry `p/Run.run(cb)` = `apply(true) * 10 + apply(false)`.
+- `resolve` then `build` give the reference's JAR (byte-identical). JBR 25 with `-Xverify:all` returns 65 for the entry.
+- The pinned seed rejects it with `JVM-ENTRY-SIGNATURE` (`apply(Z)I`, `[[I], [I]]`).
+- C2 equals C1 on Windows.
