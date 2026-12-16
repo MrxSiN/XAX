@@ -5161,3 +5161,17 @@ This continues the section above.
 - **#395:** decided that BBC's entry does not carry the size report (integration README).
 - **Next:** #405 (PE icon resources), then ADR-471 (3)'s error classes and the remaining OI-70
   work packages and OIs, then release 0056.
+
+## OI-70: WP5 fourth sub-batch, error classes — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `oi70-wp5-error-classes`, stacked on `issue-395-bbc-size-report`. ADR-478 adds
+  `-(class | native << 8)` failures; docs/11 §19.2b has the class table.
+- **Decisions taken autonomously:** the native code is the CRT `errno` on Windows, not `GetLastError`; `EISDIR` is
+  `permission`; every `host.file` member needs `_errno` declared.
+- **Method:** a template's own call is the member's main import, so the tail may call imports, emitted by `htail2`
+  through `h1rel`. On Linux, `h1fold` follows the `syscall` emit in `foreign_call` block B966 (slot 20 is the record).
+  The scratch generator is `gen56e.py`; the asm is `rw2.s`, `foldl.s` and `fold.inc`.
+- **Next:** OI-70 WP6+ (hosting by target packages replaces `main` rewriting), #405 (PE icon), the other OIs, then
+  release 0056.

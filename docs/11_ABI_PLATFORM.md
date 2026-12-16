@@ -824,14 +824,28 @@ machine-operand count:
   (`LINUX-STARTUP-PROCESS-ENTRY`); Windows lowers them in any function, freeing the argument array after each call
   (ADR-474).
 - A path is a NUL-terminated native value (ADR-472). On Windows the lowering converts its WTF-8 bytes to UTF-16 in a
-  2048-unit stack buffer: a path of more than 2047 units, or a lead byte without its continuation bytes, gives -1 with no
-  call.
-- A result is `bits<64>`: the descriptor or the byte count, negative on failure (`-errno` on Linux, -1 on Windows).
-  ADR-471's portable error classes are not lowered yet.
+  2048-unit stack buffer: a path of more than 2047 units fails as `too_long` (`ENAMETOOLONG`, 38), and a lead byte
+  without its continuation bytes fails as `invalid` (`EINVAL`, 22), with no call.
+- A result is `bits<64>`: the descriptor or the byte count. A failed `host.file` member returns
+  `-(class | native << 8)` (ADR-478), so `(-r) & 255` is the portable class and `(-r) >> 8` the native code:
+
+  | Class | Value | Linux `errno` | Windows CRT `errno` |
+  |---|---|---|---|
+  | `not_found` | 1 | `ENOENT`, `ENOTDIR` | `ENOENT`, `ENOTDIR` |
+  | `permission` | 2 | `EACCES`, `EPERM`, `EISDIR` | `EACCES`, `EPERM`, `EISDIR` |
+  | `exists` | 3 | `EEXIST` | `EEXIST` |
+  | `invalid` | 4 | `EINVAL`, `EBADF` | `EINVAL`, `EBADF` |
+  | `too_long` | 5 | `ENAMETOOLONG` (36) | `ENAMETOOLONG` (38) |
+  | `io` | 6 | `EIO` | `EIO` |
+  | `other` | 7 | any other | any other |
+
+  The native code is the Linux `errno` or the Windows C runtime's `errno` (the members are CRT calls). A directory
+  opened for writing is `permission` on both hosts. On Linux `open_read` of a directory succeeds and `read` then fails
+  as `permission` (`EISDIR`); on Windows the open fails as `permission`. This is a declared target difference.
 - On Windows every descriptor a member reads or writes is in binary mode: no CRLF translation, as on Linux.
 - On Windows the lowering calls imports through `win64-c` declarations the store carries, as `commit` does with
   `VirtualAlloc`: `kernel32.dll` `ExitProcess`, `GetCommandLineW` and `LocalFree`, `shell32.dll` `CommandLineToArgvW`,
-  and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode` and `_wopen`. A
+  and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode`, `_wopen` and `_errno` (every `host.file` member). A
   function that the module lists and never calls keeps them without code. Without the declaration the build fails.
 - A declaration with library `host.` and a member this target does not lower (another name, or another operand
   count) is rejected with `XAX.NATIVE.HOST` / `HOST-FAMILY-UNSUPPORTED`: the calling function's CID, the family as

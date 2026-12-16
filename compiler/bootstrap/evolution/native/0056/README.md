@@ -133,3 +133,30 @@ instead of marking the record bad.
   an unresolved contract) are rendered, and the test passes.
 - Windows: the driver verifies.
 - Windows: C2 equals C1 for the candidate compiler.
+
+## Ledgers 0056-h1-error-call, -tail, -fold: portable error classes (ADR-478)
+
+Three transactions per store, each with one `replace`:
+
+- **`-call`** replaces `hcall2`. It checks every import of a member's template first (`HOST-FAMILY-UNSUPPORTED` on a
+  missing one), then emits the template up to the member's own call. `h1imp` and `h1rej` gain `_errno`.
+- **`-tail`** replaces `htail2`. After the own call's slot, the tail is emitted, including the `_errno` call through
+  `h1rel`.
+- **`-fold`** adds `h1fold` after `foreign_call`'s `syscall` (block B966). For a `host.file` member it emits the Linux
+  fold of `-errno`.
+
+**Evidence (EXECUTED, 2026-12-17, candidate compiler).**
+
+- `h1-errors-linux.xax` and `h1-errors-windows.xax`, the same construct for both hosts:
+  `close(99)`, `open_read("h1.nope")`, and `open_write("h1dir")` on a directory. The three results go to standard
+  output, and the exit is `class(close) + 8 * class(missing) + 64 * class(directory)`.
+
+  | Host | close | missing | directory | exit |
+  |---|---|---|---|---|
+  | Windows 11 | -2308 | -513 | -3330 | 140 |
+  | Linux (WSL 2) | -2308 | -513 | -5378 | 140 |
+
+- The file and argument programs keep their results on both hosts (37; "héllo wörld 𝄞" with exit 2). Their stores now
+  declare `_errno`. The older evidence stores above lack it and are rejected by this compiler.
+- A store without the `_errno` declaration is rejected with `msvcrt.dll _errno`, `open_write`.
+- C2 equals C1 on Windows, and the request is the driver's.
