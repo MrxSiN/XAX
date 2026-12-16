@@ -250,6 +250,10 @@ Tests MUST include:
 - interrupt reentrancy/nesting/allowed-effect constraints;
 - GPU/accelerator scope rejection where target cannot represent requested scope;
 - strict real-time profile rejection of unknown blocking/retry/stack/recursion/runtime-assist/etc.;
+- for `restricted-v1` (ADR-470), per predicate, at least one accepted program and one rejected program with its rule
+  (`RESTRICTED-RECURSION`, `-LOOP-BOUND`, `-ALLOCATION`, `-UNUSED-RESULT`, `-INDIRECT`), with the same verdict from
+  the production verifier and the reference, and a program the profile accepts producing the same results as without
+  it;
 - distinction between target timing guarantee and cost estimate.
 
 Current implementation-local M8 evidence covers all five portable atomic families, legal load/store/RMW/fence orders, compare-exchange success/failure-order legality, explicit strong/weak behavior, wrapping RMW arithmetic, modification order, release sequences, seq-cst ordering, and target width/alignment/address-space/scope checks. Conflicting unordered non-atomic abstract memory events reject while ordered or wholly atomic conflicts pass.

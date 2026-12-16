@@ -99,6 +99,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-68](#oi-68--callindirect-skips-the-stack-owner-pointer-bounds-check) | `call.indirect` skips the stack-owner pointer bounds check | CLOSED |
 | [OI-69](#oi-69--callindirect-calls-an-xax-function-under-another-functions-contract) | `call.indirect` calls an XAX function under another function's contract | CLOSED |
 | [OI-70](#oi-70--unified-xax-cross-platform-native-ecosystem-and-host-capability-architecture) | Unified XAX Cross-Platform Native Ecosystem and Host Capability Architecture | OPEN |
+| [OI-71](#oi-71--the-restricted-profile-restricted-v1) | The restricted profile `restricted-v1` | OPEN |
 
 ## OI-01 — AI token vocabulary, fallback framing, and handle namespace
 
@@ -4641,3 +4642,40 @@ Not decided as normative. Owner decisions of 2026-12-11:
 
 - [ADR-130](XAX_DECISIONS.md), [ADR-207](XAX_DECISIONS.md), [ADR-224](XAX_DECISIONS.md), [ADR-283](XAX_DECISIONS.md), [ADR-397](XAX_DECISIONS.md), [ADR-400](XAX_DECISIONS.md), [ADR-402](XAX_DECISIONS.md), [ADR-404](XAX_DECISIONS.md), [ADR-405](XAX_DECISIONS.md), [ADR-410](XAX_DECISIONS.md), [ADR-422](XAX_DECISIONS.md) (proposed), [ADR-430](XAX_DECISIONS.md), [ADR-445](XAX_DECISIONS.md), [ADR-452](XAX_DECISIONS.md) (proposed)
 - [`docs/proposals/build-bootstrap-rotation-rfc.md`](docs/proposals/build-bootstrap-rotation-rfc.md), [`docs/proposals/native-oracle.md`](docs/proposals/native-oracle.md)
+
+## OI-71 — The restricted profile `restricted-v1`
+
+**Status:** OPEN (2026-12-16): adopted by [ADR-470](XAX_DECISIONS.md#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16) and specified in [`XAX_SPEC.md` §7.6](XAX_SPEC.md#76-real-time-profiles); no implementation yet.
+
+### Summary
+
+`restricted-v1` is a strict profile with five predicates: no recursion, bounded loops, allocation only during
+initialization, no ignored integer or float call results, and no indirect calls. A build request selects it. Neither
+the production verifier nor the reference checks it yet, and no build request can name it.
+
+### Fixed Constraints
+
+- The profile is a rejection policy (ADR-016): it inserts no runtime mechanism and changes no accepted program.
+- The production verifier and the reference reject alike, with the rule names of §7.6.
+- The compiler itself is not required to conform.
+
+### Work packages
+
+1. Encoding: how a build request names `restricted-v1`, in the request and its snapshot.
+2. Reference: the five predicates in the reference verifier, as the second oracle.
+3. Production: the five predicates in the native verifier, as driver transactions on a release branch (ADR-404).
+4. Fixtures: per predicate, an accepted and a rejected program, run by both verifiers (`XAX_CONFORMANCE.md` §9.2).
+5. Measurement: which of the bootstrap's tool stores the profile accepts as they are, and why each other one rejects.
+
+### Closure Criteria
+
+- [ ] A build request can select `restricted-v1`, and `xaxc build` applies it.
+- [ ] Both verifiers implement all five predicates and agree on the fixtures.
+- [ ] At least one real program (a bootstrap tool store) builds under the profile, EXECUTED on Linux x86-64 and
+  Windows x86-64.
+
+### References
+
+- [ADR-016](XAX_DECISIONS.md#adr-016--real-time-profiles-reject-unknowns-rather-than-insert-runtimes),
+  [ADR-470](XAX_DECISIONS.md#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16)
+- [`docs/06_CONCURRENCY_REALTIME.md` §8](docs/06_CONCURRENCY_REALTIME.md#8-real-time-profile-model)
