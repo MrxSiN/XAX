@@ -1,0 +1,56 @@
+# Ledger 0056-h1: the H1 host families as `xax-host-v1` members (ADR-471, ADR-473)
+
+The batches were applied with `../../evolve.sh apply`, one to each store. Both were written as native view text and
+accepted by `xaxc verify`:
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-h1-host-families.batch` | the driver | F827 `syscall_or_host`, F823 `host_call`, F618 `host_tail` |
+| `0056-h1-host-families-x86-64.batch` | `xax_x86_64_general.xax` | F212, F134, F106 (the same three functions) |
+
+The x86-64 store's functions match the driver's node for node. Only its smaller `b` view differs (2^28 words, its own
+view type). The twin batch is therefore the same batch with that limit and type, and with that store's handles.
+
+**Backend.** Each replacement wraps the function it replaces (ADR-400's wrapper pattern):
+
+- `soh2(obj, n)`: `syscall_or_host`. When that gives no record, it calls `h1rec`.
+- `h1rec(obj, n)`: `h1code` recognizes the member by abi, library, name and machine-operand count (docs/11 §19.2b).
+  `h1rec` then writes a 12-word Linux system call record: `host_record`'s layout, at most four operand pairs, and the
+  member code in word 11. The record makes the Linux path the ordinary inline syscall: `exit_group`, `read`, `write`,
+  `close`, and `openat(AT_FDCWD, $0, flags, mode)` with literal operands.
+- `hcall2(obj, rec)`: `host_call`, except for an H1 record. For an H1 record it emits the member's Windows template up
+  to its last `call [rip + slot]` and returns that import's declaration, which `foreign_call` records as it records its
+  own. Each earlier import call in the template goes through `h1rel`, which records it in `foreign_call`'s
+  import-call list (`W[S+110]`, count `W[S+111]`, at most 16384).
+- `htail2(rec, x)`: `host_tail`, except for an H1 record. For an H1 record it emits the slot and the template's tail.
+- `h1imp(j)`: the object index of the store's `win64-c` declaration of import `j`, or NONE when the store has none.
+
+**Windows templates** (rcx, rdx, r8 already hold the operands, with the stack ready for a call):
+
+- `read`, `write`: `sub rsp, 64`; save rcx, rdx, r8; `_setmode(fd, 0x8000)`; restore; `add rsp, 64`; `call _read` or
+  `_write`; `movsxd rax, eax`.
+- `close`: `call _close`; `movsxd rax, eax`.
+- `exit`: `call ExitProcess`.
+- `open_read`, `open_write`: allocate 4144 bytes of stack, touching the page below first. Convert the NUL-terminated
+  WTF-8 path to UTF-16 in a 2048-unit buffer, checking every continuation byte. A bad sequence or an overlong path
+  gives `rax = -1` with no call. Otherwise `_wopen(buffer, 0x8000 or 0x8301, 0x180)`; `movsxd rax, eax`; free the
+  stack.
+
+**Evidence (EXECUTED, 2026-12-17).**
+
+- Program: `h1-linux.xax` is a construct (`linux-x86_64`). Its `main` uses only H1 members and ADR-400's
+  `commit`/`free`. It writes `ok\n` to `h1.tmp`, reads it back into a buffer it has overwritten, writes the buffer to
+  stdout, closes descriptor 99, opens the missing file `h1.nope`, and exits with
+  `3 + 4 + 10·(close < 0) + 20·(open < 0)`.
+- Carrier: a never-called function holds the `win64-c` declarations.
+- Targets: `h1-windows.xax` is the same store with the PE target swapped in. Both were built by the candidate compiler
+  (the pinned Windows seed's build of this driver's request).
+- Results on both hosts: Windows 11 exits 37, stdout `ok\n` (binary mode: no CR), and `h1.tmp` holds `ok\n`. Linux
+  x86-64 under WSL 2 behaves the same: exit 37, stdout `ok\n`, `h1.tmp` holds `ok\n`.
+- `strace` shows the expected calls: `openat(AT_FDCWD, "h1.tmp", O_WRONLY|O_CREAT|O_TRUNC, 0644)`, ...,
+  `close(99) = -EBADF`, `openat(..., "h1.nope", O_RDONLY) = -ENOENT`, `exit_group(37)`.
+- C2: the candidate compiler's build of its own request is byte-identical to the candidate (Windows), since the driver
+  calls no H1 member.
+- An unknown member (`host.process` `quit`) is rejected as `XAX.FOREIGN.ABI` / `NATIVE-FOREIGN-ABI`.
+- A store without the `_setmode` declaration fails the PE build with no diagnostic record. That case gets a rejection
+  in WP5's `HOST-FAMILY-UNSUPPORTED` sub-batch.
