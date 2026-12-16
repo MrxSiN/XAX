@@ -150,3 +150,10 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**Compiler tests (EXECUTED, 2026-12-16):** both oracles agree on the 16 calls of `test_xax_compiler` that its
+`oracle()` makes (stack memory, pointer data across calls, bounded access sequences, wide results, a generated
+function, recursion-group members), on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_compiler_evidence.json`). Its other 9 `execute` calls stay on the Python executor: the native
+oracle declines the atomic operations (`decline 21`), and resource-token arguments, a fuel limit and an exception type
+are outside its command line.
