@@ -1,5 +1,5 @@
-R 2c8357458aad64c0bae81149aed2a665b31c635f25d4b03e891c442e1431ab04
-F4
+R a1bb19d4b7ff504ee07dd3273b47dd344a24a987844723b2b96df3e54cc4f505
+F6
 define @dF4
 (T0,T1,T2,T3,T4,T2)->(T5,T0,T1,T2,T3,T4,T2)
 B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4,P5:T2)
@@ -102,7 +102,7 @@ N32 constant 8 -> T5
 N33 mul.wrap N31 N32 -> T5
 N34 int.truncate N33 -> T7
 N35 checked.load.bits.le P3 N34 N23.R1 -> T5,T2 [8,1]
-N36 constant 1048576 -> T5
+N36 constant 16777216 -> T5
 N37 int.compare N35 N36 -> T6 [4]
 N38 int.zero.extend N37 -> T5
 N39 constant 0 -> T5
@@ -260,5 +260,5 @@ T5 bits64
 T6 bits1
 T7 bits32
 end
-replace F4 @dF4
-replace F9 @dF9
+replace F6 @dF4
+replace F4 @dF9

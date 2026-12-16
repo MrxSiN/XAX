@@ -468,13 +468,10 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-466 — Top-k: one contract, two implementations, chosen at instantiation (issue #337, release 0055, 2026-12-11)](#adr-466--top-k-one-contract-two-implementations-chosen-at-instantiation-issue-337-release-0055-2026-12-11)
   - [ADR-468 — Checked and saturating 64-bit arithmetic as a library before kernel operations (issue #349 step 1, release 0055, 2026-12-11)](#adr-468--checked-and-saturating-64-bit-arithmetic-as-a-library-before-kernel-operations-issue-349-step-1-release-0055-2026-12-11)
   - [ADR-469 — Compiler components as parameterized packages with derived instances (OI-70 ADR-A, 2026-12-12)](#adr-469--compiler-components-as-parameterized-packages-with-derived-instances-oi-70-adr-a-2026-12-12)
-
-  - [ADR-469 — Compiler components as parameterized packages with derived instances (OI-70 ADR-A, proposed, 2026-12-12)](#adr-469--compiler-components-as-parameterized-packages-with-derived-instances-oi-70-adr-a-proposed-2026-12-12)
   - [ADR-469 amendment — WP1 started with Android's components (2026-12-16)](#adr-469-amendment--wp1-started-with-androids-components-2026-12-16)
-
+  - [ADR-469 amendment — templates read the input through `input_at`; one word reader (2026-12-17)](#adr-469-amendment--templates-read-the-input-through-input_at-one-word-reader-2026-12-17)
   - [ADR-471 — Host capability families, first set H1: process entry and arguments, exit, existing files (OI-70 ADR-B, 2026-12-16)](#adr-471--host-capability-families-first-set-h1-process-entry-and-arguments-exit-existing-files-oi-70-adr-b-2026-12-16)
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
-
   - [ADR-470 — A restricted profile from the Power of 10 rules XAX does not already meet (OI-71, 2026-12-16)](#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16)
   - [ADR-467 — OS randomness and zeroizing as a standard-library family (issue #351 item 3, release 0055, 2026-12-11)](#adr-467--os-randomness-and-zeroizing-as-a-standard-library-family-issue-351-item-3-release-0055-2026-12-11)
 
@@ -4892,6 +4889,15 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Status | Agent call under the owner's standing rule to decide: it settles ADR-469's "Open for the owner" questions for WP1's start (the owner accepted ADR-469 on 2026-12-12, #400, and on 2026-12-16 answered "Yes, start WP1"). The owner may amend it. |
 | Decision | (1) Instances are batches in `compiler/bootstrap/components/<template>/<consumer>.batch`, not ledger transactions: they change no committed store, and the instance is derived where it is checked. A template change stays a ledger transaction (ADR-E decides whether its derived instances are recorded there). (2) The first component is DEX-JVM's input source (N1): its Android instance is one `define` and `replace` of the reader, and all 52 of its functions are Android's by CID. (3) AArch64 general and JVM general are components whose Android instance is the template (an empty batch). Android's own parts (`xax_android_elf`, `_rules`, `_managed_rules`, `_resources`, `xax_dex_writer`, `xax_dex_bridge`) are components too: each Android instance replaces its two input readers, and for resources and the bridge one large function, so 382 of Android's 490 functions come from component instances. (4) CI's gate jobs run T-a for every batch on Linux and Windows. (5) Whether the driver shares x86-64 general is not decided: it holds none of that store's functions, and making it a consumer is release work. |
 | Consequences | A hand change to one of the 382 functions Android holds from these components, or to a template without its instance, now fails CI. T-b waits for a committed instance; T-c is WP4's oracle agreement. |
+
+## ADR-469 amendment — templates read the input through `input_at`; one word reader (2026-12-17)
+
+| Field | Record |
+|---|---|
+| Status | Agent call under the owner's standing rule to decide (OI-70 WP1, unattended run of 2026-12-17). The owner may amend it. |
+| Decision | (1) `xax_dex_bridge` and `xax_android_resources` read single input words through a new function `input_at(state, index)` instead of inline loads, and Android does the same (ledger `0056-wp1-input-at-*`). The instance replaces `input_at` like the two readers, so the bridge's instance batch is 302 lines instead of 54,139. (2) The word reader's length cap is 16,777,216 words in every template: the two rules templates change from 1,048,576 by a `const` edit (`0056-wp1-word-reader-rules`, `-managed-rules`), and Android's two word readers become one (`0056-wp1-word-reader-android`). (3) The ELF template's byte reader stays separate: it reads a byte count and unpacks bytes, a different input form, not a copy. |
+| Rationale | The 2026-12-16 finding that the large instances differed "in layout constants" was imprecise: every difference sat in the inlined input reads, where the template reads its input view (bound 134,217,728 words) and Android its workspace copy (bound 268,435,456, base in word 264,241,152). That is N1's input-source parameter, which changes the data path, so it needs a function boundary, not `const` edits. The cap only limits a blob's length; the copy is bounded by the workspace arena's own check (words 268,435,404 and 268,435,405), so raising the rules cap cannot overrun memory. |
+| Consequences | Rules inputs between 1,048,576 and 16,777,216 words are accepted where the arena has room, as DEX and resources inputs already were. Android has 490 functions, 382 of them from component instances. Android's generated code makes one call where it read inline. |
 
 ## ADR-471 — Host capability families, first set H1: process entry and arguments, exit, existing files (OI-70 ADR-B, 2026-12-16)
 

@@ -22,12 +22,12 @@ every batch on Linux and Windows ("Component instances are their consumers' func
 | `xax_dex_jvm` | `xax_android` | input source: the next input word comes from the workspace copy at word 264,241,152 plus the cursor, not from the input view | `define` of the reader (template F24, Android F224) and `replace`: 52 functions |
 | `xax_aarch64_general` | `xax_android` | none | the template: 146 functions |
 | `xax_jvm_general` | `xax_android` | none | the template: 98 functions |
-| `xax_android_elf` | `xax_android` | input source (two readers) | reader A as Android F224, reader B as Android F407: 11 functions |
-| `xax_android_rules` | `xax_android` | input source (two readers) | reader A as F224, reader B as F14: 12 functions |
-| `xax_android_managed_rules` | `xax_android` | input source (two readers) | reader A as F224, reader B as F14: 26 functions |
-| `xax_dex_writer` | `xax_android` | input source (two readers) | reader A as F224, reader B as F249: 32 functions |
-| `xax_android_resources` | `xax_android` | input source (two readers) and layout | readers as F224 and F249, and the resource table builder (template F3) as F10: 22 functions |
-| `xax_dex_bridge` | `xax_android` | input source (two readers) and layout | readers as F224 and F249, and the bridge's main function (template F14) as F278: 35 functions |
+| `xax_android_elf` | `xax_android` | input source (two readers) | reader A as Android F225, the byte reader as Android F407: 11 functions |
+| `xax_android_rules` | `xax_android` | input source (two readers) | reader A as F225, the word reader as F250: 12 functions |
+| `xax_android_managed_rules` | `xax_android` | input source (two readers) | reader A as F225, the word reader as F250: 26 functions |
+| `xax_dex_writer` | `xax_android` | input source (two readers) | reader A as F225, the word reader as F250: 32 functions |
+| `xax_android_resources` | `xax_android` | input source (two readers and `input_at`) | the readers as F225 and F250, and `input_at` (template F11) as Android's: 23 functions |
+| `xax_dex_bridge` | `xax_android` | input source (two readers and `input_at`) | the readers as F225 and F250, and `input_at` (template F14) as Android's: 36 functions |
 | `xax_store_writer` | `xax_compiler_driver_general` | none | the template: 3 functions |
 | `xax_blake3_compress` | `xax_compiler_driver_general`, `xax_blake3_hash`, `xax_store_writer` | none | the template: 1 function |
 | `xax_x86_64_backend` | `xax_compiler_driver` | none | the template: 28 functions |
@@ -41,12 +41,17 @@ Android is now a composition: 382 of its 490 functions are these instances' func
 other store, so they are Android's own. The Android instances were found by pairing each template function that
 Android lacks with Android's function of the same signature, through call sites where callers differ only in their
 callees, then keeping only the replacements the result needs. Every one replaces a reader of the input view by
-Android's reader of its workspace copy (word 264,241,152 on), which is ADR-469 N1's parameter. Reader B exists in
-three Android variants (F407, F14, F249), one per group of components, which is the hand-maintained duplication ADR-469
-names. The two large replacements differ from their templates mainly in layout constants (view bounds of 134,217,728
-against 268,435,456 words and workspace bases): there the batch is a `define` of the whole function (54,139 lines for
-the bridge), where `const` edits of the layout parameters would be a far smaller instance (ADR-469 (2)); making the
-templates parameterized that way is the next step.
+Android's reader of its workspace copy (word 264,241,152 on), which is ADR-469 N1's parameter.
+
+Every instance is now a few hundred lines of `define` and `replace` (2026-12-17, ledger `0056-wp1-*`). The bridge's
+main function and the resource table builder had read the input inline (one word at a cursor or at index 0), so their
+Android copies differed in those sites: the input view and its bound of 134,217,728 words in the template, the
+workspace copy at the base held in word 264,241,152 with the bound 268,435,456 in Android. Both templates and Android
+now read those words through one function, `input_at`, which the instance replaces like the readers; the bridge's
+batch fell from 54,139 lines to 302. Reader B was one word reader with two length caps (1,048,576 words in the two
+rules templates, 16,777,216 in the others) and a byte reader in the ELF template. The copy is bounded by the
+workspace arena's own check, so the rules templates now take the 16,777,216 cap by a `const` edit, and Android holds
+one word reader (F250) instead of two. The byte reader (F407) reads a different input form and stays.
 
 The production driver holds `xax_store_writer` and `xax_blake3_compress` unchanged, so they are checked against it
 without changing it. Not yet components, from a scan of every pair of these stores by function CID (2026-12-16):
