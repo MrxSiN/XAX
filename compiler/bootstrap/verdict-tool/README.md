@@ -1,10 +1,11 @@
 # The runtime verdict as an XAX program (ADR-207, ADR-430)
 
 `xax_verdict` recomputes a runtime evidence file's R4 verdict from its raw `wall_seconds_samples`, twice: under
-ADR-207 alone, as `xax_replacement.recompute_runtime_verdict` does today, and under ADR-430 (the null arm, the derived
-role, and the leadership or parity verdict). It is the native rewrite ADR-430's Consequences call for. Given the
-replacement matrix instead, it is the native port of `xax_replacement.validate` (OI-70 WP2), with ADR-207 deciding R4
-as in Python (the owner's N6: ADR-430 applies only after the cited evidence is re-measured with a null arm).
+ADR-207 alone, as the retired `xax_replacement.recompute_runtime_verdict` did, and under ADR-430 (the null arm, the
+derived role, and the leadership or parity verdict). It is the native rewrite ADR-430's Consequences call for. Given
+the replacement matrix instead, it is the repository's matrix validator: the native port of the retired
+`xax_replacement.validate` (OI-70 WP2), deciding R4 by ADR-430 since `adr430.batch` (OI-70 N6, after the cited
+evidence was re-measured with a null arm, XAX_BENCHMARKS.md §15.46).
 
 ```text
 xax_verdict <evidence.json> <out>
@@ -48,12 +49,13 @@ critical value. Medians are kept doubled, so they are exact.
 
 ## The matrix check
 
-Every rule of `xax_replacement.py` v3: row shape (unique `id`, non-blank `name` and `summary`, known fields, a field
+Every rule of the retired `xax_replacement.py` v3: row shape (unique `id`, non-blank `name` and `summary`, known fields, a field
 `UNIMPLEMENTED`, `NOT_APPLICABLE` with a justification, or `[LABEL, path...]`), every cited path exists, label strength
 by path text (supporting suffixes and prefixes; `MEASURED` needs a `.json` or `.csv`; `MEASURED` performance needs a
 list of 5+ numbers under a key containing `samples`, as `_sample_lists` finds them), the emulator-only rule, the
-`competitive` entry recomputed per cited file (the ADR-207 line above, then each XAX arm's `time_ratio_vs_fastest` and
-`time_ratio_vs_fastest_competitor` against the medians), and the claimed level against `REQUIREMENTS`. The published
+`competitive` entry recomputed per cited file (the ADR-430 line above, then each XAX arm's `time_ratio_vs_fastest` and
+`time_ratio_vs_fastest_competitor` against the medians, the null arm left out of both), true only when every cited
+file passes and one passes as leadership (ADR-430 (4)), and the claimed level against `REQUIREMENTS`. The published
 ratio P is checked exactly: |P·m_f − 10^q·m_a|·2·10^12 ≤ (10^12 + 2·10^q)·m_f in 128-bit products, with m_a and m_f the
 doubled medians and q = max(decimals of P, 3).
 
@@ -64,8 +66,10 @@ doubled medians and q = max(decimals of P, 3).
   nested value in a sample list makes that arm fail the common check.
 - At most 32 arms of names under 80 bytes, 8,192 samples per arm, and an evidence file under 8 MiB. JSON string
   escapes are skipped, not decoded, so a key or arm name is compared as its raw bytes.
-- It does not check published ratios (`time_ratio_vs_fastest`, `time_ratio_vs_fastest_competitor`) against the
-  samples; `xax_replacement.py` still does.
+- Evidence mode does not check published ratios (`time_ratio_vs_fastest`, `time_ratio_vs_fastest_competitor`)
+  against the samples; matrix mode does, for every cited file.
+- A row's R4 is not scoped to devices (ADR-430 (6)): every cited file must pass, so a row cites the files of the
+  devices it claims.
 - The boundary p = α is decided against Z rounded to 2^-30, so a z within about 10^-9 (relative) of z_α can differ
   from the floating-point result.
 - Matrix mode reads JSON leniently: brackets, strings and literals are checked, commas and colons are not, and string
@@ -91,6 +95,21 @@ and its callees) and inserts one call in main, after the output path is copied a
 keeps the 4 KiB argument view's contents, so the evidence route is unchanged. It was written with a scratch SSA
 emitter and numbered once; the batch text is the source. Memory it uses, in the 256 MiB view: 1–64 MiB (the verdict
 keeps 64–107 MiB, and its output text at offset 0).
+
+`adr430.batch` is a further native batch on that store (root `5ad4b115…`), written with the same scratch emitter
+and by editing two functions' views: `@isnull` (an arm named `null`), `@l430` (reads the output's `adr430` line: 2 a
+leadership pass, 1 a parity pass, 0 otherwise), `@ratios` and `@vrun` (that line decides, and the null arm is
+neither the fastest arm nor the fastest competitor), and `@rec430`, which replaces the `competitive` recomputation
+(F67). Evidence mode is unchanged.
+
+`vectors/` holds conformance vectors (`XAX_CONFORMANCE.md` items 6 and 39): evidence files and one-row matrices, each
+with the output it must give; CI compares them on Linux and Windows. They replace `tests/test_replacement_matrix.py`'s
+margin, noise, overclaim, bare-label, missing-evidence and R5/R6 cases.
+
+Checked on 2026-12-16 with the release 0055 Windows seed, EXECUTED (OI-70 N6): `xaxc verify` accepts both stores;
+`generate.sh` makes `xax_verdict_windows.xax` from `xax_verdict.xax`; the committed matrix gives no line; with the
+three R6 rows citing their pre-N6 files, each row gives its `competitive` and level lines; every vector gives its
+`.out`.
 
 Checked on 2026-12-12 with the release 0055 seeds, EXECUTED (OI-70 "WP2: native matrix check"): on the committed matrix
 and 26 mutated copies, one or more per rule, the output equals `validate`'s error list line for line (27 of 27, the

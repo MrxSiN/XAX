@@ -36,7 +36,6 @@ from pathlib import Path
 from benchmarks.bench_android_ndk_twin import NDK, _llvm
 from benchmarks.jsonmin import EXIT_OK, benchmark_document, build_jsonmin, reference_jsonmin
 from xax_linux_aarch64 import compile_linux_aarch64_executable
-from xax_replacement import faster_p_value
 
 HERE = Path(__file__).resolve().parent
 REMOTE = "/data/local/tmp/xax-jsonmin"
@@ -152,7 +151,6 @@ def measure(arms: dict[str, Path], document: bytes, expected: bytes, rounds: int
     for arm, item in results.items():
         item["time_ratio_vs_fastest"] = round(medians[arm] / fastest, 6)
     results["xax"]["time_ratio_vs_fastest_competitor"] = round(medians["xax"] / medians[competitor], 6)
-    results["xax"]["faster_p_value_vs_competitor"] = round(faster_p_value(results["xax"]["wall_seconds_samples"], results[competitor]["wall_seconds_samples"]), 6)
     method = {
         "warmup_rounds": warmup,
         "rounds": rounds,
@@ -215,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         (arguments.output or EVIDENCE).write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     summary = {arm: {key: item[key] for key in ("wall_seconds_median", "time_ratio_vs_fastest", "peak_rss_kib_max", "stripped_bytes")} for arm, item in evidence["results"].items()}
     print(json.dumps({"summary": summary, "xax_vs_competitor": evidence["results"]["xax"]["time_ratio_vs_fastest_competitor"],
-                      "p": evidence["results"]["xax"]["faster_p_value_vs_competitor"], "thermal": evidence["method"]["thermal_status_before_after"]}, indent=2))
+                      "thermal": evidence["method"]["thermal_status_before_after"]}, indent=2))
     return 0
 
 

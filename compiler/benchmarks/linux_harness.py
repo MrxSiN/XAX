@@ -30,7 +30,7 @@ RUST_TWINS = HERE / "rust_twins"
 NULL_ARM, NULL_SOURCE, NULL_FLAGS = "null", HERE / "null_c" / "null.c", ("-O2", "-static")
 RUST_FLAGS = ("-C", "opt-level=3", "-C", "panic=abort", "-C", "codegen-units=1")
 # XAX_BENCHMARKS.md §15.0 (ADR-207): R4 needs XAX median <= 0.9999x the fastest non-XAX median.
-# The label is informational; xax_replacement recomputes the verdict (with a noise test) from raw samples.
+# The label is informational; bootstrap/verdict-tool recomputes the verdict (with a noise test) from raw samples.
 R4_TARGET = 0.9999
 
 
