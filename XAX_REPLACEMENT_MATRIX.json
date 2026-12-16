@@ -1,6 +1,6 @@
 {
   "schema": "xax-replacement-matrix-v1",
-  "rules": "See XAX_SPEC.md section 21. Levels are derived from evidence by compiler/src/xax_replacement.py (validator v3, ADR-207); missing fields are UNIMPLEMENTED; every non-UNIMPLEMENTED label cites repository evidence; documents, sources, scripts, and images alone never support EXECUTED/MEASURED/PROVEN; MEASURED performance needs raw samples; an R4 runtime verdict (the row's `competitive` entry) is recomputed from raw samples: the XAX median must be at most 0.9999x the fastest non-XAX median and significantly faster. R5 is autonomous maintenance and R6 a proven 100% XAX-developed application.",
+  "rules": "See XAX_SPEC.md section 21. Levels are derived from evidence by compiler/bootstrap/verdict-tool/xax_verdict.xax (validator v3, ADR-207, ADR-430); missing fields are UNIMPLEMENTED; every non-UNIMPLEMENTED label cites repository evidence; documents, sources, scripts, and images alone never support EXECUTED/MEASURED/PROVEN; MEASURED performance needs raw samples; an R4 runtime verdict (the row's `competitive` entry) is recomputed from raw samples: every cited file has a null arm and passes its role's verdict, and one is a leadership workload whose XAX median is at most 0.9999x the fastest non-XAX median and significantly faster (ADR-430). R5 is autonomous maintenance and R6 a proven 100% XAX-developed application.",
   "platforms": [
     {
       "id": "windows-x86_64-pe",
@@ -339,8 +339,8 @@
     {
       "id": "linux-x86_64",
       "name": "x86-64 Linux",
-      "summary": "Native ELF executables. Faster than the fastest C/Rust build on three apps (ADR-212). An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210).",
-      "level": "R6",
+      "summary": "Native ELF executables. Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule (ADR-430). An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210).",
+      "level": "R3",
       "runtime_requirement": "none for the static profile; the dynexec profile requests ld.so explicitly and loads only declared DT_NEEDED libraries",
       "fields": {
         "semantic_expressibility": [
@@ -434,22 +434,22 @@
         ]
       },
       "blockers": [
-        "R4 scope (ADR-212 run, one shared 4-vCPU Xeon host, 31 interleaved runs per arm): filestat 0.851851x clang -O2 (p=3.4e-7), jsonmin 0.959479x clang -O2 (p=0.031), chains (xax-soa) 0.911278x rustc -O3 (p=0.0094). jsonmin's lead is small: its previous binary measured 0.967682x and 1.029472x in two runs (§15.30, §15.32), so a re-run on another host may withhold R4 again. jsonmin's stripped binary is 1.21x clang's (17,616 vs 14,552 bytes). Float/aggregate functions still fall back to the older paths (OI-38)",
+        "R4 not met under ADR-430 (XAX_BENCHMARKS.md section 15.46; WSL 2 on a Ryzen 9 5900HS, 31 interleaved runs per arm, a null arm): filestat 0.724x gcc -O3 and jsonmin 0.846x clang -O2 pass as leadership workloads; chains fails, its best XAX arm (xax-soa) 0.973x rustc -O3 is not significant after Holm's correction over four XAX arms, and the index-link arm is 2.7x. The ADR-207 run on a Xeon host (section 15.14 onward) had passed all three; R5 and R6 evidence stands but needs R4 first",
         "no threads, signals, sockets, clocks packages; no DWARF",
         "jsonmin writes its output with one write call (no partial-write loop)",
         "R5/R6 scope: one jsonmin maintenance cycle (one constant edit, ADR-213) and one small XAX-only application (xb64, ADR-210), both by the session's agent; not yet repeated by an independent agent or on a larger application"
       ],
       "competitive": [
-        true,
-        "compiler/benchmarks/u1_linux_filestat_evidence.json",
-        "compiler/benchmarks/oi37_chains_evidence.json",
-        "compiler/benchmarks/jsonmin_evidence.json"
+        false,
+        "compiler/benchmarks/u1_linux_filestat_null_2026-12-16.json",
+        "compiler/benchmarks/oi37_chains_null_2026-12-16.json",
+        "compiler/benchmarks/jsonmin_null_2026-12-16.json"
       ]
     },
     {
       "id": "linux-aarch64",
       "name": "AArch64 Linux",
-      "summary": "Native ELF executables. On two Pixel phones, jsonmin beats NDK clang and rustc (ADR-254). An AI maintained it on-device (ADR-258). `xcksum` is 100% XAX and matches toybox cksum (ADR-258).",
+      "summary": "Native ELF executables. On a Pixel 8 Pro, jsonmin beats NDK clang and rustc (ADR-254, ADR-430). An AI maintained it on-device (ADR-258). `xcksum` is 100% XAX and matches toybox cksum (ADR-258).",
       "level": "R6",
       "runtime_requirement": "none for the static profile; the dynexec profile requests /lib/ld-linux-aarch64.so.1 explicitly and loads only declared DT_NEEDED libraries",
       "fields": {
@@ -537,7 +537,7 @@
         ]
       },
       "blockers": [
-        "R4 scope (ADR-254): one workload (jsonmin, static profile) on two devices, a Pixel 8 Pro and an original Pixel (android_jsonmin_pixel1_evidence.json: Snapdragon 821, kernel 4.4, 0.898444x), whose Android kernels run the Linux AArch64 image; baselines are the NDK's clang -O2 (bionic, dynamic and static) and rustc -O3 for aarch64-linux-android, since a glibc toolchain's dynamic images cannot load there; a cross-check pinned to a Cortex-A715 core gives 0.924x (android_jsonmin_cpu80_evidence.json). Dynamic images and filestat (zlib through glibc's loader) are executed only under qemu-aarch64 user mode (OI-44)",
+        "R4 scope (ADR-430, XAX_BENCHMARKS.md section 15.46): one leadership workload (jsonmin, static profile) on one device, a Pixel 8 Pro, 0.955x NDK clang -O2 -static with a null arm; the original Pixel (sailfish), which passed under ADR-207 (0.898444x), is not re-measured with a null arm, so R4 is scoped to the Pixel 8 Pro (ADR-430 (6))",
         "code size: the jsonmin image is 18,044 bytes, 2.4x the dynamically linked clang binary (7,480 bytes stripped, plus bionic's libc.so) and 0.043x the static one; small leaf callees are inlined into the lowering view (ADR-254)",
         "the register path covers integer and pointer functions, recursion groups, and borrowed-view returns (ADR-254); floats and aggregates still take the frame path",
         "no TLS, unwind/DWARF, argv/env, threads, atomics, or C-callable XAX entries on this profile",
@@ -545,8 +545,7 @@
       ],
       "competitive": [
         true,
-        "compiler/benchmarks/android_jsonmin_evidence.json",
-        "compiler/benchmarks/android_jsonmin_pixel1_evidence.json"
+        "compiler/benchmarks/android_jsonmin_null_pixel8pro_2026-12-16.json"
       ]
     },
     {
@@ -613,7 +612,7 @@
     {
       "id": "jvm",
       "name": "JVM",
-      "summary": "Direct class files and JARs calling the JDK. jsonmin runs 0.87x javac (ADR-212). An AI maintained it through one transaction (ADR-209). `xwc` is 100% XAX and matches GNU wc (ADR-257).",
+      "summary": "Direct class files and JARs calling the JDK. jsonmin runs 0.83x javac (ADR-430). An AI maintained it through one transaction (ADR-209). `xwc` is 100% XAX and matches GNU wc (ADR-257).",
       "level": "R6",
       "runtime_requirement": "platform-required JVM (HotSpot 21 in current evidence); the JAR's Main-Class is a compiler-generated main(String[]) that calls the proof-only XAX entry (ADR-112; on the memory profile on a thread with a 256 MiB stack, ADR-156); linear memory and stream I/O are generated static members of the program's own class; no XAX runtime classes",
       "fields": {
@@ -708,7 +707,7 @@
         ]
       },
       "blockers": [
-        "R4 scope: one application (jsonmin) on one shared x86-64 host, OpenJDK 21 defaults, whole-process time of a fresh JVM; baselines javac and kotlinc (XAX_BENCHMARKS.md section 15.0a, ADR-157/158); one workload does not establish universal leadership",
+        "R4 scope (ADR-430, XAX_BENCHMARKS.md section 15.46: 0.833x javac with a null arm, WSL 2 on a Ryzen 9 5900HS): one application (jsonmin) on one x86-64 host, OpenJDK 21 defaults, whole-process time of a fresh JVM; baselines javac and kotlinc (XAX_BENCHMARKS.md section 15.0a, ADR-157/158); one workload does not establish universal leadership",
         "code size: jsonmin's program class is 1.49x javac's and 0.99x kotlinc's (5,575 vs 3,730 and 5,649 bytes, ADR-158); its JAR is 2.2x javac's one-class JAR, 0.001x the kotlinc JAR with the Kotlin runtime; the rest of the javac gap is the program's shape (inlined parser, packed results, a checked view per access), not the lowering",
         "linear memory (ADR-156) is one byte[] with int offsets: freed blocks are never reused, at most 2^31 - 1 bytes; the general profile (ADR-159) has a fixed 1 MiB shadow stack; atomics are sequential because one XAX thread runs (ADR-160), so a profile with JVM-to-XAX callbacks from other threads needs real JVM atomics",
         "R5 scope (ADR-209): one maintenance cycle of one application (jsonmin's depth limit, a one-constant edit inside a recursion group) by the session's AI agent; the harness replays the agent's edit against the pinned root, so the record is reproducible but the agent's choice is not re-made. No multi-edit, structural, or interface change has been maintained this way yet.",
@@ -716,7 +715,7 @@
       ],
       "competitive": [
         true,
-        "compiler/benchmarks/jvm_jsonmin_evidence.json"
+        "compiler/benchmarks/jvm_jsonmin_null_2026-12-16.json"
       ]
     },
     {
