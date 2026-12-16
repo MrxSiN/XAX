@@ -161,3 +161,10 @@ pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and on Lin
 `test_xax_riscv64`'s `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_riscv64_evidence.json`).
 That test's expected values now come from the native oracle where it runs, and `tests/test_native_oracle.py` keeps
 checking the agreement. The test ran under the unicorn RV64 emulator on both hosts (EXECUTED; emulator, not hardware).
+
+**BLAKE3 compression (EXECUTED, 2026-12-16):** both oracles agree on the 65 cases of `test_xax_native_blake3`'s
+`corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_blake3_evidence.json`). Since an
+aggregate entry result is outside the command line, the cases run through `words_program()`, an entry that calls the
+committed `compress` and returns its 16 words. That test's expected values now come from the native oracle where it
+runs, checked against the `blake3` package's `_compress_python`; `tests/test_native_oracle.py` keeps checking the
+agreement.
