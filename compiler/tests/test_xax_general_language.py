@@ -150,7 +150,7 @@ class GeneralLanguageCompletionTests(unittest.TestCase):
         caller = function(caller_graph, (b32, b32), (b32,))
         target = x86_64_windows_general_target()
         reader = reader_for(caller, [b32, opaque_fn, fnptr, callee_graph, callee, contract, caller_graph, caller], target)
-        self.assertEqual(execute(reader, caller.cid, (20, 22)), (42,))
+        self.assertEqual(agreed_execute(reader, caller.cid, (20, 22)), (42,))  # ADR-405 (4): slice 6
         compile_native(reader, caller.cid, target.cid)
 
     def test_pointer_cast_float_load_store_and_lifetime(self):

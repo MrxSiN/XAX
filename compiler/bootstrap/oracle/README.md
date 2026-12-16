@@ -125,7 +125,8 @@ request tool's `driver.batch` did for that tool. The rest of the program is unch
   and sum types get a mask), `slice4-aggregates.batch` (`@snode` knows operations 51-55, `@opx` sends them to the new
   `@op4`), `slice4-floats-types.batch` (float masks) and `slice4-floats.batch` (operations 44-50 and 58-60, `@op5`)
   on `../evolution/ledger-tool/seed.xax`, then slice 5's `slice5-atomics.batch` (`@op6`; `@snode` and `@opx` know
-  operations 20-24 and 56) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
+  operations 20-24 and 56), then slice 6's `slice6-snode.batch` and `slice6-indirect.batch`
+  (`function.address` and `call.indirect`) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
   (`tests/test_windows_generator.py`). Change the program by a further batch on `xax_oracle.xax`, then regenerate the
   Windows store.
 
@@ -221,4 +222,20 @@ atomic and cast calls that `test_xax_compiler`, `test_oi11_atomic_policy` and `t
 through `agreed_execute` (`../../benchmarks/oracle_atomics_evidence.json`). `test_xax_optimizer`, `test_xax_workspace`
 and `test_xax_compiler` use `agreed_execute` instead of their own copies of it. Still declined: `function.address`
 and `call.indirect` (`decline 41`), because an indirect call needs the interpreter's frame-push path, not an operation
-handler; `pointer.address`, `pointer.rebase` and heap views as before.
+handler (slice 6 adds them); `pointer.address`, `pointer.rebase` and heap views as before.
+
+**Slice 6, function addresses and indirect calls (EXECUTED, 2026-12-17):** two batches, because one batch with two
+`replace` lines leaves the first replacement's rebuilt ancestors unreachable (`ID-ROOTED-STORE`).
+`slice6-snode.batch` lets `@snode` lay out operations 41 and 43 and skip their entity. `slice6-indirect.batch`
+replaces the frame loop with `@run`, which sends `call.indirect` to `@callp` (the call push, now for operations 4, 5
+and 43) and the rest to `@opx`, which sends `function.address` to `@op7`.
+
+- A function address is the store-view address of the callee's CID in the graph's entity table, plus 2^62. Stack
+  pointers stay below 2^52, so the tag tells the two apart.
+- `call.indirect` reads operand 0, declines (`decline 43`) a value without the tag, then gathers the other operands
+  and pushes the callee's frame as `call.direct` does. A callee that is not a function declines as before.
+
+Both oracles agree on 28 cases: a callee chosen by a branch, a pointer passed to a helper that calls it, and a trap
+in the callee, at 32 and 64 bits. `test_xax_general_language`'s indirect call now goes through `agreed_execute`
+(`../../benchmarks/oracle_indirect_calls_evidence.json`). Still declined: `call.foreign`, `pointer.address`,
+`pointer.rebase` and heap views.

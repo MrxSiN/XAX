@@ -23,7 +23,7 @@ SEED = BOOTSTRAP / "seed" / "xaxc-linux-x86_64"
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 WINDOWS_X86_64 = sys.platform == "win32" and platform.machine().lower() in ("x86_64", "amd64")
 NATIVE = LINUX_X86_64 or WINDOWS_X86_64  # the hosts the native oracle runs on
-BATCHES = ("oracle.batch", "driver.batch", "slice4-types.batch", "slice4-aggregates.batch", "slice4-floats-types.batch", "slice4-floats.batch", "slice5-atomics.batch")  # xax_oracle.xax, in order
+BATCHES = ("oracle.batch", "driver.batch", "slice4-types.batch", "slice4-aggregates.batch", "slice4-floats-types.batch", "slice4-floats.batch", "slice5-atomics.batch", "slice6-snode.batch", "slice6-indirect.batch")  # xax_oracle.xax, in order
 
 
 @functools.lru_cache(maxsize=1)
@@ -297,6 +297,47 @@ class NativeOracleTests(unittest.TestCase):
                 for left, right in ((0, 0), (1, 1), (5, 3), (mask, 1), (mask, mask), (0x0123456789ABCDEF & mask, 0x0123456789ABCDEF & mask), (0x8000000000000000 & mask or 0x80, 7)):
                     with self.subTest(width=width, case=case, arguments=(left, right)):
                         self.assertEqual(native_run(reader.data, entry.cid, (left, right)), _reference(reader, entry.cid, (left, right)))
+
+    def test_both_oracles_agree_on_indirect_calls(self):
+        """Slice 6 (README.md): function.address and call.indirect, the callee chosen by a branch, a pointer passed to
+        a helper that calls it, and a trap in the callee, at 32 and 64 bits."""
+        from test_xax_general_language import reader_for
+        from xax_compiler import (Block, IntCompare, Node, Operation, Terminator, ValueRef, bits_type, call_contract,
+                                  call_interface_pointer_type, call_interface_type, function, graph_fragment,
+                                  x86_64_windows_general_target)
+
+        P, R, target = ValueRef.parameter, ValueRef.node_result, x86_64_windows_general_target()
+        for width in (32, 64):
+            word, b1 = bits_type(width), bits_type(1)
+            opaque, fnptr = call_interface_type((word, word), (word,)), call_interface_pointer_type((word, word), (word,))
+            contract = call_contract((word, word), (word,), may_return=True, may_trap=True)
+            mask = (1 << width) - 1
+
+            def leaf(operation):
+                graph = graph_fragment([Block((word, word), (Node(operation, (P(0, 0), P(0, 1)), (word,)),), Terminator.return_((R(0, 0),)))])
+                return function(graph, (word, word), (word,)), graph
+
+            (add, add_graph), (sub, sub_graph), (div, div_graph) = leaf(Operation.ADD_WRAP), leaf(Operation.SUB_WRAP), leaf(Operation.UDIV)
+            apply_graph = graph_fragment([Block((fnptr, word, word), (Node(Operation.CALL_INDIRECT, (P(0, 0), P(0, 1), P(0, 2)), (word,), entity=contract),), Terminator.return_((R(0, 0),)))])
+            apply = function(apply_graph, (fnptr, word, word), (word,))
+            choose_graph = graph_fragment([
+                Block((word, word), (Node(Operation.FUNCTION_ADDRESS, (), (fnptr,), entity=add), Node(Operation.FUNCTION_ADDRESS, (), (fnptr,), entity=sub),
+                                     Node(Operation.INT_COMPARE, (P(0, 0), P(0, 1)), (b1,), attributes=(IntCompare.ULT,))),
+                      Terminator.conditional_branch(R(0, 2), 1, (R(0, 0),), 1, (R(0, 1),))),
+                Block((fnptr,), (Node(Operation.CALL_INDIRECT, (P(1, 0), P(0, 0), P(0, 1)), (word,), entity=contract),), Terminator.return_((R(1, 0),))),
+            ])
+            choose = function(choose_graph, (word, word), (word,))
+            helper_graph = graph_fragment([Block((word, word), (Node(Operation.FUNCTION_ADDRESS, (), (fnptr,), entity=div),
+                                                                 Node(Operation.CALL_DIRECT, (R(0, 0), P(0, 0), P(0, 1)), (word,), entity=apply)),
+                                                 Terminator.return_((R(0, 1),)))])
+            helper = function(helper_graph, (word, word), (word,))
+            shared = [word, opaque, fnptr, contract]
+            for entry, objects in ((choose, [b1, add_graph, add, sub_graph, sub, choose_graph]), (helper, [div_graph, div, apply_graph, apply, helper_graph])):
+                graph = objects[-1]
+                reader = reader_for(entry, [*shared, *objects, entry], target)
+                for arguments in ((20, 22), (22, 20), (7, 7), (mask, 1), (1, mask), (100, 0), (0, 0)):
+                    with self.subTest(width=width, entry=graph.cid.hex()[:8], arguments=arguments):
+                        self.assertEqual(native_run(reader.data, entry.cid, arguments), _reference(reader, entry.cid, arguments))
 
     def test_both_oracles_agree_on_recursion_groups(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
