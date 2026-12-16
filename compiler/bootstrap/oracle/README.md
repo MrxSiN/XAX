@@ -151,6 +151,45 @@ from three widths, and float to integer with 104 `float-conversion` traps (`../.
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
 
+**AArch64 register lowering (EXECUTED, 2026-12-12):** both oracles agree on the 288 cases (48 programs, 6 argument
+pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_aarch64_regalloc_evidence.json`). That test's expected values now come from
+`oracle_execute`, and `tests/test_native_oracle.py` keeps checking the agreement. The test itself still needs the NDK,
+`qemu-aarch64` and a bionic root, so it was NOT RUN here.
+
+**RISC-V 64 lowering (EXECUTED, 2026-12-16):** both oracles agree on the 386 cases (48 programs) of
+`test_xax_riscv64`'s `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_riscv64_evidence.json`).
+That test's expected values now come from the native oracle where it runs, and `tests/test_native_oracle.py` keeps
+checking the agreement. The test ran under the unicorn RV64 emulator on both hosts (EXECUTED; emulator, not hardware).
+
+**BLAKE3 compression (EXECUTED, 2026-12-16):** both oracles agree on the 65 cases of `test_xax_native_blake3`'s
+`corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_blake3_evidence.json`). Since an
+aggregate entry result is outside the command line, the cases run through `words_program()`, an entry that calls the
+committed `compress` and returns its 16 words. That test's expected values now come from the native oracle where it
+runs, checked against the `blake3` package's `_compress_python`; `tests/test_native_oracle.py` keeps checking the
+agreement.
+
+**Standard library, checked arithmetic (EXECUTED, 2026-12-16):** both oracles agree on the 4,356 cases (9 functions of
+`checked_package()`, every pair of 22 values) on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_stdlib_checked_evidence.json`). `test_xax_stdlib`'s model check now takes its values from the
+native oracle where it runs, and `tests/test_native_oracle.py` keeps checking the agreement. The library's other
+packages are checked by building and running Linux executables, not through either oracle.
+
+**Float authoring (EXECUTED, 2026-12-16):** both oracles agree on the batch-authored float function of
+`test_native_float_authoring` over its 62 `INPUTS`, 5 of which trap with `float-conversion`, on Linux x86-64 (WSL 2) and,
+with the store that test made, on Windows 11 (`../../benchmarks/oracle_float_authoring_evidence.json`). The test's
+expected value now comes from the native oracle, and it checks the agreement itself, on Linux x86-64 only, since it
+needs the Linux seed's `xaxc edit`.
+
+**Local protocol (EXECUTED, 2026-12-16):** both oracles agree on the 96 cases (3 functions made by local-protocol
+commits or `construct_program`, 32 arguments each) of `test_xax_local_protocol` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_local_protocol_evidence.json`). Its expected values now come from the native oracle where it
+runs, and its `assert_executes` keeps checking the agreement. With this area, WP4's list of next areas is done.
+
+**Optimizer (EXECUTED, 2026-12-16):** both oracles agree on all 38 calls of `test_xax_optimizer`, on the functions
+before and after `optimize_function`, on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_optimizer_evidence.json`). That test's `execute` now checks the agreement on every call and
+
 **Workspace transactions (EXECUTED, 2026-12-16):** both oracles agree on all 84 calls of `test_xax_workspace`, on the
 functions its transactions make, on Windows 11 and on Linux x86-64 (WSL 2)
 (`../../benchmarks/oracle_workspace_evidence.json`). That test's `execute` now checks the agreement on every call and

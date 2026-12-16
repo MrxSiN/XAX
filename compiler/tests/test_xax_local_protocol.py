@@ -1,9 +1,28 @@
+import random
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from xax_compiler import Block, Kind, Node, Operation, StoreReader, Terminator, ValueRef, bits_type, constant, function, graph_fragment, object_with_refs, write_store
 from xax_local_protocol import LocalMutationSession, construct_program, edit_grammar, edit_grammar_id
 from xax_workspace import RootRef, SetConstant, Transaction, Workspace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import NATIVE, _reference, native_run, oracle_execute  # noqa: E402
+
+# bits<32> arguments on which both oracles must agree for each mutated function (ADR-405 (4),
+# benchmarks/oracle_local_protocol_evidence.json): edges and seeded random words.
+ARGUMENTS = (0, 1, 2, 3, 123, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF, *(random.Random(405).getrandbits(32) for _ in range(23)))
+
+
+def assert_executes(test, reader, function_cid, argument, expected):
+    """The area's oracle gives ``expected`` for ``argument``; on a native host both oracles also agree on ARGUMENTS."""
+    test.assertEqual(oracle_execute(reader, function_cid, (argument,)), expected)
+    if NATIVE:
+        for value in ARGUMENTS:
+            with test.subTest(argument=value):
+                test.assertEqual(native_run(reader.data, function_cid, (value,)), _reference(reader, function_cid, (value,)))
 
 
 def fixture():
@@ -103,12 +122,11 @@ class LocalProtocolTests(unittest.TestCase):
         self.assertEqual(session.view(bound=True), session.view())
 
     def test_numeric_node_aliases_keep_parameters_distinct_and_preserve_snapshot(self):
-        from xax_compiler import execute
         workspace, cid = fixture()
         session = LocalMutationSession.for_function(workspace, cid)
         result = session.commit("replace-operand 1 1 P0")
         self.assertTrue(result.committed)
-        self.assertEqual(execute(workspace.reader, result.changed_entity, (3,)), (6,))
+        assert_executes(self, workspace.reader, result.changed_entity, 3, (6,))
         stale = session.commit("set-constant 0 7")
         self.assertFalse(stale.committed)
         diagnostic = session.diagnostic_view(stale.diagnostic)
@@ -150,11 +168,11 @@ class LocalProtocolTests(unittest.TestCase):
         self.assertEqual(workspace.root, root.cid)
 
     def test_construction_is_canonical_and_rejects_invalid_references(self):
-        from xax_compiler import execute, XaxError
+        from xax_compiler import XaxError
         request = {"parameters": [32], "returns": [32], "nodes": [["constant", 32, 19], ["mul.wrap", 32, "P0", "@0"]], "return": ["@1"]}
         reader = construct_program(request)
         cid = next(obj.cid for obj in reader.objects() if obj.kind == Kind.FUNCTION)
-        self.assertEqual(execute(reader, cid, (3,)), (57,))
+        assert_executes(self, reader, cid, 3, (57,))
         self.assertEqual(reader.data, construct_program(request).data)
         with self.assertRaises(ValueError):
             construct_program(request, limit=1)
@@ -182,8 +200,7 @@ class LocalProtocolTests(unittest.TestCase):
         self.assertEqual(workspace.root, original)
         committed = session.commit("delete N0; delete N1")
         self.assertTrue(committed.committed)
-        from xax_compiler import execute
-        self.assertEqual(execute(workspace.reader, committed.changed_entity, (123,)), (123,))
+        assert_executes(self, workspace.reader, committed.changed_entity, 123, (123,))
         live = GraphBuilder()
         block = live.block(typ)
         result = block.op1(Operation.MUL_WRAP, (block.params[0], block.const(typ, 0)), typ)

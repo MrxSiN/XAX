@@ -1,0 +1,105 @@
+{
+ "schema": "xax-replacement-matrix-v1",
+ "rules": "See XAX_SPEC.md section 21. Levels are derived from evidence by compiler/bootstrap/verdict-tool/xax_verdict.xax (validator v3, ADR-207, ADR-430); missing fields are UNIMPLEMENTED; every non-UNIMPLEMENTED label cites repository evidence; documents, sources, scripts, and images alone never support EXECUTED/MEASURED/PROVEN; MEASURED performance needs raw samples; an R4 runtime verdict (the row's `competitive` entry) is recomputed from raw samples: every cited file has a null arm and passes its role's verdict, and one is a leadership workload whose XAX median is at most 0.9999x the fastest non-XAX median and significantly faster (ADR-430). R5 is autonomous maintenance and R6 a proven 100% XAX-developed application.",
+ "platforms": [
+  {
+   "id": "windows-x86_64-pe",
+   "name": "x86-64 Windows",
+   "summary": "Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R4 withheld).",
+   "level": "R4",
+   "runtime_requirement": "none; kernel32 imports only where the program declares foreign calls",
+   "fields": {
+    "semantic_expressibility": [
+     "STRUCTURAL",
+     "compiler/tests/test_xax_pe.py"
+    ],
+    "code_generation": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "abi": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "artifact_format": [
+     "EXECUTED",
+     "compiler/reference/xax_pe.py",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "platform_apis": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "ffi": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "concurrency": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "atomics": [
+     "EXECUTED",
+     "compiler/benchmarks/m8_atomic_smoke.json"
+    ],
+    "dynamic_linking": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "debugging": [
+     "PROTOTYPE",
+     "compiler/benchmarks/m6_artifact_mapping_cross_target.json"
+    ],
+    "optimization": [
+     "MEASURED",
+     "compiler/benchmarks/x86_register_path_evidence.json",
+     "compiler/benchmarks/windows_pe_c_wine_evidence.json"
+    ],
+    "real_execution": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_pe_hosted_evidence.json"
+    ],
+    "practical_application": [
+     "EXECUTED",
+     "compiler/benchmarks/windows_selfhost_evidence.json"
+    ],
+    "performance": [
+     "MEASURED",
+     "compiler/benchmarks/windows_chains_soa_evidence.json"
+    ],
+    "memory": [
+     "MEASURED",
+     "no/such/file.json"
+    ],
+    "code_size": [
+     "MEASURED",
+     "compiler/benchmarks/windows_chains_soa_evidence.json"
+    ],
+    "autonomous_maintenance": [
+     "EXECUTED",
+     "compiler/benchmarks/r5_windows_xbench_maintenance_evidence.json",
+     "compiler/benchmarks/windows_xbench/xbench-gen0.xax",
+     "compiler/benchmarks/windows_xbench/xbench-gen1.xax"
+    ],
+    "xax_only_application": [
+     "PROTOTYPE",
+     "compiler/benchmarks/r5_windows_xbench_maintenance_evidence.json"
+    ],
+    "simd": "EXECUTED"
+   },
+   "blockers": [
+    "R3 scope: one application, the compiler itself (file I/O through msvcrt, 3.5 GiB of lazily committed views, kernel32 calls), every run with redirected standard handles; one console-handle run of a built program did not return and is unexplained",
+    "kernel32 packages cover 12 calls including a Win64 callback and linear thread-handle lifecycle; the compiler's file adapters are its own hosting layer, not a package; no sockets or PE exports",
+    "float/aggregate functions still use the legacy allocator or frame path (ADR-095)",
+    "record links / pointer_rebase executed under Wine only (ADR-098), not on a Windows host",
+    "R4 withheld: on the Windows host the chains workload is 1.19x to 1.26x the fastest other arm over four runs (a C twin with the same data layout, gcc); it leads rustc -O3 (0.87x to 0.92x). The lead needs backend changes (OI-58: frame slots in the walk, prefetch matching, loop layout); one workload, one laptop under ordinary load",
+    "R5 and R6 are not derived while R4 is unmet. The maintenance cycle is recorded (xbench, one native edit, Windows seed only). The same application is not yet XAX-only: its tests are shell commands, not XAX",
+    "no PDB/unwind data; SIMD absent"
+   ],
+   "competitive": [
+    false,
+    "compiler/benchmarks/windows_chains_soa_evidence.json"
+   ]
+  }
+ ]
+}
