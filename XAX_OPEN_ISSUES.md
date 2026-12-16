@@ -4399,6 +4399,19 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   check as written would take those rows from R6 to R3 unless that evidence is re-measured with a null arm. WP2 keeps ADR-207 deciding until
   the owner chooses: re-measure first, or grandfather recorded evidence.
 
+### Owner decisions (2026-12-12)
+
+- **ADR-A:** [ADR-469](XAX_DECISIONS.md) accepted. WP1 may start; its open questions (ADR-E's ledger scope, the first
+  component, whether the driver shares x86-64 general) stay open.
+- **N6:** re-measure. The R4 evidence the `competitive` entries cite is measured again with a null arm before the
+  matrix check applies ADR-430; recorded evidence is not grandfathered. Until then ADR-207 decides (WP2).
+- **N7:** a driver capacity release before release 0056, sized for years of growth rather than one release: raise the
+  driver's and the hosting tool's views well beyond 64 MiB (ADR-319's procedure), on its own release branch.
+- **ADR-B:** delegated to the agent, which chose: ADR-422 (2) accepted on its own, (1) and (3) still proposed. ADR-B
+  incorporates the parameterized family rule by reference, so host and platform capability families are one
+  classification system, and (1)'s outstanding ABI measurements do not block host work. WP5 may start once ADR-B and
+  ADR-C are written.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
