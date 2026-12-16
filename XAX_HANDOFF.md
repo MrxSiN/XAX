@@ -5133,3 +5133,16 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP
   classes; then the remaining OI-70 work packages, open issues (#394, #395, #401, #405 first) and OIs, then release
   0056.
 
+## OI-70: WP5 third sub-batch, HOST-FAMILY-UNSUPPORTED — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 third sub-batch)".
+
+- **Done (EXECUTED):** branch `oi70-wp5-host-family-unsupported` (stacked on `oi70-wp5-h1-arguments`): the rule for an
+  unknown member and for a missing import declaration, with a record naming the function, family or import, and
+  member.
+- **Decisions taken autonomously** (ADR-475): code `XAX.NATIVE.HOST`; a missing import is the same rule.
+- **Method:** two transactions with one `replace` each (the two-replace pitfall); a rejection writer is a word append
+  at `W[11534336]`, gated by `W[S+212]` and `W[S+152]`, ending with `W[S+152] = 1` and `W[0] = 2`.
+- **Next:** ADR-471 (3)'s error classes, then the remaining OI-70 work packages, the open issues (#394, #395, #401,
+  #405 first) and OIs, then release 0056.
+

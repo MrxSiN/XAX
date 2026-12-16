@@ -85,3 +85,25 @@ definitions. Replacing only `foreign_call` drops the 0056-h1 wrappers, which not
 - Linux keeps bytes that are not UTF-8 (`ff fe`).
 - On Windows an unpaired surrogate `a\uD800b` gives `61 ed a0 80 62`.
 - The 0056-h1 program still exits 37 with the same output on both hosts, and C2 equals C1 on Windows.
+
+## Ledgers 0056-h1-unsupported-member and -import: `HOST-FAMILY-UNSUPPORTED` (ADR-475)
+
+Two transactions per store, each with one `replace`: the first adds `h1rej` and replaces `h1rec`, the second replaces
+`hcall2`.
+
+- `h1rej(obj, which, j)` writes the record as `reject_at` does. It writes only when diagnostics are on (`W[S+212]`) and
+  no record exists yet (`W[S+152]`). It sets both flags and returns NONE.
+- The record is `XAX.NATIVE.HOST`, the function's CID (`graph(W[W[S]+151])`, dereferenced), `HOST-FAMILY-UNSUPPORTED`,
+  the expected value, then the member.
+- `h1rec` calls it for an `xax-host-v1` declaration with library `host.` that no member matches. `hcall2` calls it when
+  `h1imp` finds no declaration of an import a template needs.
+
+**Evidence (EXECUTED, 2026-12-17, candidate compiler).**
+
+- `h1-unknown-member.xax` (exit member renamed `quit`) is rejected on Linux and on Windows (PE target) with
+  `XAX.NATIVE.HOST`, `main`'s CID (the one `NATIVE-FOREIGN-ABI` named before), `HOST-FAMILY-UNSUPPORTED`,
+  `host.process`, `quit`.
+- `h1-missing-import-windows.xax` (no `_setmode` declaration) is rejected with expected `msvcrt.dll _setmode` and
+  actual `write`.
+- The file and argument programs above still give the same results on both hosts.
+- C2 equals C1 on Windows for this candidate.

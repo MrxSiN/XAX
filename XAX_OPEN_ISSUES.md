@@ -4594,6 +4594,13 @@ reached their limits first; the edit engine and the verifier come next.
   (`compiler/bootstrap/evolution/native/0056/README.md`). Still open in WP5: `HOST-FAMILY-UNSUPPORTED` (with the
   missing-import case) and the error classes of ADR-471 (3).
 
+### Progress (2026-12-17, WP5 third sub-batch)
+
+- **WP5, `HOST-FAMILY-UNSUPPORTED`.** Ledgers `0056-h1-unsupported-member` and `0056-h1-unsupported-import`
+  ([ADR-475](XAX_DECISIONS.md)): an unknown `host.` member, and on Windows a member whose import declaration is
+  missing, are rejected with `XAX.NATIVE.HOST` / `HOST-FAMILY-UNSUPPORTED`. EXECUTED on both targets. Still open in
+  WP5: ADR-471 (3)'s error classes.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).

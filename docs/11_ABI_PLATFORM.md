@@ -833,8 +833,11 @@ machine-operand count:
   `VirtualAlloc`: `kernel32.dll` `ExitProcess`, `GetCommandLineW` and `LocalFree`, `shell32.dll` `CommandLineToArgvW`,
   and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode` and `_wopen`. A
   function that the module lists and never calls keeps them without code. Without the declaration the build fails.
-- Not yet lowered (OI-70 WP5): rule `HOST-FAMILY-UNSUPPORTED`. Another member, or a
-  member with another operand count, is an unknown declaration (`NATIVE-FOREIGN-ABI`).
+- A declaration with library `host.` and a member this target does not lower (another name, or another operand
+  count) is rejected with `XAX.NATIVE.HOST` / `HOST-FAMILY-UNSUPPORTED`: the calling function's CID, the family as
+  expected and the member as actual. On Windows a member whose import declaration the store lacks gets the same rule,
+  with the import (`msvcrt.dll _setmode`) as expected (ADR-475). Other `xax-host-v1` names stay unknown declarations
+  (`NATIVE-FOREIGN-ABI`).
 
 ### 19.3 Process lifecycle
 
