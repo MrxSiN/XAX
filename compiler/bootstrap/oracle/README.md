@@ -189,4 +189,8 @@ runs, and its `assert_executes` keeps checking the agreement. With this area, WP
 **Optimizer (EXECUTED, 2026-12-16):** both oracles agree on all 38 calls of `test_xax_optimizer`, on the functions
 before and after `optimize_function`, on Windows 11 and on Linux x86-64 (WSL 2)
 (`../../benchmarks/oracle_optimizer_evidence.json`). That test's `execute` now checks the agreement on every call and
+
+**Workspace transactions (EXECUTED, 2026-12-16):** both oracles agree on all 84 calls of `test_xax_workspace`, on the
+functions its transactions make, on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_workspace_evidence.json`). That test's `execute` now checks the agreement on every call and
 returns the native oracle's results where it runs.
