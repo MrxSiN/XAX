@@ -4443,6 +4443,35 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   WP15 therefore cannot retire `reference/` and `src/` separately; each cycle edge has to be cut first. Limits: 27
   files also import by name at run time (`import_module`, `__import__`) and are counted only by their static imports.
 
+### Progress (2026-12-16, N7 measured)
+
+This corrects the N7 rows of "Baseline at release 0055". The driver's store views are 256 MiB, not 64 MiB. Two tools
+and the edit engine reach their limits first.
+
+- **Driver file views: 256 MiB, measured.** On Windows 11 the 0055 Windows seed reads a 215,917,087-byte file (the
+  driver with zeros appended) as far as its format check (`SER-STORE-LENGTH`). It rejects a 275,917,087-byte file with
+  `DRIVER-FILE-CAPACITY`, limit 268,435,328 bytes. The driver's main has reserved 256 MiB store views since ledger 0005
+  (ADR-370). The baseline's "64 MiB views" row cited ADR-319, which ADR-370 superseded.
+- **The binding limits were two tools (#407).** `evolve.sh apply` derives the request with the request tool, which
+  refused a driver at or over 63 MiB (66,060,288 bytes). The 0055 driver is 65,917,087 bytes, 143,201 under that
+  limit, so one more driver transaction of that size would have stopped the ledger. The Windows generator's
+  `xax_hosting` read only the first 64 MiB of a file and dropped the rest without an error. Both tools now have
+  256 MiB views (one batch each, no driver or seed change), and the request tool takes a driver under 240 MiB.
+  - EXECUTED on Windows 11 and in WSL 2: every generated store and the compiler's Windows request are unchanged, and
+    `evolve.sh check` and `test_windows_generator.py` pass.
+  - MEASURED on a scratch driver padded to 74,282,768 bytes: the old request tool refuses it. The new one writes the
+    same request as the reference on both hosts. That request is hosted, verified, resolved and built on both hosts,
+    and the resulting compilers run.
+- **The edit engine is now the driver's binding limit.** `xaxc edit` declines (exit 2, no record) a batch whose result
+  passes about 74.5 MB.
+  - From the 0055 driver, a define adding 49,000 constants gave 74,457,777 bytes, and 50,000 constants declined.
+  - On the 72,886,523-byte padded store, 5,000 constants worked and 10,000 declined. Small edits on stores above
+    64 MiB work.
+  - That leaves about 8.5 MB of driver growth, about 14 releases at the 605 KB the driver grew from 0054 to 0055.
+  - `verify`, `resolve` and `build` ran on 74.3 MB requests (Linux build 198 s, 3.0 GB peak RSS).
+  - So the N7 driver release has to raise the edit engine's working regions (ADR-370's `BATCH_LIMIT` and `CANON`), not
+    the store views. Not yet found: which region declines.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
