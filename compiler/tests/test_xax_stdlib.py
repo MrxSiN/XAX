@@ -155,16 +155,19 @@ class StandardLibraryTests(unittest.TestCase):
             random_package(257)
 
     def test_checked_arithmetic_against_the_model(self):
-        """#349: every function on every pair of 22 edge and random values, in the reference executor."""
-        from xax_compiler import StoreReader, execute, write_store
+        """#349: every function on every pair of 22 edge and random values, in the area's oracle (ADR-405 (4): the
+        native reference executor where it runs, benchmarks/oracle_stdlib_checked_evidence.json)."""
+        from pathlib import Path
 
-        library = checked_package()
-        reader = StoreReader(write_store(library.package.cid, library.objects))
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_native_oracle import oracle_execute
+
+        reader, library = checked_store()
         for name, model in CHECKED_MODEL.items():
             with self.subTest(name=name):
                 for a in CHECKED_VALUES:
                     for b in CHECKED_VALUES:
-                        self.assertEqual(execute(reader, library[name].cid, (a, b)), model(a, b), (name, a, b))
+                        self.assertEqual(oracle_execute(reader, library[name].cid, (a, b)), model(a, b), (name, a, b))
 
     @unittest.skipUnless(LINUX_X86_64, "requires a Linux x86-64 host")
     def test_checked_arithmetic_native(self):
@@ -229,6 +232,14 @@ class StandardLibraryTests(unittest.TestCase):
         mutant = _topk_library("heap", 4, 48, k_node=3)
         got, want = _run_topk(mutant, 4, 48, exhaustive)
         self.assertNotEqual(got, want)
+
+
+def checked_store():
+    """(reader, library): the checked-arithmetic package in a store of its own, the corpus both oracles agree on."""
+    from xax_compiler import StoreReader, write_store
+
+    library = checked_package()
+    return StoreReader(write_store(library.package.cid, library.objects)), library
 
 
 def _signed(value):
