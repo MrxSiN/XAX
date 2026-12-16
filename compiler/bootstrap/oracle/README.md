@@ -194,3 +194,10 @@ before and after `optimize_function`, on Windows 11 and on Linux x86-64 (WSL 2)
 functions its transactions make, on Windows 11 and on Linux x86-64 (WSL 2)
 (`../../benchmarks/oracle_workspace_evidence.json`). That test's `execute` now checks the agreement on every call and
 returns the native oracle's results where it runs.
+
+**Compiler tests (EXECUTED, 2026-12-16):** both oracles agree on the 16 calls of `test_xax_compiler` that its
+`oracle()` makes (stack memory, pointer data across calls, bounded access sequences, wide results, a generated
+function, recursion-group members), on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_compiler_evidence.json`). Its other 9 `execute` calls stay on the Python executor: the native
+oracle declines the atomic operations (`decline 21`), and resource-token arguments, a fuel limit and an exception type
+are outside its command line.

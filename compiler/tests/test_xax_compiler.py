@@ -83,6 +83,20 @@ from xax_aarch64 import compile_aarch64, run_aarch64_qemu
 from xax_x86_64 import compile_native, run_native_isolated
 from xax_wasm import compile_wasm, run_wasm_isolated
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import NATIVE, _reference, native_run, oracle_execute  # noqa: E402
+
+
+def oracle(reader, function_cid, arguments):
+    """The area's oracle (ADR-405 (4), benchmarks/oracle_compiler_evidence.json): its results for one call, after
+    checking on a native host that both oracles agree on that call. The calls that stay on ``execute`` are outside the
+    native oracle: atomic operations (it declines them), resource-token arguments (not on its command line), a fuel
+    limit, and the trap test that checks the exception type."""
+    if NATIVE:
+        native, reference = native_run(reader.data, function_cid, arguments), _reference(reader, function_cid, arguments)
+        if native != reference:
+            raise AssertionError(f"the oracles disagree: native {native!r}, reference {reference!r}")
+    return oracle_execute(reader, function_cid, arguments)
 
 NODE = shutil.which("node") or str(Path(sys.executable).parents[1] / "node" / "bin" / "node.exe")
 
@@ -1077,12 +1091,12 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(reader.root_cid.hex(), "41d276b7d29615423856fe617314ff2952075eceb4c0103e73fa89d63ad53c66")
         self.assertEqual(fn.cid.hex(), "a73f64f3d1540cf8527a2a7f21fa87455b0a82f3937b4d96b0a1f4976b99313b")
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, fn.cid, (0xAABBCCDD,)), (0xAABBCCDD,))
+        self.assertEqual(oracle(reader, fn.cid, (0xAABBCCDD,)), (0xAABBCCDD,))
 
     def test_owner_and_effect_pass_through_direct_call_executes(self):
         reader, caller = resource_call_fixture()
         verify_store(reader)
-        self.assertEqual(execute(reader, caller.cid, ()), ())
+        self.assertEqual(oracle(reader, caller.cid, ()), ())
 
     def test_resource_pass_through_preserves_existing_pure_body(self):
         b8 = bits_type(8)
@@ -1154,7 +1168,7 @@ class MemoryTests(unittest.TestCase):
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD,))
+        self.assertEqual(oracle(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD,))
 
     def test_pointer_data_store_call_requires_sufficient_extent(self):
         reader, _, _, _ = resource_store_call_fixture(extent=2)
@@ -1234,7 +1248,7 @@ class MemoryTests(unittest.TestCase):
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD, 0xAABBCCDD))
+        self.assertEqual(oracle(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD, 0xAABBCCDD))
 
     def test_pointer_data_load_call_rejects_uninitialized_range(self):
         reader, _, _, _ = resource_load_call_fixture(initialize=False)
@@ -1459,31 +1473,31 @@ class MemoryTests(unittest.TestCase):
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD, 0xAABBCCDD))
+        self.assertEqual(oracle(reader, caller.cid, (0xAABBCCDD,)), (0xAABBCCDD, 0xAABBCCDD))
 
     def test_bounded_store_sequence_direct_call_executes_and_continues(self):
         reader, caller, _ = resource_access_sequence_call_fixture("SSS")
         verify_store(reader)
-        self.assertEqual(execute(reader, caller.cid, (0x11223344,)), (0x11223344,))
+        self.assertEqual(oracle(reader, caller.cid, (0x11223344,)), (0x11223344,))
 
     def test_bounded_load_sequence_direct_call_executes_and_continues(self):
         reader, caller, _ = resource_access_sequence_call_fixture("LLL")
         verify_store(reader)
-        self.assertEqual(execute(reader, caller.cid, (0x55667788,)), (0x55667788, 0x55667788))
+        self.assertEqual(oracle(reader, caller.cid, (0x55667788,)), (0x55667788, 0x55667788))
 
     def test_bounded_mixed_access_sequence_direct_call_executes_and_continues(self):
         reader, caller, _ = resource_access_sequence_call_fixture("SLSL")
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, caller.cid, (0xA1B2C3D4,)), (0xA1B2C3D4, 0xA1B2C3D4))
+        self.assertEqual(oracle(reader, caller.cid, (0xA1B2C3D4,)), (0xA1B2C3D4, 0xA1B2C3D4))
 
     def test_load_first_mixed_access_summary_requires_and_accepts_initialized_range(self):
         reader, caller, _ = resource_access_sequence_call_fixture("LSL")
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, caller.cid, (0x0BADF00D,)), (0x0BADF00D, 0x0BADF00D))
+        self.assertEqual(oracle(reader, caller.cid, (0x0BADF00D,)), (0x0BADF00D, 0x0BADF00D))
 
     def test_load_first_mixed_access_summary_rejects_uninitialized_caller(self):
         reader, _, _ = resource_access_sequence_call_fixture("LSL", initialize_before_call=False)
@@ -1500,7 +1514,7 @@ class MemoryTests(unittest.TestCase):
     def test_bounded_access_sequence_limit_is_inclusive(self):
         reader, caller, _ = resource_access_sequence_call_fixture("S" * 8)
         verify_store(reader)
-        self.assertEqual(execute(reader, caller.cid, (0x01020304,)), (0x01020304,))
+        self.assertEqual(oracle(reader, caller.cid, (0x01020304,)), (0x01020304,))
 
     def test_bounded_access_sequence_limit_rejected(self):
         reader, _, _ = resource_access_sequence_call_fixture("S" * 9)
@@ -1688,7 +1702,7 @@ class MemoryTests(unittest.TestCase):
             Terminator.return_((ValueRef.node_result(0, 4),)),
         )
         verify_store(reader)
-        self.assertEqual(execute(reader, fn.cid, (11, 22)), (11,))
+        self.assertEqual(oracle(reader, fn.cid, (11, 22)), (11,))
 
     def test_uninitialized_load_rejected(self):
         _, _, types, nodes = stack_memory_fixture()
@@ -2208,7 +2222,7 @@ class CompileTimeTests(unittest.TestCase):
         generated, width, supported = first.values
         self.assertEqual((width, supported), (32, 1))
         candidate = materialize_compile_time(reader, first)
-        self.assertEqual(execute(candidate, generated.cid, ()), (44,))
+        self.assertEqual(oracle(candidate, generated.cid, ()), (44,))
         image = compile_native(candidate, generated.cid, target_object.cid)
         self.assertEqual(run_native_isolated(image, ()), (44,))
 
@@ -2446,7 +2460,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(root.cid.hex(), manifest["root_cid"])
         self.assertEqual(caller.cid.hex(), manifest["entry_function_cid"])
         reader = StoreReader(encoded)
-        self.assertEqual(execute(reader, caller.cid, (250, 10)), (4,))
+        self.assertEqual(oracle(reader, caller.cid, (250, 10)), (4,))
 
     def test_constant_executes(self):
         b32 = bits_type(32)
@@ -2464,7 +2478,7 @@ class ExecutionTests(unittest.TestCase):
         module = object_with_refs(Kind.MODULE, [fn, forty_two])
         root = object_with_refs(Kind.PROGRAM_ROOT, [module])
         reader = StoreReader(write_store(root.cid, [b32, forty_two, graph, fn, module, root]))
-        self.assertEqual(execute(reader, fn.cid, ()), (42,))
+        self.assertEqual(oracle(reader, fn.cid, ()), (42,))
 
     def test_conditional_branch_executes(self):
         b1, b32 = bits_type(1), bits_type(32)
@@ -2489,8 +2503,8 @@ class ExecutionTests(unittest.TestCase):
         module = object_with_refs(Kind.MODULE, [fn])
         root = object_with_refs(Kind.PROGRAM_ROOT, [module])
         reader = StoreReader(write_store(root.cid, [b1, b32, graph, fn, module, root]))
-        self.assertEqual(execute(reader, fn.cid, (1, 7, 9)), (7,))
-        self.assertEqual(execute(reader, fn.cid, (0, 7, 9)), (9,))
+        self.assertEqual(oracle(reader, fn.cid, (1, 7, 9)), (7,))
+        self.assertEqual(oracle(reader, fn.cid, (0, 7, 9)), (9,))
 
     def test_trap_executes_explicitly(self):
         graph = graph_fragment([Block((), (), Terminator.trap(b"boom"))])
