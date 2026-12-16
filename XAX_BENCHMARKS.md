@@ -92,6 +92,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.43 Android counter cold start and AArch64 `jsonmin` on two phones; the DEX-only XAX counter (ADR-430 evidence; MEASURED, 2026-11-26/27)](#1543-android-counter-cold-start-and-aarch64-jsonmin-on-two-phones-the-dex-only-xax-counter-adr-430-evidence-measured-2026-11-2627)
     - [15.44 Android counter cold-start parity on the Pixel, with the null arm (ADR-430; MEASURED, 2026-11-27)](#1544-android-counter-cold-start-parity-on-the-pixel-with-the-null-arm-adr-430-measured-2026-11-27)
     - [15.45 Android counter cold-start parity on the Pixel 8 Pro: parity fails (ADR-430; MEASURED, 2026-11-27)](#1545-android-counter-cold-start-parity-on-the-pixel-8-pro-parity-fails-adr-430-measured-2026-11-27)
+    - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1415,3 +1416,34 @@ The derived role is parity (Java's own time over the null arm is −0.3% of its 
 Java (d8) is significantly faster than XAX (XAX 1.0189x). `compiler/bootstrap/verdict-tool` and the Python reference
 give the same verdict. Block 0 was about 30 ms faster for every arm than blocks 1 to 5. With the Pixel's pass (§15.44),
 the counter workload passes on one device and fails on the other (ADR-430 (6)).
+
+#### 15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)
+
+The runs §15.0d declares, on the hosts it names. Every file holds an arm named `null`, `role` (`leadership`, as
+declared) and `r4_device`. Verdicts are `compiler/bootstrap/verdict-tool`'s ADR-430 line (the release 0055 Windows
+seed's build of #402's store); its ADR-207 line now fails every file, because it counts the null arm as a baseline.
+
+| New file | Fastest baseline (median) | Null arm | Baseline's own time | XAX median | XAX / baseline | ADR-430 |
+|---|---:|---:|---:|---:|---:|---|
+| `u1_linux_filestat_null_2026-12-16.json` | gcc -O3, 69.5 ms | 0.6 ms | 99.1% | 50.3 ms | 0.724 | leadership, pass |
+| `oi37_chains_null_2026-12-16.json` | rustc -O3, 193.5 ms | 0.5 ms | 99.7% | `xax-soa` 188.3 ms, `xax` 529.3 ms | 0.973, 2.735 | leadership, **fail** |
+| `jsonmin_null_2026-12-16.json` | clang -O2, 23.1 ms | 0.6 ms | 97.4% | 19.5 ms | 0.846 | leadership, pass |
+| `jvm_jsonmin_null_2026-12-16.json` | javac, 129.9 ms | 38.7 ms | 70.2% | 108.2 ms | 0.833 | leadership, pass |
+| `android_jsonmin_null_pixel8pro_2026-12-16.json` | clang -O2 -static, 59.8 ms | 3.3 ms | 94.5% | 57.1 ms | 0.955 | leadership, pass |
+
+- **`chains` fails on this host.** No XAX arm is significantly faster than rustc at Holm's level over the four XAX
+  arms (`xax-soa` is 0.973x). The `xax` arm, index links with checked access, is 2.7x rustc here; on the cited
+  file's Xeon it was 2.04x rustc, and the cited R4 came from `xax-soa` (0.911x). The artifacts are the cited
+  file's, byte for byte (`b86b9055…`). Under ADR-430 (4) the `linux-x86_64` row's R4 needs this workload to pass on
+  the device it is scoped to, so it does not hold on this host.
+- **Declaration slip.** §15.0d names `xax` as `chains`' cited arm; the cited file's R4 rested on `xax-soa`. The
+  verdict does not depend on it: it tests all four XAX arms with Holm's correction, and none passes.
+- **Artifacts.** The Pixel 8 Pro image (`049cf5ee…`) and the `chains` images are the cited files'. The current
+  reference compiler builds other x86-64 images for `filestat` (`e29f9c30…`, cited `7a267511…`) and `jsonmin`
+  (`68035ee8…`, cited `a4f7a202…`); the JVM harness records no artifact digest.
+- **JVM harness.** `bench_jvm_jsonmin.py` from `591da7a^` with three additions, not committed: the null arm, 31
+  timed rounds, and an output path.
+- **Hosts.** WSL 2 for the x86-64 and JVM files; the Pixel 8 Pro ran on battery (41%, not charging) with its
+  screen on, thermal status 0 before and after.
+- **Not run:** the Pixel (sailfish) file, BLOCKED because the phone was not connected to adb on 2026-12-16.
+
