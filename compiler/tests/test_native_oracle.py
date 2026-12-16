@@ -257,6 +257,47 @@ class NativeOracleTests(unittest.TestCase):
                     data = built.reader.canonical_bytes()
                     self.assertEqual(native_run(data, cid, arguments), _reference(built.reader, cid, arguments))
 
+    def test_both_oracles_agree_on_atomic_operations(self):
+        """Slice 5 (README.md): atomic store, then load, exchange, add or compare-exchange, then load, at every width."""
+        from xax_compiler import (AtomicOrder, AtomicRmwKind, AtomicScope, Block, CompareExchangeStrength, Kind, Node,
+                                  Operation, Permission, StoreReader, Terminator, ValueRef, bits_type, function,
+                                  graph_fragment, memory_effect_type, object_with_refs, pointer_type, stack_owner_type,
+                                  write_store, x86_64_windows_target)
+
+        relaxed = (AtomicOrder.RELAXED, AtomicScope.SYSTEM)
+        for width in (8, 16, 32, 64):
+            size, b1, value = width // 8, bits_type(1), bits_type(width)
+            pointer, owner, effect = pointer_type(value, Permission.READ_WRITE, size), stack_owner_type(), memory_effect_type()
+            mask = (1 << width) - 1
+            for case in ("load", "exchange", "add", "compare-exchange"):
+                ptr, p0, p1 = ValueRef.node_result(0, 0, 0), ValueRef.parameter(0, 0), ValueRef.parameter(0, 1)
+                nodes = [Node(Operation.STACK_ALLOC, (), (pointer, owner, effect), attributes=(size, size)),
+                         Node(Operation.ATOMIC_STORE, (ptr, p0, ValueRef.node_result(0, 0, 2)), (effect,), attributes=(*relaxed, size))]
+                if case == "load":
+                    nodes.append(Node(Operation.ATOMIC_FENCE, (ValueRef.node_result(0, 1, 0),), (effect,), attributes=(AtomicOrder.SEQ_CST, AtomicScope.SYSTEM)))
+                    results, after = (), ValueRef.node_result(0, 2, 0)
+                elif case == "compare-exchange":
+                    nodes.append(Node(Operation.ATOMIC_CMPXCHG, (ptr, p1, p0, ValueRef.node_result(0, 1, 0)), (value, b1, effect),
+                                      attributes=(AtomicOrder.ACQ_REL, AtomicOrder.ACQUIRE, AtomicScope.SYSTEM, size, CompareExchangeStrength.STRONG)))
+                    results, after = (ValueRef.node_result(0, 2, 0), ValueRef.node_result(0, 2, 1)), ValueRef.node_result(0, 2, 2)
+                else:
+                    kind = AtomicRmwKind.EXCHANGE if case == "exchange" else AtomicRmwKind.ADD_WRAP
+                    nodes.append(Node(Operation.ATOMIC_RMW, (ptr, p1, ValueRef.node_result(0, 1, 0)), (value, effect), attributes=(kind, *relaxed, size)))
+                    results, after = (ValueRef.node_result(0, 2, 0),), ValueRef.node_result(0, 2, 1)
+                nodes.append(Node(Operation.ATOMIC_LOAD, (ptr, after), (value, effect), attributes=(*relaxed, size)))
+                nodes.append(Node(Operation.STACK_END, (ValueRef.node_result(0, 0, 1), ValueRef.node_result(0, 3, 1)), ()))
+                returns = (*results, ValueRef.node_result(0, 3, 0))
+                return_types = (value, b1, value)[: len(returns)] if case == "compare-exchange" else (value,) * len(returns)
+                graph = graph_fragment([Block((value, value), tuple(nodes), Terminator.return_(returns))])
+                entry, target = function(graph, (value, value), return_types), x86_64_windows_target()
+                module = object_with_refs(Kind.MODULE, [entry, target])
+                root = object_with_refs(Kind.PROGRAM_ROOT, [module])
+                used = [b1] if case == "compare-exchange" else []
+                reader = StoreReader(write_store(root.cid, [*used, value, pointer, owner, effect, graph, entry, target, module, root]))
+                for left, right in ((0, 0), (1, 1), (5, 3), (mask, 1), (mask, mask), (0x0123456789ABCDEF & mask, 0x0123456789ABCDEF & mask), (0x8000000000000000 & mask or 0x80, 7)):
+                    with self.subTest(width=width, case=case, arguments=(left, right)):
+                        self.assertEqual(native_run(reader.data, entry.cid, (left, right)), _reference(reader, entry.cid, (left, right)))
+
     def test_both_oracles_agree_on_recursion_groups(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import test_xax_recursion as recursion

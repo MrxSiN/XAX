@@ -124,8 +124,8 @@ request tool's `driver.batch` did for that tool. The rest of the program is unch
 - `xax_oracle.xax` is `oracle.batch`, `driver.batch`, then slice 4's `slice4-types.batch` (`@tmask`: tuple, array
   and sum types get a mask), `slice4-aggregates.batch` (`@snode` knows operations 51-55, `@opx` sends them to the new
   `@op4`), `slice4-floats-types.batch` (float masks) and `slice4-floats.batch` (operations 44-50 and 58-60, `@op5`)
-  on `../evolution/ledger-tool/seed.xax`
-  (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
+  on `../evolution/ledger-tool/seed.xax`, then slice 5's `slice5-atomics.batch` (`@op6`; `@snode` and `@opx` know
+  operations 20-24 and 56) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
   (`tests/test_windows_generator.py`). Change the program by a further batch on `xax_oracle.xax`, then regenerate the
   Windows store.
 
@@ -189,6 +189,7 @@ runs, and its `assert_executes` keeps checking the agreement. With this area, WP
 **Optimizer (EXECUTED, 2026-12-16):** both oracles agree on all 38 calls of `test_xax_optimizer`, on the functions
 before and after `optimize_function`, on Windows 11 and on Linux x86-64 (WSL 2)
 (`../../benchmarks/oracle_optimizer_evidence.json`). That test's `execute` now checks the agreement on every call and
+returns the native oracle's results where it runs.
 
 **Workspace transactions (EXECUTED, 2026-12-16):** both oracles agree on all 84 calls of `test_xax_workspace`, on the
 functions its transactions make, on Windows 11 and on Linux x86-64 (WSL 2)
@@ -208,3 +209,16 @@ native oracle covers: 785 calls agree on Windows 11 and on Linux x86-64 (WSL 2),
 register-lowering differential (`../../benchmarks/oracle_remaining_direct_calls_evidence.json`). Not covered, so left
 on the Python executor: the atomic operations, `function.address` and `pointer.cast` (the native oracle declines them),
 float or object arguments that are not in that file's form, and traps checked by their exception type.
+
+**Slice 5, atomics and pointer casts (EXECUTED, 2026-12-17):** `slice5-atomics.batch` adds `atomic.load`, `atomic.store`,
+`atomic.rmw` (exchange and wrapping add), `atomic.cmpxchg`, `atomic.fence` and `pointer.cast`. `@op6` reads the node
+as the memory operations do and also keeps each operand's mask, so a store writes only its value's bytes. An atomic
+access is the plain access of its width on stack memory, since one thread runs; the orders, scope and alignment
+attributes are read and not checked, as in `execute`. A fence passes its effect on, and a cast returns its operand
+unchanged without reading memory, so a cast of a pointer the oracle does not own (an external pointer parameter)
+works. Both oracles agree on 112 atomic cases (4 widths, 4 operation sequences, 7 argument pairs) and on the 7
+atomic and cast calls that `test_xax_compiler`, `test_oi11_atomic_policy` and `test_xax_general_language` now make
+through `agreed_execute` (`../../benchmarks/oracle_atomics_evidence.json`). `test_xax_optimizer`, `test_xax_workspace`
+and `test_xax_compiler` use `agreed_execute` instead of their own copies of it. Still declined: `function.address`
+and `call.indirect` (`decline 41`), because an indirect call needs the interpreter's frame-push path, not an operation
+handler; `pointer.address`, `pointer.rebase` and heap views as before.
