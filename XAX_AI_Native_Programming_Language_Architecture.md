@@ -959,7 +959,7 @@ minimize selected target cost
 subject to exact semantics
 ```
 
-<!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64, linux-x86_64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
+<!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, linux-x86_64, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
 History: Linux x86-64 reached R3 with `jsonmin`, a validating JSON minifier that recurses through a recursion group (ADR-126), and R4 after ADR-147/148, when all three Linux workloads came within 1.05× of the fastest of gcc, clang, and rustc on one shared host (`XAX_BENCHMARKS.md` §15.14). ADR-177 withdrew that R4: its evidence kept no raw samples. R4 now needs a `competitive` verdict that the validator recomputes from raw per-arm samples under the multi-language baseline policy; since ADR-207 that verdict is leadership (≤ 0.9999× the fastest non-XAX arm), so the Android counter app (1.007×) is R3 and the JVM keeps R4 on `jsonmin` (0.835× `javac`).
 
