@@ -4505,8 +4505,19 @@ reached their limits first; the edit engine and the verifier come next.
   | Float authoring | #414 | 62 (5 trap) | the test is Linux-only; Windows checked with its store |
   | Local protocol | #415 | 96 | three functions made by local-protocol commits |
 
-  Still open: other test files that call the Python executor, and `pointer.address`, `pointer.rebase` and heap views,
-  which no slice covers.
+  Then, past the named areas, the remaining direct callers moved where the oracle covers them:
+
+  | Area | PR | Calls |
+  |---|---|---|
+  | Optimizer | #418 | 38 |
+  | Workspace transactions | #419 | 84 |
+  | Compiler tests | #420 | 16 of 25 |
+  | Five more files, through `agreed_execute` | #421 | 785 |
+
+  Not covered by the native oracle, measured: atomic operations, `function.address` and `pointer.cast` (it declines
+  them); `pointer.address`, `pointer.rebase` and heap views as before. Calls that pass resource tokens, a fuel limit or
+  float and object arguments outside that file's form, or that check a trap's exception type, stay on the Python
+  executor.
 - **WP1 started (#416).** `compiler/bootstrap/components/<template>/<consumer>.batch` holds instance batches, and both
   gate jobs check that every function of each instance is the consumer's by CID (T-a). DEX-JVM's input source (N1) is
   now an instance of `xax_dex_jvm.xax`: one `define` and `replace`, and all 52 functions are Android's. Empty batches

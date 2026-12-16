@@ -5029,7 +5029,8 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6
   - N6: R4 evidence re-measured with a null arm (#409). ADR-430 now decides R4 in the native matrix check, and the
     Python validator is retired (#410): `linux-x86_64` becomes R3.
   - WP4: RISC-V 64, BLAKE3, checked arithmetic, float authoring and the local protocol now take their values from the
-    native oracle (#411–#415).
+    native oracle (#411–#415); then the optimizer, workspace, compiler-test and five more files' covered calls
+    (#418–#421). The oracle's measured gaps: atomics, `function.address`, `pointer.cast`.
   - WP1: CI checks compiler components against their consumers by function CID (#416).
   - ADR-B and ADR-C written as ADR-471 and ADR-472 (#417), so WP5 may start.
 - **Decisions taken autonomously** (the owner asked for an unattended run):
@@ -5045,9 +5046,10 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6
     ADR-470 is #406's, so these are 471 and 472.
   - Tonight's OI-70 progress and handoff go in this one record, stacked on #408, so that the parallel PRs do not
     conflict on these files.
-- **Merge order:** #400, #402, #409, #410 (stacked in that order); #403 and #411–#416 are independent of each other
-  but share `oracle/README.md` and `test_native_oracle.py`, so each one after the first needs a small conflict fix;
-  #416's ADR line sits next to #400's.
+- **Merge order:** #400, #402, #409, #410 (stacked in that order). #403, #411–#416 and #418–#421 are independent
+  of each other but share `oracle/README.md` and `test_native_oracle.py`, so each one after the first needs a small
+  conflict fix. #416's ADR line sits next to #400's. After #418–#421 merge, switch the local helpers in #418–#420 to
+  `agreed_execute`.
 - **Needs the owner:** merging the open PRs; turning on Auto-fix for #414 and #416 if wanted (they opened with it off).
 - **Next:** WP1's next components (below); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
   phone is connected; WP4's remaining direct-executor test files.
