@@ -61,6 +61,20 @@ jobs:
           tests/test_xax_selfhost_facts.py
           tests/test_xax_selfhost_typing.py
           tests/test_native_startup.py
+      - name: Component instances are their consumers' functions (ADR-469 T-a)
+        run: |
+          x=bootstrap/seed/xaxc-linux-x86_64; t="$RUNNER_TEMP"; : > "$t/all.sel"
+          for b in bootstrap/components/*/*.batch; do
+            template=bootstrap/$(basename "$(dirname "$b")").xax; consumer=bootstrap/$(basename "$b" .batch).xax
+            if [ -s "$b" ]; then "$x" edit "$template" "$b" "$t/instance.xax"; else cp "$template" "$t/instance.xax"; fi \
+              && "$x" verify "$t/instance.xax" "$t/instance.record" || { echo "$b: no instance"; exit 1; }
+            for s in instance:"$t/instance.xax" consumer:"$consumer"; do
+              "$x" edit "${s#*:}" "$t/all.sel" "$t/list" && tail -n +2 "$t/list" | tr -d '\r' | cut -d' ' -f2 | sort > "$t/${s%%:*}"
+            done
+            missing=$(comm -23 "$t/instance" "$t/consumer"); test -s "$t/instance" && test -z "$missing" \
+              || { echo "$b: instance functions not in $consumer:"; echo "$missing"; exit 1; }
+            echo "$b: $(wc -l < "$t/instance") functions, all in $consumer"
+          done
       - name: Behavioural-obligation fixtures (ADR-452)
         run: sh tests/fixtures/obligations/run.sh
 
@@ -128,6 +142,20 @@ jobs:
             sh bootstrap/windows/generator/generate.sh "$store.xax" "$RUNNER_TEMP/hosted.xax"
             cmp "$RUNNER_TEMP/hosted.xax" "${store}_windows.xax" || { echo "stale: ${store}_windows.xax"; exit 1; }
             echo "generated: ${store}_windows.xax"
+          done
+      - name: Component instances are their consumers' functions (ADR-469 T-a)
+        run: |
+          x=bootstrap/windows/xaxc-windows-x86_64.exe; t="$RUNNER_TEMP"; : > "$t/all.sel"
+          for b in bootstrap/components/*/*.batch; do
+            template=bootstrap/$(basename "$(dirname "$b")").xax; consumer=bootstrap/$(basename "$b" .batch).xax
+            if [ -s "$b" ]; then "$x" edit "$template" "$b" "$t/instance.xax"; else cp "$template" "$t/instance.xax"; fi \
+              && "$x" verify "$t/instance.xax" "$t/instance.record" || { echo "$b: no instance"; exit 1; }
+            for s in instance:"$t/instance.xax" consumer:"$consumer"; do
+              "$x" edit "${s#*:}" "$t/all.sel" "$t/list" && tail -n +2 "$t/list" | tr -d '\r' | cut -d' ' -f2 | sort > "$t/${s%%:*}"
+            done
+            missing=$(comm -23 "$t/instance" "$t/consumer"); test -s "$t/instance" && test -z "$missing" \
+              || { echo "$b: instance functions not in $consumer:"; echo "$missing"; exit 1; }
+            echo "$b: $(wc -l < "$t/instance") functions, all in $consumer"
           done
       - name: Behavioural-obligation fixtures (ADR-452)
         run: sh tests/fixtures/obligations/run.sh
