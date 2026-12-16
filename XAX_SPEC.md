@@ -631,6 +631,25 @@ Unknown is not safe under a strict profile.
 
 Timing information is classified as semantic proof, target/platform guarantee, or cost estimate. Only the first two, plus explicit bounded environment assumptions, may support hard guarantees. Cost estimates MUST NOT be relabeled as guarantees.
 
+A build request MAY select the strict profile `restricted-v1` (ADR-470). It applies to the program's reachable closure
+after specialization, and each predicate rejects with its own rule:
+
+1. `RESTRICTED-RECURSION`: no `recursion_group`, group member function or `call.group_member` is reachable.
+2. `RESTRICTED-LOOP-BOUND`: every cycle of every reachable graph has an iteration bound the verifier establishes. A
+   cycle is bounded when a loop-carried integer changes by the same nonzero constant on every iteration and either the
+   cycle exits once it passes a constant limit, or the integer is the offset of a checked access to a fixed-extent view
+   on every iteration. Further bound forms are added only by a later ADR; any other cycle rejects.
+3. `RESTRICTED-ALLOCATION`: an allocator operation (a call of a declaration with an allocator contract, or the growth
+   of a growable view) occurs only in the entry function and on no cycle. Releases are not restricted.
+4. `RESTRICTED-UNUSED-RESULT`: every result of `call.direct`, `call.foreign` or `call.indirect` whose type is `bits<N>`
+   or a float type has a use.
+5. `RESTRICTED-INDIRECT`: no `call.indirect` is reachable, and `function.address` occurs only with a code-entry result
+   type that a target or platform entry contract requires.
+
+The profile inserts no runtime mechanism and changes no meaning: a program it accepts runs as it does without the
+profile. A backend that would introduce recursion, an unbounded cycle or an allocation into a program built under the
+profile MUST reject instead.
+
 ## 8. Compile-time execution, specialization, and metaprogramming
 
 ### 8.1 One semantic language
