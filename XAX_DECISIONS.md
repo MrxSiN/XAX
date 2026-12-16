@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-477 — The native rejection bank quotes an unresolved object as `unresolved` (issue #394, release 0056, 2026-12-17)](#adr-477--the-native-rejection-bank-quotes-an-unresolved-object-as-unresolved-issue-394-release-0056-2026-12-17)
   - [ADR-476 — JVM callbacks take a `Z` parameter as an `I` parameter (issue #401, release 0056, 2026-12-17)](#adr-476--jvm-callbacks-take-a-z-parameter-as-an-i-parameter-issue-401-release-0056-2026-12-17)
   - [ADR-475 — `HOST-FAMILY-UNSUPPORTED`: an unknown host member or a missing import declaration (OI-70 WP5, release 0056, 2026-12-17)](#adr-475--host-family-unsupported-an-unknown-host-member-or-a-missing-import-declaration-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-470 — A restricted profile from the Power of 10 rules XAX does not already meet (OI-71, 2026-12-16)](#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16)
@@ -4943,6 +4944,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-477 — The native rejection bank quotes an unresolved object as `unresolved` (issue #394, release 0056, 2026-12-17)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-17). Native side of #347's rendering. |
+| Decision | The rejection bank's CID writer (`cid(o)`, `xax_selfhost_render.cid_function`) writes the text `unresolved` for an object index past the store's objects (the verifier's NONE for a reference the store does not hold), as the host's `_quoted` does. It no longer marks the record bad. |
+| Rationale | Every record that quotes such an index was dropped. For the entry and return contract sites (`GRAPH-ENTRY-CONTRACT`, `GRAPH-RETURN-CONTRACT`) this left 14 of the render test's mutated stores with no native record, while the reference renders `unresolved` (#394). One change in the shared writer covers every site that quotes an index. |
+| Implementation | Ledgers `0056-unresolved-cid-verifier` (`xax_store_verifier.xax`) and `0056-unresolved-cid` (driver): block B1 of `cid` puts `T_STR`, 10, `unresolv`, `ed` and returns. |
+| Evidence | EXECUTED 2026-12-17, WSL 2 Ubuntu 24.04: `test_xax_selfhost_render.py::test_mutated_stores_render_exactly` gives `(diff, unrendered) = (0, 14)` with the committed verifier and passes with the new one. |
 
 ## ADR-476 — JVM callbacks take a `Z` parameter as an `I` parameter (issue #401, release 0056, 2026-12-17)
 

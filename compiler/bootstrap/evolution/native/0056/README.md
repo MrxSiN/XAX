@@ -121,3 +121,15 @@ parameter takes `I`'s code.
 - `resolve` then `build` give the reference's JAR (byte-identical). JBR 25 with `-Xverify:all` returns 65 for the entry.
 - The pinned seed rejects it with `JVM-ENTRY-SIGNATURE` (`apply(Z)I`, `[[I], [I]]`).
 - C2 equals C1 on Windows.
+
+## Ledgers 0056-unresolved-cid: the rejection bank quotes `unresolved` (ADR-477, issue #394)
+
+`cid(o)` in the store verifier and in the driver: for `o` past the objects, block B1 writes the text `unresolved`
+instead of marking the record bad.
+
+**Evidence (EXECUTED, 2026-12-17).**
+
+- WSL 2: the render test's 14 unrendered contract records (`GROUP_ENTRY_CONTRACT`, `FUNCTION_RETURN_CONTRACT`, all with
+  an unresolved contract) are rendered, and the test passes.
+- Windows: the driver verifies.
+- Windows: C2 equals C1 for the candidate compiler.
