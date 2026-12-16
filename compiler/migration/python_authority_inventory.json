@@ -248,11 +248,6 @@
         "aarch64-backend"
       ]
     },
-    "xax_replacement.py": {
-      "class": "D",
-      "note": "Replacement-matrix validator.",
-      "release": true
-    },
     "xax_resources.py": {
       "class": "A",
       "components": [

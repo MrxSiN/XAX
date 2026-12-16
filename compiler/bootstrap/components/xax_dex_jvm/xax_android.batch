@@ -1,0 +1,66 @@
+R 09f93f66e0bbb8d829fb22a447ef950f213d98e8f69e90423e05c863036e6c31
+F24
+define @next
+(T0,T1,T2,T3,T4,T2)->(T5,T0,T1,T2,T3,T4,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4,P5:T2)
+N0 constant 115343360 -> T5
+N1 constant 268435456 -> T5
+N2 int.compare N0 N1 -> T6 [3]
+N3 constant 268435455 -> T5
+N4 int.zero.extend N2 -> T5
+N5 sub.wrap N0 N3 -> T5
+N6 mul.wrap N4 N5 -> T5
+N7 add.wrap N3 N6 -> T5
+N8 constant 8 -> T5
+N9 mul.wrap N7 N8 -> T5
+N10 int.truncate N9 -> T7
+N11 checked.load.bits.le P3 N10 P5 -> T5,T2 [8,1]
+N12 constant 1 -> T5
+N13 add.wrap N11 N12 -> T5
+N14 constant 115343360 -> T5
+N15 constant 268435456 -> T5
+N16 int.compare N14 N15 -> T6 [3]
+N17 constant 268435455 -> T5
+N18 int.zero.extend N16 -> T5
+N19 sub.wrap N14 N17 -> T5
+N20 mul.wrap N18 N19 -> T5
+N21 add.wrap N17 N20 -> T5
+N22 constant 8 -> T5
+N23 mul.wrap N21 N22 -> T5
+N24 int.truncate N23 -> T7
+N25 checked.store.bits.le P3 N24 N13 N11.R1 -> T2 [8,1]
+N26 constant 264241152 -> T5
+N27 constant 268435456 -> T5
+N28 int.compare N26 N27 -> T6 [3]
+N29 constant 268435455 -> T5
+N30 int.zero.extend N28 -> T5
+N31 sub.wrap N26 N29 -> T5
+N32 mul.wrap N30 N31 -> T5
+N33 add.wrap N29 N32 -> T5
+N34 constant 8 -> T5
+N35 mul.wrap N33 N34 -> T5
+N36 int.truncate N35 -> T7
+N37 checked.load.bits.le P3 N36 N25 -> T5,T2 [8,1]
+N38 add.wrap N37 N11 -> T5
+N39 constant 268435456 -> T5
+N40 int.compare N38 N39 -> T6 [3]
+N41 constant 268435455 -> T5
+N42 int.zero.extend N40 -> T5
+N43 sub.wrap N38 N41 -> T5
+N44 mul.wrap N42 N43 -> T5
+N45 add.wrap N41 N44 -> T5
+N46 constant 8 -> T5
+N47 mul.wrap N45 N46 -> T5
+N48 int.truncate N47 -> T7
+N49 checked.load.bits.le P3 N48 N37.R1 -> T5,T2 [8,1]
+ret N49 P0 P1 P2 P3 P4 N49.R1
+T0 form2 31d89717f6b958bf0f6b6a810c2ae04d1a72385c46caaff6dedb6f56143ed1bd
+T1 form4 79085c8af2b185fefd059879892d48f5fe5b7ea37ba069eacbbd18709981deb8
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 form2 714382dabf692e7d84efff2336af149c8e48fca9dac5961c76235307d841b577
+T4 form4 1feb03b93fc61d17ff1f0f91be900ab4b6f7c3fb8c2f1c5dbc33fa7f9b16276f
+T5 bits64
+T6 bits1
+T7 bits32
+end
+replace F24 @next
