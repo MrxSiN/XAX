@@ -1,9 +1,14 @@
 
+import random
+import sys
+from pathlib import Path
+
 import pytest
 
 import blake3 as blake3_module
 import xax_native
-from xax_compiler import Operation, decode_native_target, execute
+from xax_compiler import Operation, bits_type, decode_native_target, tuple_type
+from xax_graph_builder import GraphBuilder, program_store
 from xax_native_blake3 import (
     build_blake3_compress_program,
     compile_blake3_compress_native,
@@ -31,6 +36,36 @@ def _args():
     return cv, block, counter, 63, 0x0B
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import oracle_execute  # noqa: E402
+
+B32 = bits_type(32)
+SEED, COUNT = 20261216, 64
+
+
+def words_program():
+    """(reader, entry): ``entry`` takes compress's 28 parameters, calls the committed ``compress`` and returns its 16
+    words as 16 ``bits<32>`` results, because an aggregate entry result is outside the native oracle's command line
+    (bootstrap/oracle/README.md, slice 4). ``compress`` itself is unchanged."""
+    program = load_blake3_compress_program()
+    graph = GraphBuilder()
+    block = graph.block(*(B32,) * 28)
+    packed = block.op1(Operation.CALL_DIRECT, block.params, tuple_type((B32,) * 16), entity=program.function)
+    block.ret(*(block.op1(Operation.AGGREGATE_GET, (packed,), B32, attributes=(k,)) for k in range(16)))
+    entry = graph.function((B32,) * 28, (B32,) * 16)
+    return program_store(entry, program.target, (*graph.objects.values(), *program.reader.objects())), entry
+
+
+def corpus():
+    """compress argument tuples: ``_args()``, then COUNT random states with every block length 0-64 and flag set."""
+    rng = random.Random(SEED)
+    cv, block, counter, block_len, flags = _args()
+    cases = [(*cv, *block, counter & 0xFFFFFFFF, counter >> 32, block_len, flags)]
+    for index in range(COUNT):
+        words = [rng.getrandbits(32) for _ in range(26)]
+        cases.append((*words, index % 65, rng.choice((0, 1, 2, 3, 8, 11, 16, 0x7F))))
+    return cases
+
 
 def test_committed_blake3_xax_store_matches_regenerated_graph_byte_for_byte():
     from xax_compiler import write_store
@@ -49,11 +84,12 @@ def test_blake3_compress_is_an_ordinary_verified_xax_graph():
     graph = program.reader.get(program.graph.cid)
     assert graph.cid == program.graph.cid
 
-    cv, block, counter, block_len, flags = _args()
-    expected = blake3_module._compress_python(cv, block, counter, block_len, flags)
-    arguments = (*cv, *block, counter & 0xFFFFFFFF, counter >> 32, block_len, flags)
-    (actual,) = execute(program.reader, program.function.cid, arguments)
-    assert actual == expected
+    # ADR-405 (4): the area's oracle (benchmarks/oracle_blake3_evidence.json) runs compress through words_program().
+    reader, entry = words_program()
+    for arguments in corpus():
+        cv, block, (low, high, block_len, flags) = arguments[:8], arguments[8:24], arguments[24:]
+        expected = blake3_module._compress_python(cv, block, low | high << 32, block_len, flags)
+        assert oracle_execute(reader, entry.cid, arguments) == tuple(expected)
 
 
 def test_blake3_graph_uses_xor_rotate_and_normal_native_compile_path():

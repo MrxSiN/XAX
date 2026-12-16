@@ -9,7 +9,8 @@ operations and JVM calls with float descriptors are written with the production 
 
 An integer program from `construct` is the starting store. Its helper `g` is redefined by a batch, then:
 - the native verifier checks the store;
-- the reference executor evaluates `g` (the arithmetic case: it runs no foreign calls);
+- the area's oracle evaluates `g` (the arithmetic case: it runs no foreign calls), and both oracles agree on `g` over
+  `INPUTS` (ADR-405 (4), benchmarks/oracle_float_authoring_evidence.json);
 - the XAX JVM program builds the JAR;
 - a JVM runs it (`XAX_JAVA`, else `java`), with the exit status as the result.
 """
@@ -26,9 +27,12 @@ import platform
 import shutil
 import sys
 
-from xax_compiler import FloatFormat, Kind, StoreReader, bits_type, execute, float_type, foreign_function_symbol, jvm_classfile_target
+import random
+
+from xax_compiler import FloatFormat, Kind, StoreReader, bits_type, float_type, foreign_function_symbol, jvm_classfile_target
 from xax_construct import construct
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 SEED = Path(__file__).resolve().parents[1] / "bootstrap" / "seed" / "xaxc-linux-x86_64"
 F32 = float_type(FloatFormat.BINARY32)
@@ -52,6 +56,10 @@ BODIES = {
     "float call": (4, ["N0 sint.to.float P0 -> T1", "N1 constant 0x40000000 -> T1", "N2 float.div N0 N1 -> T1",
                        "N3 call.foreign entity=@round N2 -> T0", "ret N3"]),
 }
+# g's arguments for the oracle agreement: edges of bits<32> read as signed, where (x / 2.0) * 4.0 leaves int32 and traps,
+# and seeded random words.
+INPUTS = (0, 1, 7, 0xFFFFFFFF, 0xFFFFFFF9, 0x3FFFFFFF, 0x40000000, 0xC0000000, 0xBFFFFFFF, 0x7FFFFFFF, 0x80000000,
+          0x80000001, 0x00FFFFFF, 0x01000001, *(random.Random(95).getrandbits(32) for _ in range(48)))
 
 
 def _exit_status(jar: bytes, java: str) -> int:
@@ -106,8 +114,15 @@ class NativeFloatAuthoringTests(unittest.TestCase):
                     _edit(store, batch, out)
                     functions = _functions(out)
                     reader = StoreReader(out.read_bytes())
-                    if name == "arithmetic":  # the reference executor runs no foreign calls
-                        self.assertEqual(execute(reader, functions["(T0)->(T0)"][1], [7]), (status,))
+                    if name == "arithmetic":  # neither oracle runs foreign calls
+                        from test_native_oracle import NATIVE, _reference, native_run, oracle_execute
+
+                        g_cid = functions["(T0)->(T0)"][1]
+                        self.assertEqual(oracle_execute(reader, g_cid, [7]), (status,))
+                        if NATIVE:
+                            for argument in INPUTS:
+                                with self.subTest(argument=argument):
+                                    self.assertEqual(native_run(reader.data, g_cid, [argument]), _reference(reader, g_cid, [argument]))
                     (main,) = [cid for signature, (_, cid) in functions.items() if signature != "(T0)->(T0)"]
                     jar = jvm_jar(reader, main, jvm_classfile_target(), process_entry=True, frontend="xax")
                     if java:
