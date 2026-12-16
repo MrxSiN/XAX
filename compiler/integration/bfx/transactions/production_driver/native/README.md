@@ -233,3 +233,15 @@ Both end stores pass `xaxc verify` (`bbc.xax` `4ac3a5db…`, `bbc_request.xax` `
 ends at the release driver. EXECUTED, Windows 11: `bbc.exe` `2446c358…` (26,463,744 bytes, 235 s) from the request
 with the 0055 Windows seed. Against the 0054 `bbc.exe` `e78c59d8…`: 96 of 96 `bind` outputs equal (8 programs, the
 six targets, `-O0` and `-O1`), and BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte.
+
+## Decision: BBC's entry does not carry the size report (#395, 2026-12-17)
+
+BBC's entry keeps no size report. The 0055 transactions' `@main` and `@rout` parts stay out of BBC's variants. Later
+production transactions that change only the size report are left out the same way.
+
+- Nothing asks for it. BBC's commands are `bind` and `compile`, and neither prints a size report. The report belongs to
+  XAX's own `xaxc` entry.
+- Porting it would add `@rout`, four Windows host wrappers and a dispatch to each of the five entry variants. That code
+  would never run.
+- If BBC gains a command that needs the report, that command brings the port with it.
+

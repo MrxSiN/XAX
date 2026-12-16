@@ -5158,5 +5158,6 @@ This continues the section above.
 - **Method:** a small fix in a large native function is a direct view edit. Add the nodes, renumber them densely,
   `define` the edited view and `replace` the old function in a single transaction. Find each store's copy by CID,
   else by op-sequence shape.
-- **Next:** #405 (PE icon resources), #395 (BBC size report), then ADR-471 (3)'s error classes and the remaining OI-70
+- **#395:** decided that BBC's entry does not carry the size report (integration README).
+- **Next:** #405 (PE icon resources), then ADR-471 (3)'s error classes and the remaining OI-70
   work packages and OIs, then release 0056.
