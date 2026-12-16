@@ -4565,6 +4565,15 @@ reached their limits first; the edit engine and the verifier come next.
   indirect call needs the interpreter's frame-push path; calls with resource tokens, fuel limits, float arguments
   outside `agreed_execute`'s form, or exception-type checks stay on the Python executor.
 - **WP5 not started.** It changes the driver's target lowering, so it is release work (`compiler/AGENTS.md`).
+
+### Progress (2026-12-17, oracle slice 6)
+
+- **WP4, slice 6 of the native oracle.** EXECUTED on Windows 11 and Linux x86-64 (WSL 2): `function.address` and
+  `call.indirect` agree with the Python executor on 29 cases (`benchmarks/oracle_indirect_calls_evidence.json`), and
+  `test_xax_general_language`'s indirect call moved to `agreed_execute`. A function address is the callee CID's
+  store-view address tagged with 2^62; a `call.indirect` target without the tag declines (`decline 43`). The
+  operations still on the Python executor only are `call.foreign`, `pointer.address`, `pointer.rebase` and heap views.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).

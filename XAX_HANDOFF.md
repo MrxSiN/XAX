@@ -5081,3 +5081,19 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP
   `GetCommandLineW`/`CommandLineToArgvW` and `kernel32`, rule `HOST-FAMILY-UNSUPPORTED`); oracle slice 6 for
   `function.address` and `call.indirect`; the sailfish null-arm run when that phone is connected.
 
+## OI-70: oracle slice 6, indirect calls — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, oracle slice 6)".
+
+- **Done (EXECUTED):** the native oracle runs `function.address` and `call.indirect` (`slice6-snode.batch`,
+  `slice6-indirect.batch`); both oracles agree on 29 cases on Windows 11 and Linux x86-64.
+- **Decisions taken autonomously** (unattended run; the owner may amend):
+  - A function address is the callee CID's store-view address plus 2^62, not an index: it needs no table, and the
+    tag separates it from stack pointers (below 2^52). A target without the tag declines rather than errors, as the
+    oracle does for anything outside its slices.
+  - Two batches instead of one: a batch with two `replace` lines left the first replacement's rebuilt ancestors
+    unreachable (`ID-ROOTED-STORE`). The second batch replaces only the frame loop, whose new definition calls the
+    new `@callp` and `@opx` directly, so the old call push and dispatcher drop out.
+- **Next:** WP5 in a release (ADR-471's H1 families lowered per target: Linux startup ABI, Windows
+  `GetCommandLineW`/`CommandLineToArgvW` and `kernel32`, rule `HOST-FAMILY-UNSUPPORTED`); the sailfish null-arm run
+  when that phone is connected.
