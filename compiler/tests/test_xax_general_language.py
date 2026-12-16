@@ -188,7 +188,7 @@ class GeneralLanguageCompletionTests(unittest.TestCase):
         target = x86_64_windows_general_target()
         reader = reader_for(entry, [b8, rw, ro, graph, entry], target)
         sentinel = 0x12345678
-        self.assertEqual(execute(reader, entry.cid, (sentinel,)), (sentinel,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (sentinel,)), (sentinel,))
         compile_native(reader, entry.cid, target.cid)
 
     def test_checked_dynamic_pointer_offset_load_store(self):

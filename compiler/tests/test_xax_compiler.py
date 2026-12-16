@@ -84,19 +84,7 @@ from xax_x86_64 import compile_native, run_native_isolated
 from xax_wasm import compile_wasm, run_wasm_isolated
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_native_oracle import NATIVE, _reference, native_run, oracle_execute  # noqa: E402
-
-
-def oracle(reader, function_cid, arguments):
-    """The area's oracle (ADR-405 (4), benchmarks/oracle_compiler_evidence.json): its results for one call, after
-    checking on a native host that both oracles agree on that call. The calls that stay on ``execute`` are outside the
-    native oracle: atomic operations (it declines them), resource-token arguments (not on its command line), a fuel
-    limit, and the trap test that checks the exception type."""
-    if NATIVE:
-        native, reference = native_run(reader.data, function_cid, arguments), _reference(reader, function_cid, arguments)
-        if native != reference:
-            raise AssertionError(f"the oracles disagree: native {native!r}, reference {reference!r}")
-    return oracle_execute(reader, function_cid, arguments)
+from test_native_oracle import agreed_execute as oracle  # noqa: E402  ADR-405 (4); benchmarks/oracle_compiler_evidence.json
 
 NODE = shutil.which("node") or str(Path(sys.executable).parents[1] / "node" / "bin" / "node.exe")
 
@@ -1978,7 +1966,7 @@ class AtomicRealtimeTests(unittest.TestCase):
     def test_atomic_families_verify_and_execute(self):
         reader, entry = atomic_fixture()
         verify_store(reader)
-        self.assertEqual(execute(reader, entry.cid, (5, 3, 11)), (11,))
+        self.assertEqual(oracle(reader, entry.cid, (5, 3, 11)), (11,))
 
     def test_compare_exchange_reports_old_value_and_success(self):
         b1, b32 = bits_type(1), bits_type(32)
@@ -1995,7 +1983,7 @@ class AtomicRealtimeTests(unittest.TestCase):
         module = object_with_refs(Kind.MODULE, [entry, target_object])
         root = object_with_refs(Kind.PROGRAM_ROOT, [module])
         reader = StoreReader(write_store(root.cid, [b1, b32, pointer, owner, effect, graph, entry, target_object, module, root]))
-        self.assertEqual(execute(reader, entry.cid, (5, 11)), (1,))
+        self.assertEqual(oracle(reader, entry.cid, (5, 11)), (1,))
         self.assertEqual(run_native_isolated(compile_native(reader, entry.cid, target_object.cid), (5, 11)), (1,))
 
     def test_atomic_rmw_preserves_wrapping_arithmetic(self):
@@ -2014,7 +2002,7 @@ class AtomicRealtimeTests(unittest.TestCase):
         module = object_with_refs(Kind.MODULE, [entry, target_object])
         root = object_with_refs(Kind.PROGRAM_ROOT, [module])
         reader = StoreReader(write_store(root.cid, [b32, pointer, owner, effect, graph, entry, target_object, module, root]))
-        self.assertEqual(execute(reader, entry.cid, (0xFFFFFFFF, 2)), (1,))
+        self.assertEqual(oracle(reader, entry.cid, (0xFFFFFFFF, 2)), (1,))
         self.assertEqual(run_native_isolated(compile_native(reader, entry.cid, target_object.cid), (0xFFFFFFFF, 2)), (1,))
 
     def test_atomic_order_legality_rejects_invalid_combinations(self):

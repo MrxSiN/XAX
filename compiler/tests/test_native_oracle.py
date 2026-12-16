@@ -23,7 +23,7 @@ SEED = BOOTSTRAP / "seed" / "xaxc-linux-x86_64"
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 WINDOWS_X86_64 = sys.platform == "win32" and platform.machine().lower() in ("x86_64", "amd64")
 NATIVE = LINUX_X86_64 or WINDOWS_X86_64  # the hosts the native oracle runs on
-BATCHES = ("oracle.batch", "driver.batch", "slice4-types.batch", "slice4-aggregates.batch", "slice4-floats-types.batch", "slice4-floats.batch")  # xax_oracle.xax, in order
+BATCHES = ("oracle.batch", "driver.batch", "slice4-types.batch", "slice4-aggregates.batch", "slice4-floats-types.batch", "slice4-floats.batch", "slice5-atomics.batch")  # xax_oracle.xax, in order
 
 
 @functools.lru_cache(maxsize=1)
