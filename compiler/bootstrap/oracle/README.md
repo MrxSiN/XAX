@@ -150,3 +150,9 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**Standard library, checked arithmetic (EXECUTED, 2026-12-16):** both oracles agree on the 4,356 cases (9 functions of
+`checked_package()`, every pair of 22 values) on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_stdlib_checked_evidence.json`). `test_xax_stdlib`'s model check now takes its values from the
+native oracle where it runs, and `tests/test_native_oracle.py` keeps checking the agreement. The library's other
+packages are checked by building and running Linux executables, not through either oracle.
