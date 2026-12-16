@@ -1442,7 +1442,8 @@ Any other member MUST reject (`JVM-MEMORY-MEMBER`), as MUST memory on the v1 pro
   - Exactly one XAX thread runs on a JVM profile with access to the linear memory: the profiles create no threads, and callbacks (below) are pure, so they never touch it. So each atomic operation is its sequential effect on the linear memory, and orderings and fences add nothing. A profile that admits a second thread with memory access MUST lower atomics to JVM atomics instead.
 - **Callbacks** (ADR-161). On the general profile, `function.address` at `jvm_interface_entry_type(interface, "name(descriptor)")` (identity `code-entry:jvm-interface:<interface>.<name><descriptor>`) is an object of type `L<interface>;`. It is an instance of the program's class whose implementation of that interface method calls the function.
   - As for C entries (ADR-102), the function MUST have no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`).
-  - Its machine signature MUST equal the descriptor, where a `Z` result is a `bits<1>` result (`JVM-ENTRY-SIGNATURE`).
+  - Its machine signature MUST equal the descriptor, where a `Z` result is a `bits<1>` result and a `Z` parameter is an
+    `I` parameter (an integer of at most 32 bits; ADR-476) (`JVM-ENTRY-SIGNATURE`).
   - No stack allocation may be reachable from it, because the shadow stack belongs to the entry thread (`JVM-ENTRY-SHADOW-STACK`).
   - Java may call it on any thread.
 
