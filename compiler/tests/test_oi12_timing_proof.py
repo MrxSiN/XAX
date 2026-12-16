@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sys
 import json
 import tempfile
 import unittest
@@ -7,6 +8,9 @@ from pathlib import Path
 
 from benchmarks import bench_oi12_timing_proof as bench
 from xax_compiler import RealtimeProfile, aarch64_baremetal_general_target, execute
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import agreed_execute  # noqa: E402
 
 
 class OI12TimingProofTests(unittest.TestCase):
@@ -142,16 +146,16 @@ class OI12TimingProofTests(unittest.TestCase):
     def test_sidecar_deletion_does_not_change_semantics(self):
         proof_bytes = self.proof().canonical_bytes()
         before_root = self.fixture.reader.root_cid
-        before_true = execute(self.fixture.reader, self.fixture.functions["caller"].cid, (1, 9))
-        before_false = execute(self.fixture.reader, self.fixture.functions["caller"].cid, (0, 9))
+        before_true = agreed_execute(self.fixture.reader, self.fixture.functions["caller"].cid, (1, 9))
+        before_false = agreed_execute(self.fixture.reader, self.fixture.functions["caller"].cid, (0, 9))
         with tempfile.TemporaryDirectory() as directory:
             sidecar = Path(directory) / "timing.proof"
             sidecar.write_bytes(proof_bytes)
             sidecar.unlink()
             self.assertFalse(sidecar.exists())
         self.assertEqual(self.fixture.reader.root_cid, before_root)
-        self.assertEqual(execute(self.fixture.reader, self.fixture.functions["caller"].cid, (1, 9)), before_true)
-        self.assertEqual(execute(self.fixture.reader, self.fixture.functions["caller"].cid, (0, 9)), before_false)
+        self.assertEqual(agreed_execute(self.fixture.reader, self.fixture.functions["caller"].cid, (1, 9)), before_true)
+        self.assertEqual(agreed_execute(self.fixture.reader, self.fixture.functions["caller"].cid, (0, 9)), before_false)
 
     def test_query_payload_is_compact(self):
         proof = self.proof()

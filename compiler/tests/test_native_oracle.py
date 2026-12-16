@@ -84,6 +84,17 @@ def oracle_execute(reader, function_cid: bytes, arguments) -> tuple[int, ...]:
     return execute(reader, function_cid, arguments)
 
 
+def agreed_execute(reader, function_cid, arguments) -> tuple[int, ...]:
+    """``oracle_execute``'s results for one call, after checking on a native host that both oracles give the same exit
+    status and output for it (ADR-405 (4)). For a test whose expected values come from the area's oracle and whose
+    calls also serve as agreement cases."""
+    if NATIVE:
+        native, reference = native_run(reader.data, function_cid, arguments), _reference(reader, function_cid, arguments)
+        if native != reference:
+            raise AssertionError(f"the oracles disagree: native {native!r}, reference {reference!r}")
+    return oracle_execute(reader, function_cid, arguments)
+
+
 def _reference(reader, function_cid, arguments) -> tuple[int, str]:
     from xax_compiler import XaxError, XaxTrap, execute
 
@@ -170,6 +181,50 @@ class NativeOracleTests(unittest.TestCase):
             with self.subTest(program=index):
                 reader = program_store(function, target, objects)
                 self.assertEqual(native_run(reader.data, function.cid, arguments), _reference(reader, function.cid, arguments))
+
+    def test_both_oracles_agree_on_the_aarch64_register_lowering_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import random
+        from test_xax_aarch64_regalloc_differential import SEED, _arguments, corpus
+
+        reader, _target, functions, widths = corpus()
+        rng = random.Random(SEED + 1)
+        for index, width in enumerate(widths):
+            for arguments in _arguments(rng, width):
+                with self.subTest(program=index, arguments=arguments):
+                    self.assertEqual(native_run(reader.data, functions[index].cid, arguments), _reference(reader, functions[index].cid, arguments))
+
+    def test_both_oracles_agree_on_the_riscv64_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from xax_compiler import riscv64_baremetal_target
+        from xax_graph_builder import program_store
+        from test_xax_riscv64 import corpus
+
+        for index, (entry, objects, calls) in enumerate(corpus()):
+            reader = program_store(entry, riscv64_baremetal_target(), objects)
+            for call in calls:
+                with self.subTest(program=index, call=call):
+                    self.assertEqual(native_run(reader.data, entry.cid, call), _reference(reader, entry.cid, call))
+
+    def test_both_oracles_agree_on_the_blake3_compress_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_xax_native_blake3 import corpus, words_program
+
+        reader, entry = words_program()
+        for arguments in corpus():
+            with self.subTest(arguments=arguments):
+                self.assertEqual(native_run(reader.data, entry.cid, arguments), _reference(reader, entry.cid, arguments))
+
+    def test_both_oracles_agree_on_the_checked_arithmetic_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_xax_stdlib import CHECKED_MODEL, CHECKED_VALUES, checked_store
+
+        reader, library = checked_store()
+        for name in CHECKED_MODEL:
+            for a in CHECKED_VALUES:
+                for b in CHECKED_VALUES:
+                    with self.subTest(name=name, a=a, b=b):
+                        self.assertEqual(native_run(reader.data, library[name].cid, (a, b)), _reference(reader, library[name].cid, (a, b)))
 
     def test_both_oracles_agree_on_the_narrow_compare_corpus(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
