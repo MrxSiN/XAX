@@ -150,3 +150,10 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**Remaining direct calls (EXECUTED, 2026-12-16):** `tests/test_native_oracle.py`'s `agreed_execute` checks that both
+oracles agree on a call and returns the native oracle's results. Five more test files use it at the call sites the
+native oracle covers: 785 calls agree on Windows 11 and on Linux x86-64 (WSL 2), 770 of them from the AArch64 Linux
+register-lowering differential (`../../benchmarks/oracle_remaining_direct_calls_evidence.json`). Not covered, so left
+on the Python executor: the atomic operations, `function.address` and `pointer.cast` (the native oracle declines them),
+float or object arguments that are not in that file's form, and traps checked by their exception type.
