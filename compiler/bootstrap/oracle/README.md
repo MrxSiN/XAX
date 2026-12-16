@@ -174,3 +174,9 @@ agreement.
 (`../../benchmarks/oracle_stdlib_checked_evidence.json`). `test_xax_stdlib`'s model check now takes its values from the
 native oracle where it runs, and `tests/test_native_oracle.py` keeps checking the agreement. The library's other
 packages are checked by building and running Linux executables, not through either oracle.
+
+**Float authoring (EXECUTED, 2026-12-16):** both oracles agree on the batch-authored float function of
+`test_native_float_authoring` over its 62 `INPUTS`, 5 of which trap with `float-conversion`, on Linux x86-64 (WSL 2) and,
+with the store that test made, on Windows 11 (`../../benchmarks/oracle_float_authoring_evidence.json`). The test's
+expected value now comes from the native oracle, and it checks the agreement itself, on Linux x86-64 only, since it
+needs the Linux seed's `xaxc edit`.
