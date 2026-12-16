@@ -151,6 +151,17 @@ from three widths, and float to integer with 104 `float-conversion` traps (`../.
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
 
+**AArch64 register lowering (EXECUTED, 2026-12-12):** both oracles agree on the 288 cases (48 programs, 6 argument
+pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_aarch64_regalloc_evidence.json`). That test's expected values now come from
+`oracle_execute`, and `tests/test_native_oracle.py` keeps checking the agreement. The test itself still needs the NDK,
+`qemu-aarch64` and a bionic root, so it was NOT RUN here.
+
+**RISC-V 64 lowering (EXECUTED, 2026-12-16):** both oracles agree on the 386 cases (48 programs) of
+`test_xax_riscv64`'s `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_riscv64_evidence.json`).
+That test's expected values now come from the native oracle where it runs, and `tests/test_native_oracle.py` keeps
+checking the agreement. The test ran under the unicorn RV64 emulator on both hosts (EXECUTED; emulator, not hardware).
+
 **BLAKE3 compression (EXECUTED, 2026-12-16):** both oracles agree on the 65 cases of `test_xax_native_blake3`'s
 `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_blake3_evidence.json`). Since an
 aggregate entry result is outside the command line, the cases run through `words_program()`, an entry that calls the
