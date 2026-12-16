@@ -180,3 +180,8 @@ packages are checked by building and running Linux executables, not through eith
 with the store that test made, on Windows 11 (`../../benchmarks/oracle_float_authoring_evidence.json`). The test's
 expected value now comes from the native oracle, and it checks the agreement itself, on Linux x86-64 only, since it
 needs the Linux seed's `xaxc edit`.
+
+**Local protocol (EXECUTED, 2026-12-16):** both oracles agree on the 96 cases (3 functions made by local-protocol
+commits or `construct_program`, 32 arguments each) of `test_xax_local_protocol` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_local_protocol_evidence.json`). Its expected values now come from the native oracle where it
+runs, and its `assert_executes` keeps checking the agreement. With this area, WP4's list of next areas is done.
