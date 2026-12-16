@@ -64,12 +64,22 @@ How it was made, without a generator of its logic:
   (`NATIVE-FOREIGN-ABI`).
 - `driver.batch` (2026-11-25) gives `main` the general driver's entry and host functions; every store `generate.sh`
   made before (the compiler request and the status, ledger, request and release tools) is made byte for byte again.
+- `capacity.batch` (2026-12-16, OI-70 N7) gives the four file views 256 MiB instead of 64 MiB, as the driver's own
+  store views have been since ledger 0005 (ADR-370). It supplies the 256 MiB view type (`4776812…`, the driver's) and
+  `replace`s the 64 MiB one (`dfec06…`), supplies the free declaration again with the new type, and moves the scratch
+  words from just under 60 MiB to just under 252 MiB, the same distance below the view's end. `main` and every
+  function between it and a scratch word are redefined in the batch and call each other by `@name`, so only `main` and
+  the type are replaced. Every other store `generate.sh` makes is made byte for byte again, the compiler's Windows
+  request included (`f4c7000a…:65935054`, the 0055 confirmation).
 
 **Limits:**
 
 - Main must have at most two `arg_copy` reads, and each must take its view as the parameter right after its pointer
   (the shape main has had since ledger 0031).
-- Every file must be under 63 MiB.
+- Every file must be under 252 MiB. A file is read in 64 KiB pieces and the read stops, without an error, when the
+  next piece would pass 256 MiB; `generate.sh` lists the request with `xaxc` first, which rejects a store over
+  268,435,328 bytes (`DRIVER-FILE-CAPACITY`), so the request is never cut. Until 2026-12-16 the views were 64 MiB, and
+  `e` read only the request's first 64 MiB: it worked while the request's root object lay there.
 - On Linux x86-64 the Linux seed builds `xax_hosting.xax`; on Windows the Windows seed builds `xax_hosting_windows.xax`
   (2026-11-25: there `generate.sh` makes the compiler's Windows request byte for byte, `0ee68b3c…`, in 296 s).
 - A new host function or startup read needs a new layer and a new rewrite rule.

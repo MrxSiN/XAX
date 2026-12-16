@@ -22,7 +22,7 @@ the bytes a CID hashes after the domain. `x86_64-linux-elf-exec-v1.target` is th
 
 `sh request.sh <driver> <target> <out>` builds the program with the pinned seed (`XAXC` names another compiler) and
 runs it. Exit status 0 means the store was written; 1 means the driver has no program root, module or function
-entry, or is not under 63 MiB, and nothing is written.
+entry, or is not under 240 MiB, and nothing is written.
 
 How it was made, without a generator of its logic:
 
@@ -39,9 +39,9 @@ How it was made, without a generator of its logic:
 
 Limits:
 
-- The driver must be under 63 MiB (66,060,288 bytes). The index is staged above that in the 64 MiB output view, and
-  the BLAKE3 entry reads at most 64 MiB. The ledger 0032 driver is 62,593,194 bytes. A larger driver needs larger
-  views here and in the hash; the tool refuses before that point.
+- The driver must be under 240 MiB (251,658,240 bytes). The index is staged above that in the 256 MiB output view,
+  and the BLAKE3 entry reads at most 256 MiB (2026-12-16, `capacity.batch`; until then 63 MiB and 64 MiB, which the
+  release 0055 driver, 65,917,087 bytes, missed by 143,201 bytes). The tool refuses a larger driver.
 - A target file holds at most 191 bytes.
 - The driver's metadata records are not copied. It has none, and the request has none.
 
@@ -63,3 +63,11 @@ of at most 191 bytes, as before. EXECUTED: in WSL 2 with the release 0042 seed i
 the Linux target equals the previous program's and `seed/xax_compiler_request.xax` (`fa474368…`), and a missing driver
 or a non-driver file exits 1 and writes nothing, as before. On Windows 11 the Windows build (65,024 bytes) writes the
 same request (1 s), and `evolve.sh check`, which derives it, passes there (4 s).
+
+## 256 MiB views (2026-12-16, OI-70 N7)
+
+`capacity.batch` on the previous `xax_request.xax` gives the three 64 MiB views 256 MiB, as the driver's own store
+views have been since ledger 0005 (ADR-370), and raises the driver limit and the index's staging offset from 63 MiB to
+240 MiB. As in `../../windows/generator/capacity.batch`, it supplies the 256 MiB view type (`4776812…`) and `replace`s
+the 64 MiB one (`dfec06…`), which the BLAKE3 entry takes too, and supplies the free declaration again with the new
+type; `main` and every function between it and a changed constant are redefined and call each other by `@name`.
