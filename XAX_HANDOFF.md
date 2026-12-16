@@ -4985,3 +4985,22 @@ Supersedes the #312 item in the release 0052 section's Decisions and Next.
 - **Next:** WP2's native port of `xax_replacement.validate` (scope in OI-70 "Progress"), as a batch on
   `xax_verdict.xax`; WP0's transitive Python import closure; WP4's next oracle area (the AArch64 register-lowering
   differential onto `oracle_execute`); the Go checker's semantic scope once the owner decides it.
+
+## OI-70: owner decisions, native matrix check, AArch64 oracle area, import closure — 2026-12-12
+
+Supersedes the "Needs the owner" and "Next" items of "OI-70 started" above. Details are in OI-70 "Owner decisions
+(2026-12-12)" and "Progress (2026-12-12, after the owner decisions)".
+
+- **Owner decisions:** ADR-469 (ADR-A) accepted; N6: re-measure the R4 evidence with a null arm before ADR-430
+  applies; N7: a driver capacity release before 0056, sized for years; ADR-B delegated, and the choice was ADR-422 (2)
+  accepted on its own. Recorded in #400.
+- **Done (EXECUTED):** WP2's native matrix check in `xax_verdict` (#402), with the same failing rows and fields as
+  `xax_replacement.validate` on the committed matrix and 26 mutated copies; WP4's AArch64 register-lowering area on
+  `oracle_execute` (#403), 288 of 288 cases agreeing on Windows and Linux. WP0's import closure is Inspected: 56 of 59
+  `src/` modules reach `reference/`, and the two directories form one 86-module import cycle.
+- **PRs open, none merged:** #400 (decisions), #402 (WP2), #403 (WP4), and this record, stacked on #400.
+- **Needs the owner:** merging those four.
+- **Next:** the N7 capacity release (its own release branch, ADR-319's procedure), before any driver work for 0056;
+  the null-arm re-measurement of the R6 rows' R4 evidence (N6), after which ADR-430 goes into the matrix check; WP1
+  (ADR-469) and, once ADR-B and ADR-C are written, WP5; retiring `xax_replacement.py` once the native check has run in
+  CI; WP4's next area, RISC-V 64.
