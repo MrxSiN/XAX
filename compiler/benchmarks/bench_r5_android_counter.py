@@ -44,7 +44,6 @@ from pathlib import Path
 from benchmarks import android_counter_app as app
 from benchmarks import bench_android_counter_twin as twin
 from benchmarks.bench_android_ndk_twin import _llvm
-from xax_replacement import faster_p_value
 
 HERE = Path(__file__).resolve().parent
 EVIDENCE = HERE / "r5_android_counter_maintenance_evidence.json"
@@ -266,9 +265,6 @@ def _benchmark(apks: dict[str, Path]) -> dict:
         "protocol": f"{BLOCKS} blocks; each installs both APKs in turn (order alternating), compiles with {twin.COMPILER_FILTER}, {twin.WARMUP} warmup starts, then {RUNS} cold starts",
         "results": {("after" if arm == "xax" else arm): {"total_time_ms_samples": values, "median_total_time_ms": medians[arm]} for arm, values in samples.items()},
         "after_over_before_median": round(medians["xax"] / medians["before"], 6),
-        # One-sided Mann-Whitney (section 15.0): is either build faster than the other?
-        "p_after_faster": round(faster_p_value(samples["xax"], samples["before"]), 6),
-        "p_before_faster": round(faster_p_value(samples["before"], samples["xax"]), 6),
         "target": properties,
     }
 

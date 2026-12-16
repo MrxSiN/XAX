@@ -36,7 +36,6 @@ from pathlib import Path
 from benchmarks.bench_android_ndk_twin import NDK, _llvm
 from benchmarks.jsonmin import EXIT_OK, benchmark_document, build_jsonmin, reference_jsonmin
 from xax_linux_aarch64 import compile_linux_aarch64_executable
-from xax_replacement import faster_p_value
 
 HERE = Path(__file__).resolve().parent
 REMOTE = "/data/local/tmp/xax-jsonmin"
@@ -45,6 +44,8 @@ CPU_MASK = os.environ.get("XAX_JSONMIN_CPU_MASK", "100")
 EVIDENCE = HERE / ("android_jsonmin_evidence.json" if CPU_MASK == "100" else f"android_jsonmin_cpu{CPU_MASK}_evidence.json")
 RUSTC = os.environ.get("RUSTC", "rustc")
 C_FLAGS = {"clang-O2": ("-O2",), "clang-O2-static": ("-O2", "-static")}
+# ADR-430 (1): the null arm, timed in the same rounds; neither a baseline nor checked against the output.
+NULL_ARM, NULL_FLAGS = "null", ("-O2", "-static")
 RUST_FLAGS = ("-C", "opt-level=3", "-C", "panic=abort", "-C", "codegen-units=1", "--target", "aarch64-linux-android")
 
 
@@ -69,6 +70,8 @@ def build(work: Path) -> tuple[dict[str, Path], dict[str, int], dict]:
         arms[arm] = work / arm
     subprocess.run([RUSTC, *RUST_FLAGS, "-C", f"linker={clang}", "-o", str(work / "rustc-O3"), str(HERE / "rust_twins" / "jsonmin.rs")], check=True)
     arms["rustc-O3"] = work / "rustc-O3"
+    subprocess.run([str(clang), *NULL_FLAGS, "-o", str(work / NULL_ARM), str(HERE / "null_c" / "null.c")], check=True)
+    arms[NULL_ARM] = work / NULL_ARM
     subprocess.run([str(clang), "-O2", "-o", str(work / "runner"), str(HERE / "linux_filestat_c" / "runner.c")], check=True)
     stripped = {}
     for arm, path in arms.items():
@@ -108,7 +111,7 @@ def measure(arms: dict[str, Path], document: bytes, expected: bytes, rounds: int
             _adb("push", str(path), f"{REMOTE}/{path.name}")
     _shell(f"chmod 755 {REMOTE}/runner " + " ".join(f"{REMOTE}/{arm}" for arm in arms))
     digest = hashlib.sha256(expected).hexdigest()
-    for arm in arms:  # exact output and status before any timing
+    for arm in (name for name in arms if name != NULL_ARM):  # exact output and status before any timing
         line = _shell(f"cd {REMOTE} && ./{arm} <input.json >out.bin; echo $? $(sha256sum out.bin)").split()
         if line[0] != "0" or line[1] != digest:
             raise AssertionError(f"{arm}: status {line[0]}, output sha256 {line[1]} (expected {digest})")
@@ -143,12 +146,11 @@ def measure(arms: dict[str, Path], document: bytes, expected: bytes, rounds: int
             "throughput_mib_s_median": round(len(document) / (1 << 20) / statistics.median(times), 2),
         }
     medians = {arm: statistics.median(item["wall_seconds_samples"]) for arm, item in results.items()}
-    competitor = min((arm for arm in medians if arm != "xax"), key=medians.get)
-    fastest = min(medians.values())
+    competitor = min((arm for arm in medians if arm not in ("xax", NULL_ARM)), key=medians.get)
+    fastest = min(value for arm, value in medians.items() if arm != NULL_ARM)
     for arm, item in results.items():
         item["time_ratio_vs_fastest"] = round(medians[arm] / fastest, 6)
     results["xax"]["time_ratio_vs_fastest_competitor"] = round(medians["xax"] / medians[competitor], 6)
-    results["xax"]["faster_p_value_vs_competitor"] = round(faster_p_value(results["xax"]["wall_seconds_samples"], results[competitor]["wall_seconds_samples"]), 6)
     method = {
         "warmup_rounds": warmup,
         "rounds": rounds,
@@ -160,6 +162,7 @@ def measure(arms: dict[str, Path], document: bytes, expected: bytes, rounds: int
         "fastest_competitor": competitor,
         "c_flags": {arm: "NDK aarch64-linux-android28-clang " + " ".join(flags) for arm, flags in C_FLAGS.items()},
         "rust_flags": {"rustc-O3": "rustc " + " ".join(RUST_FLAGS) + " -C linker=<NDK clang>"},
+        "null_arm": f"{NULL_ARM}: null_c/null.c, NDK aarch64-linux-android28-clang {' '.join(NULL_FLAGS)}, the same runner, pinning and stdin (ADR-430 (1))",
         "performance_rule": "XAX_BENCHMARKS.md section 15.0 (ADR-207): XAX median over the fastest non-XAX median; R4 needs <= 0.9999x and a significant advantage, recomputed from wall_seconds_samples",
     }
     return results, method
@@ -210,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
         (arguments.output or EVIDENCE).write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     summary = {arm: {key: item[key] for key in ("wall_seconds_median", "time_ratio_vs_fastest", "peak_rss_kib_max", "stripped_bytes")} for arm, item in evidence["results"].items()}
     print(json.dumps({"summary": summary, "xax_vs_competitor": evidence["results"]["xax"]["time_ratio_vs_fastest_competitor"],
-                      "p": evidence["results"]["xax"]["faster_p_value_vs_competitor"], "thermal": evidence["method"]["thermal_status_before_after"]}, indent=2))
+                      "thermal": evidence["method"]["thermal_status_before_after"]}, indent=2))
     return 0
 
 
