@@ -150,3 +150,8 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**Local protocol (EXECUTED, 2026-12-16):** both oracles agree on the 96 cases (3 functions made by local-protocol
+commits or `construct_program`, 32 arguments each) of `test_xax_local_protocol` on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_local_protocol_evidence.json`). Its expected values now come from the native oracle where it
+runs, and its `assert_executes` keeps checking the agreement. With this area, WP4's list of next areas is done.
