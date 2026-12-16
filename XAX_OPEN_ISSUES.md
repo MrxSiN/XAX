@@ -4601,6 +4601,13 @@ reached their limits first; the edit engine and the verifier come next.
   missing, are rejected with `XAX.NATIVE.HOST` / `HOST-FAMILY-UNSUPPORTED`. EXECUTED on both targets. Still open in
   WP5: ADR-471 (3)'s error classes.
 
+### Progress (2026-12-17, WP5 fourth sub-batch)
+
+- **WP5, error classes.** Ledgers `0056-h1-error-call`, `-tail` and `-fold` ([ADR-478](XAX_DECISIONS.md)): a failed
+  `host.file` member returns `-(class | native << 8)` with the same classes on Linux and Windows. EXECUTED on both
+  hosts. With this, ADR-471's lowering and test obligations for H1 are covered.
+- **Declared target difference:** on Linux `open_read` of a directory succeeds.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
