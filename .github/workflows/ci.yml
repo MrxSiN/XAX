@@ -63,6 +63,13 @@ jobs:
           tests/test_native_startup.py
       - name: Behavioural-obligation fixtures (ADR-452)
         run: sh tests/fixtures/obligations/run.sh
+      - name: Replacement matrix, native check (OI-70 WP2; empty output means valid)
+        run: |
+          x=bootstrap/seed/xaxc-linux-x86_64; t=$RUNNER_TEMP
+          "$x" resolve bootstrap/verdict-tool/xax_verdict.xax "$t/verdict.xax"
+          "$x" build "$t/verdict.xax" "$t/xax_verdict" "$t/verdict.provenance" && chmod 755 "$t/xax_verdict"
+          (cd .. && "$t/xax_verdict" XAX_REPLACEMENT_MATRIX.json "$t/matrix.out")
+          if [ -s "$t/matrix.out" ]; then cat "$t/matrix.out"; exit 1; fi
 
   full:
     # The whole suite, daily and on demand. Too slow for every pull request.
@@ -131,6 +138,13 @@ jobs:
           done
       - name: Behavioural-obligation fixtures (ADR-452)
         run: sh tests/fixtures/obligations/run.sh
+      - name: Replacement matrix, native check (OI-70 WP2; empty output means valid)
+        run: |
+          x=bootstrap/windows/xaxc-windows-x86_64.exe; t=$RUNNER_TEMP
+          "$x" resolve bootstrap/verdict-tool/xax_verdict_windows.xax "$t/verdict.xax"
+          "$x" build "$t/verdict.xax" "$t/xax_verdict.exe" "$t/verdict.provenance"
+          (cd .. && "$t/xax_verdict.exe" XAX_REPLACEMENT_MATRIX.json "$t/matrix.out")
+          if [ -s "$t/matrix.out" ]; then cat "$t/matrix.out"; exit 1; fi
 
   full-windows:
     # Daily on Windows x86-64: the Windows seed rebuilds itself twice from the Windows request it generates, both
