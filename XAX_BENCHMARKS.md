@@ -53,6 +53,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.0a JVM runtime rule (normative, ADR-157)](#150a-jvm-runtime-rule-normative-adr-157)
     - [15.0b Android application leadership workload: `jsonmin` in an APK (declared 2026-11-27, ADR-430, ADR-431)](#150b-android-application-leadership-workload-jsonmin-in-an-apk-declared-2026-11-27-adr-430-adr-431)
     - [15.0c Android parity workload: counter cold start with a null arm (declared 2026-11-27, ADR-430)](#150c-android-parity-workload-counter-cold-start-with-a-null-arm-declared-2026-11-27-adr-430)
+    - [15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)](#150d-null-arm-re-measurement-of-the-r4-evidence-the-r6-rows-cite-declared-2026-12-16-adr-430-oi-70-n6)
     - [15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)](#151-u13-linux-filestat-measured-2026-10-02)
     - [15.2 OI-37 `chains`: arena + index versus pointer links (MEASURED, 2026-10-02)](#152-oi-37-chains-arena--index-versus-pointer-links-measured-2026-10-02)
     - [15.3 After ADR-091 (OI-38 step 1): `filestat` and `chains` re-measured (MEASURED, 2026-10-02)](#153-after-adr-091-oi-38-step-1-filestat-and-chains-re-measured-measured-2026-10-02)
@@ -618,6 +619,47 @@ Declared before the cited runs (ADR-430 (5)).
 - **Devices.** Pixel 8 Pro and Pixel (sailfish), one evidence file and verdict each; phone state as §15.0b.
 - **Evidence fields read by the ADR-430 verdict** (this workload and §15.0b): `results.<arm>.wall_seconds_samples`
   (seconds), an arm named `null`, `role` (`leadership` or `parity`), `r4_device` (the device's name), and `host`.
+
+#### 15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)
+
+Declared before the cited runs (ADR-430 (5)). The owner's N6 decision (OI-70) re-measures, with a null arm, every file
+the three R6 rows cite for R4, so that ADR-430 can decide those rows. The cited files stay as they are; each run below
+writes a new file, named here.
+
+- **Workloads, inputs and arms.** Each file's own workload, input, baselines, flags and harness, unchanged, plus a null
+  arm. The one cited XAX arm of every workload is `xax`. `chains` also times its diagnostic XAX arms (`xax-link`,
+  `xax-pointer`, `xax-soa`); they are not cited, but the verdict counts every arm named `xax…`, so Holm's correction
+  covers them.
+  | Cited file | Harness | New file | Rounds |
+  |---|---|---|---|
+  | `u1_linux_filestat_evidence.json` | `linux_filestat.py` | `u1_linux_filestat_null_2026-12-16.json` | 3 warm-up, 31 timed |
+  | `oi37_chains_evidence.json` | `linux_chains.py` | `oi37_chains_null_2026-12-16.json` | 3 warm-up, 31 timed |
+  | `jsonmin_evidence.json` | `jsonmin.py` | `jsonmin_null_2026-12-16.json` | 2 warm-up, 31 timed |
+  | `android_jsonmin_evidence.json` | `android_jsonmin.py` | `android_jsonmin_null_pixel8pro_2026-12-16.json` | 3 warm-up, 101 timed |
+  | `android_jsonmin_pixel1_evidence.json` | `android_jsonmin.py` | `android_jsonmin_null_pixel1_2026-12-16.json` | 3 warm-up, 101 timed |
+  | `jvm_jsonmin_evidence.json` | `bench_jvm_jsonmin.py` at `591da7a^` | `jvm_jsonmin_null_2026-12-16.json` | 2 warm-up, 31 timed |
+- **Null arms (ADR-430 (1)).** The same shell with no work, timed by the same timer in the same interleaved rounds and
+  never checked against the output:
+  - native: `benchmarks/null_c/null.c` (`int main(void) { return 0; }`), built like the static C baseline (`gcc -O2
+    -static`; on Android, NDK `aarch64-linux-android28-clang -O2 -static`), run by `runner.c` with the same stdin and,
+    on Android, the same `taskset` mask;
+  - JVM: a class whose `main` returns at once, built by `javac --release 17` and run as `java -jar` on a fresh JVM.
+- **Declared role: leadership, for all six.** For the JVM, an exploratory run on the Linux host below with the
+  baselines and the null arm only (no XAX arm, not cited) gave medians javac 118.0 ms, kotlinc 130.9 ms, null 36.1 ms.
+  The native workloads take tens of milliseconds against one process start.
+- **Hosts, each its own verdict, never pooled (ADR-430 (6)).**
+  - Linux x86-64 and JVM: WSL 2 (kernel 6.18.58.1-microsoft-standard-WSL2, Ubuntu 24.04) on an AMD Ryzen 9 5900HS,
+    16 logical CPUs, Windows 11; gcc 13.3.0, clang 18.1.3, rustc 1.97.0, OpenJDK 21.0.13.1, kotlinc 2.3.10. It is a
+    virtual machine on real hardware, as the cited files' cloud host was, and a different machine from it.
+  - Pixel 8 Pro (husky, Android 17), mask `100`; Pixel (sailfish, LineageOS 15), mask `8`; NDK 28.2.13676358.
+- **XAX artifacts.** Built by each harness as for the cited file. Each new file records its artifact's SHA-256; a
+  different artifact from the cited file's is stated with the result.
+- **Fields the verdict reads.** As §15.0c: `results.<arm>.wall_seconds_samples`, the `null` arm, `role`, `r4_device`
+  and `host`. The harnesses write the samples; `role` and `r4_device` are added to each file after its run, from
+  this declaration.
+- **Harness logic.** `linux_harness.py`, `android_jsonmin.py` and the JVM harness stay in Python: they start and time
+  processes, which an XAX host program cannot do (§15.0b "Host logic"). The JVM harness was deleted from the
+  repository (`591da7a`) and runs from that history.
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
 
