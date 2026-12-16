@@ -204,6 +204,17 @@ class NativeOracleTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 self.assertEqual(native_run(reader.data, entry.cid, arguments), _reference(reader, entry.cid, arguments))
 
+    def test_both_oracles_agree_on_the_checked_arithmetic_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_xax_stdlib import CHECKED_MODEL, CHECKED_VALUES, checked_store
+
+        reader, library = checked_store()
+        for name in CHECKED_MODEL:
+            for a in CHECKED_VALUES:
+                for b in CHECKED_VALUES:
+                    with self.subTest(name=name, a=a, b=b):
+                        self.assertEqual(native_run(reader.data, library[name].cid, (a, b)), _reference(reader, library[name].cid, (a, b)))
+
     def test_both_oracles_agree_on_the_narrow_compare_corpus(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from test_x86_64_narrow_signed_compare import WIDTHS, _compare_program, _values

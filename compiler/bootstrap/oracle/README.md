@@ -168,3 +168,9 @@ aggregate entry result is outside the command line, the cases run through `words
 committed `compress` and returns its 16 words. That test's expected values now come from the native oracle where it
 runs, checked against the `blake3` package's `_compress_python`; `tests/test_native_oracle.py` keeps checking the
 agreement.
+
+**Standard library, checked arithmetic (EXECUTED, 2026-12-16):** both oracles agree on the 4,356 cases (9 functions of
+`checked_package()`, every pair of 22 values) on Windows 11 and on Linux x86-64 (WSL 2)
+(`../../benchmarks/oracle_stdlib_checked_evidence.json`). `test_xax_stdlib`'s model check now takes its values from the
+native oracle where it runs, and `tests/test_native_oracle.py` keeps checking the agreement. The library's other
+packages are checked by building and running Linux executables, not through either oracle.
