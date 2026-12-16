@@ -2,8 +2,9 @@
 
 The integer differential corpus is the JVM one (widths 8/13/32/47/64, loops
 with parallel block-argument copies, calls); every result must match the
-reference executor.  ``llvm-objdump`` independently decodes every emitted
-word when it is installed.
+area's oracle (ADR-405: the native reference executor on Linux and Windows
+x86-64, else the Python one; ``corpus()`` is what both oracles agreed on).
+``llvm-objdump`` independently decodes every emitted word when it is installed.
 """
 
 from __future__ import annotations
@@ -11,7 +12,9 @@ from __future__ import annotations
 import random
 import shutil
 import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from xax_compiler import (
     IntCompare,
@@ -35,7 +38,10 @@ from xax_compiler import (
 )
 from xax_graph_builder import GraphBuilder, program_store
 from xax_riscv64 import compile_riscv64_bound_target, run_riscv64
-from test_xax_jvm import _interesting, _random_function, _reference
+from test_xax_jvm import _interesting, _random_function
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import NATIVE, native_run  # noqa: E402
 
 try:
     import unicorn  # noqa: F401
@@ -45,6 +51,24 @@ except ImportError:
     EMULATOR = False
 LLVM_MC = shutil.which("llvm-mc")
 B1 = bits_type(1)
+
+
+def _reference(reader, cid, arguments):
+    """The area's oracle (ADR-405 (4)): the first result, or ``"trap"``. The native reference executor where it runs,
+    since both oracles agreed on ``corpus()`` (benchmarks/oracle_riscv64_evidence.json), else the Python one."""
+    if NATIVE:
+        status, text = native_run(reader.data, cid, arguments)
+        if status == 1 and text.startswith("trap"):
+            return "trap"
+        if status != 0:
+            raise AssertionError(f"native oracle exit {status}: {text.strip()}")
+        return int(text.splitlines()[0])
+    from xax_compiler import XaxTrap, execute
+
+    try:
+        return execute(reader, cid, arguments)[0]
+    except XaxTrap:
+        return "trap"
 
 
 def _compile(entry, objects, target=None):
@@ -97,6 +121,87 @@ def aggregate_program(form: str = "tuple", fields: int = 12):
     return entry, objects, reference
 
 
+SEED, PER_WIDTH = 20261003, 8
+CONSTANTS = ((64, 0x9E3779B97F4A7C15), (64, 0x8000000000000000), (64, 0x7FFFF800), (64, 0x80000000), (47, 0x7FFF_FFFF_FFFF), (32, 0xFFFFF800))
+PRESSURE_CALLS = ((1, 2), (0x9E3779B97F4A7C15, 7), ((1 << 64) - 1, (1 << 63)))
+TRAP_CALLS = ((9, 4), (9, 0), (7, 1))
+
+
+def random_programs():
+    """(entry, objects, calls) of the differential corpus: PER_WIDTH programs per width, each calling earlier ones."""
+    rng = random.Random(SEED)
+    programs = []
+    for width in (8, 13, 32, 47, 64):
+        callees, callee_objects = [], []
+        for _index in range(PER_WIDTH):
+            entry, graph = _random_function(rng, width, tuple(callees))
+            objects = (*graph.objects.values(), *callees, *callee_objects)
+            calls = [tuple(rng.choice(_interesting(width)) if rng.random() < 0.5 else rng.getrandbits(width) for _ in range(3)) for _ in range(8)]
+            programs.append((entry, objects, calls))
+            callees.append(entry)
+            callee_objects.extend(graph.objects.values())
+    return programs
+
+
+def constant_program(width, value):
+    """``(a ^ value) / 8``: a large constant and a power-of-two division."""
+    bw = bits_type(width)
+    graph = GraphBuilder()
+    block = graph.block(bw)
+    (a,) = block.params
+    mixed = block.op1(Operation.BIT_XOR, (a, block.const(bw, value)), bw)
+    block.ret(block.op1(Operation.UDIV, (mixed, block.const(bw, 8)), bw))
+    return graph.function((bw,), (bw,)), tuple(graph.objects.values())
+
+
+def pressure_program():
+    """24 values live around a loop: more than the eleven allocatable registers."""
+    b64, b8 = bits_type(64), bits_type(8)
+    count = 24
+    graph = GraphBuilder()
+    entry_block = graph.block(b64, b64)
+    a, b = entry_block.params
+    values = [entry_block.op1(Operation.ADD_WRAP, (entry_block.op1(Operation.MUL_WRAP, (a, entry_block.const(b64, k + 3)), b64), b), b64) for k in range(count)]
+    loop = graph.block(b8, *(b64,) * count)
+    exit_block = graph.block(*(b64,) * count)
+    entry_block.br(loop, entry_block.const(b8, 0), *values)
+    counter, *carried = loop.params
+    # Rotate the carried values each iteration: every back-edge copy overlaps.
+    rotated = [loop.op1(Operation.BIT_XOR, (carried[(k + 1) % count], carried[k]), b64) for k in range(count)]
+    following = loop.op1(Operation.ADD_WRAP, (counter, loop.const(b8, 1)), b8)
+    condition = loop.op1(Operation.INT_COMPARE, (following, loop.const(b8, 5)), B1, attributes=(IntCompare.ULT,))
+    loop.cbr(condition, loop, (following, *rotated[1:], rotated[0]), exit_block, tuple(carried))
+    total = exit_block.params[0]
+    for value in exit_block.params[1:]:
+        total = exit_block.op1(Operation.ADD_WRAP, (exit_block.op1(Operation.MUL_WRAP, (total, exit_block.const(b64, 31)), b64), value), b64)
+    exit_block.ret(total)
+    return graph.function((b64, b64), (b64,)), tuple(graph.objects.values())
+
+
+def trap_program():
+    """``a == 7`` traps explicitly; else ``a % b``, which traps on a zero divisor."""
+    b32 = bits_type(32)
+    graph = GraphBuilder()
+    entry_block = graph.block(b32, b32)
+    a, b = entry_block.params
+    trap_block = graph.block()
+    done = graph.block(b32)
+    is_seven = entry_block.op1(Operation.INT_COMPARE, (a, entry_block.const(b32, 7)), B1, attributes=(IntCompare.EQ,))
+    entry_block.cbr(is_seven, trap_block, (), done, (entry_block.op1(Operation.UREM, (a, b), b32),))
+    trap_block.terminator = Terminator(TerminatorKind.TRAP)
+    done.ret(done.params[0])
+    return graph.function((b32, b32), (b32,)), tuple(graph.objects.values())
+
+
+def corpus():
+    """(entry, objects, calls) of every program this file checks against the oracle."""
+    programs = random_programs()
+    programs += [(*constant_program(width, value), [(argument,) for argument in _interesting(width)]) for width, value in CONSTANTS]
+    programs.append((*pressure_program(), list(PRESSURE_CALLS)))
+    programs.append((*trap_program(), list(TRAP_CALLS)))
+    return programs
+
+
 def _disassemble(code: bytes) -> tuple[list[str], str]:
     """Decode with LLVM's RISC-V disassembler: (instruction lines, diagnostics)."""
     text = " ".join(f"0x{byte:02x}" for byte in code)
@@ -109,26 +214,14 @@ def _disassemble(code: bytes) -> tuple[list[str], str]:
 
 @unittest.skipUnless(EMULATOR, "requires the unicorn RV64 emulator")
 class Riscv64DifferentialTests(unittest.TestCase):
-    SEED = 20261003
-    PER_WIDTH = 8
-
     def test_random_programs_match_reference_executor(self):
-        rng = random.Random(self.SEED)
         images = []
-        for width in (8, 13, 32, 47, 64):
-            callees, callee_objects = [], []
-            for index in range(self.PER_WIDTH):
-                entry, graph = _random_function(rng, width, tuple(callees))
-                objects = (*graph.objects.values(), *callees, *callee_objects)
-                reader, image = _compile(entry, objects)
-                images.append(image)
-                for _ in range(8):
-                    call = tuple(rng.choice(_interesting(width)) if rng.random() < 0.5 else rng.getrandbits(width) for _ in range(3))
-                    expected = _reference(reader, entry.cid, call)
-                    with self.subTest(width=width, program=index, call=call):
-                        self.assertEqual(run_riscv64(image, call), expected)
-                callees.append(entry)
-                callee_objects.extend(graph.objects.values())
+        for index, (entry, objects, calls) in enumerate(random_programs()):
+            reader, image = _compile(entry, objects)
+            images.append(image)
+            for call in calls:
+                with self.subTest(program=index, call=call):
+                    self.assertEqual(run_riscv64(image, call), _reference(reader, entry.cid, call))
         if LLVM_MC:
             # Independent decode: every word is one valid RV64IM instruction.
             for image in images[::7]:
@@ -137,43 +230,18 @@ class Riscv64DifferentialTests(unittest.TestCase):
                 self.assertEqual(len(lines), len(image.code) // 4)
 
     def test_large_constants_and_power_of_two_division(self):
-        for width, value in ((64, 0x9E3779B97F4A7C15), (64, 0x8000000000000000), (64, 0x7FFFF800), (64, 0x80000000), (47, 0x7FFF_FFFF_FFFF), (32, 0xFFFFF800)):
-            bw = bits_type(width)
-            graph = GraphBuilder()
-            block = graph.block(bw)
-            (a,) = block.params
-            mixed = block.op1(Operation.BIT_XOR, (a, block.const(bw, value)), bw)
-            block.ret(block.op1(Operation.UDIV, (mixed, block.const(bw, 8)), bw))
-            entry = graph.function((bw,), (bw,))
-            reader, image = _compile(entry, tuple(graph.objects.values()))
+        for width, value in CONSTANTS:
+            entry, objects = constant_program(width, value)
+            reader, image = _compile(entry, objects)
             for argument in _interesting(width):
                 with self.subTest(width=width, value=hex(value), argument=argument):
                     self.assertEqual(run_riscv64(image, (argument,)), _reference(reader, entry.cid, (argument,)))
 
     def test_register_pressure_spills_through_loop_parameters(self):
         """24 values live around a loop: more than the eleven allocatable registers."""
-        b64, b8 = bits_type(64), bits_type(8)
-        count = 24
-        graph = GraphBuilder()
-        entry_block = graph.block(b64, b64)
-        a, b = entry_block.params
-        values = [entry_block.op1(Operation.ADD_WRAP, (entry_block.op1(Operation.MUL_WRAP, (a, entry_block.const(b64, k + 3)), b64), b), b64) for k in range(count)]
-        loop = graph.block(b8, *(b64,) * count)
-        exit_block = graph.block(*(b64,) * count)
-        entry_block.br(loop, entry_block.const(b8, 0), *values)
-        counter, *carried = loop.params
-        # Rotate the carried values each iteration: every back-edge copy overlaps.
-        rotated = [loop.op1(Operation.BIT_XOR, (carried[(k + 1) % count], carried[k]), b64) for k in range(count)]
-        following = loop.op1(Operation.ADD_WRAP, (counter, loop.const(b8, 1)), b8)
-        condition = loop.op1(Operation.INT_COMPARE, (following, loop.const(b8, 5)), B1, attributes=(IntCompare.ULT,))
-        loop.cbr(condition, loop, (following, *rotated[1:], rotated[0]), exit_block, tuple(carried))
-        total = exit_block.params[0]
-        for k, value in enumerate(exit_block.params[1:]):
-            total = exit_block.op1(Operation.ADD_WRAP, (exit_block.op1(Operation.MUL_WRAP, (total, exit_block.const(b64, 31)), b64), value), b64)
-        exit_block.ret(total)
-        entry = graph.function((b64, b64), (b64,))
-        reader, image = _compile(entry, tuple(graph.objects.values()))
-        for call in ((1, 2), (0x9E3779B97F4A7C15, 7), ((1 << 64) - 1, (1 << 63))):
+        entry, objects = pressure_program()
+        reader, image = _compile(entry, objects)
+        for call in PRESSURE_CALLS:
             with self.subTest(call=call):
                 self.assertEqual(run_riscv64(image, call), _reference(reader, entry.cid, call))
 
@@ -181,21 +249,11 @@ class Riscv64DifferentialTests(unittest.TestCase):
 @unittest.skipUnless(EMULATOR, "requires the unicorn RV64 emulator")
 class Riscv64TrapTests(unittest.TestCase):
     def test_zero_divisor_and_explicit_trap(self):
-        b32 = bits_type(32)
-        graph = GraphBuilder()
-        entry_block = graph.block(b32, b32)
-        a, b = entry_block.params
-        trap_block = graph.block()
-        done = graph.block(b32)
-        is_seven = entry_block.op1(Operation.INT_COMPARE, (a, entry_block.const(b32, 7)), B1, attributes=(IntCompare.EQ,))
-        entry_block.cbr(is_seven, trap_block, (), done, (entry_block.op1(Operation.UREM, (a, b), b32),))
-        trap_block.terminator = Terminator(TerminatorKind.TRAP)
-        done.ret(done.params[0])
-        entry = graph.function((b32, b32), (b32,))
-        reader, image = _compile(entry, tuple(graph.objects.values()))
+        entry, objects = trap_program()
+        reader, image = _compile(entry, objects)
         # RISC-V remu by zero would return the dividend; XAX requires the trap.
-        self.assertEqual([run_riscv64(image, call) for call in ((9, 4), (9, 0), (7, 1))], [1, "trap", "trap"])
-        self.assertEqual(_reference(reader, entry.cid, (9, 0)), "trap")
+        self.assertEqual([run_riscv64(image, call) for call in TRAP_CALLS], [1, "trap", "trap"])
+        self.assertEqual([_reference(reader, entry.cid, call) for call in TRAP_CALLS], [1, "trap", "trap"])
 
 
 class Riscv64PipelineTests(unittest.TestCase):

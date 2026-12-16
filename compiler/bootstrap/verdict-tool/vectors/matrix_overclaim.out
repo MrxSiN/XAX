@@ -1,0 +1,3 @@
+windows-x86_64-pe.memory: missing evidence no/such/file.json
+windows-x86_64-pe.simd: bare label EXECUTED needs evidence
+windows-x86_64-pe: claimed R4 but evidence supports R3
