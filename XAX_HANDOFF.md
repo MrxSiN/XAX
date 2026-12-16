@@ -5055,3 +5055,29 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6
 - **Next:** WP1: parameterize the bridge and resources templates by layout constants so their instances are `const`
   edits, and fold Android's three reader-B variants into one (ledger transactions on the templates); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
   phone is connected; WP4's remaining direct-executor test files.
+
+## OI-70: all PRs merged, WP1 instances small, oracle slice 5 — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP1 and WP4)".
+
+- **Done (EXECUTED):** the owner said "Merge them all": #400, #402–#404, #406–#421 are in `main`. WP1 (#422): the
+  bridge and resources templates and Android read single input words through `input_at`, and Android has one word
+  reader, so every Android instance batch is a few hundred lines (ledger `0056-wp1-*`). WP4 (#423): the native
+  oracle covers atomics, fences and pointer casts (slice 5), and the test-side oracle helpers are `agreed_execute`.
+- **Decisions taken autonomously** (unattended run; the owner may amend):
+  - Merge conflicts in the shared oracle README, `test_native_oracle.py` and `XAX_DECISIONS.md` were resolved by
+    keeping both sides, without waiting for CI on each conflict commit (each was a union of independent additions;
+    `test_native_oracle` passed locally after the first).
+  - The rules templates' word-reader cap rises from 1,048,576 to 16,777,216 words, the value the DEX and resources
+    templates use; the arena's own bound check makes this safe. The ELF byte reader is not folded (different input
+    form). See the ADR-469 amendment of 2026-12-17.
+  - `input_at` is a function boundary, not `const` edits: the difference is the data path, not a constant.
+  - Template transactions are numbered `0056-*`, the next release's prefix, and land on `main` (they change no driver).
+  - `function.address`/`call.indirect` stay declined: an indirect call is frame-push work, a separate slice.
+  - WP5 is not started tonight: it is driver and seed-rotation work that needs a release branch and hours of
+    self-build and evidence, which an unattended night cannot check safely.
+- **Needs the owner:** merging #422 and #423 if their CI passes (the run may merge them itself if it is still going).
+- **Next:** WP5 in a release (ADR-471's H1 families lowered per target: Linux startup ABI, Windows
+  `GetCommandLineW`/`CommandLineToArgvW` and `kernel32`, rule `HOST-FAMILY-UNSUPPORTED`); oracle slice 6 for
+  `function.address` and `call.indirect`; the sailfish null-arm run when that phone is connected.
+

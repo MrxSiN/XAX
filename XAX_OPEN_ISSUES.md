@@ -4540,6 +4540,31 @@ reached their limits first; the edit engine and the verifier come next.
   WTF-8; exact comparison; deterministic rendering). WP5 may start; it changes the compiler's target lowering, so it
   is release work.
 
+
+### Progress (2026-12-17, WP1 and WP4)
+
+- **Merged (2026-12-17).** On the owner's "Merge them all", every open OI-70 pull request merged into `main`: #400,
+  #402–#404, #406–#421. The shared files (`oracle/README.md`, `test_native_oracle.py`, `XAX_DECISIONS.md`) were
+  resolved by keeping both sides; the two defects that left (a duplicate ADR-469 index line, a lost line in the
+  oracle README) are fixed in #422 and #423.
+- **WP1, instances without whole-function definitions (#422).** EXECUTED on Windows 11 (T-a, all 14 component
+  batches) and in WSL 2 (`test_xax_selfhost_dex`, `_android_resources`, `_android_rules`, `_android_managed_rules`,
+  `_android`: 11 passed, 232 subtests; `test_store_regeneration` and `test_status_docs`: 73 passed). The 2026-12-16
+  finding that the bridge and resources instances differed "in layout constants" was imprecise: every difference sat
+  in inlined input reads (the template's input view against Android's workspace copy), which is N1's input-source
+  parameter. Both templates and Android now read those words through one `input_at` function (ledger
+  `0056-wp1-input-at-*`), so the instances are `define` and `replace` of three small functions; the bridge's batch
+  fell from 54,139 lines to 302. Reader B was one word reader with two caps plus a byte reader: the rules templates
+  take the 16,777,216-word cap by a `const` edit and Android holds one word reader (`0056-wp1-word-reader-*`). The
+  ELF byte reader stays: it reads a different input form. ADR-469 amendment of 2026-12-17.
+- **WP4, slice 5 of the native oracle (#423).** EXECUTED on Windows 11 and Linux x86-64 (WSL 2): atomic load,
+  store, exchange, wrapping add, compare-exchange and fence, and `pointer.cast`, agree with the Python executor on
+  119 cases (`benchmarks/oracle_atomics_evidence.json`). `test_xax_compiler`, `test_oi11_atomic_policy` and
+  `test_xax_general_language` moved their atomic and cast calls to `agreed_execute`, and the three local copies of it
+  (#418–#420) now import it. Still declined: `function.address` and `call.indirect` (one test call), because an
+  indirect call needs the interpreter's frame-push path; calls with resource tokens, fuel limits, float arguments
+  outside `agreed_execute`'s form, or exception-type checks stay on the Python executor.
+- **WP5 not started.** It changes the driver's target lowering, so it is release work (`compiler/AGENTS.md`).
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
