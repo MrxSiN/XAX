@@ -171,6 +171,15 @@ class NativeOracleTests(unittest.TestCase):
                 reader = program_store(function, target, objects)
                 self.assertEqual(native_run(reader.data, function.cid, arguments), _reference(reader, function.cid, arguments))
 
+    def test_both_oracles_agree_on_the_blake3_compress_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from test_xax_native_blake3 import corpus, words_program
+
+        reader, entry = words_program()
+        for arguments in corpus():
+            with self.subTest(arguments=arguments):
+                self.assertEqual(native_run(reader.data, entry.cid, arguments), _reference(reader, entry.cid, arguments))
+
     def test_both_oracles_agree_on_the_narrow_compare_corpus(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from test_x86_64_narrow_signed_compare import WIDTHS, _compare_program, _values
