@@ -5097,3 +5097,23 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, or
 - **Next:** WP5 in a release (ADR-471's H1 families lowered per target: Linux startup ABI, Windows
   `GetCommandLineW`/`CommandLineToArgvW` and `kernel32`, rule `HOST-FAMILY-UNSUPPORTED`); the sailfish null-arm run
   when that phone is connected.
+
+## OI-70: WP5 first sub-batch, H1 file and exit members — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 first sub-batch)".
+
+- **Done (EXECUTED):** ledger `0056-h1-host-families` on `release/0056` (PR from `oi70-wp5-h1-file-exit`): the H1
+  members `exit`, `open_read`, `open_write`, `read`, `write`, `close` lower on Linux and Windows; one store builds for
+  both and behaves the same on both (`compiler/bootstrap/evolution/native/0056/README.md`).
+- **Decisions taken autonomously** (unattended run; the owner may amend), recorded as ADR-473:
+  - H1 members are `xax-host-v1` declarations whose library is the family, not a new ABI.
+  - `open(path, mode)` became `open_read(path)` and `open_write(path)`: fixed templates, no mode encoding.
+  - Windows file members use the C runtime (`_wopen`, `_read`, `_write`, `_close`, `_setmode` binary mode), not
+    `kernel32` handles, so a descriptor is the same small integer on both hosts.
+  - Windows imports come from `win64-c` declarations the program carries in a never-called function.
+- **Pitfall:** `wsl -- sh -c '...$?...'` expands `$?` in the launcher's shell (always 0); use `wsl --exec`.
+- **Next:** WP5 sub-batch 2: `argument_count`/`argument_copy` (the process entry saves argc/argv; Windows
+  `GetCommandLineW` + `CommandLineToArgvW` with a WTF-8 copy), then `HOST-FAMILY-UNSUPPORTED` (including a missing
+  import declaration) and the error classes; then the rest of OI-70, open issues and OIs before release 0056 (owner's
+  instruction, 2026-12-17). Scratch generators live outside the repository (`D:\GitHub\scratch56`, not committed).
+

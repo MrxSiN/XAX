@@ -4574,6 +4574,17 @@ reached their limits first; the edit engine and the verifier come next.
   store-view address tagged with 2^62; a `call.indirect` target without the tag declines (`decline 43`). The
   operations still on the Python executor only are `call.foreign`, `pointer.address`, `pointer.rebase` and heap views.
 
+### Progress (2026-12-17, WP5 first sub-batch)
+
+- **WP5, H1 file and exit members.** Release branch `release/0056`, ledger `0056-h1-host-families` (driver and x86-64
+  twin, [ADR-473](XAX_DECISIONS.md), docs/11 §19.2b). `host.process` `exit` and `host.file` `open_read`, `open_write`,
+  `read`, `write`, `close` are `xax-host-v1` members; Linux lowers them to inline system calls, Windows to
+  `ExitProcess` and the C runtime in binary mode. EXECUTED: one construct store built for Linux and for Windows exits
+  37 with the same output and file on Windows 11 and Linux x86-64 (WSL 2); C2 equals C1 on Windows
+  (`compiler/bootstrap/evolution/native/0056/README.md`). Still open in WP5: `argument_count`/`argument_copy` (an entry
+  copy of the startup state), `HOST-FAMILY-UNSUPPORTED` (also for a missing import declaration, which now fails
+  with no diagnostic), the error classes of ADR-471 (3), and ADR-471's test obligations beyond this slice.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).

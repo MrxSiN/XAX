@@ -64,6 +64,7 @@
   - [19.1 `linux-x86_64-syscall-v1`](#191-linux-x86_64-syscall-v1)
   - [19.2 `sysv-x86_64-c`](#192-sysv-x86_64-c)
   - [19.2a `linux-x86_64-startup-v1`](#192a-linux-x86_64-startup-v1)
+  - [19.2b `xax-host-v1` host families](#192b-xax-host-v1-host-families)
   - [19.3 Process lifecycle](#193-process-lifecycle)
   - [19.4 `linux-x86_64-process-v1` (ADR-224, 2026-10-08)](#194-linux-x86_64-process-v1-adr-224-2026-10-08)
 - [20. JVM slice (`jvm-classfile-v1`, ADR-112, 2026-10-03)](#20-jvm-slice-jvm-classfile-v1-adr-112-2026-10-03)
@@ -795,6 +796,34 @@ Aggregates, stack arguments, variadics, and symbol versioning are OI-40.
 An index at or past `argc`/`envc` traps. `*_length` excludes the terminating NUL. `*_copy` copies at most the destination view's static extent and returns the bytes copied, so a result below `*_length` reports truncation. `auxv_value` returns 0 when the type is absent. Lowering: the entry frame has no pushes, so `&argc = rsp + frame size`. Each read uses only volatile registers (`rax, rcx, rdx, rsi, rdi, r11`), with bounded scans to the `envp` NULL and `AT_NULL`, and `rep movsb` for copies.
 
 Each read is treated like a call for allocation.
+
+### 19.2b `xax-host-v1` host families
+
+A foreign declaration with ABI `xax-host-v1` names one host member; its lowering belongs to the target, so one store
+builds for Linux and Windows (ADR-400, ADR-471, ADR-473). ADR-400's memory members have library `xax` (`commit`,
+`reserve`, `free`). The H1 members have the family as library and the member as name, and are recognized by name and
+machine-operand count:
+
+| Family | Member | Machine operands | Linux x86-64 | Windows x86-64 (PE) |
+|---|---|---|---|---|
+| `host.process` | `exit` | code | `exit_group(code)` | `ExitProcess(code)` |
+| `host.file` | `open_read` | path | `openat(AT_FDCWD, path, O_RDONLY)` | `_wopen(path, _O_BINARY \| _O_RDONLY)` |
+| `host.file` | `open_write` | path | `openat(AT_FDCWD, path, O_WRONLY \| O_CREAT \| O_TRUNC, 0644)` | `_wopen(path, _O_BINARY \| _O_WRONLY \| _O_CREAT \| _O_TRUNC, _S_IREAD \| _S_IWRITE)` |
+| `host.file` | `read` | fd, buffer, bytes | `read` | `_setmode(fd, _O_BINARY)`, then `_read` |
+| `host.file` | `write` | fd, buffer, bytes | `write` | `_setmode(fd, _O_BINARY)`, then `_write` |
+| `host.file` | `close` | fd | `close` | `_close` |
+
+- A path is a NUL-terminated native value (ADR-472). On Windows the lowering converts its WTF-8 bytes to UTF-16 in a
+  2048-unit stack buffer: a path of more than 2047 units, or a lead byte without its continuation bytes, gives -1 with no
+  call.
+- A result is `bits<64>`: the descriptor or the byte count, negative on failure (`-errno` on Linux, -1 on Windows).
+  ADR-471's portable error classes are not lowered yet.
+- On Windows every descriptor a member reads or writes is in binary mode: no CRLF translation, as on Linux.
+- On Windows the lowering calls imports through `win64-c` declarations the store carries, as `commit` does with
+  `VirtualAlloc`: `kernel32.dll` `ExitProcess`, and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode` and `_wopen`. A
+  function that the module lists and never calls keeps them without code. Without the declaration the build fails.
+- Not yet lowered (OI-70 WP5): `argument_count`, `argument_copy`, rule `HOST-FAMILY-UNSUPPORTED`. Another member, or a
+  member with another operand count, is an unknown declaration (`NATIVE-FOREIGN-ABI`).
 
 ### 19.3 Process lifecycle
 
