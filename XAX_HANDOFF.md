@@ -5117,3 +5117,19 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP
   import declaration) and the error classes; then the rest of OI-70, open issues and OIs before release 0056 (owner's
   instruction, 2026-12-17). Scratch generators live outside the repository (`D:\GitHub\scratch56`, not committed).
 
+## OI-70: WP5 second sub-batch, H1 argument members — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 second sub-batch)".
+
+- **Done (EXECUTED):** ledger `0056-h1-arguments` (branch `oi70-wp5-h1-arguments`, stacked on
+  `oi70-wp5-h1-file-exit`): `argument_count`, `argument_length`, `argument_copy` on both hosts.
+- **Decisions taken autonomously** (ADR-474): startup-read shapes, because a foreign call ends any heap-view token
+  (ADR-471's `(index, ptr, view)` shape cannot be declared); Linux keeps them process-entry only; Windows parses the
+  command line on every call and frees it.
+- **Method:** `foreign_call` was edited by defining it again from its own view (two inserted calls, three callees
+  switched) and one `replace`; its blocks thread about 35 values whose slot positions are stable (slot 9 `fc_obj`,
+  13 `fc_n`, 16 `fc_saved`, 20 `fc_rec`, 22 `fc_start`).
+- **Next:** `HOST-FAMILY-UNSUPPORTED` for an unknown H1 member and for a missing import declaration, then the error
+  classes; then the remaining OI-70 work packages, open issues (#394, #395, #401, #405 first) and OIs, then release
+  0056.
+

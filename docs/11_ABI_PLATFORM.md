@@ -807,12 +807,22 @@ machine-operand count:
 | Family | Member | Machine operands | Linux x86-64 | Windows x86-64 (PE) |
 |---|---|---|---|---|
 | `host.process` | `exit` | code | `exit_group(code)` | `ExitProcess(code)` |
+| `host.process` | `argument_count` | none | startup `argc` (§19.2a) | `CommandLineToArgvW(GetCommandLineW())`'s count |
+| `host.process` | `argument_length` | index | startup `arg_length` | the WTF-8 length of that argument |
+| `host.process` | `argument_copy` | index, destination | startup `arg_copy` | the WTF-8 sequences that fit in the destination view |
 | `host.file` | `open_read` | path | `openat(AT_FDCWD, path, O_RDONLY)` | `_wopen(path, _O_BINARY \| _O_RDONLY)` |
 | `host.file` | `open_write` | path | `openat(AT_FDCWD, path, O_WRONLY \| O_CREAT \| O_TRUNC, 0644)` | `_wopen(path, _O_BINARY \| _O_WRONLY \| _O_CREAT \| _O_TRUNC, _S_IREAD \| _S_IWRITE)` |
 | `host.file` | `read` | fd, buffer, bytes | `read` | `_setmode(fd, _O_BINARY)`, then `_read` |
 | `host.file` | `write` | fd, buffer, bytes | `write` | `_setmode(fd, _O_BINARY)`, then `_write` |
 | `host.file` | `close` | fd | `close` | `_close` |
 
+- The argument members have the shapes of the startup reads: `argument_count() -> bits<64>`,
+  `argument_length(index) -> bits<64>` and `argument_copy(index, ptr<bytes,rw>, memory) -> (bits<64>, memory)`, which
+  copies at most the destination view's static extent and returns the bytes copied (a result below the length reports
+  truncation). An index at or past the count traps on both hosts. Values are native (ADR-472): Linux bytes, Windows
+  WTF-8. On Linux they are startup reads, so they are allowed only in the process entry
+  (`LINUX-STARTUP-PROCESS-ENTRY`); Windows lowers them in any function, freeing the argument array after each call
+  (ADR-474).
 - A path is a NUL-terminated native value (ADR-472). On Windows the lowering converts its WTF-8 bytes to UTF-16 in a
   2048-unit stack buffer: a path of more than 2047 units, or a lead byte without its continuation bytes, gives -1 with no
   call.
@@ -820,9 +830,10 @@ machine-operand count:
   ADR-471's portable error classes are not lowered yet.
 - On Windows every descriptor a member reads or writes is in binary mode: no CRLF translation, as on Linux.
 - On Windows the lowering calls imports through `win64-c` declarations the store carries, as `commit` does with
-  `VirtualAlloc`: `kernel32.dll` `ExitProcess`, and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode` and `_wopen`. A
+  `VirtualAlloc`: `kernel32.dll` `ExitProcess`, `GetCommandLineW` and `LocalFree`, `shell32.dll` `CommandLineToArgvW`,
+  and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode` and `_wopen`. A
   function that the module lists and never calls keeps them without code. Without the declaration the build fails.
-- Not yet lowered (OI-70 WP5): `argument_count`, `argument_copy`, rule `HOST-FAMILY-UNSUPPORTED`. Another member, or a
+- Not yet lowered (OI-70 WP5): rule `HOST-FAMILY-UNSUPPORTED`. Another member, or a
   member with another operand count, is an unknown declaration (`NATIVE-FOREIGN-ABI`).
 
 ### 19.3 Process lifecycle
