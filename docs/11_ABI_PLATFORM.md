@@ -731,7 +731,7 @@ Each foreign ABI string is owned by one backend and profile: x86-64 accepts `win
 
 ### 17.3 Process lifecycle
 
-The PE entry point is the XAX entry function itself: it takes no machine parameters and returns only integers (`XAX.PE.ENTRY`). The container emits no startup or exit code. Because a process whose loader worker threads are alive does not end when the entry returns, termination is the program's explicit `ExitProcess` call. TLS callbacks, exception/unwind tables, exports, and resources are absent until explicit contracts require them (OI-33).
+The PE entry point is the XAX entry function itself: it takes no machine parameters and returns only integers (`XAX.PE.ENTRY`). The container emits no startup or exit code. Because a process whose loader worker threads are alive does not end when the entry returns, termination is the program's explicit `ExitProcess` call. TLS callbacks and exception/unwind tables are absent until explicit contracts require them (OI-33). Exports are §21.9h's DLL members; the only resource is an application icon (§17.6).
 
 ### 17.4 Heap views
 
@@ -740,6 +740,10 @@ The PE entry point is the XAX entry function itself: it takes no machine paramet
 ### 17.5 Win64 callbacks and thread handles
 
 A `win64-c` code-entry pointer names a pure XAX function with no proof parameters or results. Because the XAX Windows convention is already Win64, its address is the function entry; no adapter or runtime is emitted. `win32_thread_api` declares `CreateThread`, `WaitForSingleObject`, `GetExitCodeThread`, and `CloseHandle`. The returned thread handle travels with a linear proof resource through wait and result queries and is consumed by close. The committed Windows-host fixture executes that complete lifecycle and obtains the XAX callback's exit code (ADR-170).
+
+### 17.6 Application icon (ADR-479)
+
+A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an ICO file's bytes. When the store holds one, an executable or DLL gets a `.rsrc` section after its last section, and the resource data directory names it. The section holds one `RT_ICON` per image (IDs 1 to n, in file order) and one `RT_GROUP_ICON` with ID 1, all with language 0. The image bytes are copied unchanged, so PNG entries need no conversion. The layout is deterministic: the directories, the data entries, then the images in order and the group, each padded to 8 bytes. An image without the carrier is unchanged. More than one carrier rejects `XAX.WINDOWS.RESOURCE` / `PE-ICON-UNIQUE`. Data the loader cannot use rejects `PE-ICON-DATA`, with actual `header` (reserved not 0 or type not 1), `entries` (no entry, or the directory past the data) or `image` (an image shorter than 8 bytes, outside the data, or neither PNG nor a 40-byte `BITMAPINFOHEADER`). Other targets ignore the carrier.
 
 ## 18. wasm32 WASI slice (2026-10-02)
 

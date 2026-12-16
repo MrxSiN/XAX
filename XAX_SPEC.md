@@ -1497,6 +1497,8 @@ A DLL may also carry loader forwards (`windows-pe-forward-v1`: an export whose a
 
 Longer work goes to a thread that starts after the lock is released.
 
+An executable or DLL MAY carry one application icon (`windows-pe-icon-v1`, ADR-479): an identity-only TARGET holding the prefix and an ICO file's bytes. The container then writes a deterministic `.rsrc` section with `RT_ICON` and `RT_GROUP_ICON` entries (docs/11 §17.6). A second carrier, or data that is not a usable ICO file, MUST reject (`PE-ICON-UNIQUE`, `PE-ICON-DATA`).
+
 COM interface methods (ADR-260) are `win64-c` declarations whose library is `com:<Interface>` and whose name is `vtable:<k>` (canonical decimal, `k < 2^24`). A colon cannot occur in a Windows file name, so such a library never names a DLL. Input 0 MUST be the `bits<64>` interface pointer. The call passes it as `this` and calls `(*(void***)this)[k]` under `win64-c`, lowered on x86-64 as `mov rax, [rcx]; call [rax + 8k]`.
 
 No import slot is created, and no code address becomes an XAX value. A malformed method rejects at lowering (`WIN64-COM-METHOD`). The interface pointer is a foreign handle, like a `HANDLE` passed to kernel32: XAX never dereferences it, and its validity is part of the declared foreign contract.

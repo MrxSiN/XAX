@@ -160,3 +160,36 @@ Three transactions per store, each with one `replace`:
   declare `_errno`. The older evidence stores above lack it and are rejected by this compiler.
 - A store without the `_errno` declaration is rejected with `msvcrt.dll _errno`, `open_write`.
 - C2 equals C1 on Windows, and the request is the driver's.
+
+## Ledgers 0056-pe-icon: the Windows application icon (ADR-479, issue #405)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-pe-icon.batch` | the driver | F734 `pe` (the PE writer) |
+| `0056-pe-icon-x86-64.batch` | `xax_x86_64_general.xax` | F86 (the same function) |
+
+Each batch adds two functions and replaces `pe` with the wrapper (ADR-400's pattern):
+
+- `pe2()` runs `pe`, then looks for reference-free TARGETs whose identity starts with `windows-pe-icon-v1`. Without
+  one it returns `pe`'s result, so the image is unchanged. With one it checks the ICO data and appends the `.rsrc`
+  section at the file end, which is already on a 512-byte boundary. It then patches `NumberOfSections`,
+  `SizeOfInitializedData`, `SizeOfImage`, data directory 2 and a new section header. Its RVA is the old
+  `SizeOfImage`. The section is written in the ELF buffer (`_ra` slots 222 and 223), within the buffer's
+  capacity.
+- `icorej(k, which, n)` writes the rejection as `reject_at` does (only with `I_OK` set and no earlier record):
+  `XAX.WINDOWS.RESOURCE`, the carrier's CID, then `PE-ICON-UNIQUE` or `PE-ICON-DATA` with its actual value.
+
+**Evidence (EXECUTED, 2026-12-17, Windows 11, candidate compiler).** The stores are constructs with the carrier as a
+module member:
+
+- `pe-icon.xax`: an executable whose `main` exits 42. Its icon has a 32×32 PNG image (red) and a 16×16 32-bit
+  BMP image (green). The built image runs and exits 42. `ExtractAssociatedIcon` gives the red 32×32 image.
+  `FindResource` finds `RT_ICON` 1 (99 bytes), `RT_ICON` 2 (1,128 bytes) and `RT_GROUP_ICON` 1 (34 bytes), and
+  `LoadImage(…, 16, 16)` gives the green image.
+- `pe-icon-dll.xax`: a DLL exporting `Add` with the same icon. It loads, `Add(40, 2)` is 42, and Explorer's
+  extraction gives the red image.
+- `pe-icon-none.xax`: the same program without the carrier. Its image is byte-identical to the seed's build.
+- Rejections: `pe-icon-bad-header.xax` (type 2) and `pe-icon-bad-short.xax` (4 bytes) give `header`.
+  `pe-icon-bad-entries.xax` (100 entries) gives `entries`. `pe-icon-bad-offset.xax` (an image past the end) and
+  `pe-icon-bad-format.xax` (a `GIF8` image) give `image`. `pe-icon-two.xax` gives `PE-ICON-UNIQUE` with actual 2.
+- C2 equals C1 on Windows for this candidate, because the driver has no icon carrier.
