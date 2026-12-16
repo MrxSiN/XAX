@@ -25,7 +25,8 @@ class WindowsGeneratorTests(unittest.TestCase):
     def test_the_store_is_its_batches(self):
         """generator.batch on the ledger seed, then entry.batch (2026-11-25: the package entry is read after the package
         identity and the entry name, not at a fixed byte), then driver.batch (the general driver's entry), then hosts.batch
-        (2026-12-11: every caller of a host function calls its Windows body, not only main)."""
+        (2026-12-11: every caller of a host function calls its Windows body, not only main), then capacity.batch (2026-12-16:
+        256 MiB views, OI-70 N7)."""
         with tempfile.TemporaryDirectory() as directory:
             first, out = Path(directory) / "first.xax", Path(directory) / "tool.xax"
             subprocess.run([str(SEED), "edit", str(BOOTSTRAP / "evolution" / "ledger-tool" / "seed.xax"), str(GENERATOR / "generator.batch"), str(first)], check=True)
@@ -33,7 +34,9 @@ class WindowsGeneratorTests(unittest.TestCase):
             subprocess.run([str(SEED), "edit", str(first), str(GENERATOR / "entry.batch"), str(second)], check=True)
             third = Path(directory) / "third.xax"
             subprocess.run([str(SEED), "edit", str(second), str(GENERATOR / "driver.batch"), str(third)], check=True)
-            subprocess.run([str(SEED), "edit", str(third), str(GENERATOR / "hosts.batch"), str(out)], check=True)
+            fourth = Path(directory) / "fourth.xax"
+            subprocess.run([str(SEED), "edit", str(third), str(GENERATOR / "hosts.batch"), str(fourth)], check=True)
+            subprocess.run([str(SEED), "edit", str(fourth), str(GENERATOR / "capacity.batch"), str(out)], check=True)
             self.assertEqual(out.read_bytes(), (GENERATOR / "xax_hosting.xax").read_bytes())
 
     def test_the_hosted_tools_are_generated(self):
@@ -65,13 +68,14 @@ class WindowsGeneratorTests(unittest.TestCase):
             self.assertEqual(store.read_bytes(), (tool / "xax_ledger.xax").read_bytes())
 
     def test_the_request_tool_is_hosted_and_its_batches(self):
-        """xax_request.xax is request.batch then driver.batch on the ledger seed, and its Windows store is generate.sh's
-        output (OI-60)."""
+        """xax_request.xax is request.batch, driver.batch and capacity.batch (256 MiB views, OI-70 N7) on the ledger seed,
+        and its Windows store is generate.sh's output (OI-60)."""
         tool = BOOTSTRAP / "evolution" / "request-tool"
         with tempfile.TemporaryDirectory() as directory:
-            first, store, hosted = (Path(directory) / name for name in ("first.xax", "store.xax", "hosted.xax"))
+            first, second, store, hosted = (Path(directory) / name for name in ("first.xax", "second.xax", "store.xax", "hosted.xax"))
             subprocess.run([str(SEED), "edit", str(BOOTSTRAP / "evolution" / "ledger-tool" / "seed.xax"), str(tool / "request.batch"), str(first)], check=True, capture_output=True)
-            subprocess.run([str(SEED), "edit", str(first), str(tool / "driver.batch"), str(store)], check=True, capture_output=True)
+            subprocess.run([str(SEED), "edit", str(first), str(tool / "driver.batch"), str(second)], check=True, capture_output=True)
+            subprocess.run([str(SEED), "edit", str(second), str(tool / "capacity.batch"), str(store)], check=True, capture_output=True)
             self.assertEqual(store.read_bytes(), (tool / "xax_request.xax").read_bytes())
             subprocess.run(["sh", str(GENERATOR / "generate.sh"), str(tool / "xax_request.xax"), str(hosted)], check=True, capture_output=True, timeout=1800)
             self.assertEqual(hosted.read_bytes(), (tool / "xax_request_windows.xax").read_bytes())
