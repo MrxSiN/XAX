@@ -183,6 +183,18 @@ class NativeOracleTests(unittest.TestCase):
                 with self.subTest(program=index, arguments=arguments):
                     self.assertEqual(native_run(reader.data, functions[index].cid, arguments), _reference(reader, functions[index].cid, arguments))
 
+    def test_both_oracles_agree_on_the_riscv64_corpus(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from xax_compiler import riscv64_baremetal_target
+        from xax_graph_builder import program_store
+        from test_xax_riscv64 import corpus
+
+        for index, (entry, objects, calls) in enumerate(corpus()):
+            reader = program_store(entry, riscv64_baremetal_target(), objects)
+            for call in calls:
+                with self.subTest(program=index, call=call):
+                    self.assertEqual(native_run(reader.data, entry.cid, call), _reference(reader, entry.cid, call))
+
     def test_both_oracles_agree_on_the_narrow_compare_corpus(self):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         from test_x86_64_narrow_signed_compare import WIDTHS, _compare_program, _values

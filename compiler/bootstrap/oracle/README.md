@@ -156,3 +156,8 @@ pairs each) of `test_xax_aarch64_regalloc_differential` on Windows 11 and on Lin
 (`../../benchmarks/oracle_aarch64_regalloc_evidence.json`). That test's expected values now come from
 `oracle_execute`, and `tests/test_native_oracle.py` keeps checking the agreement. The test itself still needs the NDK,
 `qemu-aarch64` and a bionic root, so it was NOT RUN here.
+
+**RISC-V 64 lowering (EXECUTED, 2026-12-16):** both oracles agree on the 386 cases (48 programs) of
+`test_xax_riscv64`'s `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_riscv64_evidence.json`).
+That test's expected values now come from the native oracle where it runs, and `tests/test_native_oracle.py` keeps
+checking the agreement. The test ran under the unicorn RV64 emulator on both hosts (EXECUTED; emulator, not hardware).
