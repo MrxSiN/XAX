@@ -4446,7 +4446,7 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
 ### Progress (2026-12-16, N7 measured)
 
 This corrects the N7 rows of "Baseline at release 0055". The driver's store views are 256 MiB, not 64 MiB. Two tools
-and the edit engine reach their limits first.
+reached their limits first; the edit engine and the verifier come next.
 
 - **Driver file views: 256 MiB, measured.** On Windows 11 the 0055 Windows seed reads a 215,917,087-byte file (the
   driver with zeros appended) as far as its format check (`SER-STORE-LENGTH`). It rejects a 275,917,087-byte file with
@@ -4462,15 +4462,26 @@ and the edit engine reach their limits first.
   - MEASURED on a scratch driver padded to 74,282,768 bytes: the old request tool refuses it. The new one writes the
     same request as the reference on both hosts. That request is hosted, verified, resolved and built on both hosts,
     and the resulting compilers run.
-- **The edit engine is now the driver's binding limit.** `xaxc edit` declines (exit 2, no record) a batch whose result
-  passes about 74.5 MB.
-  - From the 0055 driver, a define adding 49,000 constants gave 74,457,777 bytes, and 50,000 constants declined.
-  - On the 72,886,523-byte padded store, 5,000 constants worked and 10,000 declined. Small edits on stores above
-    64 MiB work.
-  - That leaves about 8.5 MB of driver growth, about 14 releases at the 605 KB the driver grew from 0054 to 0055.
+- **The driver's next limits are about 16 MB away (MEASURED, Windows 11, the 0055 Windows seed).** Padding the 0055
+  driver (65,917,087 bytes, 16,196 objects, 3,280,922 nodes) found three limits inside the edit engine and the verifier,
+  not in the store views:
+  - Objects: `xaxc edit` declines (exit 2, no record) once a store would pass 65,536 objects, the size of the edit
+    engine's per-object tables. The driver plus 49,338 padding constants (65,534 objects) applies; plus 49,340
+    declines. Padding with one object per constant reaches it at about 74.5 MB,
+    while the driver averages about 4 KB per object.
+  - Store size: `xaxc edit` rejects a batch whose new store passes 81,920,000 bytes (`DRIVER-SNAPSHOT-CAPACITY`, exit 1).
+    An 82,122,188-byte store was written; a batch adding 1.6 MB more was rejected.
+  - Nodes: `xaxc verify` declines once a store holds about 4.07 million nodes, consistent with a 2^22-entry table.
+    Adding 785,000 nodes to the driver verifies (77,042,268 bytes); adding 792,000 declines (77,140,537 bytes). An
+    81,438,632-byte store with fewer added nodes verifies.
+  - At the driver's density (about 20 bytes per node) the node and size limits both fall near 82 MB, about 16 MB above
+    the 0055 driver; at the 605 KB the driver grew from 0054 to 0055 that is about 26 releases. The object limit is
+    not reached first.
+  - Decision (agent call, recorded for the owner): no capacity driver release now. Raising these limits means
+    relaying out the edit engine's and the verifier's workspace tables, not changing a view; do it as a release of its
+    own when the room left falls below about 5 MB. A scratch candidate that moved only the snapshot region built and
+    still declined at 65,536 objects (NOT RUN further).
   - `verify`, `resolve` and `build` ran on 74.3 MB requests (Linux build 198 s, 3.0 GB peak RSS).
-  - So the N7 driver release has to raise the edit engine's working regions (ADR-370's `BATCH_LIMIT` and `CANON`), not
-    the store views. Not yet found: which region declines.
 
 ### Fixed Constraints
 

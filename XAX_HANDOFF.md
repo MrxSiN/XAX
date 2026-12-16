@@ -5005,20 +5005,18 @@ Supersedes the "Needs the owner" and "Next" items of "OI-70 started" above. Deta
   (ADR-469) and, once ADR-B and ADR-C are written, WP5; retiring `xax_replacement.py` once the native check has run in
   CI; WP4's next area, RISC-V 64.
 
-## OI-70 N7: the request tool and Windows generator read 256 MiB; the edit engine limits the driver — 2026-12-16
+## OI-70 N7: the request tool and Windows generator read 256 MiB; the driver has about 16 MB of room — 2026-12-16
 
 This supersedes the N7 item of "Next" in the section above. Details are in OI-70 "Progress (2026-12-16, N7 measured)".
 
 - **Done (EXECUTED, MEASURED):** #407 gives the request tool and the Windows generator 256 MiB file views, with one
   batch on each tool store and no driver change. The request tool had 143,201 bytes of room left before it would have
   refused the driver. Measured on a 74.3 MB padded driver on Windows and Linux.
-- **Finding:** the driver's own store views are 256 MiB (ADR-370), so the baseline's driver row was wrong. The driver's
-  real limit is `xaxc edit`, which declines once a batch's result passes about 74.5 MB, about 8.5 MB above today's
-  driver.
+- **Finding:** the driver's own store views are 256 MiB (ADR-370), so the baseline's driver row was wrong. The next
+  limits are inside the edit engine (65,536 objects; an 81,920,000-byte store, `DRIVER-SNAPSHOT-CAPACITY`) and the
+  verifier (about 4.07 million nodes). For the real driver they fall near 82 MB, about 16 MB above today. No capacity
+  driver release now (agent call, in OI-70); one is due when the room falls below about 5 MB.
 - **Needs the owner:** merging #400, #402, #403, #404, #407 and this record.
 - **Next:**
-  - N7's driver release: find the edit-engine region that declines near 74.5 MB, raise it by a driver transaction on
-    a `release/<ledger>` branch (the ADR-319 and ADR-370 procedure, with seed rotation), and re-measure by padding.
-    To pad, insert N distinct constants into a small function's first block and apply one define batch per round
-    (scratch `pad2.py`, outside the repository).
-  - Then N6, retiring `xax_replacement.py`, and WP4's RISC-V 64 area, as before.
+  - N6: re-measure the R4 evidence with a null arm, then ADR-430 in the native matrix check.
+  - Then retiring `xax_replacement.py`, and WP4's RISC-V 64 area, as before.
