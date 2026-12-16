@@ -201,3 +201,10 @@ function, recursion-group members), on Windows 11 and on Linux x86-64 (WSL 2)
 (`../../benchmarks/oracle_compiler_evidence.json`). Its other 9 `execute` calls stay on the Python executor: the native
 oracle declines the atomic operations (`decline 21`), and resource-token arguments, a fuel limit and an exception type
 are outside its command line.
+
+**Remaining direct calls (EXECUTED, 2026-12-16):** `tests/test_native_oracle.py`'s `agreed_execute` checks that both
+oracles agree on a call and returns the native oracle's results. Five more test files use it at the call sites the
+native oracle covers: 785 calls agree on Windows 11 and on Linux x86-64 (WSL 2), 770 of them from the AArch64 Linux
+register-lowering differential (`../../benchmarks/oracle_remaining_direct_calls_evidence.json`). Not covered, so left
+on the Python executor: the atomic operations, `function.address` and `pointer.cast` (the native oracle declines them),
+float or object arguments that are not in that file's form, and traps checked by their exception type.

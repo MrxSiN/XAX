@@ -10,7 +10,7 @@ from xax_compiler import (
 )
 from xax_x86_64 import compile_native
 
-from test_native_oracle import oracle_execute  # the native oracle where it runs (ADR-405)
+from test_native_oracle import agreed_execute, oracle_execute
 
 
 def reader_for(entry, objects, target=None):
@@ -211,7 +211,7 @@ class GeneralLanguageCompletionTests(unittest.TestCase):
         entry = function(graph, (b32, b32), (b32,))
         target = x86_64_windows_general_target()
         reader = reader_for(entry, [b32, ptr, owner, effect, zero, graph, entry], target)
-        self.assertEqual(execute(reader, entry.cid, (4, 0xDEADBEEF)), (0xDEADBEEF,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (4, 0xDEADBEEF)), (0xDEADBEEF,))
         compile_native(reader, entry.cid, target.cid)
 
     def test_cyclic_cfg_loop(self):
@@ -240,7 +240,7 @@ class GeneralLanguageCompletionTests(unittest.TestCase):
         entry = function(graph, (b32,), (b32,))
         target = x86_64_windows_general_target()
         reader = reader_for(entry, [b1, b32, zero, one, graph, entry], target)
-        self.assertEqual(execute(reader, entry.cid, (5,)), (10,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (5,)), (10,))
         compile_native(reader, entry.cid, target.cid)
 
 

@@ -17,7 +17,9 @@ validation by execution over a fixed corpus, not a proof.
 from __future__ import annotations
 
 import random
+import sys
 import unittest
+from pathlib import Path
 
 from xax_aarch64 import _run_aarch64_unicorn, _unicorn_available, compile_aarch64_bound_target
 from xax_aarch64_regalloc import compile_linux_function
@@ -33,6 +35,10 @@ from xax_compiler import (
 from xax_graph_builder import GraphBuilder, program_store
 
 SEED, PER_WIDTH = 20261005, 10
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import agreed_execute  # noqa: E402
+
 WIDTHS = (8, 16, 32, 33, 64)
 B1 = bits_type(1)
 BINARY = (Operation.ADD_WRAP, Operation.SUB_WRAP, Operation.MUL_WRAP, Operation.BIT_AND, Operation.BIT_OR, Operation.BIT_XOR)
@@ -140,7 +146,7 @@ class LinuxAArch64AllocatorDifferentialTests(unittest.TestCase):
             self.assertTrue(_allocated(reader, function, target), width)
             for _ in range(4):
                 arguments = tuple(rng.choice(_edges(width)) if rng.random() < 0.5 else rng.getrandbits(width) for _ in range(3))
-                expected = execute(reader, function.cid, arguments)
+                expected = agreed_execute(reader, function.cid, arguments)
                 self.assertEqual(_run(reader, function, target, arguments), (expected[0],), (width, arguments))
 
     def test_values_live_across_calls_survive_register_pressure(self):
@@ -164,7 +170,7 @@ class LinuxAArch64AllocatorDifferentialTests(unittest.TestCase):
         reader = program_store(function, target, (*callee_graph.objects.values(), callee, *graph.objects.values()))
         self.assertTrue(_allocated(reader, function, target))
         for arguments in ((0, 0), (1, 2), (0x9E3779B97F4A7C15, (1 << 64) - 1)):
-            self.assertEqual(_run(reader, function, target, arguments), execute(reader, function.cid, arguments))
+            self.assertEqual(_run(reader, function, target, arguments), agreed_execute(reader, function.cid, arguments))
 
     def test_membership_bic_and_checked_accesses(self):
         """``x`` in {9, 10, 13, 32} (bit test), ``(t ^ 1) & u`` (bic), and a checked table access."""
@@ -185,7 +191,7 @@ class LinuxAArch64AllocatorDifferentialTests(unittest.TestCase):
         self.assertTrue(_allocated(reader, function, target))
         for value in (*range(0, 150), 255, 1 << 40, (1 << 64) - 1, (1 << 64) - 9):
             for flag_value in (0, 5):
-                self.assertEqual(_run(reader, function, target, (value, flag_value)), execute(reader, function.cid, (value, flag_value)), value)
+                self.assertEqual(_run(reader, function, target, (value, flag_value)), agreed_execute(reader, function.cid, (value, flag_value)), value)
 
     def test_a_zero_constant_is_never_read_as_the_stack_pointer(self):
         """Register 31 is SP in add/sub/compare immediate forms: ``0 + 4096`` and ``0 < 5`` must not read SP."""
@@ -241,7 +247,7 @@ class LinuxAArch64AllocatorDifferentialTests(unittest.TestCase):
         self.assertIn(bytes(int(value in (32, 10, 9, 13)) for value in range(256)), code)
         self.assertIn(bytes(int(value in (34, 92) or value < 32) for value in range(256)), code)
         for value in (*range(256), 256 + 32, 1 << 40 | 92, (1 << 64) - 1):
-            self.assertEqual(_run(reader, function, target, (value,)), execute(reader, function.cid, (value,)), value)
+            self.assertEqual(_run(reader, function, target, (value,)), agreed_execute(reader, function.cid, (value,)), value)
 
 
 if __name__ == "__main__":
