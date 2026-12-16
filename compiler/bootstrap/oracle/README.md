@@ -150,3 +150,9 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**Float authoring (EXECUTED, 2026-12-16):** both oracles agree on the batch-authored float function of
+`test_native_float_authoring` over its 62 `INPUTS`, 5 of which trap with `float-conversion`, on Linux x86-64 (WSL 2) and,
+with the store that test made, on Windows 11 (`../../benchmarks/oracle_float_authoring_evidence.json`). The test's
+expected value now comes from the native oracle, and it checks the agreement itself, on Linux x86-64 only, since it
+needs the Linux seed's `xaxc edit`.
