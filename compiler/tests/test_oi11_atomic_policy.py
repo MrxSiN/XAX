@@ -27,6 +27,8 @@ from xax_compiler import (
 )
 from xax_x86_64 import compile_native
 
+from test_native_oracle import agreed_execute  # ADR-405 (4): both oracles agree on these atomic calls
+
 
 def _atomic_node_bytes(image, node_index=2):
     ranges = [item for item in image.semantic_ranges if item.block_index == 0 and item.node_index == node_index]
@@ -103,7 +105,7 @@ def test_x86_seq_cst_load_is_deterministic_bounded_inline_without_helper():
     acquire_bytes = _atomic_node_bytes(acquire_image)
     seq_bytes = _atomic_node_bytes(first)
     assert first.code == second.code
-    assert execute(seq_reader, seq_entry.cid, (0x12345678,)) == (0x12345678,)
+    assert agreed_execute(seq_reader, seq_entry.cid, (0x12345678,)) == (0x12345678,)
     assert b"\x0f\xae\xf0" not in acquire_bytes
     assert b"\x0f\xae\xf0" in seq_bytes
     assert len(seq_bytes) - len(acquire_bytes) == 3
@@ -120,7 +122,7 @@ def test_aarch64_seq_cst_load_is_finite_four_instruction_lowering_without_helper
     acquire_bytes = _atomic_node_bytes(acquire)
     seq_bytes = _atomic_node_bytes(first)
     assert first.code == second.code
-    assert execute(seq_reader, seq_entry.cid, (0x12345678,)) == (0x12345678,)
+    assert agreed_execute(seq_reader, seq_entry.cid, (0x12345678,)) == (0x12345678,)
     assert acquire_bytes.hex() == "ea03009140fddf88"  # add x10,sp,#0; ldar w0,[x10]
     assert seq_bytes.hex() == "ea030091bf3b03d540fddf88bf3b03d5"
     assert len(acquire_bytes) == 8
@@ -135,7 +137,7 @@ def test_aarch64_bounded_sequence_supports_64_bit_naturally_aligned_load():
     node = _atomic_node_bytes(image)
     assert len(node) == 16
     assert node.hex() == "ea030091bf3b03d540fddfc8bf3b03d5"
-    assert execute(reader, entry.cid, (0x123456789ABCDEF0,)) == (0x123456789ABCDEF0,)
+    assert agreed_execute(reader, entry.cid, (0x123456789ABCDEF0,)) == (0x123456789ABCDEF0,)
 
 
 def test_disabling_bounded_inline_rejects_without_changing_canonical_identity_on_both_targets():
