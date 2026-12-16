@@ -4524,6 +4524,16 @@ reached their limits first; the edit engine and the verifier come next.
   cover templates used unchanged: AArch64 general and JVM general in Android, the store writer and BLAKE3 compression
   in the production driver, and the x86-64 backend in the S7 driver. The ADR-469 amendment settles the open
   questions: instances are batches, not ledger entries; the driver's sharing of x86-64 general is release work.
+  Android's own parts are components too: `xax_android_elf`, `_rules`, `_managed_rules`, `_resources`, `xax_dex_writer`
+  and `xax_dex_bridge` each have an Android instance. It replaces two readers of the input view with Android's readers
+  of the workspace copy (N1's parameter), plus one large function each for resources and the bridge. Android is now
+  382 of its 490 functions from component instances; the other 108 are in no other store. Findings:
+  - Reader B exists in three Android variants (F407, F14, F249), one per group of components: hand-maintained
+    duplication that ADR-469 sets out to remove.
+  - The two large replacements differ mainly in layout constants (view bounds of 134,217,728 against 268,435,456 words,
+    workspace bases), so their instances are whole-function `define`s (the bridge's batch is 4.5 MB). Parameterizing
+    those templates with `const` edits (ADR-469 (2)) is WP1's next step; it changes the templates, so it is a ledger
+    transaction.
 - **ADR-B and ADR-C written (#417).** ADR-471 (H1 host families `host.process` and `host.file`, on ADR-422 (2), with
   portable error classes and per-target lowering) and ADR-472 (native values as a byte-view type: Linux bytes, Windows
   WTF-8; exact comparison; deterministic rendering). WP5 may start; it changes the compiler's target lowering, so it

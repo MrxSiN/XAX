@@ -5031,7 +5031,8 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6
   - WP4: RISC-V 64, BLAKE3, checked arithmetic, float authoring and the local protocol now take their values from the
     native oracle (#411–#415); then the optimizer, workspace, compiler-test and five more files' covered calls
     (#418–#421). The oracle's measured gaps: atomics, `function.address`, `pointer.cast`.
-  - WP1: CI checks compiler components against their consumers by function CID (#416).
+  - WP1: CI checks compiler components against their consumers by function CID (#416). 382 of Android's 490
+    functions now come from component instances, its DEX, rules, resources and ELF parts included.
   - ADR-B and ADR-C written as ADR-471 and ADR-472 (#417), so WP5 may start.
 - **Decisions taken autonomously** (the owner asked for an unattended run):
   - §15.0d named `xax` as chains' cited arm, where the cited R4 rested on `xax-soa`. This was disclosed in §15.46 and
@@ -5051,5 +5052,6 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6
   conflict fix. #416's ADR line sits next to #400's. After #418–#421 merge, switch the local helpers in #418–#420 to
   `agreed_execute`.
 - **Needs the owner:** merging the open PRs; turning on Auto-fix for #414 and #416 if wanted (they opened with it off).
-- **Next:** WP1's next components (below); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
+- **Next:** WP1: parameterize the bridge and resources templates by layout constants so their instances are `const`
+  edits, and fold Android's three reader-B variants into one (ledger transactions on the templates); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
   phone is connected; WP4's remaining direct-executor test files.
