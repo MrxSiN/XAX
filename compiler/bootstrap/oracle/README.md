@@ -150,3 +150,8 @@ infinities, NaN, seeded random values), every compare predicate, both conversion
 from three widths, and float to integer with 104 `float-conversion` traps (`../../benchmarks/oracle_floats_evidence.json`).
 test_xax_general_language's float checks now take their values from `oracle_execute`, which passes floats as their bits.
 Slice 4 is complete as `docs/proposals/native-oracle.md` §4 defines it.
+
+**RISC-V 64 lowering (EXECUTED, 2026-12-16):** both oracles agree on the 386 cases (48 programs) of
+`test_xax_riscv64`'s `corpus()` on Windows 11 and on Linux x86-64 (WSL 2) (`../../benchmarks/oracle_riscv64_evidence.json`).
+That test's expected values now come from the native oracle where it runs, and `tests/test_native_oracle.py` keeps
+checking the agreement. The test ran under the unicorn RV64 emulator on both hosts (EXECUTED; emulator, not hardware).
