@@ -1,3 +1,4 @@
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +23,6 @@ from xax_compiler import (
     aarch64_baremetal_target,
     bits_type,
     constant,
-    execute,
     effect_type,
     function,
     graph_fragment,
@@ -57,6 +57,19 @@ from xax_workspace import (
     Workspace,
     _query_size,
 )
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import NATIVE, _reference, native_run, oracle_execute  # noqa: E402
+
+
+def execute(reader, function_cid, arguments):
+    """The area's oracle (ADR-405 (4), benchmarks/oracle_workspace_evidence.json): its results for one call, after
+    checking on a native host that both oracles agree on that call."""
+    if NATIVE:
+        native, reference = native_run(reader.data, function_cid, arguments), _reference(reader, function_cid, arguments)
+        if native != reference:
+            raise AssertionError(f"the oracles disagree: native {native!r}, reference {reference!r}")
+    return oracle_execute(reader, function_cid, arguments)
 
 
 def workspace_fixture():

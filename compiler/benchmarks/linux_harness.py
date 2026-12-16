@@ -26,9 +26,11 @@ BASELINES = (
     ("gcc-O2-static", "gcc", ("-O2", "-static")),
 )
 RUST_TWINS = HERE / "rust_twins"
+# ADR-430 (1): the null arm, timed in the same rounds; it is neither a baseline nor validated against the output.
+NULL_ARM, NULL_SOURCE, NULL_FLAGS = "null", HERE / "null_c" / "null.c", ("-O2", "-static")
 RUST_FLAGS = ("-C", "opt-level=3", "-C", "panic=abort", "-C", "codegen-units=1")
 # XAX_BENCHMARKS.md §15.0 (ADR-207): R4 needs XAX median <= 0.9999x the fastest non-XAX median.
-# The label is informational; xax_replacement recomputes the verdict (with a noise test) from raw samples.
+# The label is informational; bootstrap/verdict-tool recomputes the verdict (with a noise test) from raw samples.
 R4_TARGET = 0.9999
 
 
@@ -62,6 +64,8 @@ def build_arms(work: Path, name: str, xax_bytes: bytes, c_source: Path, librarie
         raise RuntimeError(f"the multi-language rule needs rustc and {rust_source}")
     subprocess.run(["rustc", *RUST_FLAGS, "-o", str(work / "rustc-O3"), str(rust_source)], check=True)
     artifacts["rustc-O3"] = work / "rustc-O3"
+    subprocess.run(["gcc", *NULL_FLAGS, "-o", str(work / NULL_ARM), str(NULL_SOURCE)], check=True)
+    artifacts[NULL_ARM] = work / NULL_ARM
     stripped = {}
     for arm, path in artifacts.items():
         copy = work / f"{arm}.stripped"
@@ -87,7 +91,8 @@ def measure_arms(
     reference_rss = int(subprocess.run([str(runner), "/bin/true"], capture_output=True, text=True, check=True).stdout.split()[2])
     results, outputs = {}, set()
     for arm, path in artifacts.items():
-        outputs.add(validate(arm, path))
+        if arm != NULL_ARM:
+            outputs.add(validate(arm, path))
 
     def timed(arm: str, path: Path) -> tuple[float, int]:
         command = [str(runner), str(path)] + ([str(stdin_path)] if stdin_path is not None else [])
@@ -121,15 +126,16 @@ def measure_arms(
     if len(outputs) != 1:
         raise AssertionError(f"outputs differ: {outputs}")
     baseline = results["gcc-O2"]["wall_seconds_median"]
-    best = min(item["wall_seconds_median"] for arm, item in results.items() if not arm.startswith("xax"))
-    fastest = min(item["wall_seconds_median"] for item in results.values())
+    competitors = {name: item for name, item in results.items() if not name.startswith("xax") and name != NULL_ARM}
+    best = min(item["wall_seconds_median"] for item in competitors.values())
+    fastest = min(item["wall_seconds_median"] for name, item in results.items() if name != NULL_ARM)
     for arm, item in results.items():
         item["time_ratio_vs_gcc_O2"] = round(item["wall_seconds_median"] / baseline, 3)
         item["time_ratio_vs_best_baseline"] = round(item["wall_seconds_median"] / best, 3)
         item["time_ratio_vs_fastest"] = round(item["wall_seconds_median"] / fastest, 3)
         if arm.startswith("xax"):
             exact = statistics.median(item["wall_seconds_samples"]) / min(
-                statistics.median(other["wall_seconds_samples"]) for name, other in results.items() if not name.startswith("xax"))
+                statistics.median(other["wall_seconds_samples"]) for other in competitors.values())
             item["time_ratio_vs_fastest_competitor"] = round(exact, 6)
             item["performance_class"] = classify(exact)
     return results, outputs.pop(), reference_rss
@@ -159,5 +165,6 @@ def method_info(warmup: int, repetitions: int, reference_rss: int, link: str = "
         "rss_note": "ru_maxrss of the exec'd image; the dynamically linked /bin/true reference shows loader+libc residency under the same runner",
         "c_flags": {arm: f"{compiler} {' '.join(flags)}{' ... ' + link if link else ''}" for arm, compiler, flags in BASELINES},
         "rust_flags": {"rustc-O3": "rustc " + " ".join(RUST_FLAGS)},
+        "null_arm": f"{NULL_ARM}: null_c/null.c, gcc {' '.join(NULL_FLAGS)}, the same runner and stdin (ADR-430 (1))",
         "performance_rule": "XAX_BENCHMARKS.md §15.0 (ADR-207): XAX median over the fastest non-XAX median; R4 needs <= 0.9999x and a significant advantage, recomputed from wall_seconds_samples",
     }
