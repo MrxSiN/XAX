@@ -5004,3 +5004,54 @@ Supersedes the "Needs the owner" and "Next" items of "OI-70 started" above. Deta
   the null-arm re-measurement of the R6 rows' R4 evidence (N6), after which ADR-430 goes into the matrix check; WP1
   (ADR-469) and, once ADR-B and ADR-C are written, WP5; retiring `xax_replacement.py` once the native check has run in
   CI; WP4's next area, RISC-V 64.
+
+## OI-70 N7: the request tool and Windows generator read 256 MiB; the driver has about 16 MB of room — 2026-12-16
+
+This supersedes the N7 item of "Next" in the section above. Details are in OI-70 "Progress (2026-12-16, N7 measured)".
+
+- **Done (EXECUTED, MEASURED):** #407 gives the request tool and the Windows generator 256 MiB file views, with one
+  batch on each tool store and no driver change. The request tool had 143,201 bytes of room left before it would have
+  refused the driver. Measured on a 74.3 MB padded driver on Windows and Linux.
+- **Finding:** the driver's own store views are 256 MiB (ADR-370), so the baseline's driver row was wrong. The next
+  limits are inside the edit engine (65,536 objects; an 81,920,000-byte store, `DRIVER-SNAPSHOT-CAPACITY`) and the
+  verifier (about 4.07 million nodes). For the real driver they fall near 82 MB, about 16 MB above today. No capacity
+  driver release now (agent call, in OI-70); one is due when the room falls below about 5 MB.
+- **Needs the owner:** merging #400, #402, #403, #404, #407 and this record.
+- **Next:**
+  - N6: re-measure the R4 evidence with a null arm, then ADR-430 in the native matrix check.
+  - Then retiring `xax_replacement.py`, and WP4's RISC-V 64 area, as before.
+
+## OI-70: null arm and ADR-430, WP4's areas, WP1 started — 2026-12-16
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6, WP2, WP4 and WP1)".
+
+- **Done (EXECUTED, MEASURED):**
+  - N6: R4 evidence re-measured with a null arm (#409). ADR-430 now decides R4 in the native matrix check, and the
+    Python validator is retired (#410): `linux-x86_64` becomes R3.
+  - WP4: RISC-V 64, BLAKE3, checked arithmetic, float authoring and the local protocol now take their values from the
+    native oracle (#411–#415); then the optimizer, workspace, compiler-test and five more files' covered calls
+    (#418–#421). The oracle's measured gaps: atomics, `function.address`, `pointer.cast`.
+  - WP1: CI checks compiler components against their consumers by function CID (#416). 382 of Android's 490
+    functions now come from component instances, its DEX, rules, resources and ELF parts included.
+  - ADR-B and ADR-C written as ADR-471 and ADR-472 (#417), so WP5 may start.
+- **Decisions taken autonomously** (the owner asked for an unattended run):
+  - §15.0d named `xax` as chains' cited arm, where the cited R4 rested on `xax-soa`. This was disclosed in §15.46 and
+    not re-declared, because the Holm test over all four arms fails either way.
+  - The `linux-aarch64` row cites only the Pixel 8 Pro file, so its R4 no longer rests on the unmeasured sailfish.
+  - Two status-doc tests used `linux-x86_64` as their R6 example; they now use `jvm`.
+  - BLAKE3 runs through a test-side wrapper entry rather than an oracle extension for aggregate entry results.
+  - ADR-469's open questions: instance batches are not ledger entries; DEX-JVM is the first component; an empty batch
+    means "the template unchanged" (`xaxc edit` rejects a batch with no change); the driver as a consumer of x86-64
+    general is left to a release.
+  - ADR-471 is recorded as accepted under the owner's delegation of ADR-B; ADR-472 under the standing rule to decide.
+    ADR-470 is #406's, so these are 471 and 472.
+  - Tonight's OI-70 progress and handoff go in this one record, stacked on #408, so that the parallel PRs do not
+    conflict on these files.
+- **Merge order:** #400, #402, #409, #410 (stacked in that order). #403, #411–#416 and #418–#421 are independent
+  of each other but share `oracle/README.md` and `test_native_oracle.py`, so each one after the first needs a small
+  conflict fix. #416's ADR line sits next to #400's. After #418–#421 merge, switch the local helpers in #418–#420 to
+  `agreed_execute`.
+- **Needs the owner:** merging the open PRs; turning on Auto-fix for #414 and #416 if wanted (they opened with it off).
+- **Next:** WP1: parameterize the bridge and resources templates by layout constants so their instances are `const`
+  edits, and fold Android's three reader-B variants into one (ledger transactions on the templates); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
+  phone is connected; WP4's remaining direct-executor test files.

@@ -4443,6 +4443,102 @@ Work packages: 0055 addressed none in full; it moved WP14 (F13) and the WP4 chec
   WP15 therefore cannot retire `reference/` and `src/` separately; each cycle edge has to be cut first. Limits: 27
   files also import by name at run time (`import_module`, `__import__`) and are counted only by their static imports.
 
+### Progress (2026-12-16, N7 measured)
+
+This corrects the N7 rows of "Baseline at release 0055". The driver's store views are 256 MiB, not 64 MiB. Two tools
+reached their limits first; the edit engine and the verifier come next.
+
+- **Driver file views: 256 MiB, measured.** On Windows 11 the 0055 Windows seed reads a 215,917,087-byte file (the
+  driver with zeros appended) as far as its format check (`SER-STORE-LENGTH`). It rejects a 275,917,087-byte file with
+  `DRIVER-FILE-CAPACITY`, limit 268,435,328 bytes. The driver's main has reserved 256 MiB store views since ledger 0005
+  (ADR-370). The baseline's "64 MiB views" row cited ADR-319, which ADR-370 superseded.
+- **The binding limits were two tools (#407).** `evolve.sh apply` derives the request with the request tool, which
+  refused a driver at or over 63 MiB (66,060,288 bytes). The 0055 driver is 65,917,087 bytes, 143,201 under that
+  limit, so one more driver transaction of that size would have stopped the ledger. The Windows generator's
+  `xax_hosting` read only the first 64 MiB of a file and dropped the rest without an error. Both tools now have
+  256 MiB views (one batch each, no driver or seed change), and the request tool takes a driver under 240 MiB.
+  - EXECUTED on Windows 11 and in WSL 2: every generated store and the compiler's Windows request are unchanged, and
+    `evolve.sh check` and `test_windows_generator.py` pass.
+  - MEASURED on a scratch driver padded to 74,282,768 bytes: the old request tool refuses it. The new one writes the
+    same request as the reference on both hosts. That request is hosted, verified, resolved and built on both hosts,
+    and the resulting compilers run.
+- **The driver's next limits are about 16 MB away (MEASURED, Windows 11, the 0055 Windows seed).** Padding the 0055
+  driver (65,917,087 bytes, 16,196 objects, 3,280,922 nodes) found three limits inside the edit engine and the verifier,
+  not in the store views:
+  - Objects: `xaxc edit` declines (exit 2, no record) once a store would pass 65,536 objects, the size of the edit
+    engine's per-object tables. The driver plus 49,338 padding constants (65,534 objects) applies; plus 49,340
+    declines. Padding with one object per constant reaches it at about 74.5 MB,
+    while the driver averages about 4 KB per object.
+  - Store size: `xaxc edit` rejects a batch whose new store passes 81,920,000 bytes (`DRIVER-SNAPSHOT-CAPACITY`, exit 1).
+    An 82,122,188-byte store was written; a batch adding 1.6 MB more was rejected.
+  - Nodes: `xaxc verify` declines once a store holds about 4.07 million nodes, consistent with a 2^22-entry table.
+    Adding 785,000 nodes to the driver verifies (77,042,268 bytes); adding 792,000 declines (77,140,537 bytes). An
+    81,438,632-byte store with fewer added nodes verifies.
+  - At the driver's density (about 20 bytes per node) the node and size limits both fall near 82 MB, about 16 MB above
+    the 0055 driver; at the 605 KB the driver grew from 0054 to 0055 that is about 26 releases. The object limit is
+    not reached first.
+  - Decision (agent call, recorded for the owner): no capacity driver release now. Raising these limits means
+    relaying out the edit engine's and the verifier's workspace tables, not changing a view; do it as a release of its
+    own when the room left falls below about 5 MB. A scratch candidate that moved only the snapshot region built and
+    still declined at 65,536 objects (NOT RUN further).
+  - `verify`, `resolve` and `build` ran on 74.3 MB requests (Linux build 198 s, 3.0 GB peak RSS).
+
+### Progress (2026-12-16, N6, WP2, WP4 and WP1)
+
+- **N6, the null arm (#409).** EXECUTED and MEASURED: the R4 evidence the three R6 rows cite was re-measured with a
+  declared null arm (XAX_BENCHMARKS.md §15.0d, §15.46). Under ADR-430, filestat, jsonmin, the JVM jsonmin and the
+  Pixel 8 Pro jsonmin pass as leadership. `chains` fails: no XAX arm is significantly faster than rustc after Holm's
+  correction. The original Pixel (sailfish) was not re-measured (BLOCKED: not connected).
+- **WP2, ADR-430 in the native matrix check (#410, on #402 and #409).** On the owner's "Yes, apply it",
+  `xax_verdict`'s matrix mode decides R4 by ADR-430. `linux-x86_64` falls from R6 to R3; `linux-aarch64` keeps R6 on
+  the Pixel 8 Pro alone; `jvm` keeps R6. `xax_replacement.py` and `tests/test_replacement_matrix.py` are deleted. The
+  conformance cases they held are native vectors (`verdict-tool/vectors/`) that both gate jobs compare. This also
+  completes the brief's priority 3 (retire the Python validator once the native check runs in CI).
+- **WP4, the named next areas are done.** EXECUTED on Windows 11 and Linux x86-64 (WSL 2); each has an agreement
+  record and its tests now take their values from the native oracle:
+
+  | Area | PR | Cases | Note |
+  |---|---|---|---|
+  | RISC-V 64 lowering | #411 | 386 | run under unicorn, not hardware |
+  | BLAKE3 compression | #412 | 65 | through a wrapper entry, since an aggregate entry result is outside the oracle's command line |
+  | Standard library, checked arithmetic | #413 | 4,356 | the only stdlib test that called the Python executor |
+  | Float authoring | #414 | 62 (5 trap) | the test is Linux-only; Windows checked with its store |
+  | Local protocol | #415 | 96 | three functions made by local-protocol commits |
+
+  Then, past the named areas, the remaining direct callers moved where the oracle covers them:
+
+  | Area | PR | Calls |
+  |---|---|---|
+  | Optimizer | #418 | 38 |
+  | Workspace transactions | #419 | 84 |
+  | Compiler tests | #420 | 16 of 25 |
+  | Five more files, through `agreed_execute` | #421 | 785 |
+
+  Not covered by the native oracle, measured: atomic operations, `function.address` and `pointer.cast` (it declines
+  them); `pointer.address`, `pointer.rebase` and heap views as before. Calls that pass resource tokens, a fuel limit or
+  float and object arguments outside that file's form, or that check a trap's exception type, stay on the Python
+  executor.
+- **WP1 started (#416).** `compiler/bootstrap/components/<template>/<consumer>.batch` holds instance batches, and both
+  gate jobs check that every function of each instance is the consumer's by CID (T-a). DEX-JVM's input source (N1) is
+  now an instance of `xax_dex_jvm.xax`: one `define` and `replace`, and all 52 functions are Android's. Empty batches
+  cover templates used unchanged: AArch64 general and JVM general in Android, the store writer and BLAKE3 compression
+  in the production driver, and the x86-64 backend in the S7 driver. The ADR-469 amendment settles the open
+  questions: instances are batches, not ledger entries; the driver's sharing of x86-64 general is release work.
+  Android's own parts are components too: `xax_android_elf`, `_rules`, `_managed_rules`, `_resources`, `xax_dex_writer`
+  and `xax_dex_bridge` each have an Android instance. It replaces two readers of the input view with Android's readers
+  of the workspace copy (N1's parameter), plus one large function each for resources and the bridge. Android is now
+  382 of its 490 functions from component instances; the other 108 are in no other store. Findings:
+  - Reader B exists in three Android variants (F407, F14, F249), one per group of components: hand-maintained
+    duplication that ADR-469 sets out to remove.
+  - The two large replacements differ mainly in layout constants (view bounds of 134,217,728 against 268,435,456 words,
+    workspace bases), so their instances are whole-function `define`s (the bridge's batch is 4.5 MB). Parameterizing
+    those templates with `const` edits (ADR-469 (2)) is WP1's next step; it changes the templates, so it is a ledger
+    transaction.
+- **ADR-B and ADR-C written (#417).** ADR-471 (H1 host families `host.process` and `host.file`, on ADR-422 (2), with
+  portable error classes and per-target lowering) and ADR-472 (native values as a byte-view type: Linux bytes, Windows
+  WTF-8; exact comparison; deterministic rendering). WP5 may start; it changes the compiler's target lowering, so it
+  is release work.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
