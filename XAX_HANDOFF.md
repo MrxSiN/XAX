@@ -5020,3 +5020,34 @@ This supersedes the N7 item of "Next" in the section above. Details are in OI-70
 - **Next:**
   - N6: re-measure the R4 evidence with a null arm, then ADR-430 in the native matrix check.
   - Then retiring `xax_replacement.py`, and WP4's RISC-V 64 area, as before.
+
+## OI-70: null arm and ADR-430, WP4's areas, WP1 started — 2026-12-16
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-16, N6, WP2, WP4 and WP1)".
+
+- **Done (EXECUTED, MEASURED):**
+  - N6: R4 evidence re-measured with a null arm (#409). ADR-430 now decides R4 in the native matrix check, and the
+    Python validator is retired (#410): `linux-x86_64` becomes R3.
+  - WP4: RISC-V 64, BLAKE3, checked arithmetic, float authoring and the local protocol now take their values from the
+    native oracle (#411–#415).
+  - WP1: CI checks compiler components against their consumers by function CID (#416).
+  - ADR-B and ADR-C written as ADR-471 and ADR-472 (#417), so WP5 may start.
+- **Decisions taken autonomously** (the owner asked for an unattended run):
+  - §15.0d named `xax` as chains' cited arm, where the cited R4 rested on `xax-soa`. This was disclosed in §15.46 and
+    not re-declared, because the Holm test over all four arms fails either way.
+  - The `linux-aarch64` row cites only the Pixel 8 Pro file, so its R4 no longer rests on the unmeasured sailfish.
+  - Two status-doc tests used `linux-x86_64` as their R6 example; they now use `jvm`.
+  - BLAKE3 runs through a test-side wrapper entry rather than an oracle extension for aggregate entry results.
+  - ADR-469's open questions: instance batches are not ledger entries; DEX-JVM is the first component; an empty batch
+    means "the template unchanged" (`xaxc edit` rejects a batch with no change); the driver as a consumer of x86-64
+    general is left to a release.
+  - ADR-471 is recorded as accepted under the owner's delegation of ADR-B; ADR-472 under the standing rule to decide.
+    ADR-470 is #406's, so these are 471 and 472.
+  - Tonight's OI-70 progress and handoff go in this one record, stacked on #408, so that the parallel PRs do not
+    conflict on these files.
+- **Merge order:** #400, #402, #409, #410 (stacked in that order); #403 and #411–#416 are independent of each other
+  but share `oracle/README.md` and `test_native_oracle.py`, so each one after the first needs a small conflict fix;
+  #416's ADR line sits next to #400's.
+- **Needs the owner:** merging the open PRs; turning on Auto-fix for #414 and #416 if wanted (they opened with it off).
+- **Next:** WP1's next components (below); WP5 in a release (target lowering of ADR-471's H1 families); the sailfish null-arm run when that
+  phone is connected; WP4's remaining direct-executor test files.

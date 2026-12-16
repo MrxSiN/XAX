@@ -4483,6 +4483,41 @@ reached their limits first; the edit engine and the verifier come next.
     still declined at 65,536 objects (NOT RUN further).
   - `verify`, `resolve` and `build` ran on 74.3 MB requests (Linux build 198 s, 3.0 GB peak RSS).
 
+### Progress (2026-12-16, N6, WP2, WP4 and WP1)
+
+- **N6, the null arm (#409).** EXECUTED and MEASURED: the R4 evidence the three R6 rows cite was re-measured with a
+  declared null arm (XAX_BENCHMARKS.md §15.0d, §15.46). Under ADR-430, filestat, jsonmin, the JVM jsonmin and the
+  Pixel 8 Pro jsonmin pass as leadership. `chains` fails: no XAX arm is significantly faster than rustc after Holm's
+  correction. The original Pixel (sailfish) was not re-measured (BLOCKED: not connected).
+- **WP2, ADR-430 in the native matrix check (#410, on #402 and #409).** On the owner's "Yes, apply it",
+  `xax_verdict`'s matrix mode decides R4 by ADR-430. `linux-x86_64` falls from R6 to R3; `linux-aarch64` keeps R6 on
+  the Pixel 8 Pro alone; `jvm` keeps R6. `xax_replacement.py` and `tests/test_replacement_matrix.py` are deleted. The
+  conformance cases they held are native vectors (`verdict-tool/vectors/`) that both gate jobs compare. This also
+  completes the brief's priority 3 (retire the Python validator once the native check runs in CI).
+- **WP4, the named next areas are done.** EXECUTED on Windows 11 and Linux x86-64 (WSL 2); each has an agreement
+  record and its tests now take their values from the native oracle:
+
+  | Area | PR | Cases | Note |
+  |---|---|---|---|
+  | RISC-V 64 lowering | #411 | 386 | run under unicorn, not hardware |
+  | BLAKE3 compression | #412 | 65 | through a wrapper entry, since an aggregate entry result is outside the oracle's command line |
+  | Standard library, checked arithmetic | #413 | 4,356 | the only stdlib test that called the Python executor |
+  | Float authoring | #414 | 62 (5 trap) | the test is Linux-only; Windows checked with its store |
+  | Local protocol | #415 | 96 | three functions made by local-protocol commits |
+
+  Still open: other test files that call the Python executor, and `pointer.address`, `pointer.rebase` and heap views,
+  which no slice covers.
+- **WP1 started (#416).** `compiler/bootstrap/components/<template>/<consumer>.batch` holds instance batches, and both
+  gate jobs check that every function of each instance is the consumer's by CID (T-a). DEX-JVM's input source (N1) is
+  now an instance of `xax_dex_jvm.xax`: one `define` and `replace`, and all 52 functions are Android's. Empty batches
+  cover templates used unchanged: AArch64 general and JVM general in Android, the store writer and BLAKE3 compression
+  in the production driver, and the x86-64 backend in the S7 driver. The ADR-469 amendment settles the open
+  questions: instances are batches, not ledger entries; the driver's sharing of x86-64 general is release work.
+- **ADR-B and ADR-C written (#417).** ADR-471 (H1 host families `host.process` and `host.file`, on ADR-422 (2), with
+  portable error classes and per-target lowering) and ADR-472 (native values as a byte-view type: Linux bytes, Windows
+  WTF-8; exact comparison; deterministic rendering). WP5 may start; it changes the compiler's target lowering, so it
+  is release work.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).
