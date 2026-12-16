@@ -32,6 +32,10 @@ from xax_x86_64 import decode_syscall_name, encode_syscall_name
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from benchmarks.linux_filestat import EVIDENCE, compile_filestat, reference_filestat  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import agreed_execute  # noqa: E402
+
+
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 B32, B64 = bits_type(32), bits_type(64)
 
@@ -85,7 +89,7 @@ class ExactIntegerOperationTests(unittest.TestCase):
         for operation, (left, right, expected) in cases.items():
             with self.subTest(operation=operation.name):
                 reader, entry, _target = _binary_program(operation)
-                self.assertEqual(execute(reader, entry.cid, (left, right)), (expected,))
+                self.assertEqual(agreed_execute(reader, entry.cid, (left, right)), (expected,))
 
     def test_division_by_zero_is_an_explicit_portable_trap(self):
         for operation in (Operation.UDIV, Operation.UREM):
@@ -101,7 +105,7 @@ class ExactIntegerOperationTests(unittest.TestCase):
         block.ret(block.op1(Operation.INT_ZERO_EXTEND, (narrow,), B32))
         entry = graph.function((B64,), (B32,))
         reader = program_store(entry, x86_64_linux_exec_target(), tuple(graph.objects.values()))
-        self.assertEqual(execute(reader, entry.cid, (0x1234_5678_9ABC_DEF1,)), (0xF1,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (0x1234_5678_9ABC_DEF1,)), (0xF1,))
 
     def test_width_direction_is_verified(self):
         for operation, source, result in ((Operation.INT_TRUNCATE, B32, B64), (Operation.INT_ZERO_EXTEND, B64, B32), (Operation.INT_TRUNCATE, B32, B32)):

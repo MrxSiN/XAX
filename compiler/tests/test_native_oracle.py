@@ -84,6 +84,17 @@ def oracle_execute(reader, function_cid: bytes, arguments) -> tuple[int, ...]:
     return execute(reader, function_cid, arguments)
 
 
+def agreed_execute(reader, function_cid, arguments) -> tuple[int, ...]:
+    """``oracle_execute``'s results for one call, after checking on a native host that both oracles give the same exit
+    status and output for it (ADR-405 (4)). For a test whose expected values come from the area's oracle and whose
+    calls also serve as agreement cases."""
+    if NATIVE:
+        native, reference = native_run(reader.data, function_cid, arguments), _reference(reader, function_cid, arguments)
+        if native != reference:
+            raise AssertionError(f"the oracles disagree: native {native!r}, reference {reference!r}")
+    return oracle_execute(reader, function_cid, arguments)
+
+
 def _reference(reader, function_cid, arguments) -> tuple[int, str]:
     from xax_compiler import XaxError, XaxTrap, execute
 

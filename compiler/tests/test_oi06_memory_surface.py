@@ -1,3 +1,4 @@
+import sys
 import json
 import unittest
 from pathlib import Path
@@ -30,6 +31,9 @@ from xax_compiler import (
 )
 from xax_x86_64 import compile_native_bound_target
 from xax_wasm import compile_wasm_bound_target, run_wasm_isolated
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_native_oracle import agreed_execute  # noqa: E402
 
 
 def _reader_for(objects, entry):
@@ -119,7 +123,7 @@ class OI06MemorySurfaceTests(unittest.TestCase):
     def test_two_allocations_have_independent_provenance_and_execute(self):
         reader, entry = two_alias_fixture()
         verify_store(reader)
-        self.assertEqual(execute(reader, entry.cid, (11, 22)), (11,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (11, 22)), (11,))
 
     def test_cross_alias_effect_is_rejected(self):
         reader, _ = two_alias_fixture(mismatch=True)
@@ -131,15 +135,15 @@ class OI06MemorySurfaceTests(unittest.TestCase):
         verify_store(reader)
         encoded = reader.canonical_bytes()
         self.assertEqual(StoreReader(encoded).canonical_bytes(), encoded)
-        self.assertEqual(execute(reader, entry.cid, (0x11223344, 0x55667788, 0)), (0x11223344,))
-        self.assertEqual(execute(reader, entry.cid, (0x11223344, 0x55667788, 4)), (0x55667788,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (0x11223344, 0x55667788, 0)), (0x11223344,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (0x11223344, 0x55667788, 4)), (0x55667788,))
         with self.assertRaises(XaxTrap):
             execute(reader, entry.cid, (1, 2, 5))
 
     def test_checked_store_traps_out_of_range(self):
         reader, entry = checked_store_fixture()
         verify_store(reader)
-        self.assertEqual(execute(reader, entry.cid, (0, 0xAABBCCDD)), (0xAABBCCDD,))
+        self.assertEqual(agreed_execute(reader, entry.cid, (0, 0xAABBCCDD)), (0xAABBCCDD,))
         with self.assertRaises(XaxTrap):
             execute(reader, entry.cid, (1, 0xAABBCCDD))
 
