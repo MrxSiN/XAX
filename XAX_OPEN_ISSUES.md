@@ -4615,6 +4615,35 @@ reached their limits first; the edit engine and the verifier come next.
   a scratch copy: C2 = C1 on Windows. The pinned 0055 seeds cannot build it, so it waits for part 1's seeds. Remaining
   for WP6 after part 2: the generated `*_windows.xax` tools and BBC move to H1, and then `generate.sh` retires.
 
+### Progress (2026-12-17, WP6 part 2)
+
+- **ADR-481 and rotation 2.** The holder that ADR-480 (3) planned was withdrawn. Instead, a `member` batch line (ledger
+  `0056-edit-member-1..3`, #438) adds a module reference. Release 0056's second rotation (`0056-2`, #442) gives seeds
+  that know it.
+- **WP6, part 2.** Ledgers `0056-wp6-D1`…`D9` (driver; the request is rederived). D1–D6 replace the Linux
+  declarations `main` reaches with H1 members of the same typed interface. D7 routes `host_open` through
+  `open_read`/`open_write`. D9 makes `main` call `host.memory` `on_demand` first, and adds the sixteen `win64-c`
+  declarations that a PE build imports for the H1 templates as `member` lines. Nothing calls those declarations, so
+  the Linux build lowers no `win64-c` call. `rotate.sh`, `selfbuild.sh` and the daily Windows job derive the Windows
+  request with `request.sh` and `request-tool/x86_64-windows-pe-v1.target`, so `generate.sh` no longer rewrites the
+  compiler. EXECUTED on the rotation 2 seeds: `evolve.sh check` passes, and the compiler rebuilds itself on Windows 11
+  (C2 = C1 `5e8db73c…`) and on Linux x86-64 in WSL 2 (C2 = C1 `17f9dcd8…`). The 21 `native/0056` stores build
+  byte-identically to the rotation 2 seed's builds. The test that the derived Windows request is the released one
+  (`test_request_tool`) fails until rotation 3 records it.
+- **Remaining for WP6.** The generated `*_windows.xax` tools and BBC move to H1, and then `generate.sh` retires.
+- **N7 follow-up: BBC's store reached the decoded-graph stream (MEASURED, 2026-12-17, the rotation 2 seeds).** Rebuilding
+  `bbc.xax` through release 0056's later driver transactions (`rebuild.sh`) stops at `0056-edit-member-2`: the result
+  (78,249,898 bytes) and its request make `verify`, `edit` and `resolve` decline (exit 2) after about 3 s. The limit is
+  not N7's node estimate but the stream it measured: before checking anything, the driver decodes every graph of the
+  store into one 1 GiB heap view (2^27 words, region type of `main`'s three 1 GiB views), about two words per body byte,
+  and declines when the stream reaches the view's end (located with gdb on the Linux seed: `main`'s inlined append,
+  `index < 2^27` else status 2). BBC holds BBC's entry and four driver entries, five near-copies of the 2 MB `main`, so
+  its store is about 11.5 MB larger than the driver's (`bbc.17.xax`, after `0056-edit-member-1`, still verifies). The
+  production driver (66,669,280 bytes) has about 11 MB of room left at the same ratio. Decision (agent call): release 0056 keeps `bbc.xax` at its rotation
+  1 state (through `0056-h1-record-word`; the `member` line and WP6 part 2 add nothing BBC's compile steps use), and
+  the stream view's capacity is the capacity release N7 planned, on its own release branch: the view's size is part of
+  a region type that every callee of `main` carries, so it is a relayout, not a constant edit.
+
 ### Fixed Constraints
 
 - No host operation enters the kernel ([`XAX_SPEC.md` §21.5](XAX_SPEC.md#215-kernel-admission-rule)). XAX adds no runtime of its own, generated adapters come only from explicit contracts, and a program pays only for what it uses (UR-001, UR-002, UR-004).

@@ -1,5 +1,18 @@
 # Windows seed
 
+## The Windows request is derived — OI-70 WP6 part 2, 2026-12-17
+
+The driver's `main` and host functions call H1 members (ledgers `0056-wp6-D1`…`D9`), so the Windows seed's request is
+the request tool's output for the PE target, not a rewrite of the shared request:
+
+```text
+sh ../evolution/request-tool/request.sh ../xax_compiler_driver_general.xax ../evolution/request-tool/x86_64-windows-pe-v1.target request.xax
+xaxc resolve request.xax snapshot.xax
+xaxc build snapshot.xax xaxc.exe xaxc.provenance
+```
+
+The sections below are historical where they name `generator/generate.sh` for the compiler's request.
+
 ## Current Windows seed — the release record, 2026-11-18
 
 `xaxc-windows-x86_64.exe` is pinned only by `../RELEASES` (`sh ../seed/rotate.sh state`, `pin x86_64-windows-pe-v1`).

@@ -5322,3 +5322,23 @@ the seeds know ADR-481's `member` line. All of it EXECUTED on Windows 11 and WSL
   C2 = C1 `5e8db73c…`, Linux C2 = C1 `17f9dcd8…`), and the 21 `native/0056` stores build byte-identically to the
   rotation 2 seed's builds.
 - Next: WP6 part 2 into `release/0056`, then rotation 3 (the release, with fuzzing, the checker and the BBC pin).
+
+## OI-70 WP6 part 2: the driver on H1 members, the Windows request derived — 2026-12-17
+
+Stacked on #442 (rotation 2). EXECUTED on Windows 11 and WSL 2 with the rotation 2 seeds.
+
+- Ledgers `0056-wp6-D1`…`D9` (driver): `main` and the host functions call H1 members. D9 adds the sixteen `win64-c`
+  PE imports as module members (`member` lines, ADR-481), not behind a holder.
+- `rotate.sh`, `selfbuild.sh`, `compiler/AGENTS.md` and the daily Windows job use `request.sh` with the new
+  `request-tool/x86_64-windows-pe-v1.target`. The daily job now finds the released confirmation through RELEASES; by
+  file name, `0056-x86_64…` sorted after `0056-2-x86_64…`. The check that the Windows request is the released one moved
+  from `test_windows_generator` to `test_request_tool`.
+- C2 = C1 on both hosts (Windows `5e8db73c…`, Linux `17f9dcd8…`). The 21 `native/0056` stores build byte-identically
+  to the rotation 2 seed. `evolve.sh check` passes. `test_the_windows_request_is_the_recorded_one` fails until
+  rotation 3 confirms the new request.
+- Scratch (not committed): `D:\GitHub\scratch56\wp6` (`gen6m.py`, `applym3.sh`, `rec3/`, `nc/` comparison).
+- BBC cannot follow past `0056-edit-member-1`: the rebuilt store passes the driver's 1 GiB decoded-graph stream, and
+  `verify`, `edit` and `resolve` decline (OI-70, "N7 follow-up"). `bbc.xax` stays at its rotation 1 state for 0056;
+  the stream's capacity is a release of its own.
+- Next: rotation 3 (`0056-3`, with fuzzing, the independent checker, and `bbc.exe` from the 0056-3 seed checked
+  against 0055's), then release 0056 into `main` and the BBC pin; then the stream capacity release.
