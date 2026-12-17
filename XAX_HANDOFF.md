@@ -5222,3 +5222,14 @@ This continues the section above. #432 (PE icon) is merged into `release/0056`.
   on `release/0056` (ADR-477) and goes green when the release merges. A full run on `release/0056` was dispatched
   (run 49942030226) to confirm.
 - **Next:** OI-70 WP7+ and the open OIs and issues, then release 0056 (two rotations).
+
+## Verifier hardening on `release/0056` — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `verifier-hardening-0056` from `release/0056`. One driver ledger,
+  `0056-verifier-hardening`, with evidence in `compiler/bootstrap/evolution/native/0056/README.md`. It has no x86-64
+  twin: the function exists only in the driver.
+- **CI:** run 49942030226 on `release/0056`. The gates passed. `full (windows x86-64)` fails only at "The generated
+  Windows request is the released one", as expected until the rotation. The Linux full suite was still running.
+- **Next:** rotation 1 of release 0056, then OI-70 WP6 part 2 and rotation 2 (section above).
