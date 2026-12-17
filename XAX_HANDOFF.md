@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, linux-x86_64, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,065,540 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056-2.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056-2's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,160,404 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5299,3 +5299,26 @@ Release 0056, stacked on `release/0056` after #437. EXECUTED on Windows 11 with 
   call the definition back is a cycle, and the engine wrote the input store unchanged instead of rejecting it.
 - Scratch (not committed): `D:\GitHub\scratch56\mem` (`genmem.py <listing> <out> <1|2|3>`, `chain.sh`, `t/` cases).
 - Next: rotation 2 (`scratch56\rot`), then WP6 part 2 with the sixteen `win64-c` declarations as `member` lines.
+
+## Release 0056 rotation 2 — 2026-12-17
+
+The second seed rotation of release 0056, from `release/0056` after #438 (ledger `0056-edit-member-3` last), so that
+the seeds know ADR-481's `member` line. All of it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Its release label is
+`0056-2`; `0056` stays rotation 1's record.
+
+- Seeds: Linux `74e88048…` (24,160,404 bytes), Windows `2a89e6b5…` (24,187,392 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 367 of 367 transactions from `cee0275c`, and `rotate.sh validate` holds every
+  level (`validated 0056-2`). The SNAPSHOTS line is the reference resolver's snapshot of the request (`f5adf60d…`).
+- V1 records: `bench_python_free_seed` and `bench_full_selfhost` pass with `XAX_REQUIRE_NATIVE=1`. The closure (10,215 s)
+  and x86-64 (1,723 s) records are regenerated, since the edit engine changed the driver they bind.
+- Full suite on WSL 2: 1,729 passed, 387 skipped, 1 failed. The failure is
+  `test_packed_activity_passes_the_official_tools`: `llvm-readelf` is not installed there, as in rotation 1 (NOT RUN,
+  not a compiler result).
+- `EditCommandTests.test_member` now runs the native `member` path on the pinned seed: by CID, by supplied index, a
+  member the module already has, and the three rejections.
+- Fuzzing, the independent checker and BBC run once, at the release rotation (rotation 3).
+- WP6 part 2 on these seeds (branch `oi70-wp6-part2-members`, not yet a pull request): D1–D9 apply with `evolve.sh`,
+  D9 adding the sixteen `win64-c` declarations as `member` lines. The compiler rebuilds itself on both hosts (Windows
+  C2 = C1 `5e8db73c…`, Linux C2 = C1 `17f9dcd8…`), and the 21 `native/0056` stores build byte-identically to the
+  rotation 2 seed's builds.
+- Next: WP6 part 2 into `release/0056`, then rotation 3 (the release, with fuzzing, the checker and the BBC pin).

@@ -632,6 +632,42 @@ class EditCommandTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(run(edit_record([mutation], reader.root_cid, objects)), (1, rule))
 
+    def test_member(self):
+        """ADR-481: the seed's ``edit`` applies MEMBER as ``apply_reference`` does, by CID and by supplied index, keeps a
+        member the module already has, and rejects a missing owner, a non-module owner and a missing member."""
+        import xax_compiler as X
+        from test_xax_linux import _status_program
+        from xax_selfhost_diagnostics import decode_record
+        from xax_selfhost_edit import MEMBER, apply_reference, edit_record, supplied_reference
+
+        reader = _status_program(lambda b: b.const(X.bits_type(32), 7))[0]
+        module = next(item for item in reader.objects() if item.kind == X.Kind.MODULE)
+        extra = X.constant(X.bits_type(32), 481)
+        store, record_path, output = (self.directory / name for name in ("store.xax", "edit.bin", "out.xax"))
+        store.write_bytes(reader.data)
+
+        def run(record):
+            record_path.write_bytes(record)
+            output.unlink(missing_ok=True)
+            status = self.driver._process("edit", store, record_path, output)
+            data = output.read_bytes() if output.exists() else None
+            if status == 1:
+                return status, decode_record([int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]).rule
+            return status, data
+
+        for name, mutation, objects in (("by CID", (MEMBER, module.cid, extra.cid), [extra]),
+                                        ("by supplied index", (MEMBER, module.cid, supplied_reference(0)), [extra]),
+                                        ("already a member", (MEMBER, module.cid, module.references[0]), [])):
+            with self.subTest(name):
+                record = edit_record([mutation], reader.root_cid, objects)
+                self.assertEqual(run(record), (0, apply_reference(reader, record).data))
+        for name, mutation, objects, rule in (
+                ("no owner", (MEMBER, bytes(32), extra.cid), [extra], "WORKSPACE-HANDLE-GENERATION"),
+                ("not a module", (MEMBER, reader.root_cid, extra.cid), [extra], "EDIT-MEMBER-OWNER"),
+                ("no member", (MEMBER, module.cid, extra.cid), [], "EDIT-REFERENCE-TARGET")):
+            with self.subTest(name):
+                self.assertEqual(run(edit_record([mutation], reader.root_cid, objects)), (1, rule))
+
     def test_structural_edit_then_verify(self):
         """S15d.4b: the driver's ``edit`` applies structural transactions as the workspace does, and verifies the result."""
         from xax_selfhost_diagnostics import decode_record
