@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, linux-x86_64, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056-2.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056-2's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,160,404 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056-3.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056-3's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,161,124 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5342,3 +5342,24 @@ Stacked on #442 (rotation 2). EXECUTED on Windows 11 and WSL 2 with the rotation
   the stream's capacity is a release of its own.
 - Next: rotation 3 (`0056-3`, with fuzzing, the independent checker, and `bbc.exe` from the 0056-3 seed checked
   against 0055's), then release 0056 into `main` and the BBC pin; then the stream capacity release.
+
+## Release 0056 rotation 3, the release rotation — 2026-12-17
+
+The third and last seed rotation of release 0056, from `release/0056` after #448 (ledger `0056-wp6-D9` last). All of
+it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Release label `0056-3`.
+
+- Seeds: Linux `17f9dcd8…` (24,161,124 bytes), Windows `5e8db73c…` (24,187,392 bytes), the builds WP6 part 2 was
+  tested with. Both targets confirmed; the Windows confirmation derives its request with `request.sh` and the PE target.
+- Evidence: `evidence/run.sh` replayed 375 of 375 transactions from `147e75f9`, and `rotate.sh validate` holds every
+  level (`validated 0056-3`). The SNAPSHOTS line is the reference resolver's snapshot of the request (`ec981f04…`).
+- V1 records pass with `XAX_REQUIRE_NATIVE=1`. The closure (8,001 s) and x86-64 (1,387 s) records are regenerated.
+- Fuzzing (`records/0056-3.fuzz`): the same 5,000 verifier inputs and 2,000 edit batches as rotation 1 (the seed is
+  the date) give the same outcomes: two findings that both sides reject with a different first rule, none open.
+- Independent checker (`records/0056-3.checker`): driver, request, `bbc.xax` and the eight stdlib stores pass in
+  container mode; 49 of 49 declared rejections are rejected.
+- BBC: `bbc.xax` stays at rotation 1's store, since it cannot follow past `0056-edit-member-1` (#449). The 0056-3
+  Windows seed builds `bbc.exe` `08ef4218…`, byte for byte rotation 1's, which rotation 1 checked against 0055.
+- Full suite on WSL 2: 1,730 passed, 395 skipped, 1 failed (`test_packed_activity_passes_the_official_tools` needs
+  `llvm-readelf`, not installed there; NOT RUN, not a compiler result).
+- Next: release 0056 into `main` (one pull request), the BBC pin, then #449 (the decoded-graph stream capacity) as
+  its own release, then OI-70 WP7+.
