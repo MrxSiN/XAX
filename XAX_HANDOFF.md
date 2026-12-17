@@ -5283,3 +5283,19 @@ it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04).
   release.
 - Next: implement `member` in the edit engine (driver transaction; the Python `apply_reference` and the
   `test_xax_selfhost_edit` differential follow), docs/09 §16, then rotation 2.
+
+## ADR-481 `member`: module members by batch — 2026-12-17
+
+Release 0056, stacked on `release/0056` after #437. EXECUTED on Windows 11 with the rotation 1 seed.
+
+- Ledger `0056-edit-member-1..3` (driver only; the request is rederived): the batch line `member @name|<CID>` and the
+  edit record's MEMBER mutation (kind 10), as three wrappers (`@mtok`, `@mparse`, `@mrep`; ADR-481 Implementation).
+  docs/09 §16 has the form and its rejections; `xax_selfhost_edit` has the reference (`MEMBER`) and
+  `ReferenceTests.test_member` checks it.
+- C1 (the pinned Windows seed's build of the candidate request) applies member records and batches to a small program
+  store exactly as `apply_reference` does, and the results verify. The pinned seeds do not know `member` yet, so the
+  native test of it lands with rotation 2, whose seeds do.
+- Engine defect found on the way: a batch whose defined function calls a store function that the same batch rebuilds to
+  call the definition back is a cycle, and the engine wrote the input store unchanged instead of rejecting it.
+- Scratch (not committed): `D:\GitHub\scratch56\mem` (`genmem.py <listing> <out> <1|2|3>`, `chain.sh`, `t/` cases).
+- Next: rotation 2 (`scratch56\rot`), then WP6 part 2 with the sixteen `win64-c` declarations as `member` lines.

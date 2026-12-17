@@ -23,6 +23,8 @@ The edit record (``RECORD_MAGIC``), a tooling carrier, not program source:
                            [ULEB value], ULEB attribute count, ULEBs; inserted before the node (``InsertPureNode``)
       SET_RESULT_TYPE (7): ULEB result, expected type CID, type CID                     (``SetResultType``)
       DISCONNECT_EDGE (8), CONNECT_EDGE (9): the node field is the edge; ULEB argument, value
+    ADR-481: MEMBER (10): module CID, member CID (a store object or a supplied one, ``supplied_reference``); the
+    module gains the member as a reference (none when it already has it) and is rebuilt with its users.
 
 A mutation names its node by the function's CID and the node's block and position, so a changed function is stale by
 construction; the expected root and the expected operation or value are its other preconditions.
@@ -58,6 +60,7 @@ SET_OPERATION, SET_CONSTANT, REPLACE_REFERENCE = 1, 2, 3
 # S15d.4b (ADR-314): the workspace's graph mutations (``xax_workspace``'s ReplaceUse, DeleteNode, InsertPureNode,
 # SetResultType, DisconnectEdgeArgument, ConnectEdgeArgument), each naming its node or edge by function CID and block.
 REPLACE_USE, DELETE_NODE, INSERT_NODE, SET_RESULT_TYPE, DISCONNECT_EDGE, CONNECT_EDGE = 4, 5, 6, 7, 8, 9
+MEMBER = 10  # ADR-481: a module's new reference (the batch line ``member @name|<CID>``)
 STRUCTURAL = (REPLACE_USE, DELETE_NODE, INSERT_NODE, SET_RESULT_TYPE, DISCONNECT_EDGE, CONNECT_EDGE)
 VALUE_PARAMETER, VALUE_RESULT, VALUE_INSERTED = 0, 1, 2  # a record value: its tag, then block and index (and result), or local id and result
 EB = 52 << 20  # workspace words
@@ -5389,6 +5392,9 @@ def edit_record(mutations, expected_root: bytes = bytes(32), objects=()) -> byte
         if kind == REPLACE_REFERENCE:
             owner, old, new = fields
             data += owner + old + new
+        elif kind == MEMBER:
+            owner, child = fields
+            data += owner + child
         elif kind == REPLACE_USE:
             function_cid, block, node, operand, expected, value = fields
             data += function_cid + uleb(block) + uleb(node) + uleb(operand) + _record_value(expected) + _record_value(value)
@@ -5510,6 +5516,9 @@ def parse_record(record: bytes, with_objects: bool = False):
         if kind == REPLACE_REFERENCE:
             mutations.append((kind, cursor.take(32), cursor.take(32), cursor.take(32)))
             continue
+        if kind == MEMBER:
+            mutations.append((kind, cursor.take(32), cursor.take(32)))
+            continue
         function_cid = cursor.take(32)
         if kind == REPLACE_USE:
             mutations.append((kind, function_cid, cursor.uleb(), cursor.uleb(), cursor.uleb(), value(), value()))
@@ -5558,6 +5567,8 @@ def parse_record(record: bytes, with_objects: bool = False):
         for index, mutation in enumerate(mutations):
             if mutation[0] == REPLACE_REFERENCE:
                 mutations[index] = (*mutation[:3], unmark(mutation[3]))
+            elif mutation[0] == MEMBER:
+                mutations[index] = (*mutation[:2], unmark(mutation[2]))
     cursor.end("EDIT-RECORD-END")
     parsed = (None if root == bytes(32) else root), tuple(mutations)
     return (*parsed, tuple(objects)) if with_objects else parsed
@@ -5644,6 +5655,8 @@ def apply_reference(reader, record: bytes):
     if root is not None and root != reader.root_cid:
         raise ValueError("stale root")
     if any(kind in STRUCTURAL for kind, *_fields in mutations):
+        if any(kind == MEMBER for kind, *_fields in mutations):
+            raise ValueError("a MEMBER mutation with structural mutations has no workspace reference")
         # S15d.4b (ADR-314): the workspace's own commit is the reference (its verification included).
         from xax_workspace import RootRef, Transaction
 
@@ -5656,8 +5669,15 @@ def apply_reference(reader, record: bytes):
     edits: dict[bytes, dict[tuple[int, int], tuple]] = {}
     extras: dict[tuple[bytes, int, int], SemanticObject] = {}
     replaced: dict[bytes, dict[bytes, bytes]] = {}  # S15d.4a: owner -> {old child: new child}
+    members: dict[bytes, set[bytes]] = {}  # ADR-481: module -> its new members
     given = {item.cid: item for item in supplied}
     for kind, *fields in mutations:
+        if kind == MEMBER:
+            owner, member = fields
+            if owner not in objects or objects[owner].kind != Kind.MODULE or (member not in objects and member not in given):
+                raise ValueError("member precondition")
+            members.setdefault(owner, set()).add(member)
+            continue
         if kind == REPLACE_REFERENCE:
             owner, old, new = fields
             if owner not in objects or old not in objects[owner].references or (new not in objects and new not in given):
@@ -5778,7 +5798,7 @@ def apply_reference(reader, record: bytes):
     for item in objects.values():
         for child in item.references:
             users.setdefault(child, []).append(item.cid)
-    affected, pending = set(edits) | set(replaced), [*edits, *replaced]
+    affected, pending = set(edits) | set(replaced) | set(members), [*edits, *replaced, *members]
     while pending:
         for user in users.get(pending.pop(), ()):
             if user not in affected:
@@ -5811,11 +5831,11 @@ def apply_reference(reader, record: bytes):
     while len(done) < len(affected):
         for cid in sorted(affected):
             owner = objects[cid]
-            children = [replaced.get(cid, {}).get(item, item) for item in owner.references]
+            children = [replaced.get(cid, {}).get(item, item) for item in owner.references] + sorted(members.get(cid, ()))
             if cid in done or any(item in affected and item not in done for item in children):
                 continue
             if owner.kind in (Kind.MODULE, Kind.PROGRAM_ROOT):
-                references = sorted({child(cid, item) for item in owner.references})
+                references = sorted({child(cid, item) for item in owner.references} | {current(item) for item in members.get(cid, ())})
                 body = ref_body(range(len(references)))
             elif owner.kind in (Kind.PACKAGE, Kind.BUILD):
                 from xax_build import rebuild_package_object
@@ -5851,5 +5871,5 @@ def apply_reference(reader, record: bytes):
     return StoreReader(write_store(root_cid, tuple(reached.values())))
 
 
-__all__ = ["EB", "RECORD_MAGIC", "REPLACE_REFERENCE", "SET_CONSTANT", "SET_OPERATION", "apply_reference", "build_functions", "edit_record",
+__all__ = ["EB", "MEMBER", "RECORD_MAGIC", "REPLACE_REFERENCE", "SET_CONSTANT", "SET_OPERATION", "apply_reference", "build_functions", "edit_record",
            "parse_record"]
