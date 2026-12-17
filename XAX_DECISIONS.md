@@ -473,6 +473,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-471 — Host capability families, first set H1: process entry and arguments, exit, existing files (OI-70 ADR-B, 2026-12-16)](#adr-471--host-capability-families-first-set-h1-process-entry-and-arguments-exit-existing-files-oi-70-adr-b-2026-12-16)
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-470 — A restricted profile from the Power of 10 rules XAX does not already meet (OI-71, 2026-12-16)](#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16)
+  - [ADR-482 — Replacement levels: performance leadership becomes the last level (2026-12-17)](#adr-482--replacement-levels-performance-leadership-becomes-the-last-level-2026-12-17)
   - [ADR-467 — OS randomness and zeroizing as a standard-library family (issue #351 item 3, release 0055, 2026-12-11)](#adr-467--os-randomness-and-zeroizing-as-a-standard-library-family-issue-351-item-3-release-0055-2026-12-11)
 
 ## ADR-001 — The language is XAX
@@ -4932,3 +4933,14 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Runtime cost expectation | None. The profile rejects nonconforming builds; it changes no accepted program's code. |
 | Limits | The first loop-bound forms (§7.6 item 2) accept counted loops and loops that index a fixed-extent view; other bounded loops reject until a later ADR adds their form. `RESTRICTED-UNUSED-RESULT` makes an ignored result an error; it does not check that a used result is handled correctly (a read loop that treats a full buffer like end of file passes it). |
 | Falsification condition | Reconsider the bound forms if most intentionally bounded programs (the bootstrap's tool stores are the first test set) reject under the profile; reconsider the profile if checking it costs more than the rest of verification. |
+
+## ADR-482 — Replacement levels: performance leadership becomes the last level (2026-12-17)
+
+| Field | Record |
+|---|---|
+| Status | Proposed by the owner, 2026-12-17. Takes effect when `XAX_SPEC.md` §21.2, the matrix schema, `xax_verdict` and the status blocks follow. |
+| Decision | The cumulative ladder is reordered so performance leadership is the last level: R0 semantic expressibility, R1 executable lowering, R2 platform interoperability, R3 practical application (all unchanged); **R4 autonomous maintenance** (formerly R5); **R5 proven 100% XAX-developed application** (formerly R6); **R6 performance leadership**: faster than the fastest valid implementation in any other language (formerly R4, its rules from ADR-207 and ADR-430 unchanged). Levels stay cumulative, and a negative performance measurement stays valid evidence that must be reported. |
+| Rationale | Maintenance through semantic transactions and an application developed wholly in XAX do not depend on being faster than every other language, yet under the current order a row that holds them is capped at R3 when one workload misses leadership. Linux x86-64 has recorded autonomous maintenance (ADR-213) and a 100% XAX application (ADR-210) but shows R3 since ADR-430. Performance leadership is the hardest and most workload-scoped claim, so it belongs at the top. |
+| Alternatives rejected | Independent flags beside R0-R3 (faster, AI-maintained, pure XAX): more expressive, but it gives up one ordered level per row, which the matrix check, the README table and earlier records assume. Keeping the order: understates rows whose only gap is performance. |
+| Migration | Each matrix row's level is recomputed from its existing cited evidence under the new order; no evidence is re-measured or rewritten. Records that name a level keep the meaning they had when written; new records use the new numbers. |
+| Falsification condition | Reconsider if rows reach R4 or R5 while the maintenance or 100% XAX evidence later proves to depend on performance work, or if readers misread the renumbered levels in old records. |
