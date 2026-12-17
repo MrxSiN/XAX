@@ -5233,3 +5233,12 @@ This continues the section above.
 - **CI:** run 49942030226 on `release/0056`. The gates passed. `full (windows x86-64)` fails only at "The generated
   Windows request is the released one", as expected until the rotation. The Linux full suite was still running.
 - **Next:** rotation 1 of release 0056, then OI-70 WP6 part 2 and rotation 2 (section above).
+
+## H1 record word fix on `release/0056` — 2026-12-17
+
+- Rotation 1's full suite failed `test_random_programs`, `test_stack_bound` and Linux image tests. A bisection over the
+  x86-64 store's 0056 transactions put the cause in `0056-h1-error-fold`: a stale word 11 in an ordinary system call
+  record read as a `host.file` member code, so the fold was emitted after `exit_group` and other plain system calls.
+- Fix: ledgers `0056-h1-record-word` (driver and x86-64 twin) clear word 11 of ordinary records in `soh2`; see
+  `native/0056/README.md`. Decision: rotation 1 is rebuilt on this driver rather than released with the bug; the
+  first rotation-1 attempt (branch `release-0056-rotation1` in the WSL clone) is discarded except for its scripts.

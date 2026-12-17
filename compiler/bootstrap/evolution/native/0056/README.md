@@ -242,3 +242,28 @@ Verifier hardening. The ledger has no x86-64 twin: the function exists only in t
 - All 209 stores under 2 MB in `compiler/tests`, `compiler/stdlib`, `compiler/integration` and
   `evolution/native` give the same exit status and a byte-identical record as on the candidate without this ledger.
 - C2 equals C1 on Windows.
+
+## Ledgers 0056-h1-record-word: only H1 records carry a member code (fix to 0056-h1-error-fold)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-h1-record-word` | driver | F972 `soh2` |
+| `0056-h1-record-word-x86-64` | `xax_x86_64_general.xax` | F232 `soh2` |
+
+`h1fold`, `hcall2` and `htail2` treat a record as an H1 member's when its word 11 holds a member code. An ordinary
+system call record from `syscall_or_host` is 15 words: word 11 is the fifth operand's tag, and with at most four
+operands nothing writes it, so it can hold a stale value. When that value matched a `host.file` code, `foreign_call`
+emitted the error-class fold after an ordinary system call (for example `exit_group`), and an ordinary call's
+`-errno` result was folded. `soh3` replaces `soh2`: when `syscall_or_host` gives a record with at most four
+operands, it writes 0 to word 11 before returning it. Tags are 0 or 1 and member codes of `host.file` are 2 to 6, so
+a record with five or more operands cannot match either.
+
+**Evidence (EXECUTED, 2026-12-17).**
+
+- `test_xax_selfhost_general_view.py::test_random_programs` failed from `-fold` on (trials 7 and 29: the fold after
+  `exit_group`) and passes with this x86-64 store. `test_xax_selfhost_general_build.py`, `test_xax_linux.py`,
+  `test_xax_c_import.py`, `test_xax_stdlib.py` and the view tests pass (86 tests, WSL 2, the release 0056 candidate
+  seed).
+- The H1 error-class programs keep their results with the candidate C1 (`adde019e…`): Windows 11 -2308, -513, -3330;
+  Linux (WSL 2) -2308, -513, -5378; exit 140 on both.
+- C2 equals C1 on Windows. `evolve.sh check` passes.
