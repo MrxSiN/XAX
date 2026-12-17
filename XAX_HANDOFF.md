@@ -5271,3 +5271,15 @@ it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04).
   `NATIVE-FOREIGN-ABI`; `win64-c` is not owned on Linux, as in the reference). Without the holder's calls D9 builds
   on Linux. Part 2 waits for a way to put the Windows imports in the PE request only.
 - Next: that holder design, then WP6 part 2 and rotation 2.
+
+## OI-70 WP6 part 2 waits for a `member` batch form — 2026-12-17
+
+- Release 0056 rotation 1 is merged (#436). A full CI run on `release/0056` was dispatched (run 50012894009).
+- WP6 part 2 was rebuilt on the rotation 1 seeds (scratch `D:\GitHub\scratch56\wp6`: `rec2/` batches, `bis/` the
+  intermediate drivers, `part2-scripts.patch` the `rotate.sh`, `selfbuild.sh` and `compiler/AGENTS.md` edits). The
+  Windows part builds and rebuilds itself. The Linux build is rejected because of D9's import holder (ADR-481 (1)).
+- Decision ADR-481: add a `member` batch line (edit engine, a new edit-record mutation), rotate (rotation 2), then
+  land part 2 with the import declarations as module members and the `request.sh` switch, and rotate again for the
+  release.
+- Next: implement `member` in the edit engine (driver transaction; the Python `apply_reference` and the
+  `test_xax_selfhost_edit` differential follow), docs/09 §16, then rotation 2.
