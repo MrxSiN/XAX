@@ -245,3 +245,14 @@ production transactions that change only the size report are left out the same w
   would never run.
 - If BBC gains a command that needs the report, that command brings the port with it.
 
+
+## Release 0056: sixteen driver transactions (2026-12-17)
+
+Release 0056's sixteen driver transactions follow with `rebuild.sh`, in ledger order, from `0056-h1-host-families`
+to `0056-h1-record-word`. Their `-x86-64` twins change a store BBC does not hold. None changes the production entry,
+so every batch applied whole. Each step applies to `bbc.xax` and to its request. Both end stores pass `xaxc verify`
+(`bbc.xax` `80f51323…`, `bbc_request.xax` `e1254c5e…`), and the production chain ends at the release driver.
+
+EXECUTED, Windows 11: `bbc.exe` `08ef4218…` (28,617,728 bytes) from the request with the 0056 Windows seed. Against
+the 0055 `bbc.exe` `2446c358…`: 96 of 96 `bind` outputs equal (8 programs, the six targets, `-O0` and `-O1`), and
+BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte.
