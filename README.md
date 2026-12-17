@@ -67,7 +67,7 @@ the tests compare against, and is being retired ([OI-70](XAX_OPEN_ISSUES.md)).
 ### Replacement levels
 
 A platform gets a level only when evidence exists. Levels are cumulative. Full rules: [`XAX_SPEC.md`](XAX_SPEC.md)
-§21.2. [ADR-482](XAX_DECISIONS.md) (proposed) moves performance leadership to the top of the ladder.
+§21.2. Performance leadership is the last level ([ADR-482](XAX_DECISIONS.md)).
 
 | Level | Meaning |
 |---|---|
@@ -75,9 +75,9 @@ A platform gets a level only when evidence exists. Levels are cumulative. Full r
 | R1 | XAX builds a target artifact that runs |
 | R2 | Platform ABI, system APIs, and libraries work |
 | R3 | A real application runs |
-| R4 | **Faster**: median time ≤ 0.9999× the fastest non-XAX build, with a real (not noise) advantage |
-| R5 | An AI maintains the app through semantic transactions |
-| R6 | A complete app is built and maintained 100% in XAX |
+| R4 | An AI maintains the app through semantic transactions |
+| R5 | A complete app is built and maintained 100% in XAX |
+| R6 | **Faster**: median time ≤ 0.9999× the fastest build in any other language, with a real (not noise) advantage |
 
 ### Targets
 
@@ -88,11 +88,11 @@ Generated from [`XAX_REPLACEMENT_MATRIX.json`](XAX_REPLACEMENT_MATRIX.json). "�
 |---|---|---|---|
 | AArch64 Linux | `linux-aarch64` | R6 | Native ELF executables. On a Pixel 8 Pro, jsonmin beats NDK clang and rustc (ADR-254, ADR-430). An AI maintained it on-device (ADR-258). `xcksum` is 100% XAX and matches toybox cksum (ADR-258). |
 | JVM | `jvm` | R6 | Direct class files and JARs calling the JDK. jsonmin runs 0.83x javac (ADR-430). An AI maintained it through one transaction (ADR-209). `xwc` is 100% XAX and matches GNU wc (ADR-257). |
-| x86-64 Windows | `windows-x86_64-pe` | R3 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R4 withheld). |
-| Android (arm64-v8a) | `android-arm64` | R3 | Signed APKs with DEX, JNI and libxposed modules, run on Pixel 8 Pro. Cold start ties the Java and Kotlin versions, so the row stays at R3 (ADR-253). R5 maintenance is recorded (ADR-255). |
+| x86-64 Linux | `linux-x86_64` | R5 | Native ELF executables. An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210). Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule, so R6 is not held (ADR-430). |
+| x86-64 Windows | `windows-x86_64-pe` | R4 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R6 withheld). An AI maintained one app there through a native edit (R4). |
+| Android (arm64-v8a) | `android-arm64` | R4 | Signed APKs with DEX, JNI and libxposed modules, run on Pixel 8 Pro. An AI maintained one app through semantic transactions (ADR-255). Cold start ties the Java and Kotlin versions, so performance leadership (R6) is not held (ADR-253). |
 | AArch64 bare metal | `aarch64-baremetal` | R3 | Bare-metal images with a QEMU board package; run under QEMU only. |
 | WebAssembly + WASI | `wasm32-wasi` | R3 | WebAssembly modules with basic WASI imports; run under Node.js. |
-| x86-64 Linux | `linux-x86_64` | R3 | Native ELF executables. Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule (ADR-430). An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210). |
 | Browser (WebAssembly + generated glue) | `browser-web` | R3 | WebAssembly page with generated JavaScript glue; four DOM bindings run. |
 | GPU (SPIR-V/Vulkan; PTX, Metal, DXIL planned) | `gpu-spirv-cuda-metal-dxil` | R3 | SPIR-V compute modules built by the production compiler run on an RTX 3060 and an AMD iGPU, driven by an XAX Windows host program through vulkan-1.dll; integers only. |
 | RISC-V (RV64IM) | `riscv64` | R1 | Raw RV64IM images; run under the Unicorn emulator. |

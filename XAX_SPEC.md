@@ -1297,7 +1297,7 @@ without any human-authored program in another programming language.
 
 ### 21.2 Replacement conformance levels
 
-Levels are cumulative; a level is held only when every lower level is held.
+Levels are cumulative; a level is held only when every lower level is held. Performance leadership is the last level ([ADR-482](XAX_DECISIONS.md)): records written before 2026-12-17 number it R4, autonomous maintenance R5 and the 100% XAX application R6.
 
 | Level | Name | Required evidence |
 |---|---|---|
@@ -1305,13 +1305,13 @@ Levels are cumulative; a level is held only when every lower level is held.
 | R1 | Executable lowering | XAX directly produces a valid executable representation that EXECUTED on the target (a harness, emulator, or device must be named). Emulated execution counts for correctness only, never as performance evidence; an emulator-only row lists "not hardware" as a blocker (ADR-114, OI-44). |
 | R2 | Platform interoperability | Required ABI, system APIs, libraries, callbacks, dynamic loading, resources, and platform lifecycle EXECUTED. |
 | R3 | Practical application | A nontrivial real application/workload EXECUTED successfully. |
-| R4 | Performance leadership | Runtime, memory, and binary size MEASURED against the platform's established toolchains under `XAX_BENCHMARKS.md`, and XAX's median execution time is at most 0.9999× the fastest valid non-XAX implementation of the identical workload on the same hardware, with an advantage that the raw samples show is not noise. |
-| R5 | Autonomous maintenance | Query, modify, verify, benchmark, rebuild, and commit of the application EXECUTED through semantic transactions without whole-source regeneration. (Formerly R6.) |
-| R6 | Proven 100% XAX-developed application | A complete, nontrivial, deployable application was designed, implemented, tested, built, deployed, and then maintained with XAX as the sole authoritative language for all application-owned logic, tests, and build definitions, with reproducible build provenance, an auditable semantic graph and change history, executed functional tests, and at least one verified XAX-only maintenance/release cycle. Compiler-generated adapters, external system libraries, platform-required runtimes, and existing non-XAX compiler/bootstrap tools are permitted only when disclosed and free of hand-authored application logic. R6 does not claim the compiler is self-hosted. |
+| R4 | Autonomous maintenance | Query, modify, verify, benchmark, rebuild, and commit of the application EXECUTED through semantic transactions without whole-source regeneration. (R5 before ADR-482.) |
+| R5 | Proven 100% XAX-developed application | A complete, nontrivial, deployable application was designed, implemented, tested, built, deployed, and then maintained with XAX as the sole authoritative language for all application-owned logic, tests, and build definitions, with reproducible build provenance, an auditable semantic graph and change history, executed functional tests, and at least one verified XAX-only maintenance/release cycle. Compiler-generated adapters, external system libraries, platform-required runtimes, and existing non-XAX compiler/bootstrap tools are permitted only when disclosed and free of hand-authored application logic. R5 does not claim the compiler is self-hosted. (R6 before ADR-482.) |
+| R6 | Performance leadership | Runtime, memory, and binary size MEASURED against the platform's established toolchains under `XAX_BENCHMARKS.md`, and XAX's median execution time is at most 0.9999× the fastest valid implementation in any other language (non-XAX) of the identical workload on the same hardware, with an advantage that the raw samples show is not noise. (R4 before ADR-482.) |
 
-A negative R4 measurement is valid evidence and MUST be reported; the level is held only when the measured result leads (ADR-207). The ratio is XAX's median divided by the median of the fastest valid **non-XAX** arm — XAX is never in the denominator — compared unrounded against 0.9999, and a one-sided Mann–Whitney test on the raw `wall_seconds_samples` of XAX and that arm must give p < 0.05. For CPU/native runtime the arms are an optimized C/C++ baseline and at least one implementation outside C/C++ (`XAX_BENCHMARKS.md` §15.0); on the JVM they are `javac` and `kotlinc` builds (§15.0a).
+A negative R6 measurement is valid evidence and MUST be reported; the level is held only when the measured result leads (ADR-207). The ratio is XAX's median divided by the median of the fastest valid **non-XAX** arm — XAX is never in the denominator — compared unrounded against 0.9999, and a one-sided Mann–Whitney test on the raw `wall_seconds_samples` of XAX and that arm must give p < 0.05. For CPU/native runtime the arms are an optimized C/C++ baseline and at least one implementation outside C/C++ (`XAX_BENCHMARKS.md` §15.0); on the JVM they are `javac` and `kotlinc` builds (§15.0a).
 
-The former 1.05×/1.10× competitiveness bands (ADR-147, ADR-157) confer no level. One workload never establishes universal leadership: a row's R4 is scoped to the workloads its evidence names.
+The former 1.05×/1.10× competitiveness bands (ADR-147, ADR-157) confer no level. One workload never establishes universal leadership: a row's R6 is scoped to the workloads its evidence names.
 
 ### 21.3 Evidence labels
 
