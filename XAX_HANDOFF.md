@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, linux-x86_64, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0055.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0055's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 21,883,860 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056-3.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056-3's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,161,124 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5097,3 +5097,269 @@ This continues the section above. Details are in OI-70 "Progress (2026-12-17, or
 - **Next:** WP5 in a release (ADR-471's H1 families lowered per target: Linux startup ABI, Windows
   `GetCommandLineW`/`CommandLineToArgvW` and `kernel32`, rule `HOST-FAMILY-UNSUPPORTED`); the sailfish null-arm run
   when that phone is connected.
+
+## OI-70: WP5 first sub-batch, H1 file and exit members — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 first sub-batch)".
+
+- **Done (EXECUTED):** ledger `0056-h1-host-families` on `release/0056` (PR from `oi70-wp5-h1-file-exit`): the H1
+  members `exit`, `open_read`, `open_write`, `read`, `write`, `close` lower on Linux and Windows; one store builds for
+  both and behaves the same on both (`compiler/bootstrap/evolution/native/0056/README.md`).
+- **Decisions taken autonomously** (unattended run; the owner may amend), recorded as ADR-473:
+  - H1 members are `xax-host-v1` declarations whose library is the family, not a new ABI.
+  - `open(path, mode)` became `open_read(path)` and `open_write(path)`: fixed templates, no mode encoding.
+  - Windows file members use the C runtime (`_wopen`, `_read`, `_write`, `_close`, `_setmode` binary mode), not
+    `kernel32` handles, so a descriptor is the same small integer on both hosts.
+  - Windows imports come from `win64-c` declarations the program carries in a never-called function.
+- **Pitfall:** `wsl -- sh -c '...$?...'` expands `$?` in the launcher's shell (always 0); use `wsl --exec`.
+- **Next:** WP5 sub-batch 2: `argument_count`/`argument_copy` (the process entry saves argc/argv; Windows
+  `GetCommandLineW` + `CommandLineToArgvW` with a WTF-8 copy), then `HOST-FAMILY-UNSUPPORTED` (including a missing
+  import declaration) and the error classes; then the rest of OI-70, open issues and OIs before release 0056 (owner's
+  instruction, 2026-12-17). Scratch generators live outside the repository (`D:\GitHub\scratch56`, not committed).
+
+## OI-70: WP5 second sub-batch, H1 argument members — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 second sub-batch)".
+
+- **Done (EXECUTED):** ledger `0056-h1-arguments` (branch `oi70-wp5-h1-arguments`, stacked on
+  `oi70-wp5-h1-file-exit`): `argument_count`, `argument_length`, `argument_copy` on both hosts.
+- **Decisions taken autonomously** (ADR-474): startup-read shapes, because a foreign call ends any heap-view token
+  (ADR-471's `(index, ptr, view)` shape cannot be declared); Linux keeps them process-entry only; Windows parses the
+  command line on every call and frees it.
+- **Method:** `foreign_call` was edited by defining it again from its own view (two inserted calls, three callees
+  switched) and one `replace`; its blocks thread about 35 values whose slot positions are stable (slot 9 `fc_obj`,
+  13 `fc_n`, 16 `fc_saved`, 20 `fc_rec`, 22 `fc_start`).
+- **Next:** `HOST-FAMILY-UNSUPPORTED` for an unknown H1 member and for a missing import declaration, then the error
+  classes; then the remaining OI-70 work packages, open issues (#394, #395, #401, #405 first) and OIs, then release
+  0056.
+
+## OI-70: WP5 third sub-batch, HOST-FAMILY-UNSUPPORTED — 2026-12-17
+
+This continues the section above. Details are in OI-70 "Progress (2026-12-17, WP5 third sub-batch)".
+
+- **Done (EXECUTED):** branch `oi70-wp5-host-family-unsupported` (stacked on `oi70-wp5-h1-arguments`): the rule for an
+  unknown member and for a missing import declaration, with a record naming the function, family or import, and
+  member.
+- **Decisions taken autonomously** (ADR-475): code `XAX.NATIVE.HOST`; a missing import is the same rule.
+- **Method:** two transactions with one `replace` each (the two-replace pitfall); a rejection writer is a word append
+  at `W[11534336]`, gated by `W[S+212]` and `W[S+152]`, ending with `W[S+152] = 1` and `W[0] = 2`.
+- **Next:** ADR-471 (3)'s error classes, then the remaining OI-70 work packages, the open issues (#394, #395, #401,
+  #405 first) and OIs, then release 0056.
+
+
+## Issues #401 and #394 — 2026-12-17
+
+This continues the section above.
+
+- **#401 (PR #428):** JVM callbacks accept a `Z` parameter (ADR-476). Done in three copies of `jk_callbacks`: the JVM
+  program, the Android program and the driver. EXECUTED on JBR 25. Not run: an Android device.
+- **#394 (branch `issue-394-unresolved-contract-records`, stacked on #428):** the rejection bank quotes `unresolved`
+  (ADR-477). The store verifier and the driver are changed. The render test passes in WSL.
+- **Method:** a small fix in a large native function is a direct view edit. Add the nodes, renumber them densely,
+  `define` the edited view and `replace` the old function in a single transaction. Find each store's copy by CID,
+  else by op-sequence shape.
+- **#395:** decided that BBC's entry does not carry the size report (integration README).
+- **Next:** #405 (PE icon resources), then ADR-471 (3)'s error classes and the remaining OI-70
+  work packages and OIs, then release 0056.
+
+## OI-70: WP5 fourth sub-batch, error classes — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `oi70-wp5-error-classes`, stacked on `issue-395-bbc-size-report`. ADR-478 adds
+  `-(class | native << 8)` failures; docs/11 §19.2b has the class table.
+- **Decisions taken autonomously:** the native code is the CRT `errno` on Windows, not `GetLastError`; `EISDIR` is
+  `permission`; every `host.file` member needs `_errno` declared.
+- **Method:** a template's own call is the member's main import, so the tail may call imports, emitted by `htail2`
+  through `h1rel`. On Linux, `h1fold` follows the `syscall` emit in `foreign_call` block B966 (slot 20 is the record).
+  The scratch generator is `gen56e.py`; the asm is `rw2.s`, `foldl.s` and `fold.inc`.
+- **Next:** OI-70 WP6+ (hosting by target packages replaces `main` rewriting), #405 (PE icon), the other OIs, then
+  release 0056.
+
+## Issue #405: Windows application icon — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `issue-405-pe-icon`, stacked on `release/0056`. Ledgers `0056-pe-icon` and
+  `-x86-64` wrap the PE writer: a `windows-pe-icon-v1` carrier (the prefix, then ICO bytes) gives a `.rsrc` section
+  with `RT_ICON` and `RT_GROUP_ICON` on executables and DLLs. Windows 11 reads both images.
+- **Decisions taken autonomously** (ADR-479): the carrier's CID is the input digest, so it needs no separate digest
+  and no second input file. Only icons are supported, with language 0 and IDs 1 to n plus group 1. PNG and BMP images
+  are copied unchanged. The rules are `PE-ICON-UNIQUE` and `PE-ICON-DATA` under `XAX.WINDOWS.RESOURCE`.
+- **Method:** a wrapper is easier than editing the PE writer in place (23,000 nodes): `pe2` calls `pe`, then
+  appends the section and patches the header fields in the ELF buffer. The scratch generator is
+  `D:\GitHub\scratch56\ico\gen405.py` and the test stores come from `mkico.py`.
+- **Next:** OI-70 WP6+ (hosting by target packages), the other OIs, then release 0056.
+
+## OI-70 WP6 part 1: `host.memory` `on_demand` — 2026-12-17
+
+This continues the section above. #432 (PE icon) is merged into `release/0056`.
+
+- **Done (EXECUTED):** branch `oi70-wp6-on-demand` from `release/0056`. Ledgers `0056-on-demand-record`, `-call`,
+  `-tail` and `-fold` (each with its x86-64 twin) add the H1 member `host.memory` `on_demand` (ADR-480).
+  - Windows: a vectored handler commits touched pages of reserved regions.
+  - Linux: no code.
+  - C2 = C1 on Windows.
+- **Decisions taken autonomously (ADR-480, OI-70's ADR-D):**
+  - The workspace's commit-on-touch, which `w_handler` gave the driver as hosted code, becomes a target-lowered member.
+  - The driver's Linux declarations become H1 members with unchanged interfaces, and `host_open` picks its open by
+    flags.
+  - `win64-c` imports sit in a holder function guarded by `0 == 1`, because targets cannot reference them.
+  - The Windows request is the request tool's output for the PE target.
+  - Release 0056 takes two rotations, since the 0055 seeds cannot build a driver that calls H1 members.
+- **Part 2 is ready but not committed.** Scratch: `D:\GitHub\scratch56\wp6\partB\`, holding `driver-d9.xax` and
+  the D batches. Generators: `gen6m.py` (modes D1–D7, D9; D9 also defines the holder) and `applym.sh`.
+  - On a scratch copy, the shared request built by C0 gave a Windows compiler that rebuilds itself byte-identically.
+  - Apply part 2 after the first 0056 rotation. Regenerate the D batches against the then-current listing, because
+    handles change.
+  - In the same change, `rotate.sh build` must derive the Windows request with `request.sh` and a new
+    `request-tool/x86_64-windows-pe-v1.target` (the PE target object as a file, 135 bytes of body), not with
+    `generate.sh`.
+  - Update `compiler/AGENTS.md`'s "The Windows seed's request comes from `windows/generator/generate.sh`".
+- **Order chosen for the release:** finish every other ledger change first, rotate (rotation 1), then part 2 and
+  rotation 2.
+- **CI:** the scheduled full suite on `main` fails only on `test_mutated_stores_render_exactly` (#394). That is fixed
+  on `release/0056` (ADR-477) and goes green when the release merges. A full run on `release/0056` was dispatched
+  (run 49942030226) to confirm.
+- **Next:** OI-70 WP7+ and the open OIs and issues, then release 0056 (two rotations).
+
+## Verifier hardening on `release/0056` — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `verifier-hardening-0056` from `release/0056`. One driver ledger,
+  `0056-verifier-hardening`, with evidence in `compiler/bootstrap/evolution/native/0056/README.md`. It has no x86-64
+  twin: the function exists only in the driver.
+- **CI:** run 49942030226 on `release/0056`. The gates passed. `full (windows x86-64)` fails only at "The generated
+  Windows request is the released one", as expected until the rotation. The Linux full suite was still running.
+- **Next:** rotation 1 of release 0056, then OI-70 WP6 part 2 and rotation 2 (section above).
+
+## H1 record word fix on `release/0056` — 2026-12-17
+
+- Rotation 1's full suite failed `test_random_programs`, `test_stack_bound` and Linux image tests. A bisection over the
+  x86-64 store's 0056 transactions put the cause in `0056-h1-error-fold`: a stale word 11 in an ordinary system call
+  record read as a `host.file` member code, so the fold was emitted after `exit_group` and other plain system calls.
+- Fix: ledgers `0056-h1-record-word` (driver and x86-64 twin) clear word 11 of ordinary records in `soh2`; see
+  `native/0056/README.md`. Decision: rotation 1 is rebuilt on this driver rather than released with the bug; the
+  first rotation-1 attempt (branch `release-0056-rotation1` in the WSL clone) is discarded except for its scripts.
+
+## Release 0056 rotation 1 — 2026-12-17
+
+The first seed rotation of release 0056, from `release/0056` after #435 (ledger `0056-h1-record-word` last). All of
+it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04).
+
+- Seeds: Linux `9bbf6242…` (24,065,540 bytes), Windows `adde019e…` (24,092,160 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 364 of 364 transactions from `7798c924`. Generation 1 is the fixed point, and
+  `rotate.sh validate` holds every level (`validated 0056`). The SNAPSHOTS line is the reference resolver's snapshot
+  of the request (`f323a015…`).
+- V1 records: `bench_python_free_seed` and `bench_full_selfhost` pass with `XAX_REQUIRE_NATIVE=1`. The closure and
+  x86-64 records are regenerated because 0056 changed the stores they bind.
+- Fuzzing (records/0056.fuzz): 5,000 verifier inputs and 2,000 edit batches. The two findings are rejections on both
+  sides with a different first rule, so none is open.
+- Independent checker (records/0056.checker): driver, request, `bbc.xax` and the eight stdlib stores pass in
+  container mode.
+- BBC: `bbc.xax` and its request were rebuilt through the sixteen driver transactions. `bbc.exe` from the 0056
+  Windows seed equals the 0055 one on 96 `bind` outputs and on BBC's four test executables. The BBC repository's pin
+  moves at the final 0056 release, not now.
+- Decision: a first attempt at this rotation was discarded. Its full suite exposed the `0056-h1-error-fold` bug that
+  #435 fixes, so the seeds were rebuilt from the fixed driver.
+- WP6 part 2 on these seeds (scratch, not committed): batches D1–D7 apply and build on both hosts. On Windows the
+  whole part builds a compiler that rebuilds itself (C2 = C1, `723d3b6e…`), builds the 21 programs in
+  `native/0056` and `bbc.exe` byte-identically, and has `rotate.sh`, `selfbuild.sh` and `compiler/AGENTS.md` moved to
+  `request.sh` with `request-tool/x86_64-windows-pe-v1.target`. D9 breaks the Linux build: its import holder calls
+  `win64-c` declarations behind `0 == 1`, and the Linux backend rejects them (`XAX.FOREIGN.ABI` /
+  `NATIVE-FOREIGN-ABI`; `win64-c` is not owned on Linux, as in the reference). Without the holder's calls D9 builds
+  on Linux. Part 2 waits for a way to put the Windows imports in the PE request only.
+- Next: that holder design, then WP6 part 2 and rotation 2.
+
+## OI-70 WP6 part 2 waits for a `member` batch form — 2026-12-17
+
+- Release 0056 rotation 1 is merged (#436). A full CI run on `release/0056` was dispatched (run 50012894009).
+- WP6 part 2 was rebuilt on the rotation 1 seeds (scratch `D:\GitHub\scratch56\wp6`: `rec2/` batches, `bis/` the
+  intermediate drivers, `part2-scripts.patch` the `rotate.sh`, `selfbuild.sh` and `compiler/AGENTS.md` edits). The
+  Windows part builds and rebuilds itself. The Linux build is rejected because of D9's import holder (ADR-481 (1)).
+- Decision ADR-481: add a `member` batch line (edit engine, a new edit-record mutation), rotate (rotation 2), then
+  land part 2 with the import declarations as module members and the `request.sh` switch, and rotate again for the
+  release.
+- Next: implement `member` in the edit engine (driver transaction; the Python `apply_reference` and the
+  `test_xax_selfhost_edit` differential follow), docs/09 §16, then rotation 2.
+
+## ADR-481 `member`: module members by batch — 2026-12-17
+
+Release 0056, stacked on `release/0056` after #437. EXECUTED on Windows 11 with the rotation 1 seed.
+
+- Ledger `0056-edit-member-1..3` (driver only; the request is rederived): the batch line `member @name|<CID>` and the
+  edit record's MEMBER mutation (kind 10), as three wrappers (`@mtok`, `@mparse`, `@mrep`; ADR-481 Implementation).
+  docs/09 §16 has the form and its rejections; `xax_selfhost_edit` has the reference (`MEMBER`) and
+  `ReferenceTests.test_member` checks it.
+- C1 (the pinned Windows seed's build of the candidate request) applies member records and batches to a small program
+  store exactly as `apply_reference` does, and the results verify. The pinned seeds do not know `member` yet, so the
+  native test of it lands with rotation 2, whose seeds do.
+- Engine defect found on the way: a batch whose defined function calls a store function that the same batch rebuilds to
+  call the definition back is a cycle, and the engine wrote the input store unchanged instead of rejecting it.
+- Scratch (not committed): `D:\GitHub\scratch56\mem` (`genmem.py <listing> <out> <1|2|3>`, `chain.sh`, `t/` cases).
+- Next: rotation 2 (`scratch56\rot`), then WP6 part 2 with the sixteen `win64-c` declarations as `member` lines.
+
+## Release 0056 rotation 2 — 2026-12-17
+
+The second seed rotation of release 0056, from `release/0056` after #438 (ledger `0056-edit-member-3` last), so that
+the seeds know ADR-481's `member` line. All of it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Its release label is
+`0056-2`; `0056` stays rotation 1's record.
+
+- Seeds: Linux `74e88048…` (24,160,404 bytes), Windows `2a89e6b5…` (24,187,392 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 367 of 367 transactions from `cee0275c`, and `rotate.sh validate` holds every
+  level (`validated 0056-2`). The SNAPSHOTS line is the reference resolver's snapshot of the request (`f5adf60d…`).
+- V1 records: `bench_python_free_seed` and `bench_full_selfhost` pass with `XAX_REQUIRE_NATIVE=1`. The closure (10,215 s)
+  and x86-64 (1,723 s) records are regenerated, since the edit engine changed the driver they bind.
+- Full suite on WSL 2: 1,729 passed, 387 skipped, 1 failed. The failure is
+  `test_packed_activity_passes_the_official_tools`: `llvm-readelf` is not installed there, as in rotation 1 (NOT RUN,
+  not a compiler result).
+- `EditCommandTests.test_member` now runs the native `member` path on the pinned seed: by CID, by supplied index, a
+  member the module already has, and the three rejections.
+- Fuzzing, the independent checker and BBC run once, at the release rotation (rotation 3).
+- WP6 part 2 on these seeds (branch `oi70-wp6-part2-members`, not yet a pull request): D1–D9 apply with `evolve.sh`,
+  D9 adding the sixteen `win64-c` declarations as `member` lines. The compiler rebuilds itself on both hosts (Windows
+  C2 = C1 `5e8db73c…`, Linux C2 = C1 `17f9dcd8…`), and the 21 `native/0056` stores build byte-identically to the
+  rotation 2 seed's builds.
+- Next: WP6 part 2 into `release/0056`, then rotation 3 (the release, with fuzzing, the checker and the BBC pin).
+
+## OI-70 WP6 part 2: the driver on H1 members, the Windows request derived — 2026-12-17
+
+Stacked on #442 (rotation 2). EXECUTED on Windows 11 and WSL 2 with the rotation 2 seeds.
+
+- Ledgers `0056-wp6-D1`…`D9` (driver): `main` and the host functions call H1 members. D9 adds the sixteen `win64-c`
+  PE imports as module members (`member` lines, ADR-481), not behind a holder.
+- `rotate.sh`, `selfbuild.sh`, `compiler/AGENTS.md` and the daily Windows job use `request.sh` with the new
+  `request-tool/x86_64-windows-pe-v1.target`. The daily job now finds the released confirmation through RELEASES; by
+  file name, `0056-x86_64…` sorted after `0056-2-x86_64…`. The check that the Windows request is the released one moved
+  from `test_windows_generator` to `test_request_tool`.
+- C2 = C1 on both hosts (Windows `5e8db73c…`, Linux `17f9dcd8…`). The 21 `native/0056` stores build byte-identically
+  to the rotation 2 seed. `evolve.sh check` passes. `test_the_windows_request_is_the_recorded_one` fails until
+  rotation 3 confirms the new request.
+- Scratch (not committed): `D:\GitHub\scratch56\wp6` (`gen6m.py`, `applym3.sh`, `rec3/`, `nc/` comparison).
+- BBC cannot follow past `0056-edit-member-1`: the rebuilt store passes the driver's 1 GiB decoded-graph stream, and
+  `verify`, `edit` and `resolve` decline (OI-70, "N7 follow-up"). `bbc.xax` stays at its rotation 1 state for 0056;
+  the stream's capacity is a release of its own.
+- Next: rotation 3 (`0056-3`, with fuzzing, the independent checker, and `bbc.exe` from the 0056-3 seed checked
+  against 0055's), then release 0056 into `main` and the BBC pin; then the stream capacity release.
+
+## Release 0056 rotation 3, the release rotation — 2026-12-17
+
+The third and last seed rotation of release 0056, from `release/0056` after #448 (ledger `0056-wp6-D9` last). All of
+it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Release label `0056-3`.
+
+- Seeds: Linux `17f9dcd8…` (24,161,124 bytes), Windows `5e8db73c…` (24,187,392 bytes), the builds WP6 part 2 was
+  tested with. Both targets confirmed; the Windows confirmation derives its request with `request.sh` and the PE target.
+- Evidence: `evidence/run.sh` replayed 375 of 375 transactions from `147e75f9`, and `rotate.sh validate` holds every
+  level (`validated 0056-3`). The SNAPSHOTS line is the reference resolver's snapshot of the request (`ec981f04…`).
+- V1 records pass with `XAX_REQUIRE_NATIVE=1`. The closure (8,001 s) and x86-64 (1,387 s) records are regenerated.
+- Fuzzing (`records/0056-3.fuzz`): the same 5,000 verifier inputs and 2,000 edit batches as rotation 1 (the seed is
+  the date) give the same outcomes: two findings that both sides reject with a different first rule, none open.
+- Independent checker (`records/0056-3.checker`): driver, request, `bbc.xax` and the eight stdlib stores pass in
+  container mode; 49 of 49 declared rejections are rejected.
+- BBC: `bbc.xax` stays at rotation 1's store, since it cannot follow past `0056-edit-member-1` (#449). The 0056-3
+  Windows seed builds `bbc.exe` `08ef4218…`, byte for byte rotation 1's, which rotation 1 checked against 0055.
+- Full suite on WSL 2: 1,730 passed, 395 skipped, 1 failed (`test_packed_activity_passes_the_official_tools` needs
+  `llvm-readelf`, not installed there; NOT RUN, not a compiler result).
+- Next: release 0056 into `main` (one pull request), the BBC pin, then #449 (the decoded-graph stream capacity) as
+  its own release, then OI-70 WP7+.

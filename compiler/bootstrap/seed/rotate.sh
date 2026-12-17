@@ -79,11 +79,12 @@ build)
     sh "$bootstrap/evolution/request-tool/request.sh" "$bootstrap/xax_compiler_driver_general.xax" \
         "$bootstrap/evolution/request-tool/x86_64-linux-elf-exec-v1.target" "$out/request.xax" || die "deriving the request failed"
     cmp -s "$out/request.xax" "$here/xax_compiler_request.xax" || die "the committed request is not the driver's derivation"
-    # The Windows request needs only the request, so it is generated beside the Linux generations. The Windows seed is
+    # The Windows request is the driver's derivation for the PE target (OI-70 WP6), made beside the Linux generations. The Windows seed is
     # cross-built by generation 1's artifact beside generation 2 and kept when that artifact is the fixed point (the
     # usual case: the last sub-batch already found C1 = C2); otherwise the fixed point cross-builds it again. Every
     # result is the one the serial order gives.
-    sh "$bootstrap/windows/generator/generate.sh" "$out/request.xax" "$out/windows/request.xax" >&2 & generator=$! cross=
+    sh "$bootstrap/evolution/request-tool/request.sh" "$bootstrap/xax_compiler_driver_general.xax" \
+        "$bootstrap/evolution/request-tool/x86_64-windows-pe-v1.target" "$out/windows/request.xax" >&2 & generator=$! cross=
     crossbuild() {  # crossbuild <compiler>: the Windows seed from the generated Windows request
         "$1" resolve "$out/windows/request.xax" "$out/windows/snapshot.xax" \
             && "$1" build "$out/windows/snapshot.xax" "$out/windows/xaxc-windows-x86_64.exe" "$out/windows/provenance"
@@ -128,7 +129,8 @@ confirm)
         # a copy: interop needs the execute bit, which a Linux checkout does not give the .exe
         cp "$bootstrap/windows/xaxc-windows-x86_64.exe" "$out/seed.exe" && chmod 755 "$out/seed.exe" || exit 3
         binary=$out/seed.exe mode=win request=$out/request.xax
-        sh "$bootstrap/windows/generator/generate.sh" "$here/xax_compiler_request.xax" "$request" || die "generating the Windows request failed"
+        sh "$bootstrap/evolution/request-tool/request.sh" "$bootstrap/xax_compiler_driver_general.xax" \
+            "$bootstrap/evolution/request-tool/x86_64-windows-pe-v1.target" "$request" || die "deriving the Windows request failed"
         "$binary" verify "$(winpath "$bootstrap/evolution/ledger-tool/seed.xax")" "$(winpath "$out/probe")" \
             || { echo "confirm $n $target NOT RUN: the Windows seed does not run here" >&2; exit 1; } ;;
     *) die "unknown target $target" ;;

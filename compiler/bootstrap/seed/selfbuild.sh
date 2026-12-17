@@ -9,7 +9,7 @@
 # mkdir, chmod, and cmp are used besides the compilers.
 #
 # On Windows (Git for Windows' sh) the Windows seed does the same from the Windows request, which
-# ../windows/generator/generate.sh makes from the shared request with that seed.
+# ../evolution/request-tool/request.sh derives with that seed from the driver and the PE target (OI-70 WP6).
 set -eu
 here=$(dirname "$0")
 out=${1:?usage: selfbuild.sh <output directory>}
@@ -20,7 +20,8 @@ exe=
 case ${OS:-} in  # Windows sets OS=Windows_NT; no command beyond the ones above is needed to tell
     Windows_NT)
         compiler="$here/../windows/xaxc-windows-x86_64.exe"; exe=.exe
-        XAXC=$compiler sh "$here/../windows/generator/generate.sh" "$request" "$out/request.xax"
+        XAXC=$compiler sh "$here/../evolution/request-tool/request.sh" "$here/../xax_compiler_driver_general.xax" \
+            "$here/../evolution/request-tool/x86_64-windows-pe-v1.target" "$out/request.xax"
         request="$out/request.xax" ;;
 esac
 for n in 1 2; do

@@ -2,6 +2,8 @@
 
 On Linux x86-64 with the pinned seed: the committed tool store is the seed's ``xaxc edit`` of its batch, and the
 request the tool writes for the committed driver equals the committed request and the reference ``compiler_request``.
+With the PE target it writes the Windows request the released Windows seed was confirmed with (OI-70 WP6; the
+``request`` line of ``evidence/confirm/<release>-x86_64-windows-pe-v1.txt``, ADR-410).
 """
 
 from __future__ import annotations
@@ -23,10 +25,12 @@ LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() i
 class RequestToolTests(unittest.TestCase):
     def test_the_store_is_its_batch(self):
         with tempfile.TemporaryDirectory() as directory:
-            first, out = Path(directory) / "first.xax", Path(directory) / "tool.xax"
-            # request.batch makes the tool; driver.batch (2026-11-25) then gives its main the driver's entry
+            first, second, out = (Path(directory) / name for name in ("first.xax", "second.xax", "tool.xax"))
+            # request.batch makes the tool; driver.batch (2026-11-25) then gives its main the driver's entry, and
+            # capacity.batch (2026-12-16) its 256 MiB views (OI-70 N7)
             subprocess.run([str(SEED), "edit", str(BOOTSTRAP / "evolution" / "ledger-tool" / "seed.xax"), str(TOOL / "request.batch"), str(first)], check=True)
-            subprocess.run([str(SEED), "edit", str(first), str(TOOL / "driver.batch"), str(out)], check=True)
+            subprocess.run([str(SEED), "edit", str(first), str(TOOL / "driver.batch"), str(second)], check=True)
+            subprocess.run([str(SEED), "edit", str(second), str(TOOL / "capacity.batch"), str(out)], check=True)
             self.assertEqual(out.read_bytes(), (TOOL / "xax_request.xax").read_bytes())
 
     def test_the_request_equals_the_committed_one_and_the_reference(self):
@@ -38,6 +42,16 @@ class RequestToolTests(unittest.TestCase):
             made = out.read_bytes()
         self.assertEqual(made, (BOOTSTRAP / "seed" / "xax_compiler_request.xax").read_bytes())
         self.assertEqual(made, compiler_request()[0].data)
+
+    def test_the_windows_request_is_the_recorded_one(self):
+        from xax_selfhost_seed import WINDOWS_TARGET, identity, released
+
+        confirmation = (BOOTSTRAP / "evidence" / "confirm" / f"{released()}-{WINDOWS_TARGET}.txt").read_text(encoding="ascii")
+        recorded = next(line.split()[1] for line in confirmation.splitlines() if line.startswith("request "))
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "request.xax"
+            subprocess.run(["sh", str(TOOL / "request.sh"), str(BOOTSTRAP / "xax_compiler_driver_general.xax"), str(TOOL / f"{WINDOWS_TARGET}.target"), str(out)], check=True)
+            self.assertEqual("%s:%d" % identity(out), recorded)
 
     def test_a_missing_driver_writes_nothing(self):
         with tempfile.TemporaryDirectory() as directory:

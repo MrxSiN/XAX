@@ -233,3 +233,38 @@ Both end stores pass `xaxc verify` (`bbc.xax` `4ac3a5db…`, `bbc_request.xax` `
 ends at the release driver. EXECUTED, Windows 11: `bbc.exe` `2446c358…` (26,463,744 bytes, 235 s) from the request
 with the 0055 Windows seed. Against the 0054 `bbc.exe` `e78c59d8…`: 96 of 96 `bind` outputs equal (8 programs, the
 six targets, `-O0` and `-O1`), and BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte.
+
+## Decision: BBC's entry does not carry the size report (#395, 2026-12-17)
+
+BBC's entry keeps no size report. The 0055 transactions' `@main` and `@rout` parts stay out of BBC's variants. Later
+production transactions that change only the size report are left out the same way.
+
+- Nothing asks for it. BBC's commands are `bind` and `compile`, and neither prints a size report. The report belongs to
+  XAX's own `xaxc` entry.
+- Porting it would add `@rout`, four Windows host wrappers and a dispatch to each of the five entry variants. That code
+  would never run.
+- If BBC gains a command that needs the report, that command brings the port with it.
+
+
+## Release 0056: sixteen driver transactions (2026-12-17)
+
+Release 0056's sixteen driver transactions follow with `rebuild.sh`, in ledger order, from `0056-h1-host-families`
+to `0056-h1-record-word`. Their `-x86-64` twins change a store BBC does not hold. None changes the production entry,
+so every batch applied whole. Each step applies to `bbc.xax` and to its request. Both end stores pass `xaxc verify`
+(`bbc.xax` `80f51323…`, `bbc_request.xax` `e1254c5e…`), and the production chain ends at the release driver.
+
+EXECUTED, Windows 11: `bbc.exe` `08ef4218…` (28,617,728 bytes) from the request with the 0056 Windows seed. Against
+the 0055 `bbc.exe` `2446c358…`: 96 of 96 `bind` outputs equal (8 programs, the six targets, `-O0` and `-O1`), and
+BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte.
+
+## Release 0056, rotations 2 and 3: BBC stays at the first rotation's store (2026-12-17)
+
+The release's later driver transactions do not follow. `rebuild.sh` applies `0056-edit-member-1`, but after
+`0056-edit-member-2` the store (78,249,898 bytes) passes the driver's 1 GiB decoded-graph stream, so `verify`, `edit`
+and `resolve` decline (exit 2). BBC holds five near-copies of the driver's `main`, so it reaches that limit about 11.5 MB
+before the production driver ([issue #449](https://github.com/MrxSiN/XAX/issues/449); `XAX_OPEN_ISSUES.md` OI-70,
+"N7 follow-up"). `bbc.xax` and `bbc_request.xax` therefore stay at the first rotation's stores. The `member` line and
+the driver's move to H1 members add nothing that BBC's compile steps use.
+
+EXECUTED, Windows 11: the release's final Windows seed (`0056-3`, `5e8db73c…`) builds `bbc.exe` `08ef4218…` from that
+request, byte for byte the first rotation's.

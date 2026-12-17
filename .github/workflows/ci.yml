@@ -185,7 +185,7 @@ jobs:
           done
 
   full-windows:
-    # Daily on Windows x86-64: the Windows seed rebuilds itself twice from the Windows request it generates, both
+    # Daily on Windows x86-64: the Windows seed rebuilds itself twice from the Windows request it derives, both
     # generations must be identical, the request must be the latest release's, and the whole ledger replays.
     name: full (windows x86-64)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -203,9 +203,10 @@ jobs:
           fetch-depth: 0
       - name: Self-build fixed point
         run: sh bootstrap/seed/selfbuild.sh "$RUNNER_TEMP/selfbuild"
-      - name: The generated Windows request is the released one
+      - name: The derived Windows request is the released one
         run: |
-          confirm=$(ls bootstrap/evidence/confirm/*-x86_64-windows-pe-v1.txt | sort | tail -n 1)
+          # the latest validated release by RELEASES, not by file name: "0056-x86_64..." sorts after "0056-2-x86_64..."
+          confirm=bootstrap/evidence/confirm/$(sed -n 's/^validated \([^ ]*\).*/\1/p' bootstrap/RELEASES | tail -n 1)-x86_64-windows-pe-v1.txt
           made="$(sha256sum < "$RUNNER_TEMP/selfbuild/request.xax" | cut -c1-64):$(wc -c < "$RUNNER_TEMP/selfbuild/request.xax")"
           grep -qx "request $made" "$confirm" || { echo "request $made differs from $confirm"; exit 1; }
       - name: Ledger replay

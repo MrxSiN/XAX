@@ -264,6 +264,33 @@ class ReferenceTests(unittest.TestCase):
                 committed += 1
         self.assertGreater(committed, 5)
 
+    def test_member(self):
+        """ADR-481: MEMBER adds a store or supplied object to a module's references; the module and the root are
+        rebuilt, a member the module already has changes nothing, and only a module takes members."""
+        from test_xax_linux import _status_program
+        from xax_selfhost_edit import MEMBER, parse_record, supplied_reference
+
+        reader = _status_program(lambda b: b.const(X.bits_type(32), 7))[0]
+        module = next(item for item in reader.objects() if item.kind == X.Kind.MODULE)
+        extra = X.constant(X.bits_type(32), 481)
+        new_module = X.SemanticObject.create(X.Kind.MODULE, X.ref_body(range(len(module.references) + 1)),
+                                             tuple(sorted((*module.references, extra.cid))))
+        new_root = X.SemanticObject.create(X.Kind.PROGRAM_ROOT, X.ref_body(range(1)), (new_module.cid,))
+        for name, child in (("by CID", extra.cid), ("by supplied index", supplied_reference(0))):
+            with self.subTest(name):
+                record = edit_record([(MEMBER, module.cid, child)], reader.root_cid, [extra])
+                self.assertEqual(list(parse_record(record)[1]), [(MEMBER, module.cid, extra.cid)])
+                made = apply_reference(reader, record)
+                self.assertEqual(made.root_cid, new_root.cid)
+                self.assertEqual({item.cid for item in made.objects()}, ({item.cid for item in reader.objects()} | {extra.cid, new_module.cid, new_root.cid})
+                                 - {module.cid, reader.root_cid})
+        held = module.references[0]
+        self.assertEqual(apply_reference(reader, edit_record([(MEMBER, module.cid, held)], reader.root_cid)).data, reader.data)
+        for name, mutation, objects in (("not a module", (MEMBER, reader.root_cid, extra.cid), [extra]),
+                                        ("no member", (MEMBER, module.cid, extra.cid), [])):
+            with self.subTest(name), self.assertRaises(ValueError):
+                apply_reference(reader, edit_record([mutation], reader.root_cid, objects))
+
 
 @unittest.skipUnless(LINUX_X86_64, "UNAVAILABLE: the helper images run on Linux x86-64 only")
 class XaxEditTests(unittest.TestCase):
@@ -602,6 +629,42 @@ class EditCommandTests(unittest.TestCase):
                 ("no new child", (REPLACE_REFERENCE, old_function.cid, old_graph.cid, new_graph.cid), [], "EDIT-REFERENCE-TARGET"),
                 ("a supplied object naming nothing", (REPLACE_REFERENCE, old_function.cid, old_graph.cid, new_graph.cid),
                  [item for item in supplied if item.kind != X.Kind.CONSTANT], "EDIT-OBJECT-REFERENCE")):
+            with self.subTest(name):
+                self.assertEqual(run(edit_record([mutation], reader.root_cid, objects)), (1, rule))
+
+    def test_member(self):
+        """ADR-481: the seed's ``edit`` applies MEMBER as ``apply_reference`` does, by CID and by supplied index, keeps a
+        member the module already has, and rejects a missing owner, a non-module owner and a missing member."""
+        import xax_compiler as X
+        from test_xax_linux import _status_program
+        from xax_selfhost_diagnostics import decode_record
+        from xax_selfhost_edit import MEMBER, apply_reference, edit_record, supplied_reference
+
+        reader = _status_program(lambda b: b.const(X.bits_type(32), 7))[0]
+        module = next(item for item in reader.objects() if item.kind == X.Kind.MODULE)
+        extra = X.constant(X.bits_type(32), 481)
+        store, record_path, output = (self.directory / name for name in ("store.xax", "edit.bin", "out.xax"))
+        store.write_bytes(reader.data)
+
+        def run(record):
+            record_path.write_bytes(record)
+            output.unlink(missing_ok=True)
+            status = self.driver._process("edit", store, record_path, output)
+            data = output.read_bytes() if output.exists() else None
+            if status == 1:
+                return status, decode_record([int.from_bytes(data[k:k + 8], "little") for k in range(0, len(data), 8)]).rule
+            return status, data
+
+        for name, mutation, objects in (("by CID", (MEMBER, module.cid, extra.cid), [extra]),
+                                        ("by supplied index", (MEMBER, module.cid, supplied_reference(0)), [extra]),
+                                        ("already a member", (MEMBER, module.cid, module.references[0]), [])):
+            with self.subTest(name):
+                record = edit_record([mutation], reader.root_cid, objects)
+                self.assertEqual(run(record), (0, apply_reference(reader, record).data))
+        for name, mutation, objects, rule in (
+                ("no owner", (MEMBER, bytes(32), extra.cid), [extra], "WORKSPACE-HANDLE-GENERATION"),
+                ("not a module", (MEMBER, reader.root_cid, extra.cid), [extra], "EDIT-MEMBER-OWNER"),
+                ("no member", (MEMBER, module.cid, extra.cid), [], "EDIT-REFERENCE-TARGET")):
             with self.subTest(name):
                 self.assertEqual(run(edit_record([mutation], reader.root_cid, objects)), (1, rule))
 

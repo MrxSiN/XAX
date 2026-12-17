@@ -64,6 +64,7 @@
   - [19.1 `linux-x86_64-syscall-v1`](#191-linux-x86_64-syscall-v1)
   - [19.2 `sysv-x86_64-c`](#192-sysv-x86_64-c)
   - [19.2a `linux-x86_64-startup-v1`](#192a-linux-x86_64-startup-v1)
+  - [19.2b `xax-host-v1` host families](#192b-xax-host-v1-host-families)
   - [19.3 Process lifecycle](#193-process-lifecycle)
   - [19.4 `linux-x86_64-process-v1` (ADR-224, 2026-10-08)](#194-linux-x86_64-process-v1-adr-224-2026-10-08)
 - [20. JVM slice (`jvm-classfile-v1`, ADR-112, 2026-10-03)](#20-jvm-slice-jvm-classfile-v1-adr-112-2026-10-03)
@@ -730,7 +731,7 @@ Each foreign ABI string is owned by one backend and profile: x86-64 accepts `win
 
 ### 17.3 Process lifecycle
 
-The PE entry point is the XAX entry function itself: it takes no machine parameters and returns only integers (`XAX.PE.ENTRY`). The container emits no startup or exit code. Because a process whose loader worker threads are alive does not end when the entry returns, termination is the program's explicit `ExitProcess` call. TLS callbacks, exception/unwind tables, exports, and resources are absent until explicit contracts require them (OI-33).
+The PE entry point is the XAX entry function itself: it takes no machine parameters and returns only integers (`XAX.PE.ENTRY`). The container emits no startup or exit code. Because a process whose loader worker threads are alive does not end when the entry returns, termination is the program's explicit `ExitProcess` call. TLS callbacks and exception/unwind tables are absent until explicit contracts require them (OI-33). Exports are §21.9h's DLL members; the only resource is an application icon (§17.6).
 
 ### 17.4 Heap views
 
@@ -739,6 +740,10 @@ The PE entry point is the XAX entry function itself: it takes no machine paramet
 ### 17.5 Win64 callbacks and thread handles
 
 A `win64-c` code-entry pointer names a pure XAX function with no proof parameters or results. Because the XAX Windows convention is already Win64, its address is the function entry; no adapter or runtime is emitted. `win32_thread_api` declares `CreateThread`, `WaitForSingleObject`, `GetExitCodeThread`, and `CloseHandle`. The returned thread handle travels with a linear proof resource through wait and result queries and is consumed by close. The committed Windows-host fixture executes that complete lifecycle and obtains the XAX callback's exit code (ADR-170).
+
+### 17.6 Application icon (ADR-479)
+
+A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an ICO file's bytes. When the store holds one, an executable or DLL gets a `.rsrc` section after its last section, and the resource data directory names it. The section holds one `RT_ICON` per image (IDs 1 to n, in file order) and one `RT_GROUP_ICON` with ID 1, all with language 0. The image bytes are copied unchanged, so PNG entries need no conversion. The layout is deterministic: the directories, the data entries, then the images in order and the group, each padded to 8 bytes. An image without the carrier is unchanged. More than one carrier rejects `XAX.WINDOWS.RESOURCE` / `PE-ICON-UNIQUE`. Data the loader cannot use rejects `PE-ICON-DATA`, with actual `header` (reserved not 0 or type not 1), `entries` (no entry, or the directory past the data) or `image` (an image shorter than 8 bytes, outside the data, or neither PNG nor a 40-byte `BITMAPINFOHEADER`). Other targets ignore the carrier.
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
@@ -795,6 +800,63 @@ Aggregates, stack arguments, variadics, and symbol versioning are OI-40.
 An index at or past `argc`/`envc` traps. `*_length` excludes the terminating NUL. `*_copy` copies at most the destination view's static extent and returns the bytes copied, so a result below `*_length` reports truncation. `auxv_value` returns 0 when the type is absent. Lowering: the entry frame has no pushes, so `&argc = rsp + frame size`. Each read uses only volatile registers (`rax, rcx, rdx, rsi, rdi, r11`), with bounded scans to the `envp` NULL and `AT_NULL`, and `rep movsb` for copies.
 
 Each read is treated like a call for allocation.
+
+### 19.2b `xax-host-v1` host families
+
+A foreign declaration with ABI `xax-host-v1` names one host member; its lowering belongs to the target, so one store
+builds for Linux and Windows (ADR-400, ADR-471, ADR-473). ADR-400's memory members have library `xax` (`commit`,
+`reserve`, `free`). The H1 members have the family as library and the member as name, and are recognized by name and
+machine-operand count:
+
+| Family | Member | Machine operands | Linux x86-64 | Windows x86-64 (PE) |
+|---|---|---|---|---|
+| `host.process` | `exit` | code | `exit_group(code)` | `ExitProcess(code)` |
+| `host.process` | `argument_count` | none | startup `argc` (§19.2a) | `CommandLineToArgvW(GetCommandLineW())`'s count |
+| `host.process` | `argument_length` | index | startup `arg_length` | the WTF-8 length of that argument |
+| `host.process` | `argument_copy` | index, destination | startup `arg_copy` | the WTF-8 sequences that fit in the destination view |
+| `host.file` | `open_read` | path | `openat(AT_FDCWD, path, O_RDONLY)` | `_wopen(path, _O_BINARY \| _O_RDONLY)` |
+| `host.file` | `open_write` | path | `openat(AT_FDCWD, path, O_WRONLY \| O_CREAT \| O_TRUNC, 0644)` | `_wopen(path, _O_BINARY \| _O_WRONLY \| _O_CREAT \| _O_TRUNC, _S_IREAD \| _S_IWRITE)` |
+| `host.file` | `read` | fd, buffer, bytes | `read` | `_setmode(fd, _O_BINARY)`, then `_read` |
+| `host.file` | `write` | fd, buffer, bytes | `write` | `_setmode(fd, _O_BINARY)`, then `_write` |
+| `host.file` | `close` | fd | `close` | `_close` |
+| `host.memory` | `on_demand` | none | nothing (`reserve` is lazily backed) | a vectored handler that commits a touched page of a reserved region (ADR-480) |
+
+- The argument members have the shapes of the startup reads: `argument_count() -> bits<64>`,
+  `argument_length(index) -> bits<64>` and `argument_copy(index, ptr<bytes,rw>, memory) -> (bits<64>, memory)`, which
+  copies at most the destination view's static extent and returns the bytes copied (a result below the length reports
+  truncation). An index at or past the count traps on both hosts. Values are native (ADR-472): Linux bytes, Windows
+  WTF-8. On Linux they are startup reads, so they are allowed only in the process entry
+  (`LINUX-STARTUP-PROCESS-ENTRY`); Windows lowers them in any function, freeing the argument array after each call
+  (ADR-474).
+- A path is a NUL-terminated native value (ADR-472). On Windows the lowering converts its WTF-8 bytes to UTF-16 in a
+  2048-unit stack buffer: a path of more than 2047 units fails as `too_long` (`ENAMETOOLONG`, 38), and a lead byte
+  without its continuation bytes fails as `invalid` (`EINVAL`, 22), with no call.
+- A result is `bits<64>`: the descriptor or the byte count. A failed `host.file` member returns
+  `-(class | native << 8)` (ADR-478), so `(-r) & 255` is the portable class and `(-r) >> 8` the native code:
+
+  | Class | Value | Linux `errno` | Windows CRT `errno` |
+  |---|---|---|---|
+  | `not_found` | 1 | `ENOENT`, `ENOTDIR` | `ENOENT`, `ENOTDIR` |
+  | `permission` | 2 | `EACCES`, `EPERM`, `EISDIR` | `EACCES`, `EPERM`, `EISDIR` |
+  | `exists` | 3 | `EEXIST` | `EEXIST` |
+  | `invalid` | 4 | `EINVAL`, `EBADF` | `EINVAL`, `EBADF` |
+  | `too_long` | 5 | `ENAMETOOLONG` (36) | `ENAMETOOLONG` (38) |
+  | `io` | 6 | `EIO` | `EIO` |
+  | `other` | 7 | any other | any other |
+
+  The native code is the Linux `errno` or the Windows C runtime's `errno` (the members are CRT calls). A directory
+  opened for writing is `permission` on both hosts. On Linux `open_read` of a directory succeeds and `read` then fails
+  as `permission` (`EISDIR`); on Windows the open fails as `permission`. This is a declared target difference.
+- On Windows every descriptor a member reads or writes is in binary mode: no CRLF translation, as on Linux.
+- On Windows the lowering calls imports through `win64-c` declarations the store carries, as `commit` does with
+  `VirtualAlloc`: `kernel32.dll` `ExitProcess`, `GetCommandLineW` and `LocalFree`, `shell32.dll` `CommandLineToArgvW`,
+  and `msvcrt.dll` `_read`, `_write`, `_close`, `_setmode`, `_wopen` and `_errno` (every `host.file` member). A
+  function that the module lists and never calls keeps them without code. Without the declaration the build fails.
+- A declaration with library `host.` and a member this target does not lower (another name, or another operand
+  count) is rejected with `XAX.NATIVE.HOST` / `HOST-FAMILY-UNSUPPORTED`: the calling function's CID, the family as
+  expected and the member as actual. On Windows a member whose import declaration the store lacks gets the same rule,
+  with the import (`msvcrt.dll _setmode`) as expected (ADR-475). Other `xax-host-v1` names stay unknown declarations
+  (`NATIVE-FOREIGN-ABI`).
 
 ### 19.3 Process lifecycle
 

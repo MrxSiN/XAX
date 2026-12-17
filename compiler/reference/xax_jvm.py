@@ -2890,6 +2890,7 @@ def _callbacks(functions, entry_cid: bytes, names, table: dict[bytes, int], reso
     out: list[_Method] = []
     for (name, descriptor), targets in sorted(groups.items()):
         parameters, result = _parse_method_descriptor(descriptor, f"{name}{descriptor}")
+        parameters = ["I" if parameter == "Z" else parameter for parameter in parameters]  # a boolean arrives as an int (ADR-476)
         code = _Code(name)
         slots, slot = [], 1
         for parameter in parameters:

@@ -1442,7 +1442,8 @@ Any other member MUST reject (`JVM-MEMORY-MEMBER`), as MUST memory on the v1 pro
   - Exactly one XAX thread runs on a JVM profile with access to the linear memory: the profiles create no threads, and callbacks (below) are pure, so they never touch it. So each atomic operation is its sequential effect on the linear memory, and orderings and fences add nothing. A profile that admits a second thread with memory access MUST lower atomics to JVM atomics instead.
 - **Callbacks** (ADR-161). On the general profile, `function.address` at `jvm_interface_entry_type(interface, "name(descriptor)")` (identity `code-entry:jvm-interface:<interface>.<name><descriptor>`) is an object of type `L<interface>;`. It is an instance of the program's class whose implementation of that interface method calls the function.
   - As for C entries (ADR-102), the function MUST have no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`).
-  - Its machine signature MUST equal the descriptor, where a `Z` result is a `bits<1>` result (`JVM-ENTRY-SIGNATURE`).
+  - Its machine signature MUST equal the descriptor, where a `Z` result is a `bits<1>` result and a `Z` parameter is an
+    `I` parameter (an integer of at most 32 bits; ADR-476) (`JVM-ENTRY-SIGNATURE`).
   - No stack allocation may be reachable from it, because the shadow stack belongs to the entry thread (`JVM-ENTRY-SHADOW-STACK`).
   - Java may call it on any thread.
 
@@ -1495,6 +1496,8 @@ A board image MAY statically link ELF relocatable objects (ADR-129). Each `aapcs
 A DLL may also carry loader forwards (`windows-pe-forward-v1`: an export whose address entry is the string `module.Symbol`, with a bare module name and no path) and at most one entry point (`windows-pe-dllmain-v1`, ADR-261). The entry point is `fn(b64 hinst, b32 reason, b64 reserved, proof...) -> (b32, proof...)`, and its proofs are erased like an export's. It runs under the loader lock, so the build rejects it unless every function it can reach calls only `kernel32.dll` `VirtualAlloc`, `VirtualFree`, `GetProcAddress`, `CreateThread`, `CloseHandle` or `DisableThreadLibraryCalls` and makes no indirect calls (`WINDOWS-DLLMAIN-LOADER-LOCK`).
 
 Longer work goes to a thread that starts after the lock is released.
+
+An executable or DLL MAY carry one application icon (`windows-pe-icon-v1`, ADR-479): an identity-only TARGET holding the prefix and an ICO file's bytes. The container then writes a deterministic `.rsrc` section with `RT_ICON` and `RT_GROUP_ICON` entries (docs/11 §17.6). A second carrier, or data that is not a usable ICO file, MUST reject (`PE-ICON-UNIQUE`, `PE-ICON-DATA`).
 
 COM interface methods (ADR-260) are `win64-c` declarations whose library is `com:<Interface>` and whose name is `vtable:<k>` (canonical decimal, `k < 2^24`). A colon cannot occur in a Windows file name, so such a library never names a DLL. Input 0 MUST be the `bits<64>` interface pointer. The call passes it as `this` and calls `(*(void***)this)[k]` under `win64-c`, lowered on x86-64 as `mov rax, [rcx]; call [rax + 8k]`.
 

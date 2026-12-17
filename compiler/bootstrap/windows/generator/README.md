@@ -1,5 +1,10 @@
 # The Windows seed's build request, generated
 
+Since OI-70 WP6 part 2 (2026-12-17) the compiler's Windows request is `../../evolution/request-tool/request.sh`
+with `x86_64-windows-pe-v1.target`: the driver calls H1 members, which each target lowers. `generate.sh` still hosts
+the tool stores (`*_windows.xax`) until they call H1 members too; what follows about the compiler request is
+historical.
+
 `sh generate.sh <request> <out>` writes the Windows seed's build request from the shared compiler request
 (`../../seed/xax_compiler_request.xax`). Build it as `../README.md` describes:
 
