@@ -4607,6 +4607,13 @@ reached their limits first; the edit engine and the verifier come next.
   `host.file` member returns `-(class | native << 8)` with the same classes on Linux and Windows. EXECUTED on both
   hosts. With this, ADR-471's lowering and test obligations for H1 are covered.
 - **Declared target difference:** on Linux `open_read` of a directory succeeds.
+- **WP6, part 1: `host.memory` `on_demand`.** Ledgers `0056-on-demand-*` ([ADR-480](XAX_DECISIONS.md), OI-70's
+  ADR-D). The new member commits touched reserved memory on Windows and emits no code on Linux. EXECUTED on both hosts
+  (`compiler/bootstrap/evolution/native/0056/README.md`).
+- **WP6, part 2 (next, after release 0056's first rotation).** The driver's `main` and host functions call H1 members
+  and the Windows request comes from the request tool with the PE target, so the compiler needs no rewrite. EXECUTED on
+  a scratch copy: C2 = C1 on Windows. The pinned 0055 seeds cannot build it, so it waits for part 1's seeds. Remaining
+  for WP6 after part 2: the generated `*_windows.xax` tools and BBC move to H1, and then `generate.sh` retires.
 
 ### Fixed Constraints
 

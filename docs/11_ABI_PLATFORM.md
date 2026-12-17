@@ -819,6 +819,7 @@ machine-operand count:
 | `host.file` | `read` | fd, buffer, bytes | `read` | `_setmode(fd, _O_BINARY)`, then `_read` |
 | `host.file` | `write` | fd, buffer, bytes | `write` | `_setmode(fd, _O_BINARY)`, then `_write` |
 | `host.file` | `close` | fd | `close` | `_close` |
+| `host.memory` | `on_demand` | none | nothing (`reserve` is lazily backed) | a vectored handler that commits a touched page of a reserved region (ADR-480) |
 
 - The argument members have the shapes of the startup reads: `argument_count() -> bits<64>`,
   `argument_length(index) -> bits<64>` and `argument_copy(index, ptr<bytes,rw>, memory) -> (bits<64>, memory)`, which

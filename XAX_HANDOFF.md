@@ -5190,3 +5190,35 @@ This continues the section above.
   appends the section and patches the header fields in the ELF buffer. The scratch generator is
   `D:\GitHub\scratch56\ico\gen405.py` and the test stores come from `mkico.py`.
 - **Next:** OI-70 WP6+ (hosting by target packages), the other OIs, then release 0056.
+
+## OI-70 WP6 part 1: `host.memory` `on_demand` — 2026-12-17
+
+This continues the section above. #432 (PE icon) is merged into `release/0056`.
+
+- **Done (EXECUTED):** branch `oi70-wp6-on-demand` from `release/0056`. Ledgers `0056-on-demand-record`, `-call`,
+  `-tail` and `-fold` (each with its x86-64 twin) add the H1 member `host.memory` `on_demand` (ADR-480).
+  - Windows: a vectored handler commits touched pages of reserved regions.
+  - Linux: no code.
+  - C2 = C1 on Windows.
+- **Decisions taken autonomously (ADR-480, OI-70's ADR-D):**
+  - The workspace's commit-on-touch, which `w_handler` gave the driver as hosted code, becomes a target-lowered member.
+  - The driver's Linux declarations become H1 members with unchanged interfaces, and `host_open` picks its open by
+    flags.
+  - `win64-c` imports sit in a holder function guarded by `0 == 1`, because targets cannot reference them.
+  - The Windows request is the request tool's output for the PE target.
+  - Release 0056 takes two rotations, since the 0055 seeds cannot build a driver that calls H1 members.
+- **Part 2 is ready but not committed.** Scratch: `D:\GitHub\scratch56\wp6\partB\`, holding `driver-d9.xax` and
+  the D batches. Generators: `gen6m.py` (modes D1–D7, D9; D9 also defines the holder) and `applym.sh`.
+  - On a scratch copy, the shared request built by C0 gave a Windows compiler that rebuilds itself byte-identically.
+  - Apply part 2 after the first 0056 rotation. Regenerate the D batches against the then-current listing, because
+    handles change.
+  - In the same change, `rotate.sh build` must derive the Windows request with `request.sh` and a new
+    `request-tool/x86_64-windows-pe-v1.target` (the PE target object as a file, 135 bytes of body), not with
+    `generate.sh`.
+  - Update `compiler/AGENTS.md`'s "The Windows seed's request comes from `windows/generator/generate.sh`".
+- **Order chosen for the release:** finish every other ledger change first, rotate (rotation 1), then part 2 and
+  rotation 2.
+- **CI:** the scheduled full suite on `main` fails only on `test_mutated_stores_render_exactly` (#394). That is fixed
+  on `release/0056` (ADR-477) and goes green when the release merges. A full run on `release/0056` was dispatched
+  (run 49942030226) to confirm.
+- **Next:** OI-70 WP7+ and the open OIs and issues, then release 0056 (two rotations).
