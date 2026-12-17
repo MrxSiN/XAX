@@ -893,7 +893,18 @@ T0 bits32
 end
 replace F<n> @name       every object of the store that refers to F<n> refers to @name's function instead
 replace <CID> @name      the same for a TARGET (kind 6) or type (kind 4) object the store holds, @name its definition
+member @name             the store's module gains @name's object as a reference (ADR-481)
+member <CID>             the same for an object the store holds
 ```
+
+`member` (ledger 0056, ADR-481) adds a module member that nothing has to call, for example a foreign declaration that
+only one target's build imports: `define @d` / `object 6 0x<body>` / `end`, then `member @d`. The store must hold
+exactly one module, and a `<CID>` operand must name an object it holds; otherwise the batch rejects
+`WORKSPACE-BATCH-MEMBER`. The line becomes the edit record's MEMBER mutation (kind 10: the module's CID, then the
+member's CID or supplied index), and the engine rebuilds the module and the program root as for `replace`. A member the
+module already has changes nothing. A record whose MEMBER names an owner the store does not hold rejects
+`WORKSPACE-HANDLE-GENERATION`, and one that is not a module `EDIT-MEMBER-OWNER`; a member that is neither held nor
+supplied rejects `EDIT-REFERENCE-TARGET`. `verify` decides whether the member's kind belongs in a module.
 
 The second `replace` form (issue #135, ledger 0042, ADR-416) swaps a carrier natively, for example a libxposed module's
 v1 carrier for a v3 one: `define @c` / `object 6 0x<new body>` / `end`, then `replace <old carrier's CID> @c`; the
