@@ -5175,3 +5175,18 @@ This continues the section above.
   The scratch generator is `gen56e.py`; the asm is `rw2.s`, `foldl.s` and `fold.inc`.
 - **Next:** OI-70 WP6+ (hosting by target packages replaces `main` rewriting), #405 (PE icon), the other OIs, then
   release 0056.
+
+## Issue #405: Windows application icon — 2026-12-17
+
+This continues the section above.
+
+- **Done (EXECUTED):** branch `issue-405-pe-icon`, stacked on `release/0056`. Ledgers `0056-pe-icon` and
+  `-x86-64` wrap the PE writer: a `windows-pe-icon-v1` carrier (the prefix, then ICO bytes) gives a `.rsrc` section
+  with `RT_ICON` and `RT_GROUP_ICON` on executables and DLLs. Windows 11 reads both images.
+- **Decisions taken autonomously** (ADR-479): the carrier's CID is the input digest, so it needs no separate digest
+  and no second input file. Only icons are supported, with language 0 and IDs 1 to n plus group 1. PNG and BMP images
+  are copied unchanged. The rules are `PE-ICON-UNIQUE` and `PE-ICON-DATA` under `XAX.WINDOWS.RESOURCE`.
+- **Method:** a wrapper is easier than editing the PE writer in place (23,000 nodes): `pe2` calls `pe`, then
+  appends the section and patches the header fields in the ELF buffer. The scratch generator is
+  `D:\GitHub\scratch56\ico\gen405.py` and the test stores come from `mkico.py`.
+- **Next:** OI-70 WP6+ (hosting by target packages), the other OIs, then release 0056.
