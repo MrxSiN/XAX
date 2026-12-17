@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R3: aarch64-baremetal, android-arm64, browser-web, gpu-spirv-cuda-metal-dxil, linux-x86_64, wasm32-wasi, windows-x86_64-pe; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0055.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0055's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 21,883,860 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,065,540 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5242,3 +5242,32 @@ This continues the section above.
 - Fix: ledgers `0056-h1-record-word` (driver and x86-64 twin) clear word 11 of ordinary records in `soh2`; see
   `native/0056/README.md`. Decision: rotation 1 is rebuilt on this driver rather than released with the bug; the
   first rotation-1 attempt (branch `release-0056-rotation1` in the WSL clone) is discarded except for its scripts.
+
+## Release 0056 rotation 1 — 2026-12-17
+
+The first seed rotation of release 0056, from `release/0056` after #435 (ledger `0056-h1-record-word` last). All of
+it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04).
+
+- Seeds: Linux `9bbf6242…` (24,065,540 bytes), Windows `adde019e…` (24,092,160 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 364 of 364 transactions from `7798c924`. Generation 1 is the fixed point, and
+  `rotate.sh validate` holds every level (`validated 0056`). The SNAPSHOTS line is the reference resolver's snapshot
+  of the request (`f323a015…`).
+- V1 records: `bench_python_free_seed` and `bench_full_selfhost` pass with `XAX_REQUIRE_NATIVE=1`. The closure and
+  x86-64 records are regenerated because 0056 changed the stores they bind.
+- Fuzzing (records/0056.fuzz): 5,000 verifier inputs and 2,000 edit batches. The two findings are rejections on both
+  sides with a different first rule, so none is open.
+- Independent checker (records/0056.checker): driver, request, `bbc.xax` and the eight stdlib stores pass in
+  container mode.
+- BBC: `bbc.xax` and its request were rebuilt through the sixteen driver transactions. `bbc.exe` from the 0056
+  Windows seed equals the 0055 one on 96 `bind` outputs and on BBC's four test executables. The BBC repository's pin
+  moves at the final 0056 release, not now.
+- Decision: a first attempt at this rotation was discarded. Its full suite exposed the `0056-h1-error-fold` bug that
+  #435 fixes, so the seeds were rebuilt from the fixed driver.
+- WP6 part 2 on these seeds (scratch, not committed): batches D1–D7 apply and build on both hosts. On Windows the
+  whole part builds a compiler that rebuilds itself (C2 = C1, `723d3b6e…`), builds the 21 programs in
+  `native/0056` and `bbc.exe` byte-identically, and has `rotate.sh`, `selfbuild.sh` and `compiler/AGENTS.md` moved to
+  `request.sh` with `request-tool/x86_64-windows-pe-v1.target`. D9 breaks the Linux build: its import holder calls
+  `win64-c` declarations behind `0 == 1`, and the Linux backend rejects them (`XAX.FOREIGN.ABI` /
+  `NATIVE-FOREIGN-ABI`; `win64-c` is not owned on Linux, as in the reference). Without the holder's calls D9 builds
+  on Linux. Part 2 waits for a way to put the Windows imports in the PE request only.
+- Next: that holder design, then WP6 part 2 and rotation 2.

@@ -13,7 +13,7 @@
       "image_sha256": "38ce7321dbf2abd1acae77b1014887091aa87bf881120350289692eeb5fcd77d",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 0.22,
+        "gen1": 0.2,
         "bootstrap": 0.03
       }
     },
@@ -26,8 +26,8 @@
       "image_sha256": "a07415eba416d95bb126fd2319e99dcbd0eb329a76e1a175d9eca8aaac57aa70",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 1.22,
-        "bootstrap": 0.3
+        "gen1": 1.17,
+        "bootstrap": 0.28
       }
     },
     {
@@ -52,8 +52,8 @@
       "image_sha256": "5f6e526b9a3fefbc69a2abbb80488ece024d33a468e29812f2a2386721887533",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 1.91,
-        "bootstrap": 0.66
+        "gen1": 1.82,
+        "bootstrap": 0.58
       }
     },
     {
@@ -65,21 +65,21 @@
       "image_sha256": "0b8bb46971ae9f7e37519417db959953aed97de6a161514c7abfa23975ae2b75",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 37.51,
-        "bootstrap": 17.76
+        "gen1": 36.34,
+        "bootstrap": 16.59
       }
     },
     {
       "program": "xax_selfhost_verify",
-      "store_bytes": 3214054,
-      "store_sha256": "4de116619688c7d21472a0dfbd20c4e3ce1bb02e00697bb5d83d4e188c586c88",
+      "store_bytes": 3214193,
+      "store_sha256": "7cc2116f4f9d4366bba3ff058b71002316b570065796cfd3c94d4423151f5328",
       "functions": 29,
-      "code_bytes": 7915012,
-      "image_sha256": "3c9392cd69314c3569002d321337f62b80584587ebeae295eea0e050e1dfd029",
+      "code_bytes": 7915060,
+      "image_sha256": "484e38ce9df5af7942067e57364bac283493231229e89b825ae4a040b07c7eb5",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 34.63,
-        "bootstrap": 13.25
+        "gen1": 33.9,
+        "bootstrap": 12.27
       }
     },
     {
@@ -91,8 +91,8 @@
       "image_sha256": "11ad18131e64a51f79b2b69ff31b98e17712cb678a43723716cb27fae952b6d0",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 0.06,
-        "bootstrap": 0.06
+        "gen1": 0.1,
+        "bootstrap": 0.09
       }
     },
     {
@@ -104,8 +104,8 @@
       "image_sha256": "80d243f68383bbe6cded40d2a5927d52a29a17feab5a72608875708f7a992e15",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 15.57,
-        "bootstrap": 5.09
+        "gen1": 15.07,
+        "bootstrap": 4.78
       }
     },
     {
@@ -117,8 +117,8 @@
       "image_sha256": "e56d99a79c527e72e00977a31e9ecd41202f7ec2ac7e694ceb39a75e653bfe7f",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 25.07,
-        "bootstrap": 7.69
+        "gen1": 24.24,
+        "bootstrap": 7.46
       }
     },
     {
@@ -130,8 +130,8 @@
       "image_sha256": "2d4a9e29b7bce014433522d4cb6dfa2de76b2cbafdfb67f95155bfc08ca285e2",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 0.84,
-        "bootstrap": 0.37
+        "gen1": 0.83,
+        "bootstrap": 0.39
       }
     }
   ],
@@ -166,7 +166,7 @@
     },
     {
       "store": "xax_android.xax",
-      "objects": 8939,
+      "objects": 9480,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -187,7 +187,7 @@
     },
     {
       "store": "xax_android_resources.xax",
-      "objects": 235,
+      "objects": 237,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -243,14 +243,14 @@
     },
     {
       "store": "xax_compiler_driver_general.xax",
-      "objects": 15597,
+      "objects": 16460,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
     },
     {
       "store": "xax_dex_bridge.xax",
-      "objects": 551,
+      "objects": 553,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -313,7 +313,7 @@
     },
     {
       "store": "xax_store_verifier.xax",
-      "objects": 892,
+      "objects": 894,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -334,7 +334,7 @@
     },
     {
       "store": "xax_x86_64_general.xax",
-      "objects": 1972,
+      "objects": 2261,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -345,40 +345,40 @@
     "code_bytes": 3596889,
     "sha256": "e56d99a79c527e72e00977a31e9ecd41202f7ec2ac7e694ceb39a75e653bfe7f",
     "gen3_equals_gen2": true,
-    "host_s_nonsemantic": 19.43
+    "host_s_nonsemantic": 19.04
   },
   "runtime_vs_optimizing_bootstrap": [
     {
       "program": "xax_selfhost_verify",
       "input": "xax_op_typing.xax",
-      "xax_backend_s": 0.8853,
-      "optimizing_bootstrap_s": 0.5519,
-      "ratio": 1.604,
+      "xax_backend_s": 0.8588,
+      "optimizing_bootstrap_s": 0.5175,
+      "ratio": 1.66,
       "code_bytes": {
-        "xax_backend": 7915012,
-        "optimizing_bootstrap": 1464550
+        "xax_backend": 7915060,
+        "optimizing_bootstrap": 1196729
       }
     },
     {
       "program": "xax_selfhost_verify",
       "input": "xax_store_verifier.xax",
-      "xax_backend_s": 0.5514,
-      "optimizing_bootstrap_s": 0.3598,
-      "ratio": 1.532,
+      "xax_backend_s": 0.5266,
+      "optimizing_bootstrap_s": 0.3228,
+      "ratio": 1.631,
       "code_bytes": {
-        "xax_backend": 7915012,
-        "optimizing_bootstrap": 1464550
+        "xax_backend": 7915060,
+        "optimizing_bootstrap": 1196729
       }
     },
     {
       "program": "xax_selfhost_verify",
       "input": "xax_riscv64_backend.xax",
-      "xax_backend_s": 0.2293,
-      "optimizing_bootstrap_s": 0.1447,
-      "ratio": 1.585,
+      "xax_backend_s": 0.2317,
+      "optimizing_bootstrap_s": 0.145,
+      "ratio": 1.598,
       "code_bytes": {
-        "xax_backend": 7915012,
-        "optimizing_bootstrap": 1464550
+        "xax_backend": 7915060,
+        "optimizing_bootstrap": 1196729
       }
     }
   ],
@@ -395,7 +395,7 @@
     "verification:hash": {
       "component": "verification:hash",
       "store_verification": "memoized",
-      "record": "verified-hash-26c8a3442b5bc350a9242638af75f41f9b096b99296a409595e4fce018f5fe8f.bin"
+      "record": "verified-hash-09056dcfc19e5858afe0784bcf2ae6fabfa03394a4fcff6e6cee31c5b32d33ab.bin"
     },
     "blake3-hash": {
       "component": "blake3-hash",
@@ -409,7 +409,7 @@
     "verification:store-decoder": {
       "component": "verification:store-decoder",
       "store_verification": "memoized",
-      "record": "verified-store-decoder-a5537868d1ecf4b4ae6072333cc96028b36dfa0087761b362105fda301dafd59.bin"
+      "record": "verified-store-decoder-45a85f24f78f236d86e8ec61895d6d577434e92ff76ee00af976382143b5d8a1.bin"
     },
     "store-decoder": {
       "component": "store-decoder",
@@ -423,12 +423,12 @@
     "verification:cfg": {
       "component": "verification:cfg",
       "store_verification": "memoized",
-      "record": "verified-cfg-378f7b21d8e1aa50d0c47e64bf270cc9c7fd76fe59e5fbc9530c27b0d298c2f8.bin"
+      "record": "verified-cfg-6b5e95eab351f6a5e3b4f519078efecac60928b7a4b0215a0afdff43fe072c6a.bin"
     },
     "verification:typing": {
       "component": "verification:typing",
       "store_verification": "memoized",
-      "record": "verified-typing-de6e1a05e148129ee2f194cb2560070e32085cb486b71b79749ad6fe8fc65aec.bin"
+      "record": "verified-typing-86cc2498ab89c4e01a6df944e1842f735300d5cdf352e8babc3702433bb4cd3f.bin"
     },
     "typing": {
       "component": "typing",
@@ -442,22 +442,22 @@
     "verification:store-verifier": {
       "component": "verification:store-verifier",
       "store_verification": "memoized",
-      "record": "verified-store-verifier-8f36a072d58a46acac3b43ce6fb9277383900f7ed0dfb71c4288d91451d5b766.bin"
+      "record": "verified-store-verifier-c62ffcffa4deb56e807c98daf45280a92a5ae9b4c1f1eb0e0554d2ebb4997567.bin"
     },
     "store-verifier": {
       "component": "store-verifier",
-      "semantic_root": "0855ee44f9db404421f2df3143b2eee843dc68f5fa72da648221e9a52aae426d",
-      "native_artifact_digest": "3c9392cd69314c3569002d321337f62b80584587ebeae295eea0e050e1dfd029",
+      "semantic_root": "53762759459831caad5edf25f3defeda37a477de8938b6da81e4c5e838839c21",
+      "native_artifact_digest": "484e38ce9df5af7942067e57364bac283493231229e89b825ae4a040b07c7eb5",
       "requested_authority": "xax",
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null,
-      "declined_inputs": 46184
+      "declined_inputs": 47831
     },
     "verification:graph-decoder": {
       "component": "verification:graph-decoder",
       "store_verification": "memoized",
-      "record": "verified-graph-decoder-6e4bcc092ac1d4755da1e7fbb82956e3cae95026a70ab66f9fb2918e21fcef1a.bin"
+      "record": "verified-graph-decoder-6456c846bb1e30a7245d1052a50c7d2a49e05b13a1b1f38952451989cdbeebda.bin"
     },
     "graph-decoder": {
       "component": "graph-decoder",
@@ -480,7 +480,7 @@
     "verification:xax_x86_64_backend": {
       "component": "verification:xax_x86_64_backend",
       "store_verification": "memoized",
-      "record": "verified-xax_x86_64_backend-a79e1a895191a69a0d4862829e08a670d29eb420c88539fe05f24c7d7e822dfc.bin"
+      "record": "verified-xax_x86_64_backend-45e045e5e4d9098367ce5c6b603470a3d2c68e7653c18b0d95c8ccb9e5778fa5.bin"
     },
     "x86-64-views-backend": {
       "component": "x86-64-views-backend",
@@ -494,17 +494,17 @@
     "verification:riscv64-encoder": {
       "component": "verification:riscv64-encoder",
       "store_verification": "memoized",
-      "record": "verified-riscv64-encoder-a61999c9a6e388b7d5ee2f49ba175fd95dfb2f5e0ad4b1cc39e7bd6b4f5f3077.bin"
+      "record": "verified-riscv64-encoder-6bb44dc0f2e911f9d9e415d0dbce3758bee02d591cea87ba017aa46aa6340d08.bin"
     },
     "verification:xax_riscv64_backend": {
       "component": "verification:xax_riscv64_backend",
       "store_verification": "memoized",
-      "record": "verified-xax_riscv64_backend-1a9d46f71a3a945c1d0a05da5e6ab5ed4e3ed9465e20ae25d94050639281eeb0.bin"
+      "record": "verified-xax_riscv64_backend-6f9c80ddfafe3449ae55f9ac5fa52662dbbed7a182667557cd166ea535e5f3c3.bin"
     },
     "verification:store-writer": {
       "component": "verification:store-writer",
       "store_verification": "memoized",
-      "record": "verified-store-writer-6ada65dc40c6a94590a3943c7db6a0ad8ced3311f6c3a55d86f9ed3665a49f12.bin"
+      "record": "verified-store-writer-b8edb131d32e9da8b21073803ac37fca1270c177cb47626a5cb5dd246da656f5.bin"
     }
   }
 }
