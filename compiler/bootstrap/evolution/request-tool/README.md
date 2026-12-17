@@ -11,7 +11,10 @@ xax_request <driver> <target> <out>
 
 It writes the build request store for the driver store `<driver>`: the same transformation as the reference
 `xax_selfhost_compiler.compiler_request`. `<target>` is a target object as a file: kind, schema, references and body,
-the bytes a CID hashes after the domain. `x86_64-linux-elf-exec-v1.target` is the Linux one.
+the bytes a CID hashes after the domain. `x86_64-linux-elf-exec-v1.target` is the Linux one and
+`x86_64-windows-pe-v1.target` the Windows one (the target object of the Windows requests `generate.sh` made). Since
+OI-70 WP6 part 2 (ledgers `0056-wp6-D*`) the driver reaches the host only through H1 members, so the Windows seed's
+request is this tool's output for the PE target and `generate.sh` no longer rewrites the compiler.
 
 - The driver's objects are kept byte for byte, except its program root.
 - Three objects are added: the profile, the package `xax-compiler` (its module and, as build entry `xaxc`, the

@@ -49,9 +49,9 @@ How it was made, without a generator of its logic:
 
 - `build <n>`: derive the request (`request.sh`, which must equal the committed one), rebuild from the pinned seed
   to the first fixed point (at most three generations), cross-build the Windows seed with the fixed-point compiler
-  from `generate.sh`'s request, install both seeds and append the `candidate` line. `build --dry` compares the
-  rebuilt seeds with the pins instead and writes nothing. `generate.sh` runs beside the generations (it needs only
-  the request), and generation 1's artifact cross-builds the Windows seed beside generation 2; that seed is kept
+  from the Windows request (`request.sh` with the PE target since OI-70 WP6; `generate.sh`'s before), install both
+  seeds and append the `candidate` line. `build --dry` compares the rebuilt seeds with the pins instead and writes
+  nothing. The Windows request is made beside the generations (it needs only the driver), and generation 1's artifact cross-builds the Windows seed beside generation 2; that seed is kept
   when generation 1 is the fixed point, else the fixed point cross-builds it again, so the outputs are the serial
   order's. EXECUTED (WSL 2, 2026-11-29, ledger of release 0046): `build --dry` with the 0045 seed in place of the
   pinned one (generation 1 is `20ff5f40…`, generation 2 equals it, the early Windows seed is kept) gave both 0046

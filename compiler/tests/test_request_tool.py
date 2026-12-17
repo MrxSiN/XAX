@@ -2,6 +2,8 @@
 
 On Linux x86-64 with the pinned seed: the committed tool store is the seed's ``xaxc edit`` of its batch, and the
 request the tool writes for the committed driver equals the committed request and the reference ``compiler_request``.
+With the PE target it writes the Windows request the released Windows seed was confirmed with (OI-70 WP6; the
+``request`` line of ``evidence/confirm/<release>-x86_64-windows-pe-v1.txt``, ADR-410).
 """
 
 from __future__ import annotations
@@ -40,6 +42,16 @@ class RequestToolTests(unittest.TestCase):
             made = out.read_bytes()
         self.assertEqual(made, (BOOTSTRAP / "seed" / "xax_compiler_request.xax").read_bytes())
         self.assertEqual(made, compiler_request()[0].data)
+
+    def test_the_windows_request_is_the_recorded_one(self):
+        from xax_selfhost_seed import WINDOWS_TARGET, identity, released
+
+        confirmation = (BOOTSTRAP / "evidence" / "confirm" / f"{released()}-{WINDOWS_TARGET}.txt").read_text(encoding="ascii")
+        recorded = next(line.split()[1] for line in confirmation.splitlines() if line.startswith("request "))
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "request.xax"
+            subprocess.run(["sh", str(TOOL / "request.sh"), str(BOOTSTRAP / "xax_compiler_driver_general.xax"), str(TOOL / f"{WINDOWS_TARGET}.target"), str(out)], check=True)
+            self.assertEqual("%s:%d" % identity(out), recorded)
 
     def test_a_missing_driver_writes_nothing(self):
         with tempfile.TemporaryDirectory() as directory:
