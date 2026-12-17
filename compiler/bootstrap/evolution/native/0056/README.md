@@ -228,3 +228,17 @@ This was EXECUTED on a scratch copy built by C0: the shared request built a Wind
 S1 runs, builds the H1 and icon programs byte-identically to C0, and rebuilds its own snapshot byte-identically
 (C2 = C1, `bc0f0ee6…`). The pinned 0055 seeds cannot build that driver, so it lands after release 0056's first
 rotation (ADR-480 (5)).
+
+## Ledger 0056-verifier-hardening
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-verifier-hardening` | driver | one driver function (CID `0fe3dfe8…`), by a definition with two added checks (118 nodes) |
+
+Verifier hardening. The ledger has no x86-64 twin: the function exists only in the driver.
+
+**Evidence (EXECUTED, 2026-12-17, Windows 11, the candidate built by the pinned Windows seed from this driver).**
+
+- All 209 stores under 2 MB in `compiler/tests`, `compiler/stdlib`, `compiler/integration` and
+  `evolution/native` give the same exit status and a byte-identical record as on the candidate without this ledger.
+- C2 equals C1 on Windows.
