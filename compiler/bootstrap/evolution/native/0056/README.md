@@ -193,3 +193,38 @@ module member:
   `pe-icon-bad-entries.xax` (100 entries) gives `entries`. `pe-icon-bad-offset.xax` (an image past the end) and
   `pe-icon-bad-format.xax` (a `GIF8` image) give `image`. `pe-icon-two.xax` gives `PE-ICON-UNIQUE` with actual 2.
 - C2 equals C1 on Windows for this candidate, because the driver has no icon carrier.
+
+## Ledgers 0056-on-demand: the `host.memory` `on_demand` member (ADR-480, OI-70 WP6 part 1)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0056-on-demand-record` | driver, x86-64 | `h1rec`, with `h1code` and `h1rej`: the member table gains `host.memory` `on_demand` (code 10, record number 39, no operands) |
+| `0056-on-demand-call` | driver, x86-64 | `hcall2`, with `h1imp`, `h1rel` and `h1rej`: the Windows template and its imports |
+| `0056-on-demand-tail` | driver, x86-64 | `htail2`, with `h1imp` and `h1rel`: the template's tail |
+| `0056-on-demand-fold` | driver, x86-64 | `h1fold`: on Linux the member takes back the 7 bytes of its `mov eax, 39; syscall` |
+
+The member was added last, so the codes of the earlier members are unchanged. The Windows template
+(`AddVectoredExceptionHandler(1, handler)`, then a jump over the handler):
+
+- The handler saves `GetLastError`. Unless the exception is `0xC0000005` with at least two parameters, it returns 0
+  (`EXCEPTION_CONTINUE_SEARCH`).
+- `VirtualQuery` on the faulting address must give `MEM_RESERVE` and `MEM_PRIVATE`.
+- The handler commits the 1 MiB-aligned chunk around the address, clamped to the reserved run, with
+  `VirtualAlloc(MEM_COMMIT, PAGE_READWRITE)`.
+- It restores the last error and returns -1 (`EXCEPTION_CONTINUE_EXECUTION`), or 0 when the commit fails.
+
+**Evidence (EXECUTED, 2026-12-17, the candidate C0: the pinned Windows seed's build of this driver's hosted request).**
+
+- `on-demand-linux.xax` reserves 1 GiB (ADR-400 `reserve`) and calls `on_demand`. It stores 7 at offset
+  2^29 + 12345 with no commit, loads the value back, frees the region and exits with 6 times the value.
+  `on-demand-windows.xax` is the same store with the PE target. `on-demand-none-windows.xax` has no `on_demand` call.
+- Windows 11: `on-demand-windows` exits 42; `on-demand-none-windows` faults (exit 139 under Git for Windows' `sh`).
+- Linux x86-64 (WSL 2): the image is byte-identical with or without the call, and it exits 42.
+- C2 equals C1 on Windows (`f4ef8f29…`). The existing H1 programs build identically.
+
+**Part 2 (not in these ledgers).** The driver's `main` and host functions switch to H1 members and `main` calls
+`on_demand` first. The Windows request is then `request.sh <driver> x86_64-windows-pe-v1.target`, with no rewrite.
+This was EXECUTED on a scratch copy built by C0: the shared request built a Windows compiler S1 (24,092,160 bytes).
+S1 runs, builds the H1 and icon programs byte-identically to C0, and rebuilds its own snapshot byte-identically
+(C2 = C1, `bc0f0ee6…`). The pinned 0055 seeds cannot build that driver, so it lands after release 0056's first
+rotation (ADR-480 (5)).
