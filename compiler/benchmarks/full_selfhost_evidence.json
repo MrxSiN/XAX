@@ -28,10 +28,10 @@
   "generations": "the V2 record of the latest validated release",
   "compiler": {
     "store": "xax_compiler_driver_general.xax",
-    "store_sha256": "e4d07bf9528ad430cddfc694ef41195ab6fd0c08333fb3707aa9cdddb57a2a36",
-    "semantic_root": "6667fcda4482d5c042f7fc5acce550f1e545ea81b535b2736edeace241e5e9b9",
-    "request_store_sha256": "246f1de65556139f6a2fc2c55e63cff3394e245e3a0bff4f1ba29cf8ad95b006",
-    "request_root": "833710adcb2bfa2edb5e1166bccbe1100be1d8fcb5a65319b36859233da8f11d",
+    "store_sha256": "04c9fd356608b94d2d350ef679eaec5acba02df8c263f41f8d4df9928e360632",
+    "semantic_root": "2885713c6caa723e50d98cddfcc59df155bba8c08055c697bed9cbd85249dfeb",
+    "request_store_sha256": "e40e229fc0603075c2f91d4ed6cd54f699137b6f558c011b7fd9eecc38cddb3f",
+    "request_root": "9c354e1758cb577230575f122b548c904ddadb826bf2529d9c8ea19874fcee64",
     "target_root": "28f1deec106cba698ccec0c1124346f2bef9199319cf928f5377975640f0c632",
     "resolver_identity": "xax-driver-resolver-v1",
     "policy_root": "15264515d69f8d9ed3287f17674e1d0e87809fd366832b905d9423121ec62540",
@@ -39,14 +39,14 @@
   },
   "seed": {
     "kind": "the pinned seed bootstrap/seed/xaxc-linux-x86_64 (ADR-286), checked against SEED_SHA256 (ADR-382)",
-    "sha256": "bd2d3d70c318f39f3991e6358652751dc81d131660ebe1f2fd51d4644eeb8082",
-    "bytes": 24161130,
+    "sha256": "a15ef14dbd92eab9890931b035f044015bec0abfc7ad0aab5fb8a1a87c2011ca",
+    "bytes": 24163402,
     "requires_python": false,
     "host_s_nonsemantic": 0.1
   },
   "references": {
-    "python_resolver_snapshot_sha256": "13198b095ece7d40c904659efc0bd3cbb830f25f18823b6fe210190699620197",
-    "python_resolve_s_nonsemantic": 231.3
+    "python_resolver_snapshot_sha256": "925be642a25ebf75fa477e36faaba440d3003e84a5f027399624788af92cd467",
+    "python_resolve_s_nonsemantic": 212.0
   },
   "executables_have_interpreter": {
     "C0": false
@@ -3310,13 +3310,13 @@
         "C0": [
           "image",
           "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-          "be1ce061d377b1f11d953b75ea37937180dfdb795f4d71a0ab96e2da2746879a"
+          "4db7ebba3e3a5581e902b3759aaff74f3b919f8760f478927ffb056849467ae4"
         ]
       },
       "reference": [
         "image",
         "04e8ad1677e292f16e1b8d3baefa49337a97531e2a67996775c790515a8048a0",
-        "be1ce061d377b1f11d953b75ea37937180dfdb795f4d71a0ab96e2da2746879a"
+        "4db7ebba3e3a5581e902b3759aaff74f3b919f8760f478927ffb056849467ae4"
       ]
     },
     {
@@ -3327,13 +3327,13 @@
         "C0": [
           "image",
           "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-          "308dd95e20001ac79d0558e493e51d795922ae6b7d595a9d0168b883e332d44b"
+          "4cf5ac421411144eb1ec705327d89b7bea68d557c2c742f152073f2505e1b2af"
         ]
       },
       "reference": [
         "image",
         "f555d961cdd579a66b4862c48dc0fe097886daf3de1ba0c676eef2387d505f02",
-        "308dd95e20001ac79d0558e493e51d795922ae6b7d595a9d0168b883e332d44b"
+        "4cf5ac421411144eb1ec705327d89b7bea68d557c2c742f152073f2505e1b2af"
       ]
     },
     {
@@ -3454,7 +3454,7 @@
     "verification:hash": {
       "component": "verification:hash",
       "store_verification": "memoized",
-      "record": "verified-hash-06c61a42c68aaa2a87c47f4dccb2a2f18f33b9be1cfe2c501e27e70d395d3a4f.bin"
+      "record": "verified-hash-0c41554b079fc49d67286ceb6cf57b2edbe888f8e7eea8066a9c660264fe1745.bin"
     },
     "blake3-hash": {
       "component": "blake3-hash",
@@ -3468,7 +3468,7 @@
     "verification:store-decoder": {
       "component": "verification:store-decoder",
       "store_verification": "memoized",
-      "record": "verified-store-decoder-236e37a477f8a1b91be7aac2ceeafdee10c81d490627b30f243345bb0108cdd8.bin"
+      "record": "verified-store-decoder-c3b205d9060f493d59c9ddd1e94f0d0138ace118d30e6bab1862760ed4e52b95.bin"
     },
     "store-decoder": {
       "component": "store-decoder",
@@ -3482,7 +3482,7 @@
     "verification:store-writer": {
       "component": "verification:store-writer",
       "store_verification": "memoized",
-      "record": "verified-store-writer-fb5c8f5db848804ff9baecce3d61c76829c511ee806f2defc297ccba16d3f750.bin"
+      "record": "verified-store-writer-95d8dcc79d7d8a2226317e1d4f972341770f87b6d5618880f87a11a285251ef8.bin"
     },
     "store-writer": {
       "component": "store-writer",
@@ -3496,7 +3496,7 @@
     "verification:graph-decoder": {
       "component": "verification:graph-decoder",
       "store_verification": "memoized",
-      "record": "verified-graph-decoder-24cf255b54994761e015a12cbbbf39c7c9805f916361c2e73155201adfb3b616.bin"
+      "record": "verified-graph-decoder-426c714e211b33140c04e1cf9ba2484726a16f3d740233a06901d56c2a6a741b.bin"
     },
     "graph-decoder": {
       "component": "graph-decoder",
@@ -3510,7 +3510,7 @@
     "verification:cfg": {
       "component": "verification:cfg",
       "store_verification": "memoized",
-      "record": "verified-cfg-f56a9501592a0db7cd42a3d45225a5a677965948ee8c40eaa26492d7b5346a4c.bin"
+      "record": "verified-cfg-8c2f4bcd3f723137db0c2d1afc8e741e8e96d76ec16d00902d288099867355fd.bin"
     },
     "cfg": {
       "component": "cfg",
@@ -3524,7 +3524,7 @@
     "verification:typing": {
       "component": "verification:typing",
       "store_verification": "memoized",
-      "record": "verified-typing-f8d30f1a5cfaf04bdf2a04226bb9b04df8a7c913978b215be4f5a39582c58373.bin"
+      "record": "verified-typing-4d3291e4a642dd038a541cc80c9b891835b023ad4d8441d02343a9ee91cd1d5c.bin"
     },
     "typing": {
       "component": "typing",
@@ -3538,7 +3538,7 @@
     "verification:store-verifier": {
       "component": "verification:store-verifier",
       "store_verification": "memoized",
-      "record": "verified-store-verifier-5a3d00b6be4e8d0d6a11c251f94363e6cd8d157c513cf67dc78fad71d2dfb24d.bin"
+      "record": "verified-store-verifier-e31aeaf441a65282920626604ab4ce7f4fafb92e105fe58b32531af315caa786.bin"
     },
     "store-verifier": {
       "component": "store-verifier",
@@ -3548,12 +3548,30 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null,
-      "declined_inputs": 65653
+      "declined_inputs": 65980
+    },
+    "x86-64-views-backend": {
+      "component": "x86-64-views-backend",
+      "semantic_root": "3024ab1c907799eae031cd8643a85dd8c66c2900e961f116305457ccf965b902",
+      "native_artifact_digest": "e56d99a79c527e72e00977a31e9ecd41202f7ec2ac7e694ceb39a75e653bfe7f",
+      "requested_authority": "xax",
+      "actual_authority": "xax",
+      "fallback_occurred": false,
+      "fallback_reason": null
+    },
+    "lowering:x86-64-general-frontend": {
+      "component": "lowering:x86-64-general-frontend",
+      "semantic_root": "72eadf93119345c5f037e16477919f27f2d24377df236ab833962dd591f749aa",
+      "native_artifact_digest": "48f2008361a98d3c628a8cf3b2e08d7020ab7d09c15ac01b3af0a54617f54cb1",
+      "requested_authority": "xax",
+      "actual_authority": "xax",
+      "fallback_occurred": false,
+      "fallback_reason": null
     },
     "x86-64-general-frontend": {
       "component": "x86-64-general-frontend",
-      "semantic_root": "bb38c6ec49b67a4984cf374d83acf64fc5319198b4824c86b2d28fb483cb9f28",
-      "native_artifact_digest": "06b81210bfbd4e2b90d11acecff6493713e997c0af8251d4aadefb87a4b48653",
+      "semantic_root": "72eadf93119345c5f037e16477919f27f2d24377df236ab833962dd591f749aa",
+      "native_artifact_digest": "48f2008361a98d3c628a8cf3b2e08d7020ab7d09c15ac01b3af0a54617f54cb1",
       "requested_authority": "xax",
       "actual_authority": "xax",
       "fallback_occurred": false,
