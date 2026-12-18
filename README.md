@@ -2,19 +2,31 @@
 
 **An AI-native programming language. Meaning is the source.**
 
-![Status](https://img.shields.io/badge/status-research%20prototype-orange)
-![Python](https://img.shields.io/badge/tests-Python%203.11%2B-blue)
-![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![Status](https://img.shields.io/badge/status-pre--1.0%2C%20self--hosting-blue)
+![Runtime](https://img.shields.io/badge/runtime-none-brightgreen)
+![Hosts](https://img.shields.io/badge/hosts-Linux%20%7C%20Windows-informational)
 
 XAX has no text syntax. A program is a verified **semantic graph**. AI agents read the smallest part they need, send a
 small typed edit, and the compiler verifies it and builds machine code or a platform artifact directly.
 
+## What XAX already does
+
+- **Compiles itself, natively.** The XAX compiler is an XAX program. It rebuilds itself byte for byte on Linux and on
+  Windows, and the shipped compiler needs no Python, C toolchain or runtime.
+- **One program, many targets, no toolchain in between.** The same compiler writes Linux ELF, Windows PE, signed Android
+  APKs, JVM JARs, WebAssembly, browser pages and SPIR-V GPU modules that run on real GPUs.
+- **Edited by AI, not regenerated.** Changes are small typed transactions against a content-addressed graph; the
+  compiler verifies each one before it lands. Apps written 100% in XAX (`xb64`, `xcksum`, `xwc`) match the standard
+  tools and shipped later releases through single transactions.
+- **Zero hidden runtime cost.** No mandatory GC, allocator, VM, exceptions or runtime library: you pay only for what a
+  program uses.
+
 The goal: one small language that can build what C, Rust, Java, Kotlin, Swift, JavaScript, Python and others build
-today — from firmware to apps to GPU kernels — with **zero hidden runtime cost** (no mandatory GC, allocator, VM,
-exceptions, or runtime library).
+today, from firmware to apps to GPU kernels.
 
 ## Contents
 
+- [What XAX already does](#what-xax-already-does)
 - [Overview](#overview)
 - [Status](#status)
 - [Getting started](#getting-started)
@@ -48,13 +60,14 @@ flowchart LR
 
 ## Status
 
-Research prototype. Much of the compiler is now XAX: hashing, decoding, typing, the store verifier and writer, the
-driver, the code generators, and the platform containers. The rest is Python.
+Pre-1.0 and self-hosting. The compiler, its verifier, code generators, platform containers, release tooling and
+correctness oracle are XAX programs; Python remains only in the test suite, some benchmarks and the reference compiler
+the tests compare against, and is being retired ([OI-70](XAX_OPEN_ISSUES.md)).
 
 ### Replacement levels
 
 A platform gets a level only when evidence exists. Levels are cumulative. Full rules: [`XAX_SPEC.md`](XAX_SPEC.md)
-§21.2.
+§21.2. Performance leadership is the last level ([ADR-482](XAX_DECISIONS.md)).
 
 | Level | Meaning |
 |---|---|
@@ -62,9 +75,9 @@ A platform gets a level only when evidence exists. Levels are cumulative. Full r
 | R1 | XAX builds a target artifact that runs |
 | R2 | Platform ABI, system APIs, and libraries work |
 | R3 | A real application runs |
-| R4 | **Faster**: median time ≤ 0.9999× the fastest non-XAX build, with a real (not noise) advantage |
-| R5 | An AI maintains the app through semantic transactions |
-| R6 | A complete app is built and maintained 100% in XAX |
+| R4 | An AI maintains the app through semantic transactions |
+| R5 | A complete app is built and maintained 100% in XAX |
+| R6 | **Faster**: median time ≤ 0.9999× the fastest build in any other language, with a real (not noise) advantage |
 
 ### Targets
 
@@ -75,11 +88,11 @@ Generated from [`XAX_REPLACEMENT_MATRIX.json`](XAX_REPLACEMENT_MATRIX.json). "�
 |---|---|---|---|
 | AArch64 Linux | `linux-aarch64` | R6 | Native ELF executables. On a Pixel 8 Pro, jsonmin beats NDK clang and rustc (ADR-254, ADR-430). An AI maintained it on-device (ADR-258). `xcksum` is 100% XAX and matches toybox cksum (ADR-258). |
 | JVM | `jvm` | R6 | Direct class files and JARs calling the JDK. jsonmin runs 0.83x javac (ADR-430). An AI maintained it through one transaction (ADR-209). `xwc` is 100% XAX and matches GNU wc (ADR-257). |
-| x86-64 Windows | `windows-x86_64-pe` | R3 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R4 withheld). |
-| Android (arm64-v8a) | `android-arm64` | R3 | Signed APKs with DEX, JNI and libxposed modules, run on Pixel 8 Pro. Cold start ties the Java and Kotlin versions, so the row stays at R3 (ADR-253). R5 maintenance is recorded (ADR-255). |
+| x86-64 Linux | `linux-x86_64` | R5 | Native ELF executables. An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210). Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule, so R6 is not held (ADR-430). |
+| x86-64 Windows | `windows-x86_64-pe` | R4 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R6 withheld). An AI maintained one app there through a native edit (R4). |
+| Android (arm64-v8a) | `android-arm64` | R4 | Signed APKs with DEX, JNI and libxposed modules, run on Pixel 8 Pro. An AI maintained one app through semantic transactions (ADR-255). Cold start ties the Java and Kotlin versions, so performance leadership (R6) is not held (ADR-253). |
 | AArch64 bare metal | `aarch64-baremetal` | R3 | Bare-metal images with a QEMU board package; run under QEMU only. |
 | WebAssembly + WASI | `wasm32-wasi` | R3 | WebAssembly modules with basic WASI imports; run under Node.js. |
-| x86-64 Linux | `linux-x86_64` | R3 | Native ELF executables. Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule (ADR-430). An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210). |
 | Browser (WebAssembly + generated glue) | `browser-web` | R3 | WebAssembly page with generated JavaScript glue; four DOM bindings run. |
 | GPU (SPIR-V/Vulkan; PTX, Metal, DXIL planned) | `gpu-spirv-cuda-metal-dxil` | R3 | SPIR-V compute modules built by the production compiler run on an RTX 3060 and an AMD iGPU, driven by an XAX Windows host program through vulkan-1.dll; integers only. |
 | RISC-V (RV64IM) | `riscv64` | R1 | Raw RV64IM images; run under the Unicorn emulator. |
@@ -102,10 +115,10 @@ and [`compiler/bootstrap/README.md`](compiler/bootstrap/README.md).
 
 Details in [`XAX_BENCHMARKS.md`](XAX_BENCHMARKS.md).
 
-- **Linux x86-64 is R6**: faster than the fastest C/Rust build on `filestat` (0.85× clang), `jsonmin` (0.96× clang, a
-  small margin) and `chains` (0.91× rustc). `xb64` is 100% XAX.
-- **Linux AArch64 is R6**: `jsonmin` beats NDK clang and rustc on two Pixel phones. `xcksum` is 100% XAX.
-- **JVM is R6**: `jsonmin` runs 0.87× javac. `xwc` is 100% XAX.
+- **Linux x86-64**: faster than the fastest C/Rust build on `filestat` (0.85x clang) and `jsonmin`, but not on
+  `chains` under the null-arm rule (ADR-430), so the row holds R3. `xb64` is 100% XAX.
+- **Linux AArch64 is R6**: `jsonmin` beats NDK clang and rustc on a Pixel 8 Pro. `xcksum` is 100% XAX.
+- **JVM is R6**: `jsonmin` runs 0.83x javac. `xwc` is 100% XAX.
 - **XAX-only apps**: `xb64`, `xcksum` and `xwc` match the standard tools, and each shipped a second release through one
   transaction.
 - **Android**: every unsigned APK profile is built by one XAX program, which decodes the package's carriers, decides

@@ -1,10 +1,10 @@
 # The runtime verdict as an XAX program (ADR-207, ADR-430)
 
-`xax_verdict` recomputes a runtime evidence file's R4 verdict from its raw `wall_seconds_samples`, twice: under
+`xax_verdict` recomputes a runtime evidence file's R6 verdict (R4 before ADR-482) from its raw `wall_seconds_samples`, twice: under
 ADR-207 alone, as the retired `xax_replacement.recompute_runtime_verdict` did, and under ADR-430 (the null arm, the
 derived role, and the leadership or parity verdict). It is the native rewrite ADR-430's Consequences call for. Given
 the replacement matrix instead, it is the repository's matrix validator: the native port of the retired
-`xax_replacement.validate` (OI-70 WP2), deciding R4 by ADR-430 since `adr430.batch` (OI-70 N6, after the cited
+`xax_replacement.validate` (OI-70 WP2), deciding R6 by ADR-430 since `adr430.batch` (OI-70 N6, after the cited
 evidence was re-measured with a null arm, XAX_BENCHMARKS.md §15.46).
 
 ```text
@@ -68,7 +68,7 @@ doubled medians and q = max(decimals of P, 3).
   escapes are skipped, not decoded, so a key or arm name is compared as its raw bytes.
 - Evidence mode does not check published ratios (`time_ratio_vs_fastest`, `time_ratio_vs_fastest_competitor`)
   against the samples; matrix mode does, for every cited file.
-- A row's R4 is not scoped to devices (ADR-430 (6)): every cited file must pass, so a row cites the files of the
+- A row's R6 is not scoped to devices (ADR-430 (6)): every cited file must pass, so a row cites the files of the
   devices it claims.
 - The boundary p = α is decided against Z rounded to 2^-30, so a z within about 10^-9 (relative) of z_α can differ
   from the floating-point result.
@@ -102,9 +102,14 @@ leadership pass, 1 a parity pass, 0 otherwise), `@ratios` and `@vrun` (that line
 neither the fastest arm nor the fastest competitor), and `@rec430`, which replaces the `competitive` recomputation
 (F67). Evidence mode is unchanged.
 
+`rlevels.batch` is a further native batch on that store (ADR-482): it redefines `@derived` so the stages after R3 run
+in the order autonomous maintenance (R4), 100% XAX application (R5), performance leadership (R6). Checked on
+2026-12-17 with the release 0055 Windows seed, EXECUTED: `xaxc verify` accepts the store, the committed matrix gives
+no line, and every vector gives its `.out`.
+
 `vectors/` holds conformance vectors (`XAX_CONFORMANCE.md` items 6 and 39): evidence files and one-row matrices, each
 with the output it must give; CI compares them on Linux and Windows. They replace `tests/test_replacement_matrix.py`'s
-margin, noise, overclaim, bare-label, missing-evidence and R5/R6 cases.
+margin, noise, overclaim, bare-label, missing-evidence and R4/R5 cases.
 
 Checked on 2026-12-16 with the release 0055 Windows seed, EXECUTED (OI-70 N6): `xaxc verify` accepts both stores;
 `generate.sh` makes `xax_verdict_windows.xax` from `xax_verdict.xax`; the committed matrix gives no line; with the

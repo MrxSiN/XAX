@@ -37,7 +37,7 @@ Formatting MUST NOT change technical meaning. When a formatting choice and a fac
   its class (normative, decision, evidence, roadmap, proposal, audit) by its place in the index, not by its style.
 - **Identifiers.** ADR (`ADR-<n>`), OI (`OI-<n>`), issue and pull request numbers, milestone names (`M1`–`M14`),
   step names (`S0`–`S15`), level names (`B0`–`B6`, `R0`–`R6`) and conformance IDs are never renumbered, reused or
-  respelled. A new record takes the next unused number. Numbers the originals skip stay skipped.
+  respelled (one owner exception: ADR-482 reordered R4-R6 on 2026-12-17). A new record takes the next unused number. Numbers the originals skip stay skipped.
 - **Sections and anchors.** Do not renumber or rename a numbered section or any heading that other files link to.
   Before renaming, run `grep -rn '<old-anchor>'` over the repository, and prefer adding a section to renaming one.
 - **Definitions and qualifications.** Keep each definition, scope limit, exception and "only if" with the sentence it

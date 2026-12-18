@@ -87,11 +87,6 @@
     "atomics": [
      "EXECUTED",
      "compiler/tests/test_xax_jvm_general.py"
-    ],
-    "autonomous_maintenance": [
-     "EXECUTED",
-     "compiler/benchmarks/r5_jvm_jsonmin_maintenance_evidence.json",
-     "compiler/tests/test_workspace_recursion_edit.py"
     ]
    },
    "blockers": [
