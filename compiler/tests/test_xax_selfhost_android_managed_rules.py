@@ -90,7 +90,8 @@ def _cases():
         AndroidManagedMethod("surfaceCreated", "(Landroid/view/SurfaceHolder;)V"),))
     no_super = AndroidManagedClass("Lxax/managed/MainActivity;", "Landroid/app/Activity;", (), (AndroidManagedMethod("onResume", "()V", "protected"),))
     service = AndroidDeclaredComponent("service", "xax.managed.BootReceiver", False, ("camera",))
-    listener = AndroidManagedClass("Lxax/managed/Other;", "Landroid/service/notification/NotificationListenerService;", (), ())
+    listener = AndroidManagedClass("Lxax/managed/Other;", "Landroid/service/notification/NotificationListenerService;", (), (
+        AndroidManagedMethod("onListenerConnected", "()V"),))
     listening = declarations(P + "RECEIVE_BOOT_COMPLETED", components=(boot, AndroidDeclaredComponent("service", "xax.managed.Other")))
     listener_receiver = declarations(P + "RECEIVE_BOOT_COMPLETED", components=(AndroidDeclaredComponent("receiver", "xax.managed.Other"),))
     onresume = next(item for item in ACTIVITY.methods if item.name == "onResume")
