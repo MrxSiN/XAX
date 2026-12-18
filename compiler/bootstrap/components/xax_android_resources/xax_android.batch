@@ -1,5 +1,5 @@
-R 060fba6efadfb1f3d9da6111ef2b72b25adafc23634d93cfc18a582ad4faa275
-F4
+R b23cd92f01cecd78c0a6f8a441beffb7760fe964a012c7c31df5e5118e8b6a70
+F3
 define @dF5
 (T0,T1,T2,T3,T4,T2)->(T5,T0,T1,T2,T3,T4,T2)
 B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4,P5:T2)
@@ -297,6 +297,6 @@ T5 bits64
 T6 bits1
 T7 bits32
 end
-replace F4 @dF5
-replace F9 @dF9
-replace F11 @dia
+replace F3 @dF5
+replace F8 @dF9
+replace F10 @dia
