@@ -90,6 +90,10 @@ def _cases():
         AndroidManagedMethod("surfaceCreated", "(Landroid/view/SurfaceHolder;)V"),))
     no_super = AndroidManagedClass("Lxax/managed/MainActivity;", "Landroid/app/Activity;", (), (AndroidManagedMethod("onResume", "()V", "protected"),))
     service = AndroidDeclaredComponent("service", "xax.managed.BootReceiver", False, ("camera",))
+    listener = AndroidManagedClass("Lxax/managed/Other;", "Landroid/service/notification/NotificationListenerService;", (), (
+        AndroidManagedMethod("onListenerConnected", "()V"),))
+    listening = declarations(P + "RECEIVE_BOOT_COMPLETED", components=(boot, AndroidDeclaredComponent("service", "xax.managed.Other")))
+    listener_receiver = declarations(P + "RECEIVE_BOOT_COMPLETED", components=(AndroidDeclaredComponent("receiver", "xax.managed.Other"),))
     onresume = next(item for item in ACTIVITY.methods if item.name == "onResume")
     return {
         "accepted": ((ACTIVITY, receiver), accepted, {}),
@@ -102,6 +106,8 @@ def _cases():
         "build entry": ((ACTIVITY, receiver), accepted, {"entry": 4}),
         "boot permission": ((ACTIVITY, receiver), declarations(), {}),
         "component superclass": ((ACTIVITY, receiver), declarations(components=(AndroidDeclaredComponent("service", "xax.managed.BootReceiver"),)), {}),
+        "notification listener": ((ACTIVITY, receiver, listener), listening, {}),
+        "notification listener as receiver": ((ACTIVITY, receiver, listener), listener_receiver, {}),
         "missing component": ((ACTIVITY, receiver), declarations(components=(AndroidDeclaredComponent("receiver", "xax.managed.Missing"),)), {}),
         "maxSdkVersion": ((ACTIVITY, receiver), declarations(P + "RECEIVE_BOOT_COMPLETED", (P + "CAMERA", 21)), {}),
         "foreground service": ((ACTIVITY, receiver), declarations(components=(service,)), {}),

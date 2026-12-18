@@ -535,6 +535,8 @@ SUPER_REQUIRED: dict[str, frozenset[tuple[str, str]]] = {
 }
 
 COMPONENT_SUPERCLASSES = {"service": "Landroid/app/Service;", "receiver": "Landroid/content/BroadcastReceiver;"}
+# Named Service subclasses a declared service may also extend directly (ADR-487); the rule stays exact otherwise.
+SERVICE_SUBCLASSES = ("Landroid/service/notification/NotificationListenerService;",)
 
 def _ndk_permission_index() -> dict[bytes, tuple[str, tuple[PermissionRule, ...]]]:
     """Symbol CID -> (capability, permission rules) for the NDK and POSIX contracts above."""
@@ -648,7 +650,8 @@ def platform_usage_violations(manifest, declarations, classes, roots, resolve) -
         managed = by_descriptor.get("L" + component.class_name.replace(".", "/") + ";")
         if managed is None:
             problems.append(f"{component.class_name}: declared {component.kind} is not a managed class in this APK")
-        elif managed.superclass_descriptor != COMPONENT_SUPERCLASSES[component.kind]:
+        elif managed.superclass_descriptor != COMPONENT_SUPERCLASSES[component.kind] and not (
+                component.kind == "service" and managed.superclass_descriptor in SERVICE_SUBCLASSES):
             problems.append(f"{component.class_name}: a {component.kind} must extend {COMPONENT_SUPERCLASSES[component.kind]}")
     return problems
 

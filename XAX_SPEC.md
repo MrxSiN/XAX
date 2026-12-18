@@ -1864,7 +1864,9 @@ declarations MUST keep its exact bytes. The build MUST reject: a foreground
 service without `FOREGROUND_SERVICE`, or at `targetSdk >= 34` without its
 per-type permission and declarable prerequisite; a `BOOT_COMPLETED` receiver
 without `RECEIVE_BOOT_COMPLETED`; a declared component that is not a managed
-class extending `android.app.Service`/`android.content.BroadcastReceiver`.
+class extending `android.app.Service`/`android.content.BroadcastReceiver`
+directly; a service MAY instead extend a named `Service` subclass, which is
+`android.service.notification.NotificationListenerService` (ADR-487).
 
 For every managed-class APK the build MUST also reject, from the JNI method
 identities and NDK symbols reachable from its exports and the capability table in

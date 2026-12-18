@@ -30,3 +30,22 @@ module members:
 - Rejections: `pe-subsystem-bad.xax` (byte 7) `PE-SUBSYS-VALUE` actual 7; `pe-subsystem-short.xax` (no byte) and
   `pe-subsystem-long.xax` (two bytes) `PE-SUBSYS-VALUE` actual 0; `pe-subsystem-two.xax` `PE-SUBSYS-UNIQUE` actual 2.
 - Both batches apply and verify; C2 equals C1 (the driver holds no carrier).
+
+## Ledgers 0059-service-subclass: a declared service may extend NotificationListenerService (ADR-487, issue #443)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0059-service-subclass-managed-rules.batch` | `xax_android_managed_rules.xax` | F17, the platform-problems function |
+| `0059-service-subclass-android.batch` | `xax_android.xax` | F230, its instance |
+| `0059-service-subclass.batch` | the driver | F960, its copy |
+
+Each batch defines `same_super(super, expected)`: the store's text comparison (F18, F339, F643), or 1 when `super`
+is `Landroid/service/notification/NotificationListenerService;` and `expected` is `Landroid/app/Service;`, both
+compared word for word (length, then one byte per word) against constants. The platform-problems function's one
+superclass comparison (`N4738`) calls it instead; nothing else changes. The template's component batch
+(`components/xax_android_managed_rules/xax_android.batch`) now names the new root; its instance's 27 functions are in
+`xax_android.xax`.
+
+**Evidence (EXECUTED, 2026-12-18).** All three batches apply and verify. On WSL 2,
+`tests/test_xax_selfhost_android_managed_rules.py` passes (the native program and the reference agree on 17 cases,
+two new): a listener declared as a service builds (34,068 bytes); declared as a receiver it is rejected.
