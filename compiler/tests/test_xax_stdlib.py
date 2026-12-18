@@ -13,15 +13,17 @@ from xax_selfhost_stdlib import BYTES, MEM, SANDBOX_EXTENT, WORDS, checked_packa
 from xax_structured import B1, B32, B64, Proc
 
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
+WINDOWS_X64 = sys.platform == "win32" and platform.machine().lower() in ("amd64", "x86_64")
 
 
 # The package CIDs the retired Python construction (``reference/xax_stdlib.py``) gave every instance the tests and
-# ``uniqcount`` build.  A package names its module and exports, so equal package CIDs mean equal instances.
+# ``uniqcount`` build.  A package names its module and exports, so equal package CIDs mean equal instances.  The
+# ``xax.text`` CIDs are the native template's since #447 added ``utf8_to_utf16`` and ``utf16_to_utf8`` to its exports.
 PYTHON_PACKAGES = {
-    (text_package, 64): "3801715bd9ebc63cda194eb062c617be6922eea6f449e880a17b7c0e5ffc7241",
-    (text_package, 128): "7e328cc78b43df72ecb8f52889c08cc8b880f8620e9da67372974d9137250c05",
-    (text_package, 1114112): "ba35423d22fcd0d3455e3293dfac3dc5103bdd1cf8b819778e2c1f191f4fa61c",
-    (text_package, 32): "a0967a5b6f07d851701c5dc87477672e829cc1a6f20241cf7daff615faf52480",
+    (text_package, 64): "55d95aaf2f6061480b63dfa05b38f84001570dc26be653a859fce42e4e4a8f3a",
+    (text_package, 128): "352fa0a93d56df73a1fd923becbeb8608ce8642e0cbe6b9c2b3d2941d2311180",
+    (text_package, 1114112): "bf03626e9aef6322bc3d049e9244f3f1120f7bd8ed8d6cadb83307ea62e97ce4",
+    (text_package, 32): "5b9a882e22b43545cb7c3a1aaebdcdf462f7409dc1bc8f65b1d37994c6f182d3",
     (hashset_package, 8): "6a6faeec9b1077ebe8acf5d92adb52769be60b01b7f4e37ddd654d64b89a3b16",
     (hashset_package, 16): "c768070ea964f7bae34c27f209f584c62b1f9d84b866ab059f79631018023aee",
     (hashset_package, 65536): "77ea0382493bcd8912896f723f882008d4448f9f2f161d28f39b6107e868ac6e",
@@ -44,7 +46,7 @@ class StandardLibraryTests(unittest.TestCase):
         first, second = text_package(64), text_package(64)
         self.assertEqual(first.manifest(), second.manifest())
         self.assertNotEqual(first["format_u64"].cid, text_package(128)["format_u64"].cid)
-        self.assertEqual(sorted(first.functions), ["find_digits", "format_u64", "parse_u64", "skip_spaces"])
+        self.assertEqual(sorted(first.functions), ["find_digits", "format_u64", "parse_u64", "skip_spaces", "utf16_to_utf8", "utf8_to_utf16"])
         sets = hashset_package(8)
         objects = {item.cid: item for item in sets.objects}
         self.assertEqual(sets.package.kind, Kind.PACKAGE)
@@ -196,6 +198,47 @@ class StandardLibraryTests(unittest.TestCase):
             with self.subTest(name=name):
                 executable = compile_linux_executable(reader, entry.cid, x86_64_linux_exec_target().cid)
                 self.assertEqual(run_linux_executable(executable.data).returncode, 0)
+
+    def test_text_utf16_models(self):
+        """#447: the models agree with Python's codecs on valid text, so the harness checks the instance against them."""
+        for text in ("", "XAX", "\u00e9\u20ac\U0001f600\U0010ffff"):
+            self.assertEqual(wtf8_to_utf16_model(text.encode(), 64)[1], text.encode("utf-16-le"))
+            self.assertEqual(utf16_to_wtf8_model(text.encode("utf-16-le"), 64)[1], text.encode())
+
+    @unittest.skipUnless(WINDOWS_X64, "requires a Windows x86-64 host")
+    def test_text_utf16_conversion_native(self):
+        """#447: utf8_to_utf16 and utf16_to_utf8 against the models, in a program the seed compiles and Windows runs."""
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        from xax_pe import emit_pe_executable
+        from xax_x86_64 import compile_native_bound_target
+
+        reader, entry, target = utf16_harness()
+        pe = emit_pe_executable(compile_native_bound_target(reader, entry.cid, target))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "xax_utf16.exe"
+            path.write_bytes(pe)
+            self.assertEqual(subprocess.run([str(path)], capture_output=True, timeout=60).returncode, 0)
+
+    @unittest.skipUnless(WINDOWS_X64, "requires a Windows x86-64 host")
+    def test_create_file_w_with_a_non_ansi_name(self):
+        """#447: a UTF-8 name outside every ANSI code page, converted natively, names the file CreateFileW creates."""
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        from xax_pe import emit_pe_executable
+        from xax_x86_64 import compile_native_bound_target
+
+        reader, entry, target = create_file_w_program()
+        pe = emit_pe_executable(compile_native_bound_target(reader, entry.cid, target))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "xax_wide.exe"
+            path.write_bytes(pe)
+            self.assertEqual(subprocess.run([str(path)], cwd=directory, capture_output=True, timeout=60).returncode, 0)
+            self.assertIn(WIDE_NAME, [item.name for item in Path(directory).iterdir()])
 
     def test_topk_selection(self):
         """#337 (ADR-466): the build parameters choose the implementation; what none admits is refused."""
@@ -379,6 +422,135 @@ def topk_read_pointer():
     from xax_compiler import Permission, pointer_type
 
     return pointer_type(B64, Permission.READ, 8, space=2)
+
+
+INVALID, FULL = 0xFFFFFFFF, 0xFFFFFFFE
+
+
+def wtf8_to_utf16_model(data: bytes, cap: int):
+    """#447: UTF-8 extended to lone surrogates (WTF-8, ADR-472) -> UTF-16LE; an encoded surrogate pair is invalid."""
+    try:
+        text = data.decode("utf-8", "surrogatepass")
+    except UnicodeDecodeError:
+        return INVALID, b""
+    if any("\ud800" <= x <= "\udbff" and "\udc00" <= y <= "\udfff" for x, y in zip(text, text[1:])):
+        return INVALID, b""
+    out = text.encode("utf-16-le", "surrogatepass")
+    return (len(out), out) if len(out) <= cap else (FULL, b"")
+
+
+def utf16_to_wtf8_model(data: bytes, cap: int):
+    """#447: UTF-16LE (an odd byte count is invalid) -> WTF-8: pairs join, a lone surrogate keeps its three bytes."""
+    if len(data) % 2:
+        return INVALID, b""
+    out = data.decode("utf-16-le", "surrogatepass").encode("utf-8", "surrogatepass")
+    return (len(out), out) if len(out) <= cap else (FULL, b"")
+
+
+UTF16_CASES = [
+    ("utf8_to_utf16", x, cap) for x, cap in (
+        (b"", 64), (b"XAX\x00", 64), ("\u00e9t\u00e9".encode(), 64), ("\u0928\u092e\u0938\u094d\u0924\u0947".encode(), 64),
+        ("\U0001f600 \u20ac".encode(), 64), ("\U0010ffff".encode(), 64), (b"\xed\xa0\x80", 64), (b"a\xed\xb0\x80b", 64),
+        (b"\xed\xa0\x80\xed\xb0\x80", 64), (b"\xc0\x80", 64), (b"\xe0\x9f\xbf", 64), (b"\xf0\x8f\xbf\xbf", 64),
+        (b"\xf4\x90\x80\x80", 64), (b"\xf5\x80\x80\x80", 64), (b"\x80", 64), (b"\xe2\x82", 64), (b"\xe2\x28\xa1", 64),
+        (b"abc", 6), (b"abc", 5), ("\U0001f600".encode(), 3), ("\U0001f600".encode(), 4))
+] + [
+    ("utf16_to_utf8", x, cap) for x, cap in (
+        (b"", 64), ("A\u00e9\u20ac\U0001f600".encode("utf-16-le"), 64), (b"\x00\xd8", 64), (b"\x00\xdc\x00\xd8", 64),
+        (b"\x00\xd8A\x00", 64), (b"\x3d\xd8\x00\xde", 64), (b"A", 64), ("\u20ac".encode("utf-16-le"), 3),
+        ("\u20ac".encode("utf-16-le"), 2), ("\U0010ffff".encode("utf-16-le"), 4))
+]
+
+
+def utf16_harness():
+    """#447: a Windows program that runs every UTF16_CASES case through the instance and exits with the number of
+    mismatches against the models (result word and output bytes)."""
+    from xax_compiler import x86_64_windows_pe_target
+    from xax_graph_builder import GraphBuilder
+    from xax_platform import win32_kernel32_api
+
+    api, library, view = win32_kernel32_api(), text_package(64), heap_view_type(64)
+    free = api.virtual_free_view(view, BYTES)
+    graph = GraphBuilder()
+    block = graph.block(api.process_effect, MEM, MEM)
+    process, *memories = block.params
+    views = []
+    for memory in memories:
+        raw, owner, memory = block.op(Operation.CALL_FOREIGN, (block.const(B64, 0), block.const(B64, 64), block.const(B32, 0x3000), block.const(B32, 4), memory),
+                                      (api.heap_ptr_rw, api.heap_resource, MEM), entity=api.virtual_alloc)
+        views.append(list(block.op(Operation.HEAP_VIEW, (raw, owner, memory), (BYTES, view, MEM), attributes=(64, 16))))
+    (sp, so, sm), (dp, do, dm) = views
+    wrong = block.const(B32, 0)
+
+    def miss(value, want, width):
+        nonlocal wrong
+        differs = block.op1(Operation.INT_COMPARE, (value, block.const(width, want)), B1, attributes=(IntCompare.NE,))
+        wrong = block.op1(Operation.ADD_WRAP, (wrong, block.op1(Operation.INT_ZERO_EXTEND, (differs,), B32)), B32)
+
+    for name, data, cap in UTF16_CASES:
+        result, out = (wtf8_to_utf16_model if name == "utf8_to_utf16" else utf16_to_wtf8_model)(data, cap)
+        for index, byte in enumerate(data):
+            sm = block.op1(Operation.CHECKED_STORE_BITS_LE, (sp, block.const(B32, index), block.const(api.b8, byte), sm), MEM, attributes=(1, 1))
+        got, sp, so, sm, dp, do, dm = block.op(Operation.CALL_DIRECT, (block.const(B32, len(data)), block.const(B32, cap), sp, so, sm, dp, do, dm),
+                                               (B32, BYTES, view, MEM, BYTES, view, MEM), entity=library[name])
+        miss(got, result, B32)
+        for index, byte in enumerate(out):
+            value, dm = block.op(Operation.CHECKED_LOAD_BITS_LE, (dp, block.const(B32, index), dm), (api.b8, MEM), attributes=(1, 1))
+            miss(value, byte, api.b8)
+    for pointer, owner, memory in ((sp, so, sm), (dp, do, dm)):
+        _freed, memory = block.op(Operation.CALL_FOREIGN, (pointer, block.const(B64, 0), block.const(B32, 0x8000), owner, memory), (B32, MEM), entity=free)
+        memories.append(memory)
+    process, = block.op(Operation.CALL_FOREIGN, (wrong, process), (api.process_effect,), entity=api.exit_process)
+    block.ret(wrong, process, *memories[-2:])
+    entry = graph.function((api.process_effect, MEM, MEM), (B32, api.process_effect, MEM, MEM))
+    target = x86_64_windows_pe_target()
+    return program_store(entry, target, (*api.types, *api.symbols, free, view, *graph.objects.values(), *library.objects)), entry, target
+
+
+WIDE_NAME = "xax-\u00fc-\u20ac-\u0928\u092e-\U0001f600.txt"
+
+
+def create_file_w_program():
+    """#447: converts ``WIDE_NAME`` (UTF-8, NUL-terminated) with ``utf8_to_utf16`` and creates that file in the current
+    directory with ``CreateFileW``; exits 0 when the conversion and the call succeed."""
+    from xax_compiler import foreign_function_symbol, x86_64_windows_pe_target
+    from xax_graph_builder import GraphBuilder
+    from xax_platform import win32_kernel32_api
+
+    api, library, view = win32_kernel32_api(), text_package(64), heap_view_type(64)
+    free = api.virtual_free_view(view, BYTES)
+    fs = api.filesystem_effect
+    create = foreign_function_symbol(b"kernel32.dll", b"CreateFileW", (BYTES, B32, B32, B64, B32, B32, B64, fs, MEM), (B64, fs, MEM), abi=b"win64-c")
+    close = foreign_function_symbol(b"kernel32.dll", b"CloseHandle", (B64, fs), (B32, fs), abi=b"win64-c")
+    graph = GraphBuilder()
+    block = graph.block(api.process_effect, fs, MEM, MEM)
+    process, files, *memories = block.params
+    views = []
+    for memory in memories:
+        raw, owner, memory = block.op(Operation.CALL_FOREIGN, (block.const(B64, 0), block.const(B64, 64), block.const(B32, 0x3000), block.const(B32, 4), memory),
+                                      (api.heap_ptr_rw, api.heap_resource, MEM), entity=api.virtual_alloc)
+        views.append(list(block.op(Operation.HEAP_VIEW, (raw, owner, memory), (BYTES, view, MEM), attributes=(64, 16))))
+    (sp, so, sm), (dp, do, dm) = views
+    name = WIDE_NAME.encode() + b"\x00"
+    for index, byte in enumerate(name):
+        sm = block.op1(Operation.CHECKED_STORE_BITS_LE, (sp, block.const(B32, index), block.const(api.b8, byte), sm), MEM, attributes=(1, 1))
+    got, sp, so, sm, dp, do, dm = block.op(Operation.CALL_DIRECT, (block.const(B32, len(name)), block.const(B32, 64), sp, so, sm, dp, do, dm),
+                                           (B32, BYTES, view, MEM, BYTES, view, MEM), entity=library["utf8_to_utf16"])
+    # GENERIC_WRITE, no sharing, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL
+    handle, files, dm = block.op(Operation.CALL_FOREIGN, (dp, block.const(B32, 0x40000000), block.const(B32, 0), block.const(B64, 0), block.const(B32, 2),
+                                                          block.const(B32, 0x80), block.const(B64, 0), files, dm), (B64, fs, MEM), entity=create)
+    closed, files = block.op(Operation.CALL_FOREIGN, (handle, files), (B32, fs), entity=close)
+    wrong = block.op1(Operation.INT_ZERO_EXTEND, (block.op1(Operation.INT_COMPARE, (got, block.const(B32, len(name.decode().encode("utf-16-le")))), B1, attributes=(IntCompare.NE,)),), B32)
+    wrong = block.op1(Operation.ADD_WRAP, (wrong, block.op1(Operation.INT_ZERO_EXTEND, (block.op1(Operation.INT_COMPARE, (closed, block.const(B32, 0)), B1, attributes=(IntCompare.EQ,)),), B32)), B32)
+    released = []
+    for pointer, owner, memory in ((sp, so, sm), (dp, do, dm)):
+        _freed, memory = block.op(Operation.CALL_FOREIGN, (pointer, block.const(B64, 0), block.const(B32, 0x8000), owner, memory), (B32, MEM), entity=free)
+        released.append(memory)
+    process, = block.op(Operation.CALL_FOREIGN, (wrong, process), (api.process_effect,), entity=api.exit_process)
+    block.ret(wrong, process, files, *released)
+    entry = graph.function((api.process_effect, fs, MEM, MEM), (B32, api.process_effect, fs, MEM, MEM))
+    target = x86_64_windows_pe_target()
+    return program_store(entry, target, (*api.types, *api.symbols, free, view, create, close, *graph.objects.values(), *library.objects)), entry, target
 
 
 if __name__ == "__main__":
