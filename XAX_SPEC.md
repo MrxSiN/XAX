@@ -1297,21 +1297,85 @@ without any human-authored program in another programming language.
 
 ### 21.2 Replacement conformance levels
 
-Levels are cumulative; a level is held only when every lower level is held. Performance leadership is the last level ([ADR-482](XAX_DECISIONS.md)): records written before 2026-12-17 number it R4, autonomous maintenance R5 and the 100% XAX application R6.
+Since [ADR-483](XAX_DECISIONS.md) a platform has no single cumulative level. It is assessed in four independent
+dimensions, each from its own evidence. No dimension SHALL depend on another dimension's result, and no combined
+maturity score SHALL be published. Records written before 2026-12-17 use the former R0-R6 levels (ADR-207, ADR-482);
+they keep that meaning.
 
-| Level | Name | Required evidence |
+#### 21.2.1 Functional completeness
+
+Functional completeness SHALL be determined by semantic correctness, specification conformance, target capability
+coverage, platform interoperability, application completeness and verification evidence, against a versioned
+**target profile** per platform: the matrix fields that platform requires, each with its minimum evidence label.
+Its stages are cumulative within this dimension only:
+
+| Stage | Name | Required evidence |
 |---|---|---|
-| R0 | Semantic expressibility | The workload is represented exactly in verified XAX (STRUCTURAL or stronger). |
-| R1 | Executable lowering | XAX directly produces a valid executable representation that EXECUTED on the target (a harness, emulator, or device must be named). Emulated execution counts for correctness only, never as performance evidence; an emulator-only row lists "not hardware" as a blocker (ADR-114, OI-44). |
-| R2 | Platform interoperability | Required ABI, system APIs, libraries, callbacks, dynamic loading, resources, and platform lifecycle EXECUTED. |
-| R3 | Practical application | A nontrivial real application/workload EXECUTED successfully. |
-| R4 | Autonomous maintenance | Query, modify, verify, benchmark, rebuild, and commit of the application EXECUTED through semantic transactions without whole-source regeneration. (R5 before ADR-482.) |
-| R5 | Proven 100% XAX-developed application | A complete, nontrivial, deployable application was designed, implemented, tested, built, deployed, and then maintained with XAX as the sole authoritative language for all application-owned logic, tests, and build definitions, with reproducible build provenance, an auditable semantic graph and change history, executed functional tests, and at least one verified XAX-only maintenance/release cycle. Compiler-generated adapters, external system libraries, platform-required runtimes, and existing non-XAX compiler/bootstrap tools are permitted only when disclosed and free of hand-authored application logic. R5 does not claim the compiler is self-hosted. (R6 before ADR-482.) |
-| R6 | Performance leadership | Runtime, memory, and binary size MEASURED against the platform's established toolchains under `XAX_BENCHMARKS.md`, and XAX's median execution time is at most 0.9999× the fastest valid implementation in any other language (non-XAX) of the identical workload on the same hardware, with an advantage that the raw samples show is not noise. (R4 before ADR-482.) |
+| F0 | Semantic expressibility | The workload is represented exactly in verified XAX (STRUCTURAL or stronger). |
+| F1 | Executable lowering | XAX directly produces a valid executable representation that EXECUTED on the target (a harness, emulator, or device must be named). Emulated execution counts for correctness only, never as performance evidence (ADR-114, OI-44). |
+| F2 | Platform interoperability | Required ABI, system APIs, libraries, callbacks, dynamic loading, resources, and platform lifecycle EXECUTED. |
+| F3 | Practical application | A nontrivial real application or workload EXECUTED successfully, and every field of the target profile holds its minimum label. |
 
-A negative R6 measurement is valid evidence and MUST be reported; the level is held only when the measured result leads (ADR-207). The ratio is XAX's median divided by the median of the fastest valid **non-XAX** arm — XAX is never in the denominator — compared unrounded against 0.9999, and a one-sided Mann–Whitney test on the raw `wall_seconds_samples` of XAX and that arm must give p < 0.05. For CPU/native runtime the arms are an optimized C/C++ baseline and at least one implementation outside C/C++ (`XAX_BENCHMARKS.md` §15.0); on the JVM they are `javac` and `kotlinc` builds (§15.0a).
+#### 21.2.2 Platform support tier
 
-The former 1.05×/1.10× competitiveness bands (ADR-147, ADR-157) confer no level. One workload never establishes universal leadership: a row's R6 is scoped to the workloads its evidence names.
+A tier states coverage, maintenance commitment, verification guarantees and release support: **Experimental** (F1;
+no commitment), **Supported** (F3; its tests run in CI on every change), **Maintained** (Supported, and a named host
+runs it on every release), **Release** (Maintained, and its artifacts are part of the release record). Performance
+SHALL NOT be a prerequisite for any tier.
+
+#### 21.2.3 AI-native engineering
+
+Two independent results, each EXECUTED or PROVEN with cited evidence:
+
+- **Autonomous maintenance:** query, modify, verify, benchmark, rebuild and commit of an application EXECUTED through
+  semantic transactions without whole-source regeneration.
+- **XAX-only application:** a complete, nontrivial, deployable application designed, implemented, tested, built,
+  deployed and maintained with XAX as the sole authoritative language for all application-owned logic, tests and
+  build definitions, with reproducible provenance, an auditable change history, executed functional tests and at
+  least one verified XAX-only maintenance or release cycle. Compiler-generated adapters, external system libraries,
+  platform-required runtimes and existing non-XAX bootstrap tools are permitted only when disclosed and free of
+  hand-authored application logic. It does not claim the compiler is self-hosted.
+
+Neither result depends on performance.
+
+#### 21.2.4 Performance
+
+Performance leadership SHALL remain an independent engineering objective. It is assessed per workload and per
+**metric**, never as one score. The metric set is versioned in `XAX_BENCHMARKS.md` (time: run time, launch or cold
+start, warm start, tail latency; resources: CPU time, peak and mean memory, energy; size: binary, installed and
+written storage; build: compile time and compiler memory). Each workload declares which metrics apply; the others are
+not applicable, which is not a failure. Unmeasured applicable metrics are reported as NOT RUN.
+
+Each applicable metric gets one verdict against the best valid implementation of the identical workload in any other
+language, on the same hardware, with a null arm (ADR-430). XAX is never in the denominator; lower is better.
+
+| Verdict | Rule |
+|---|---|
+| Lead | XAX's median is at most 0.9999x the best other arm's median, unrounded, and a one-sided Mann-Whitney test on the raw samples gives p < 0.05 after Holm's correction over the workload's metrics and XAX arms. |
+| Parity | No other arm is significantly better. |
+| Behind | Another arm is significantly better. It MUST be reported. |
+| Bounded | The platform, not the program, sets the floor: the null arm's median is at least 0.95x the best arm's, so no program can lead by the Lead rule. It MUST cite that null-arm evidence. |
+
+A workload's verdicts combine into one label:
+
+| Label | Rule |
+|---|---|
+| Leader | Lead on every applicable metric. |
+| Dominant | No metric Behind, at least one Lead (Parity and Bounded allowed). |
+| Competitive | No metric Behind, no Lead. |
+| Mixed | At least one Lead and at least one Behind; reported per metric. |
+| Behind | At least one Behind, no Lead. |
+
+Leader is the stretch objective; Dominant is the leadership claim: on the measured metrics no other language beats
+XAX, and XAX wins on at least one. A platform's performance is the list of its workloads' labels; one workload never
+establishes universal leadership. The former 1.05x/1.10x bands (ADR-147, ADR-157) confer nothing.
+
+Every Behind, Mixed or Bounded-without-evidence result SHALL be recorded as an optimization item and tracked
+independently. A performance deficiency SHALL NOT invalidate functional completeness, a support tier or an AI-native
+result. Measurement SHOULD start during implementation; comprehensive optimization SHOULD be prioritized as the
+implementation reaches F3. Optimization SHALL preserve normative semantics, correctness, safety guarantees and
+interoperability requirements. A significant regression of a Lead or Parity verdict between releases SHOULD block the
+release unless the release record states why.
 
 ### 21.3 Evidence labels
 
