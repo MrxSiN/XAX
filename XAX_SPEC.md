@@ -1575,6 +1575,8 @@ Package form (ADR-130). A library is a `PACKAGE` object whose logical identity i
 
 Library functions take memory only as borrowed heap-view triples and never allocate. Implemented families: `xax.text` and `xax.collections.hashset_u64` (template stores in `compiler/stdlib/`, instantiated by native workspace transactions, ADR-464).
 
+`xax.text` converts between UTF-8 and UTF-16LE (ADR-490): `utf8_to_utf16` and `utf16_to_utf8` take `(n, cap, source view, destination view)` and return the number of bytes written to `destination[0..result)`, `2^32 - 1` for invalid input, or `2^32 - 2` when the output exceeds `cap` bytes. The UTF-8 side is WTF-8 (ADR-472): a lone surrogate is its three-byte sequence in both directions, so every UTF-16 value round-trips; an encoded surrogate pair, an overlong form, a value above U+10FFFF, a truncated sequence and an odd UTF-16 byte count are invalid.
+
 ### 21.11 Observability
 
 Semantic-to-machine maps, crash/stack mapping where platforms permit, disassembly maps, profiling, debugger integration, coverage, and instrumentation/sanitizer builds are derived, non-authoritative views (§9.8, ADR-030). Instrumented builds are distinct build policies; their artifacts never become source and never alter release semantics.
