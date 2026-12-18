@@ -13,8 +13,8 @@
       "image_sha256": "38ce7321dbf2abd1acae77b1014887091aa87bf881120350289692eeb5fcd77d",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 5.03,
-        "bootstrap": 0.17
+        "gen1": 0.19,
+        "bootstrap": 0.03
       }
     },
     {
@@ -26,8 +26,8 @@
       "image_sha256": "a07415eba416d95bb126fd2319e99dcbd0eb329a76e1a175d9eca8aaac57aa70",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 1.2,
-        "bootstrap": 0.29
+        "gen1": 1.15,
+        "bootstrap": 0.28
       }
     },
     {
@@ -52,8 +52,8 @@
       "image_sha256": "5f6e526b9a3fefbc69a2abbb80488ece024d33a468e29812f2a2386721887533",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 1.99,
-        "bootstrap": 0.7
+        "gen1": 1.83,
+        "bootstrap": 0.55
       }
     },
     {
@@ -65,8 +65,8 @@
       "image_sha256": "0b8bb46971ae9f7e37519417db959953aed97de6a161514c7abfa23975ae2b75",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 37.64,
-        "bootstrap": 16.23
+        "gen1": 35.5,
+        "bootstrap": 15.5
       }
     },
     {
@@ -78,8 +78,8 @@
       "image_sha256": "484e38ce9df5af7942067e57364bac283493231229e89b825ae4a040b07c7eb5",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 35.67,
-        "bootstrap": 12.29
+        "gen1": 33.59,
+        "bootstrap": 11.93
       }
     },
     {
@@ -91,8 +91,8 @@
       "image_sha256": "11ad18131e64a51f79b2b69ff31b98e17712cb678a43723716cb27fae952b6d0",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 0.07,
-        "bootstrap": 0.06
+        "gen1": 0.06,
+        "bootstrap": 0.05
       }
     },
     {
@@ -104,8 +104,8 @@
       "image_sha256": "80d243f68383bbe6cded40d2a5927d52a29a17feab5a72608875708f7a992e15",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 16.73,
-        "bootstrap": 5.07
+        "gen1": 15.07,
+        "bootstrap": 4.65
       }
     },
     {
@@ -117,8 +117,8 @@
       "image_sha256": "e56d99a79c527e72e00977a31e9ecd41202f7ec2ac7e694ceb39a75e653bfe7f",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 20.9,
-        "bootstrap": 6.37
+        "gen1": 23.9,
+        "bootstrap": 7.04
       }
     },
     {
@@ -130,8 +130,8 @@
       "image_sha256": "2d4a9e29b7bce014433522d4cb6dfa2de76b2cbafdfb67f95155bfc08ca285e2",
       "gen1_equals_bootstrap_reference": true,
       "host_s_nonsemantic": {
-        "gen1": 0.85,
-        "bootstrap": 0.36
+        "gen1": 0.8,
+        "bootstrap": 0.37
       }
     }
   ],
@@ -243,7 +243,7 @@
     },
     {
       "store": "xax_compiler_driver_general.xax",
-      "objects": 16499,
+      "objects": 16503,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -334,7 +334,7 @@
     },
     {
       "store": "xax_x86_64_general.xax",
-      "objects": 2261,
+      "objects": 2265,
       "store_verdict": true,
       "bootstrap_accepts": true,
       "agrees": true
@@ -345,15 +345,15 @@
     "code_bytes": 3596889,
     "sha256": "e56d99a79c527e72e00977a31e9ecd41202f7ec2ac7e694ceb39a75e653bfe7f",
     "gen3_equals_gen2": true,
-    "host_s_nonsemantic": 20.38
+    "host_s_nonsemantic": 20.45
   },
   "runtime_vs_optimizing_bootstrap": [
     {
       "program": "xax_selfhost_verify",
       "input": "xax_op_typing.xax",
-      "xax_backend_s": 0.9291,
-      "optimizing_bootstrap_s": 0.559,
-      "ratio": 1.662,
+      "xax_backend_s": 0.88,
+      "optimizing_bootstrap_s": 0.5552,
+      "ratio": 1.585,
       "code_bytes": {
         "xax_backend": 7915060,
         "optimizing_bootstrap": 1196729
@@ -362,9 +362,9 @@
     {
       "program": "xax_selfhost_verify",
       "input": "xax_store_verifier.xax",
-      "xax_backend_s": 0.5737,
-      "optimizing_bootstrap_s": 0.3567,
-      "ratio": 1.608,
+      "xax_backend_s": 0.5653,
+      "optimizing_bootstrap_s": 0.3453,
+      "ratio": 1.637,
       "code_bytes": {
         "xax_backend": 7915060,
         "optimizing_bootstrap": 1196729
@@ -373,9 +373,9 @@
     {
       "program": "xax_selfhost_verify",
       "input": "xax_riscv64_backend.xax",
-      "xax_backend_s": 0.2512,
-      "optimizing_bootstrap_s": 0.156,
-      "ratio": 1.61,
+      "xax_backend_s": 0.2479,
+      "optimizing_bootstrap_s": 0.1576,
+      "ratio": 1.573,
       "code_bytes": {
         "xax_backend": 7915060,
         "optimizing_bootstrap": 1196729
@@ -395,7 +395,7 @@
     "verification:hash": {
       "component": "verification:hash",
       "store_verification": "memoized",
-      "record": "verified-hash-06c61a42c68aaa2a87c47f4dccb2a2f18f33b9be1cfe2c501e27e70d395d3a4f.bin"
+      "record": "verified-hash-0c41554b079fc49d67286ceb6cf57b2edbe888f8e7eea8066a9c660264fe1745.bin"
     },
     "blake3-hash": {
       "component": "blake3-hash",
@@ -409,7 +409,7 @@
     "verification:store-decoder": {
       "component": "verification:store-decoder",
       "store_verification": "memoized",
-      "record": "verified-store-decoder-236e37a477f8a1b91be7aac2ceeafdee10c81d490627b30f243345bb0108cdd8.bin"
+      "record": "verified-store-decoder-c3b205d9060f493d59c9ddd1e94f0d0138ace118d30e6bab1862760ed4e52b95.bin"
     },
     "store-decoder": {
       "component": "store-decoder",
@@ -423,12 +423,12 @@
     "verification:cfg": {
       "component": "verification:cfg",
       "store_verification": "memoized",
-      "record": "verified-cfg-f56a9501592a0db7cd42a3d45225a5a677965948ee8c40eaa26492d7b5346a4c.bin"
+      "record": "verified-cfg-8c2f4bcd3f723137db0c2d1afc8e741e8e96d76ec16d00902d288099867355fd.bin"
     },
     "verification:typing": {
       "component": "verification:typing",
       "store_verification": "memoized",
-      "record": "verified-typing-f8d30f1a5cfaf04bdf2a04226bb9b04df8a7c913978b215be4f5a39582c58373.bin"
+      "record": "verified-typing-4d3291e4a642dd038a541cc80c9b891835b023ad4d8441d02343a9ee91cd1d5c.bin"
     },
     "typing": {
       "component": "typing",
@@ -442,7 +442,7 @@
     "verification:store-verifier": {
       "component": "verification:store-verifier",
       "store_verification": "memoized",
-      "record": "verified-store-verifier-5a3d00b6be4e8d0d6a11c251f94363e6cd8d157c513cf67dc78fad71d2dfb24d.bin"
+      "record": "verified-store-verifier-e31aeaf441a65282920626604ab4ce7f4fafb92e105fe58b32531af315caa786.bin"
     },
     "store-verifier": {
       "component": "store-verifier",
@@ -452,12 +452,12 @@
       "actual_authority": "xax",
       "fallback_occurred": false,
       "fallback_reason": null,
-      "declined_inputs": 48169
+      "declined_inputs": 47842
     },
     "verification:graph-decoder": {
       "component": "verification:graph-decoder",
       "store_verification": "memoized",
-      "record": "verified-graph-decoder-24cf255b54994761e015a12cbbbf39c7c9805f916361c2e73155201adfb3b616.bin"
+      "record": "verified-graph-decoder-426c714e211b33140c04e1cf9ba2484726a16f3d740233a06901d56c2a6a741b.bin"
     },
     "graph-decoder": {
       "component": "graph-decoder",
@@ -477,6 +477,11 @@
       "fallback_occurred": false,
       "fallback_reason": null
     },
+    "verification:xax_x86_64_backend": {
+      "component": "verification:xax_x86_64_backend",
+      "store_verification": "memoized",
+      "record": "verified-xax_x86_64_backend-812ac6458841ced58a7e17d0de7b45382c64615e3b1297df79d2a49da875438c.bin"
+    },
     "x86-64-views-backend": {
       "component": "x86-64-views-backend",
       "semantic_root": "3024ab1c907799eae031cd8643a85dd8c66c2900e961f116305457ccf965b902",
@@ -489,22 +494,17 @@
     "verification:riscv64-encoder": {
       "component": "verification:riscv64-encoder",
       "store_verification": "memoized",
-      "record": "verified-riscv64-encoder-19490ac21a69351aa5edb3f4f12f9e5b758b52838fe4982d754519668517c5e7.bin"
+      "record": "verified-riscv64-encoder-60f5228497d83f1b2e88dcce0028ffa8f707674f9ff8b18eab2d71e6f89072e2.bin"
     },
     "verification:xax_riscv64_backend": {
       "component": "verification:xax_riscv64_backend",
       "store_verification": "memoized",
-      "record": "verified-xax_riscv64_backend-ef21ece82a8c00807a57d165416fd2e76617955e6318d2609f65caaafbd4737c.bin"
-    },
-    "verification:xax_x86_64_backend": {
-      "component": "verification:xax_x86_64_backend",
-      "store_verification": "memoized",
-      "record": "verified-xax_x86_64_backend-8f447a58a5e525b2f32ef80fd32d33749d751d56a23f9e4d555f3ca7bdeac38a.bin"
+      "record": "verified-xax_riscv64_backend-95887b253ba03f0bcb644a9b7d6a5a85b6f0465a6fcaaf82659a8815ca83e597.bin"
     },
     "verification:store-writer": {
       "component": "verification:store-writer",
       "store_verification": "memoized",
-      "record": "verified-store-writer-fb5c8f5db848804ff9baecce3d61c76829c511ee806f2defc297ccba16d3f750.bin"
+      "record": "verified-store-writer-95d8dcc79d7d8a2226317e1d4f972341770f87b6d5618880f87a11a285251ef8.bin"
     }
   }
 }
