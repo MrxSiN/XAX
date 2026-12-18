@@ -1,0 +1,5 @@
+xax-fuzz-v1
+commit 4ef2ec37515ff0090009a4d2b2f49847f465371b
+run 2026-12-18 verify inputs=5000 outcomes=99 findings=3 open=0
+run 2026-12-18 batch inputs=2000 outcomes=2 findings=0 open=0
+soundness fixes=0 open=0
