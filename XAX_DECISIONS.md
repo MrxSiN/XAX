@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-488 — A notification listener service declares its bind permission (issue #443, release 0059, 2026-12-19)](#adr-488--a-notification-listener-service-declares-its-bind-permission-issue-443-release-0059-2026-12-19)
   - [ADR-487 — A declared service may extend NotificationListenerService (issue #443, release 0059, 2026-12-18)](#adr-487--a-declared-service-may-extend-notificationlistenerservice-issue-443-release-0059-2026-12-18)
   - [ADR-486 — Windows PE subsystem: the `windows-pe-subsystem-v1` carrier (issue #444, release 0059, 2026-12-18)](#adr-486--windows-pe-subsystem-the-windows-pe-subsystem-v1-carrier-issue-444-release-0059-2026-12-18)
   - [ADR-485 — The frame path takes a leading borrowed view (issue #445, release 0058, 2026-12-18)](#adr-485--the-frame-path-takes-a-leading-borrowed-view-issue-445-release-0058-2026-12-18)
@@ -4954,6 +4955,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-488 — A notification listener service declares its bind permission (issue #443, release 0059, 2026-12-19)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-19). Implemented by ledgers `0059-listener-permission-resources`, `0059-listener-permission-android`, `0059-listener-permission-writer` and `0059-listener-permission` (driver), and in the reference (`xax_manifest`). |
+| Decision | (1) A declared `service` whose intent actions include `android.service.notification.NotificationListenerService` is written with `android:permission` (`0x01010006`, a string) = `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`. (2) The attribute joins the resource map only when written, in resource-ID order (after `name`), like the other declaration attributes, so every existing manifest keeps its bytes. (3) A receiver with that action gets no attribute. (4) The `android-platform-declarations-v1` carrier does not change. |
+| Rationale | Android binds a notification listener only when its service requires this permission (#443). The action already says the service is a listener, so the attribute follows from it: the carrier, its decoders and every consumer's input stay as they are, and a listener cannot be declared without the permission. |
+| Alternatives | `android-platform-declarations-v2` with a permission text per component, as #443 proposed: a new carrier, a second decoder in two programs, a new input word per component, and a free-form permission that no current consumer needs. It stays possible if a consumer needs another service permission. |
+| Limits | Only the listener's permission; no other `android:permission` value can be declared. |
+| Evidence | See `compiler/bootstrap/evolution/native/0059/README.md`, ledgers 0059-listener-permission. |
 
 ## ADR-487 — A declared service may extend NotificationListenerService (issue #443, release 0059, 2026-12-18)
 

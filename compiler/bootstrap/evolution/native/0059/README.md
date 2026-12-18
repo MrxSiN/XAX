@@ -49,3 +49,31 @@ superclass comparison (`N4738`) calls it instead; nothing else changes. The temp
 **Evidence (EXECUTED, 2026-12-18).** All three batches apply and verify. On WSL 2,
 `tests/test_xax_selfhost_android_managed_rules.py` passes (the native program and the reference agree on 17 cases,
 two new): a listener declared as a service builds (34,068 bytes); declared as a receiver it is rejected.
+
+## Ledgers 0059-listener-permission: a notification listener service declares its bind permission (ADR-488, issue #443)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0059-listener-permission-resources.batch` | `xax_android_resources.xax` | F0 (`ar_manifest`, the mode-0 writer) and F6 (the frontend) |
+| `0059-listener-permission-android.batch` | `xax_android.xax` | F94 and F379, their instances |
+| `0059-listener-permission-writer.batch` | the driver | F1084, its copy of the writer |
+| `0059-listener-permission.batch` | the driver | its copy of the frontend (F522 after the previous batch) |
+
+The template's two functions are what the resources program's builder (frozen at `7cf040a5`, which still regenerates
+the committed store byte for byte) writes with three changes: `permission` (`0x01010006`, used only) joins the
+resource-map candidates after `name`; three constant texts (`permission`, the permission and the listener action) are
+appended after the others, so no existing text address moves; and a service's action loop compares each action with the
+listener action and, on a match, adds the attribute to the service element (the element writer sorts attributes).
+The frontend then takes back ledger `0056-wp1-input-at-android-resources`'s input reader (`ia`). The writer is
+`e0fbd43a…`, the same CID the builder writes.
+
+The instance is the template after its component batch (now naming the new root and handles), and `xax_android.xax`
+holds its functions. The driver's copies are the template's in the driver's form (workspace bound 2^30, `bit.or` in
+place of `int.truncate`), with the driver's two extra calls in the writer and its own input read at the end of the
+frontend; the same procedure applied to the old template functions gives the driver's current functions exactly. The
+driver's two functions are two transactions because one `xaxc edit` batch replacing both crashed the edit engine
+(reported separately).
+
+**Evidence (2026-12-19).** EXECUTED on Windows 11: the four batches apply and verify; the component instance holds.
+NOT RUN locally: `tests/test_xax_selfhost_android_resources.py` (the native writer against the reference, with a new
+listener case) needs Linux x86-64, and WSL 2 did not start on this host; it runs in CI's full suite.

@@ -55,7 +55,13 @@ ANDROID_ATTR_MAX_SDK_VERSION = 0x01010271
 ANDROID_ATTR_REQUIRED = 0x0101028E
 ANDROID_ATTR_FOREGROUND_SERVICE_TYPE = 0x01010599
 ANDROID_ATTR_USES_PERMISSION_FLAGS = 0x01010644
+ANDROID_ATTR_PERMISSION = 0x01010006
+# A declared service with this intent action is a notification listener: Android binds it only when the service
+# requires this permission, so the manifest declares it (ADR-488).
+NOTIFICATION_LISTENER_ACTION = "android.service.notification.NotificationListenerService"
+NOTIFICATION_LISTENER_PERMISSION = "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
 DECLARATION_ATTR_IDS = {
+    "permission": ANDROID_ATTR_PERMISSION,
     "maxSdkVersion": ANDROID_ATTR_MAX_SDK_VERSION,
     "required": ANDROID_ATTR_REQUIRED,
     "foregroundServiceType": ANDROID_ATTR_FOREGROUND_SERVICE_TYPE,
@@ -574,6 +580,8 @@ def _tree_from_spec(
                 _Attribute(android, "name", TYPE_STRING, component.class_name, ANDROID_ATTR_NAME),
                 _Attribute(android, "exported", TYPE_INT_BOOLEAN, component.exported, ANDROID_ATTR_EXPORTED),
             ]
+            if component.kind == "service" and NOTIFICATION_LISTENER_ACTION in component.actions:
+                attributes.append(_Attribute(android, "permission", TYPE_STRING, NOTIFICATION_LISTENER_PERMISSION, ANDROID_ATTR_PERMISSION))
             if component.foreground_types:
                 attributes.append(_Attribute(android, "foregroundServiceType", TYPE_INT_HEX, component.foreground_flags, ANDROID_ATTR_FOREGROUND_SERVICE_TYPE))
             filters: tuple[_Element, ...] = ()

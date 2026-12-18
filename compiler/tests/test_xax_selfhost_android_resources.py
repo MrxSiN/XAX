@@ -59,6 +59,18 @@ class SelfhostAndroidResourcesTests(unittest.TestCase):
             with self.subTest(trial=trial):
                 self.assertEqual(manifest_with_xax(spec, required=True, **kw), M._emit_binary_manifest_python(spec, **kw))
 
+    def test_notification_listener(self):
+        """A service with the listener action gets ``android:permission`` (0x01010006) in the resource map; a receiver does not."""
+        spec = M.AndroidManifestSpec("xax.app", "xax.app.Main")
+        action = M.NOTIFICATION_LISTENER_ACTION
+        for kinds in (("service",), ("receiver",), ("service", "receiver")):
+            components = tuple(M.AndroidDeclaredComponent(kind, f"xax.app.C{k}", False, (), (action, "x.OTHER")) for k, kind in enumerate(kinds))
+            declarations = M.AndroidPlatformDeclarations((), (), components)
+            with self.subTest(kinds=kinds):
+                image = manifest_with_xax(spec, required=True, declarations=declarations)
+                self.assertEqual(image, M._emit_binary_manifest_python(spec, declarations=declarations))
+                self.assertEqual(M.NOTIFICATION_LISTENER_PERMISSION.encode() in image, "service" in kinds)
+
     def test_random_resource_tables(self):
         rng = random.Random(3420)
         for trial in range(30):
