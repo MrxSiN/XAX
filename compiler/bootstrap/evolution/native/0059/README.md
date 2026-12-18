@@ -77,3 +77,37 @@ driver's two functions are two transactions because one `xaxc edit` batch replac
 **Evidence (2026-12-19).** EXECUTED on Windows 11: the four batches apply and verify; the component instance holds.
 NOT RUN locally: `tests/test_xax_selfhost_android_resources.py` (the native writer against the reference, with a new
 listener case) needs Linux x86-64, and WSL 2 did not start on this host; it runs in CI's full suite.
+
+## Ledgers 0059-wndproc: a Win64 callback that receives Windows' authority (ADR-489, issue #446)
+
+| Batch | Store | Replaced |
+|---|---|---|
+| `0059-wndproc-entry.batch` | the driver | F941 `entry_abi` (the x86-64 backend's entry classifier) |
+| `0059-wndproc.batch` | the driver | F235 (after the previous batch), the facts engine's `function.address` rule |
+| `0059-wndproc-x86-64.batch` | `xax_x86_64_general.xax` | F19 `entry_abi`, the same function |
+| `0059-wndproc-typing.batch` | `xax_op_typing.xax` | F32, the same rule (node ids 289 below the driver's) |
+
+**Classifier.** When the identity after `code-entry:` is not `win64-c`, two new blocks test for 14 bytes that are
+`win64-c` followed by `-effect` and return the Win64 class (3), so the entry gets no adapter and other ABI profiles
+reject it as `WIN64-ENTRY-TARGET`, as for `win64-c`.
+
+**Rule.** The block that builds the list of known ABIs also tests the identity for `win64-c-effect` and adds it to the
+list. A new loop before the parameters' proof check counts the leading parameters that are non-memory effects and
+equal the result at the same index; it is the browser entry's per-index test (`wasm32-browser-event`) and stops at the
+first index that fails it. It runs only for `win64-c-effect`, and the proof checks over parameters and results then
+start after that run, so any effect or resource later in either list, a memory effect, or an effect that is not
+returned in place rejects as `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`. The rejection text is unchanged.
+
+**Fixtures.** `wndproc-static.xax` makes a hidden `STATIC` window, installs an XAX procedure with
+`SetWindowLongPtrA(GWLP_WNDPROC)`, sends it `WM_USER + 1` with 20 and 22, and destroys the window. The procedure calls
+`DefWindowProcA` with the window effect for every message and answers `WM_USER + 1` with `wparam + lparam`; the exit
+code is that reply plus `DestroyWindow`'s TRUE. `wndproc-effect-{ok,memory,late,dropped}.xax` take the address of a
+`(window, b64) -> (window, b64)` entry, of the same with a memory effect, of `(b64, window) -> (b64, window)`, and of
+`(window, b64) -> (b64)`.
+
+**Evidence (2026-12-19).** EXECUTED on Windows 11: the four batches apply and verify, and every component instance
+holds. C1 built from the changed driver builds itself again byte for byte (C1 = C2 = `6c569cfc…`). C1 builds
+`wndproc-static.xax` (through `request.sh` and `resolve`), and the program exits 43. The seed rejects all four
+`wndproc-effect` stores; C1 accepts `ok` and rejects the other three with `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`.
+`tests/test_xax_pe.py` builds the same program with the reference and runs it (exit 43), and checks the same four
+interfaces.
