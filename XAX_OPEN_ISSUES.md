@@ -4643,6 +4643,11 @@ reached their limits first; the edit engine and the verifier come next.
   1 state (through `0056-h1-record-word`; the `member` line and WP6 part 2 add nothing BBC's compile steps use), and
   the stream view's capacity is the capacity release N7 planned, on its own release branch: the view's size is part of
   a region type that every callee of `main` carries, so it is a relayout, not a constant edit.
+- **N7 follow-up resolved: the decoded-graph views are 2 GiB (release 0057, 2026-12-18).** [ADR-484](XAX_DECISIONS.md#adr-484--the-decoded-graph-views-are-2-gib-issue-449-release-0057-2026-12-18)
+  gives `main`'s three 1 GiB views the 2 GiB region type and moves every bound on them (`0057-graph-stream-2gib`,
+  `-bounds-01..24`). EXECUTED: the release's first build verifies `bbc.18.xax` and its request, which the 0056 seeds
+  decline; BBC's rebuild and the release records are in `XAX_HANDOFF.md`, "Release 0057". The edit snapshot limit
+  stays at 81,920,000 bytes; BBC's largest store is 78.25 MB.
 
 ### Fixed Constraints
 
