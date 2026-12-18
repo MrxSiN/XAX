@@ -5398,3 +5398,45 @@ and WSL 2 (Ubuntu 24.04). Release label `0057`.
 - Open next: #445 (a Win64 call with stack arguments does not apply the callee's borrowed-view elision: the reference
   computes the call's machine results without `borrowed_view_returns`, `xax_x86_64.py` call lowering, so the native
   driver needs the same; a driver change, so its own release), #443, #444, #446, #447, then OI-70 WP7+.
+
+## Release 0058: a frame-path call takes the result after a leading borrowed view (issue #445) — 2026-12-18
+
+Release 0058 lifts ADR-379's limit: a Win64 call with stack arguments (the general backend's frame path) may now give
+back a borrowed view before its machine result
+([ADR-485](XAX_DECISIONS.md#adr-485--the-frame-path-takes-a-leading-borrowed-view-issue-445-release-0058-2026-12-18)).
+One rotation, from `release/0058` (ledger `0058-frame-leading-borrow-x86-64` last). EXECUTED on Windows 11 and WSL 2
+(Ubuntu 24.04). Release label `0058`.
+
+- Transactions: `0058-frame-leading-borrow` (driver) and its x86-64 twin. Each defines `@cl_mach` (`fr_call`'s
+  per-result machine test as a function), `@cl_borrow` (the first non-elided machine result, 2^32 to reject),
+  `@fr_call` (its scan after the call starts from that result), `@own_keep` and `@fr_term` (a frame-path `ret`
+  skips the function's own borrowed views), and replaces `fr_call` and `fr_term`. The reference does the same
+  (`xax_x86_64.py`); `tests/test_native_frame_borrowed_returns.py` builds #445's program
+  (`tests/fixtures/frame_leading_borrow.batch`), which exits 42 from both the reference and the 0058 seed.
+- Seeds: Linux `a15ef14d…` (24,163,402 bytes), Windows `aef28711…` (24,189,440 bytes). Both targets confirmed. The
+  0057 seed's build of the candidate differs from the candidate's self-build only in two driver functions that now
+  return nothing in RAX where they returned their only (borrowed) view; the self-build is a fixed point.
+- Evidence: `evidence/run.sh` replayed 402 of 402 transactions from `7958c003`; `rotate.sh validate` holds every level
+  (`validated 0058`). V1 records pass with `XAX_REQUIRE_NATIVE=1`; the closure and x86-64 records are regenerated.
+- Fuzzing (`records/0058.fuzz`): 5,000 verifier inputs and 2,000 edit batches: three findings where both sides reject
+  with a different first rule, none open. Independent checker (`records/0058.checker`): driver, request, the new
+  `bbc.xax` and the seven stdlib stores pass in container mode; 49 of 49 declared rejections are rejected.
+- BBC follows (`compiler/integration/bfx/transactions/production_driver/native/README.md`, "Release 0058"): `bbc.exe`
+  `5bae4de7…` matches 0057's on 132 of 132 `bind` outputs and BBC's four tests byte for byte.
+- Full suite on WSL 2: 1,732 passed, 422 skipped, 1 failed (`test_packed_activity_passes_the_official_tools` needs
+  `llvm-readelf`, not installed there; NOT RUN, not a compiler result).
+- Decisions (agent calls under the owner's standing rule):
+  - A call whose machine results are all elided views stays rejected (`NATIVE-CALL-ARITY`): nothing would take RAX.
+  - The function's own borrowed map comes from the existing `borrowed` helper with the function's id, the same map
+    the caller reads, so both sides agree by construction.
+- Owner scope (2026-12-18, relayed): after #443, #444, #446 and #447, every row of safety tracking issue #358 is to
+  reach Covered (plan in a #358 comment; issues #456 to #462; #462 needs an ADR amending `docs/SAFETY_SCOPE.md`).
+  restricted-v1 stays in release 0070.
+- Open next, as release 0059 (one rotation for all driver changes):
+  - #444: a `windows-pe-subsystem-v1` carrier (an identity-only TARGET plus one byte, 2 GUI or 3 console). A wrapper
+    `pe3` runs the current PE writer (`pe2`, ADR-479) and writes the byte into the image's Subsystem field;
+    `PE-SUBSYS-UNIQUE` and `PE-SUBSYS-VALUE` under `XAX.WINDOWS.SUBSYSTEM`. A scratch generator exists; not applied.
+  - #443 (Android service permission and the NotificationListenerService superclass), #446 (Win64 callbacks with
+    state: needs a contract for how a callback reaches OS effects and program memory; ADR first), #447 (UTF-8/UTF-16
+    in `xax.text`: a library store cannot gain a named export natively, so the edit engine needs a batch form for
+    package build entries first), #455 (int32 CLEAR/ADD and `-io` forms, from BBC).
