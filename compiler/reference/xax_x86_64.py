@@ -1714,7 +1714,9 @@ def _compile_function(
     if float_control:
         mxcsr_old, mxcsr_ieee = cursor, cursor + 4
         cursor += 8
-    machine_returns = tuple(cid for cid in return_types if not _is_proof_type(resolve(cid)))
+    # The function's own borrowed views stay with the caller (ADR-101): only the rest is returned (issue #445).
+    own_elided = borrowed_view_returns(parameter_types, return_types, resolve)
+    machine_returns = tuple(cid for index, cid in enumerate(return_types) if not _is_proof_type(resolve(cid)) and index not in own_elided)
     hidden_return = bool(machine_returns) and _win64_by_reference(resolve, machine_returns[0])
     return_pointer_slot = None
     if hidden_return:
@@ -2095,7 +2097,10 @@ def _compile_function(
                 if node.operation == Operation.CALL_INDIRECT:
                     function_operand = operand_pairs[0]
                     operand_pairs = operand_pairs[1:]
-                machine_results = tuple((index, cid) for index, cid in enumerate(node.results) if not _is_proof_type(resolve(cid)))
+                # A direct callee gives borrowed views back in place (ADR-101, ADR-379): the result is the
+                # passed pointer, wherever it falls among the results (issue #445).
+                elided = borrowed_view_returns(node.operand_types, node.results, resolve) if node.operation == Operation.CALL_DIRECT else {}
+                machine_results = tuple((index, cid) for index, cid in enumerate(node.results) if not _is_proof_type(resolve(cid)) and index not in elided)
                 hidden = bool(machine_results) and _win64_by_reference(resolve, machine_results[0][1])
                 if len(machine_results) > 1:
                     fail("XAX.NATIVE.ABI", graph_object.cid.hex(), "NATIVE-CALL-ARITY", ["Win64 stack arguments", 1], [len(operand_pairs) + hidden, len(machine_results)])
@@ -2154,6 +2159,13 @@ def _compile_function(
                         assembler.emit(_store_exact(target.result_register, RSP, slot, _layout(resolve, cid).size))
                     else:
                         assembler.emit(_store(target.result_register, slot))
+                for result_index, operand_index in elided.items():
+                    operand = node.operands[operand_index]
+                    if operand in pointers:
+                        assembler.emit(_lea(target.scratch_registers[0], RSP, pointers[operand]))
+                    else:
+                        assembler.emit(_load(target.scratch_registers[0], value_slot(operand)))
+                    assembler.emit(_store(target.scratch_registers[0], value_slot(ValueRef.node_result(block_index, node_index, result_index))))
             elif node.operation == Operation.CHECKED_LOAD_BITS_LE:
                 size, _alignment = node.attributes
                 base = pointers.get(node.operands[0])
@@ -2299,7 +2311,10 @@ def _compile_function(
 
         terminator = block.terminator
         if terminator.kind == TerminatorKind.RETURN:
-            machine_values = tuple((value, cid) for value, cid in zip(terminator.values, return_types) if not _is_proof_type(resolve(cid)))
+            machine_values = tuple(
+                (value, cid) for index, (value, cid) in enumerate(zip(terminator.values, return_types))
+                if not _is_proof_type(resolve(cid)) and index not in own_elided
+            )
             if machine_values:
                 value, cid = machine_values[0]
                 if _is_float_cid(resolve, cid):
