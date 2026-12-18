@@ -1867,6 +1867,9 @@ without `RECEIVE_BOOT_COMPLETED`; a declared component that is not a managed
 class extending `android.app.Service`/`android.content.BroadcastReceiver`
 directly; a service MAY instead extend a named `Service` subclass, which is
 `android.service.notification.NotificationListenerService` (ADR-487).
+A declared service whose intent actions include that class name MUST be
+written with `android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"`
+(ADR-488).
 
 For every managed-class APK the build MUST also reject, from the JNI method
 identities and NDK symbols reachable from its exports and the capability table in
