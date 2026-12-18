@@ -5,11 +5,11 @@
   "host_nonsemantic": "Linux x86_64",
   "seed": {
     "path": "compiler/bootstrap/seed/xaxc-linux-x86_64",
-    "sha256": "17f9dcd8db1d137912deab91cebfd46fba2c745dab0d2ffcb583465829a4f6a9",
-    "bytes": 24161124,
+    "sha256": "bd2d3d70c318f39f3991e6358652751dc81d131660ebe1f2fd51d4644eeb8082",
+    "bytes": 24161130,
     "has_interpreter": false
   },
-  "request_store_sha256": "555dc6a19541939da4f9e385076c8c6c1d65c98433f93a876a1bdc4b22682e1b",
+  "request_store_sha256": "246f1de65556139f6a2fc2c55e63cff3394e245e3a0bff4f1ba29cf8ad95b006",
   "environment": {
     "variables": [
       "PATH"
@@ -27,16 +27,16 @@
   "generations": [
     {
       "name": "xaxc1",
-      "sha256": "17f9dcd8db1d137912deab91cebfd46fba2c745dab0d2ffcb583465829a4f6a9",
-      "snapshot_sha256": "ec981f042c729c3a22d672a0d75e6e88e7ecebad2b533a87f36eff45e6bc46cb",
-      "provenance_sha256": "fdd04b6c9b978595879e0adc5c066bb8e8a5541c6cf4fff4e6dcc285b07ec20b"
+      "sha256": "bd2d3d70c318f39f3991e6358652751dc81d131660ebe1f2fd51d4644eeb8082",
+      "snapshot_sha256": "13198b095ece7d40c904659efc0bd3cbb830f25f18823b6fe210190699620197",
+      "provenance_sha256": "e89adc03c52f3dc44a3159f327edd67fd8b98ee74429f8781bc57eabf9b3340c"
     },
     {
       "name": "xaxc2",
-      "sha256": "17f9dcd8db1d137912deab91cebfd46fba2c745dab0d2ffcb583465829a4f6a9",
-      "snapshot_sha256": "ec981f042c729c3a22d672a0d75e6e88e7ecebad2b533a87f36eff45e6bc46cb",
-      "provenance_sha256": "fdd04b6c9b978595879e0adc5c066bb8e8a5541c6cf4fff4e6dcc285b07ec20b"
+      "sha256": "bd2d3d70c318f39f3991e6358652751dc81d131660ebe1f2fd51d4644eeb8082",
+      "snapshot_sha256": "13198b095ece7d40c904659efc0bd3cbb830f25f18823b6fe210190699620197",
+      "provenance_sha256": "e89adc03c52f3dc44a3159f327edd67fd8b98ee74429f8781bc57eabf9b3340c"
     }
   ],
-  "host_s_nonsemantic": 237.0
+  "host_s_nonsemantic": 256.4
 }

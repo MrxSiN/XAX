@@ -110,7 +110,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R5: linux-x86_64; R4: android-arm64, windows-x86_64-pe; R3: aarch64-baremetal, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0056-3.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0056-3's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,161,124 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0057.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0057's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,161,130 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5363,3 +5363,38 @@ it EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Release label `0056-3`.
   `llvm-readelf`, not installed there; NOT RUN, not a compiler result).
 - Next: release 0056 into `main` (one pull request), the BBC pin, then #449 (the decoded-graph stream capacity) as
   its own release, then OI-70 WP7+.
+
+## Release 0057: the 2 GiB decoded-graph views (issue #449) — 2026-12-18
+
+Release 0057 gives the driver's decoded-graph stream and its two sibling views 2 GiB, so BBC's store fits again
+([ADR-484](XAX_DECISIONS.md#adr-484--the-decoded-graph-views-are-2-gib-issue-449-release-0057-2026-12-18)). One
+rotation, from `release/0057` after #452 (ledger `0057-graph-stream-bounds-24` last). All of it EXECUTED on Windows 11
+and WSL 2 (Ubuntu 24.04). Release label `0057`.
+
+- Transactions: `0057-graph-stream-2gib` (the type, its `free` declaration, `main`, the type replace) and
+  `0057-graph-stream-bounds-01` to `-24` (every bound on those views, in 406 functions; `-23` is `main`'s stream
+  capacity, `-24` one cursor-plus-length guard found by probing). Batches stay under `DRIVER-FILE-CAPACITY` (8 MiB):
+  the generator groups callers and callees into chains, callees defined first and replaced callers first.
+- Seeds: Linux `bd2d3d70…` (24,161,130 bytes), Windows `ead142ec…` (24,187,392 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 400 of 400 transactions from `47f8cd90`, and `rotate.sh validate` holds every
+  level (`validated 0057`).
+- V1 records pass with `XAX_REQUIRE_NATIVE=1`. The closure (8,282 s) and x86-64 (1,387 s) records are regenerated.
+- Fuzzing (`records/0057.fuzz`): 5,000 verifier inputs and 2,000 edit batches (the seed is the date): three
+  findings that both sides reject with a different first rule, none open.
+- Independent checker (`records/0057.checker`): driver, request, the new `bbc.xax` and the eight stdlib stores pass
+  in container mode; 49 of 49 declared rejections are rejected.
+- BBC follows (`compiler/integration/bfx/transactions/production_driver/native/README.md`, "Release 0057"): `bbc.exe`
+  `3cbdc313…` matches 0056's on 96 of 96 `bind` outputs and BBC's four tests byte for byte.
+- Full suite on WSL 2: 1,730 passed, 420 skipped, 1 failed (`test_packed_activity_passes_the_official_tools` needs
+  `llvm-readelf`, not installed there; NOT RUN, not a compiler result).
+- Decisions (agent calls under the owner's standing rule):
+  - The edit snapshot limit (`DRIVER-SNAPSHOT-CAPACITY`, 81,920,000 bytes) stays: BBC's largest store is 78.25 MB,
+    and the writer's batch region sits among other workspace regions, so moving it needs its own layout census.
+  - Constants that also read 2^27 but bound other things stay (workspace offsets, masks, divisors, the 128 MiB view,
+    `main`'s three header-word checks, six ambiguous compares). A kept bound can only make a larger input decline.
+  - BBC skips `0056-wp6-D1` to `-D9`: they replace Linux declarations, the host function and the production entry's
+    H1 form, none of which BBC holds or uses.
+  - #439 to #441 merged into `main` on the owner's word; `release/0057` merged `main` before its status blocks.
+- Open next: #445 (a Win64 call with stack arguments does not apply the callee's borrowed-view elision: the reference
+  computes the call's machine results without `borrowed_view_returns`, `xax_x86_64.py` call lowering, so the native
+  driver needs the same; a driver change, so its own release), #443, #444, #446, #447, then OI-70 WP7+.

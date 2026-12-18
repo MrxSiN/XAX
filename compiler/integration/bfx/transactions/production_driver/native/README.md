@@ -268,3 +268,26 @@ the driver's move to H1 members add nothing that BBC's compile steps use.
 
 EXECUTED, Windows 11: the release's final Windows seed (`0056-3`, `5e8db73c…`) builds `bbc.exe` `08ef4218…` from that
 request, byte for byte the first rotation's.
+
+## Release 0057: the 2 GiB decoded-graph views (2026-12-18)
+
+With the release's first build (the 0056-3 seed's build of the candidate request) as `XAXC`, BBC follows the rest of
+release 0056 and release 0057. Each step applies to `bbc.xax` and to its request, in this order:
+
+1. `0056-edit-member-1` to `-3` follow with `rebuild.sh`. `0056-wp6-D1` to `-D9` do not: they replace the Linux
+   system-call declarations, the host function and the production entry's H1 form, which BBC does not hold
+   (`WORKSPACE-BATCH-REPLACE`). They add nothing BBC's compile steps use ([ADR-480](../../../../../../XAX_DECISIONS.md)
+   Limits).
+2. `0057-graph-stream-2gib` redefines the production entry, so it gets BBC's own form, split as in release 0044: four
+   variants become stubs; the type replace, the `VirtualFree` declaration with the 2 GiB type and the fifth variant's
+   2 GiB form; then each other variant's 2 GiB form in place of its stub. Their callees are mapped by structural hash
+   from the fifth variant's new view, and the three callees the stubs left unreferenced are supplied again.
+3. `0057-graph-stream-bounds-01` to `-22` and `-24` follow with `rebuild.sh`. `-23` changes four constants of the
+   production entry (the stream capacity, 2^27 − 64 to 2^28 − 64), so BBC applies it as one `const` batch per variant,
+   at the same constants.
+
+Both end stores pass `xaxc verify` with the release's Windows seed (`bbc.xax` `52102a25…`, 78,219,951 bytes;
+`bbc_request.xax` `298d70d3…`). EXECUTED, Windows 11: that seed (`0057`, `ead142ec…`) builds `bbc.exe` `3cbdc313…`
+(28,712,448 bytes) from the request. Against the 0056 `bbc.exe` `08ef4218…`: 96 of 96 `bind` outputs equal, and
+BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte, with the same output. The same seed
+builds release 0056's request to `08ef4218…` byte for byte.
