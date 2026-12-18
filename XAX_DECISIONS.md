@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-486 — Windows PE subsystem: the `windows-pe-subsystem-v1` carrier (issue #444, release 0059, 2026-12-18)](#adr-486--windows-pe-subsystem-the-windows-pe-subsystem-v1-carrier-issue-444-release-0059-2026-12-18)
   - [ADR-485 — The frame path takes a leading borrowed view (issue #445, release 0058, 2026-12-18)](#adr-485--the-frame-path-takes-a-leading-borrowed-view-issue-445-release-0058-2026-12-18)
   - [ADR-484 — The decoded-graph views are 2 GiB (issue #449, release 0057, 2026-12-18)](#adr-484--the-decoded-graph-views-are-2-gib-issue-449-release-0057-2026-12-18)
   - [ADR-481 — Module members by batch: a PE build's import declarations are module members, not a holder's calls (OI-70 WP6, release 0056, 2026-12-17)](#adr-481--module-members-by-batch-a-pe-builds-import-declarations-are-module-members-not-a-holders-calls-oi-70-wp6-release-0056-2026-12-17)
@@ -4952,6 +4953,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-486 — Windows PE subsystem: the `windows-pe-subsystem-v1` carrier (issue #444, release 0059, 2026-12-18)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-18). Implemented by ledgers `0059-pe-subsystem` (driver) and `0059-pe-subsystem-x86-64`. |
+| Decision | (1) **Carrier.** `windows-pe-subsystem-v1` is an identity-only TARGET: the prefix and one byte, 2 (GUI) or 3 (console). A store holds it like ADR-479's icon carrier, as a module member, and the build snapshot covers it, so the choice is part of the build's identity and provenance. (2) **Lowering.** On `x86_64-windows-pe-v1` the PE writer writes the byte into the optional header's `Subsystem` field. Without a carrier the image is unchanged (an executable 3, a DLL 2). (3) **Rejections** (`XAX.WINDOWS.SUBSYSTEM`, entity the carrier): `PE-SUBSYS-UNIQUE` for more than one carrier (actual: the count); `PE-SUBSYS-VALUE` for a byte other than 2 or 3 or an identity that is not the prefix plus one byte (actual: the byte, 0 for a wrong length). (4) Other targets ignore the carrier. |
+| Rationale | The same shape as ADR-479: one small carrier, found among the store's objects by the PE writer's wrapper, with no new field in the module, request or target object. A GUI image is what keeps Windows from opening a console for a windowed program (#444); `FreeConsole` at startup still flashes one. |
+| Alternatives | A field of the Windows PE target object: every request would name a new target, and the target's identity is shared by every program built for it. A flag of the build request: the request tool and its format would change for one bit. |
+| Limits | Only the two Windows subsystems; no other optional-header field (stack sizes, DLL characteristics) is selectable. |
+| Evidence | See `compiler/bootstrap/evolution/native/0059/README.md`, ledger 0059-pe-subsystem. |
 
 ## ADR-485 — The frame path takes a leading borrowed view (issue #445, release 0058, 2026-12-18)
 

@@ -58,6 +58,8 @@
   - [17.3 Process lifecycle](#173-process-lifecycle)
   - [17.4 Heap views](#174-heap-views)
   - [17.5 Win64 callbacks and thread handles](#175-win64-callbacks-and-thread-handles)
+  - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
+  - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -744,6 +746,10 @@ A `win64-c` code-entry pointer names a pure XAX function with no proof parameter
 ### 17.6 Application icon (ADR-479)
 
 A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an ICO file's bytes. When the store holds one, an executable or DLL gets a `.rsrc` section after its last section, and the resource data directory names it. The section holds one `RT_ICON` per image (IDs 1 to n, in file order) and one `RT_GROUP_ICON` with ID 1, all with language 0. The image bytes are copied unchanged, so PNG entries need no conversion. The layout is deterministic: the directories, the data entries, then the images in order and the group, each padded to 8 bytes. An image without the carrier is unchanged. More than one carrier rejects `XAX.WINDOWS.RESOURCE` / `PE-ICON-UNIQUE`. Data the loader cannot use rejects `PE-ICON-DATA`, with actual `header` (reserved not 0 or type not 1), `entries` (no entry, or the directory past the data) or `image` (an image shorter than 8 bytes, outside the data, or neither PNG nor a 40-byte `BITMAPINFOHEADER`). Other targets ignore the carrier.
+
+### 17.7 Subsystem (ADR-486)
+
+A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then one byte, 2 (`IMAGE_SUBSYSTEM_WINDOWS_GUI`) or 3 (`IMAGE_SUBSYSTEM_WINDOWS_CUI`). When the store holds one, the image's optional-header `Subsystem` field is that byte; without one, an executable is 3 and a DLL 2, as before. The carrier is part of the build's snapshot, so the same request always gives the same image. More than one carrier rejects `XAX.WINDOWS.SUBSYSTEM` / `PE-SUBSYS-UNIQUE` (actual: the count). A carrier whose byte is not 2 or 3, or whose identity is not the prefix plus exactly one byte, rejects `PE-SUBSYS-VALUE` (actual: the byte, or 0 for a wrong length). Other targets ignore the carrier.
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
