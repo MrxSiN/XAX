@@ -58,6 +58,8 @@
   - [17.3 Process lifecycle](#173-process-lifecycle)
   - [17.4 Heap views](#174-heap-views)
   - [17.5 Win64 callbacks and thread handles](#175-win64-callbacks-and-thread-handles)
+  - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
+  - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
