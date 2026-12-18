@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-487 — A declared service may extend NotificationListenerService (issue #443, release 0059, 2026-12-18)](#adr-487--a-declared-service-may-extend-notificationlistenerservice-issue-443-release-0059-2026-12-18)
   - [ADR-486 — Windows PE subsystem: the `windows-pe-subsystem-v1` carrier (issue #444, release 0059, 2026-12-18)](#adr-486--windows-pe-subsystem-the-windows-pe-subsystem-v1-carrier-issue-444-release-0059-2026-12-18)
   - [ADR-485 — The frame path takes a leading borrowed view (issue #445, release 0058, 2026-12-18)](#adr-485--the-frame-path-takes-a-leading-borrowed-view-issue-445-release-0058-2026-12-18)
   - [ADR-484 — The decoded-graph views are 2 GiB (issue #449, release 0057, 2026-12-18)](#adr-484--the-decoded-graph-views-are-2-gib-issue-449-release-0057-2026-12-18)
@@ -4953,6 +4954,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-487 — A declared service may extend NotificationListenerService (issue #443, release 0059, 2026-12-18)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-18). Implemented by ledgers `0059-service-subclass-managed-rules`, `0059-service-subclass-android` and `0059-service-subclass` (driver), and in the reference (`SERVICE_SUBCLASSES`). |
+| Decision | (1) A declared `service` is accepted when its managed class extends `Landroid/app/Service;` or one of a fixed, named set of `Service` subclasses. The set is `Landroid/service/notification/NotificationListenerService;`. (2) A `receiver` still extends `Landroid/content/BroadcastReceiver;` exactly; a listener declared as a receiver is rejected as before. (3) The rejection text keeps naming `Landroid/app/Service;`. (4) The native rule calls a new function, `same_super`, in place of the text comparison: the old comparison, or (the class's superclass is the listener and the expected superclass is `Service`), both compared byte for byte against constants. |
+| Rationale | Android binds a notification listener only when its class extends `NotificationListenerService` (#443). A named set keeps the rule exact and needs no class-hierarchy loading. Comparing against constants inside the new function leaves the program's text slots and constant tables unchanged. |
+| Alternatives | Loading the platform class hierarchy: a new input and a new trust question for one class. A new text slot: every program's frontend function would change. |
+| Limits | The manifest still cannot declare the service's `android:permission` (`BIND_NOTIFICATION_LISTENER_SERVICE`), which Android also requires; that is #443's second part. |
+| Evidence | EXECUTED on WSL 2: `tests/test_xax_selfhost_android_managed_rules.py` (native program against the reference, 17 cases) passes; the listener service builds a 34,068-byte APK and the listener declared as a receiver is rejected (`ANDROID-PLATFORM-RULES`). The component instance check (27 of 27 functions) holds. |
 
 ## ADR-486 — Windows PE subsystem: the `windows-pe-subsystem-v1` carrier (issue #444, release 0059, 2026-12-18)
 
