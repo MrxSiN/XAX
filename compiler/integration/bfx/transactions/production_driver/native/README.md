@@ -291,3 +291,15 @@ Both end stores pass `xaxc verify` with the release's Windows seed (`bbc.xax` `5
 (28,712,448 bytes) from the request. Against the 0056 `bbc.exe` `08ef4218…`: 96 of 96 `bind` outputs equal, and
 BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte, with the same output. The same seed
 builds release 0056's request to `08ef4218…` byte for byte.
+
+## Release 0058: a frame-path call takes the result after a leading borrowed view (2026-12-18)
+
+With the release's first build (the 0057 Windows seed's build of the candidate request) as `XAXC`,
+`0058-frame-leading-borrow` follows with `rebuild.sh` on `bbc.xax` and on its request. Its x86-64 twin is skipped as
+usual. Both end stores pass `xaxc verify` with the release's Windows seed (`bbc.xax` `3cc9bf2a…`, 78,224,430 bytes;
+`bbc_request.xax` `5084cd73…`).
+
+EXECUTED, Windows 11: that seed (`0058`, `aef28711…`) builds `bbc.exe` `5bae4de7…` (28,715,008 bytes) from the
+request. Against the 0057 `bbc.exe` `3cbdc313…`, which the 0057 seed still builds byte for byte from 0057's request,
+all 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six targets, `-O0` and `-O1`). BBC's four `tests/*.bf`
+at `-O1` compile to the same executables byte for byte.
