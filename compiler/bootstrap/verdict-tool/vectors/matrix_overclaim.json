@@ -6,7 +6,7 @@
    "id": "windows-x86_64-pe",
    "name": "x86-64 Windows",
    "summary": "Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R4 withheld).",
-   "level": "R4",
+   "level": "R5",
    "runtime_requirement": "none; kernel32 imports only where the program declares foreign calls",
    "fields": {
     "semantic_expressibility": [
