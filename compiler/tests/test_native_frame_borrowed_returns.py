@@ -6,6 +6,12 @@ takes six machine parameters, so the frame path lowers it.  It calls ``callee`` 
 loads word 0 through the *returned* pointer, and leaves ``a + y + word 0`` at word 2.  Before ledger 0016 the frame
 path counted the borrowed pointer as a second machine result and rejected the call (``NATIVE-CALL-ARITY``).  Run on
 Linux x86-64, and as a PE executable under wine when wine is present.
+
+Issue #445 (release 0058): ``fixtures/frame_leading_borrow.batch`` edits ``windows_helpers/hash_request.xax`` so that
+``main`` makes a five-operand call (frame path) to ``leaf``, which passes the view to ``RtlMoveMemory`` (so it is not
+inlined) and gives back ``(view, region, token, word 0 + 42)``: the borrowed view is the *first* machine result.
+Before release 0058 the frame path rejected the call (``NATIVE-CALL-ARITY [5, 2]``) and the reference's frame path
+returned the view pointer in RAX; now both build it and the executable exits 42.
 """
 
 from __future__ import annotations
@@ -122,6 +128,72 @@ class FrameBorrowedReturnTests(unittest.TestCase):
                     path.write_bytes(data)
                     run = subprocess.run([wine, str(path)], capture_output=True, timeout=300, env={**os.environ, "WINEDEBUG": "-all"})
                     self.assertEqual(run.returncode, expected(x0, a0))
+
+
+class LeadingBorrowedResultTests(unittest.TestCase):
+    """Issue #445: the seed and the reference both build the call whose first machine result is a borrowed view."""
+
+    BATCH = Path(__file__).resolve().parent / "fixtures" / "frame_leading_borrow.batch"
+    REQUEST = Path(__file__).resolve().parents[1] / "integration" / "windows_helpers" / "hash_request.xax"
+
+    def _run(self, path):
+        if platform.system() == "Windows":
+            command = [str(path)]
+        elif shutil.which("wine") is not None:
+            command = [shutil.which("wine"), str(path)]
+        else:
+            return None
+        return subprocess.run(command, capture_output=True, timeout=300, env={**os.environ, "WINEDEBUG": "-all"}).returncode
+
+    def _edited(self, seed, work):
+        graph = Path(work) / "graph.xax"
+        for args in (("edit", self.REQUEST, self.BATCH, graph), ("verify", graph, Path(work) / "verify.record")):
+            self.assertEqual(subprocess.run([str(seed), *map(str, args)], capture_output=True, timeout=600).returncode, 0, args[0])
+        return graph
+
+    def _seed(self):
+        from xax_native import bootstrap_dir
+
+        if platform.system() == "Windows" and platform.machine() in ("AMD64", "x86_64"):
+            return bootstrap_dir() / "windows" / "xaxc-windows-x86_64.exe"
+        if platform.system() == "Linux" and platform.machine() == "x86_64":
+            return bootstrap_dir() / "seed" / "xaxc-linux-x86_64"
+        self.skipTest("requires a Windows or Linux x86-64 host")
+
+    def test_seed_builds_the_call(self):
+        seed = self._seed()
+        with tempfile.TemporaryDirectory() as work:
+            graph = self._edited(seed, work)
+            snapshot, program = Path(work) / "snapshot.xax", Path(work) / "leading.exe"
+            self.assertEqual(subprocess.run([str(seed), "resolve", str(graph), str(snapshot)], capture_output=True, timeout=600).returncode, 0)
+            built = subprocess.run([str(seed), "build", str(snapshot), str(program), str(Path(work) / "provenance")], capture_output=True, timeout=600)
+            self.assertEqual(built.returncode, 0)
+            status = self._run(program)
+            if status is not None:
+                self.assertEqual(status, 42)
+
+    def test_reference_builds_the_call(self):
+        from xax_pe import compile_pe_executable
+
+        seed = self._seed()
+        with tempfile.TemporaryDirectory() as work:
+            reader = StoreReader(self._edited(seed, work).read_bytes())
+            (target,) = (item for item in reader.objects() if item.kind == Kind.TARGET and b"windows-pe" in item.body)
+            entries = [item for item in reader.objects() if item.kind == Kind.FUNCTION]
+            for entry in entries:
+                try:
+                    data = compile_pe_executable(reader, entry.cid, target, frontend="python")
+                except Exception as error:  # the helper is not a process entry
+                    if "XAX.PE.ENTRY" not in str(error):
+                        raise
+                    continue
+                program = Path(work) / "reference.exe"
+                program.write_bytes(data)
+                status = self._run(program)
+                if status is not None:
+                    self.assertEqual(status, 42)
+                return
+            self.fail("no process entry built")
 
 
 if __name__ == "__main__":
