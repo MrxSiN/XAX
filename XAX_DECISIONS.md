@@ -4958,6 +4958,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
 
+## ADR-491 — Release records signed with the owner's Ed25519 key (issue #354, 2026-12-19)
+
+| Field | Record |
+|---|---|
+| Status | Accepted: the owner asked for the key and its use (2026-12-19). |
+| Decision | (1) **Key.** One Ed25519 key, `SHA256:46UH6I0ETYiH59i2YOmx2xguVGJpEcxHs89Z9s8QW5A`; the private half is held by the owner outside the repository, the public half is `compiler/bootstrap/signing/allowed_signers` (principal `release@xax`). (2) **What is signed.** The prefix of `compiler/bootstrap/RELEASES` through release *n*'s `validated` line, as an SSH signature in namespace `xax-release`, stored as `compiler/bootstrap/signing/<n>.sig`. `RELEASES` is append-only, so every older signature stays checkable at any later commit. (3) **Who signs.** The owner, after the release merges; the agent never holds the private key. |
+| Rationale | #354 item 1: release trust rested on git history alone. The prefix carries the candidate and confirmed seed hashes, so one signature authenticates both seeds and the evidence digest. SSH signatures need no tool beyond OpenSSH, so the check needs no new code (language rule). |
+| Alternatives | A signature object in the XAX store format (`docs/14` §12.1): the store has no such object kind yet; it can wrap this signature later. GPG: heavier key management for the same guarantee. Signing each seed binary separately: more files for no extra coverage, since `RELEASES` already binds the hashes. |
+| Limits | The 0059 signature was made on the owner's machine with an agent-generated key, before the private key moved to offline storage. Releases before 0059 are not signed. No CI check, because CI never holds the key and a public check of the committed signature is the consumer's step (`SECURITY.md`). |
+| Evidence | EXECUTED on Windows 11 (OpenSSH `ssh-keygen`): the 0059 prefix verifies with "Good signature"; the same prefix with one appended line fails ("incorrect signature", exit 255). |
+
 ## ADR-490 — `xax.text` UTF-8 and UTF-16 conversion in WTF-8 (issue #447, release 0059, 2026-12-19)
 
 | Field | Record |

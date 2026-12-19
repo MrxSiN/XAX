@@ -44,5 +44,19 @@ release into `main`:
    code generation. The release build does exactly this from the previous seed, and the confirm records
    (`compiler/bootstrap/evidence/confirm/<n>-<target>.txt`) show each new seed rebuilding itself.
 
-The release records are not signed yet: a signature needs a key held outside the repository, which the owner has not
-published. Until then, the checks above and the hashes in `RELEASES` are what a consumer can verify.
+### Release signatures
+
+From release 0059 on, the owner signs each release's records with an Ed25519 key held outside the repository (ADR-491).
+The public key is `compiler/bootstrap/signing/allowed_signers`. `RELEASES` is append-only, so a release's signature
+covers the file from its first line through that release's `validated` line, which includes the seed hashes. To check
+release 0059 (OpenSSH 8.1 or later):
+
+```sh
+sed '/^validated 0059 /q' compiler/bootstrap/RELEASES | ssh-keygen -Y verify \
+  -f compiler/bootstrap/signing/allowed_signers -I release@xax -n xax-release \
+  -s compiler/bootstrap/signing/0059.sig
+```
+
+It prints `Good "xax-release" signature for release@xax` with key `SHA256:46UH6I0ETYiH59i2YOmx2xguVGJpEcxHs89Z9s8QW5A`.
+Get that fingerprint from somewhere other than this repository (the owner's GitHub profile or a release note) before
+you trust it.
