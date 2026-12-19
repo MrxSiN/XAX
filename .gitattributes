@@ -78,3 +78,4 @@ compiler/integration/bfx/transactions/production_driver/native/tools/*.xax -text
 compiler/integration/bfx/transactions/production_driver/native/tools/*.batch text eol=lf
 compiler/benchmarks/ai_authoring/heldout/*.xax -text
 compiler/benchmarks/ai_authoring/heldout/*.rejection -text
+compiler/bootstrap/signing/* text eol=lf
