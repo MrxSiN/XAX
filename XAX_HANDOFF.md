@@ -5471,3 +5471,38 @@ last). EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Release label `0059`.
     #462 needs an ADR amending `docs/SAFETY_SCOPE.md`). restricted-v1 stays in release 0070.
   - #468: `RegisterClassExA` with an XAX window procedure (a class-name pointer stored in a struct).
   - After this merges, BBC moves its pin to this release's commit.
+
+## Release 0059 merged; release 0060 takes every open issue — 2026-12-19
+
+Release 0059 merged into `main` (#470, `17b1c6dd`) and closed #443, #444, #446 and #447. Its records are signed with
+the owner's key (#471, ADR-491). BBC pins it (BBC#35, `XAX_PIN.json`: Windows seed `6c569cfc…`, `bbc.exe`
+`5865ff54…`); BBC#33 records BBC's int32 work as blocked on #455.
+
+- Owner decision: release 0060 carries a fix for every open issue from #298 to #468. Branch `release/0060` starts from
+  `main` (it holds #471); each issue lands by its own PR into it, and one rotation closes the release. After it
+  merges, the owner signs its records (ADR-491).
+- Why the issues were still open: the release 0055 status notes deferred #298–#301 and #333 to release 0056 and most
+  of #348–#356 to "a later release"; releases 0056 to 0059 then took owner-set scopes (OI-70, #449, #445,
+  #443/#444/#446/#447), and none was rescheduled. #455–#462 and #468 were filed on 2026-12-18 and 2026-12-19; #358's
+  plan put #456–#462 after #443/#444/#446/#447, from release 0059 on.
+- Open issues and what is left in each (each issue has a 2026-12-19 status note):
+
+  | Issue | Left to do |
+  |---|---|
+  | #455 | int32 CLEAR and ADD lowering in profile `01` on `windows-x86_64` and `android-arm64`; int32 statuses for the `-io` callback forms. First, since BBC#15 waits on it |
+  | #333, #338 | in-compiler use counters, then packed byte buffers, sized `VCAP` tables and region sizes, one sub-batch each with measured memory and time; #338 closes with #333 |
+  | #349 | kernel `.checked` and `.sat` operations, signed division with a defined `MIN / -1`, flag-test lowering per target, the wrap-intended profile rule |
+  | #352, #460 | rejection of unbounded stack under a bounded profile, runtime budget operands; compile-time fuel and memory limits in the build identity (OI-14) |
+  | #350, #456 | thread and shared-memory model, race rejection, lock and channel library; loop and recursion bounds or a non-termination effect, progress contracts |
+  | #351 | `secret` qualifier with `declassify`, constant-time profile with backend checks, speculation hardening |
+  | #353 | a strict real-time profile in the verifier and a cycle bound per target |
+  | #457, #458, #459, #461 | capabilities from entry grants; typestate protocols across calls and callbacks; cleanup, unwind and TLS contracts (OI-33); per-function translation validation on a stated subset |
+  | #348, #356 | machine-checked core memory rules and a per-rule adversarial corpus; functional contracts. Target: covered within a stated, checked subset (#358 owner decision) |
+  | #462 | an ADR amending `docs/SAFETY_SCOPE.md`, then its four rows |
+  | #354 | closure record; independent checker semantic mode for object kinds 5 and 9. Signing is done (#471, ADR-491) |
+  | #298–#301 | Windows `chains` walk, wasm/WASI, browser and GPU rows to R4, each with a benchmark declared in `XAX_BENCHMARKS.md` before its runs |
+  | #468 | a sound way to give `WNDCLASSEXA.lpszClassName` a program string |
+  | #358 | closes when every row is Covered |
+
+- Next: #455 on `release/0060`, then the table's order. An issue larger than one release lands its largest sound piece
+  with the reason recorded; none is dropped silently. restricted-v1 stays in release 0070 (ADR-470, OI-71).
