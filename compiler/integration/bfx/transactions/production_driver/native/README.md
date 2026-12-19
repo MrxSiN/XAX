@@ -303,3 +303,18 @@ EXECUTED, Windows 11: that seed (`0058`, `aef28711…`) builds `bbc.exe` `5bae4d
 request. Against the 0057 `bbc.exe` `3cbdc313…`, which the 0057 seed still builds byte for byte from 0057's request,
 all 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six targets, `-O0` and `-O1`). BBC's four `tests/*.bf`
 at `-O1` compile to the same executables byte for byte.
+
+## Release 0059: PE subsystem, Android services, window procedures (2026-12-19)
+
+Release 0059's six driver transactions follow with `rebuild.sh`, in ledger order: `0059-pe-subsystem`,
+`-service-subclass`, `-listener-permission-writer`, `-listener-permission`, `-wndproc-entry` and `-wndproc`. Their
+Android, typing and x86-64 twins change stores BBC does not hold. None names BBC's entry, so every batch applied whole,
+to `bbc.xax` and to its request, with the release's Linux seed as `XAXC`. The production stores before
+`-listener-permission` and `-wndproc` are not in git; applying the batch before each to the store before it gives
+exactly the ledger's blobs (`3774f143…`, `86a7b460…`). Both end stores pass `xaxc verify` with the release's Windows
+seed (`bbc.xax` `fc7db9db…`, 78,306,838 bytes; `bbc_request.xax` `4e1f4f2b…`).
+
+EXECUTED, Windows 11: that seed (`0059`, `6c569cfc…`) builds `bbc.exe` `5865ff54…` (28,780,032 bytes) from the
+request. Against the 0058 `bbc.exe` `5bae4de7…`, all 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six
+targets, `-O0` and `-O1`). BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte, with the
+same output and exit status.

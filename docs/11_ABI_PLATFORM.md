@@ -58,6 +58,8 @@
   - [17.3 Process lifecycle](#173-process-lifecycle)
   - [17.4 Heap views](#174-heap-views)
   - [17.5 Win64 callbacks and thread handles](#175-win64-callbacks-and-thread-handles)
+  - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
+  - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -713,7 +715,7 @@ The export's non-proof ABI must be `(JNIEnv*, borrowed this, arguments...)` with
 
 **JNI floats.** `jfloat`/`jdouble` are `f32`/`f64`. `jvalue[]` packs that are not homogeneous integers or `jlong`-plus-references are one record (`typed_record`): each slot's value at offset `8 * slot`, then zero padding fields (`b8`, `b16`, `b32` as needed) to 8 bytes. A reference slot holds its `jvalue.l` word.
 
-**Declarations.** `android-platform-declarations-v1` (`xax_manifest.AndroidPlatformDeclarations`) emits `uses-permission` (`maxSdkVersion` `0x01010271`, `usesPermissionFlags` `0x01010644` = `neverForLocation` `0x10000`), `uses-feature` (`required` `0x0101028e`), and `service`/`receiver` elements (`foregroundServiceType` `0x01010599`, `TYPE_INT_HEX`). These IDs join the resource map only when used.
+**Declarations.** `android-platform-declarations-v1` (`xax_manifest.AndroidPlatformDeclarations`) emits `uses-permission` (`maxSdkVersion` `0x01010271`, `usesPermissionFlags` `0x01010644` = `neverForLocation` `0x10000`), `uses-feature` (`required` `0x0101028e`), and `service`/`receiver` elements (`foregroundServiceType` `0x01010599`, `TYPE_INT_HEX`). A declared service whose intent actions include `android.service.notification.NotificationListenerService` also gets `android:permission` (`0x01010006`) = `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`, which Android requires before it binds a listener (ADR-488); its class may extend `NotificationListenerService` (ADR-487). These IDs join the resource map only when used.
 
 **Contracts.** `xax_platform.posix_async_api` (owned sockets, `accept4`, `poll`, `timerfd_*`, `eventfd`, pthread mutex/condition, `rename`/`fsync`/`unlink`) and `xax_android_platform` (`native_window_api`, `media_codec_api`, `aaudio_api(direction)`) are typed `android-aapcs64-c` declarations; their libraries become `DT_NEEDED` entries and their tokens and effects erase. `CAPABILITIES` lists exact SDK members with permission rules, release pairs and minimum API; `CALLBACK_ABSTRACT_METHODS` lists the methods each callback type requires. The managed-APK build applies them (`ANDROID-PLATFORM-RULES`, `ANDROID-DECLARATIONS-RULES`).
 
@@ -741,9 +743,15 @@ The PE entry point is the XAX entry function itself: it takes no machine paramet
 
 A `win64-c` code-entry pointer names a pure XAX function with no proof parameters or results. Because the XAX Windows convention is already Win64, its address is the function entry; no adapter or runtime is emitted. `win32_thread_api` declares `CreateThread`, `WaitForSingleObject`, `GetExitCodeThread`, and `CloseHandle`. The returned thread handle travels with a linear proof resource through wait and result queries and is consumed by close. The committed Windows-host fixture executes that complete lifecycle and obtains the XAX callback's exit code (ADR-170).
 
+A `win64-c-effect` code-entry pointer (ADR-489) names a function whose parameters begin with non-memory effect tokens and whose results begin with the same tokens, returned unchanged; the machine values after them carry no proof. Windows supplies that authority on each call, as it does for the process entry, and the tokens erase, so the address is again the function entry. Such a function may make foreign calls with its effects, so a window procedure is `(effects…, hwnd: b64, msg: b32, wparam: b64, lparam: b64) -> (effects…, b64)` and can call `DefWindowProcA`. Memory effects and views stay out of the interface: a procedure keeps state across calls in OS storage named by integers (window extra bytes, `GWLP_USERDATA`) and allocates and frees any memory it needs during the call. Windows calls a window procedure on the window's thread inside `DispatchMessage`, `SendMessage` and similar calls, which are ordinary foreign calls with the same effect. The committed Windows-host fixture installs a procedure on a `STATIC` window with `SetWindowLongPtrA(GWLP_WNDPROC)`, sends it a message and destroys the window.
+
 ### 17.6 Application icon (ADR-479)
 
 A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an ICO file's bytes. When the store holds one, an executable or DLL gets a `.rsrc` section after its last section, and the resource data directory names it. The section holds one `RT_ICON` per image (IDs 1 to n, in file order) and one `RT_GROUP_ICON` with ID 1, all with language 0. The image bytes are copied unchanged, so PNG entries need no conversion. The layout is deterministic: the directories, the data entries, then the images in order and the group, each padded to 8 bytes. An image without the carrier is unchanged. More than one carrier rejects `XAX.WINDOWS.RESOURCE` / `PE-ICON-UNIQUE`. Data the loader cannot use rejects `PE-ICON-DATA`, with actual `header` (reserved not 0 or type not 1), `entries` (no entry, or the directory past the data) or `image` (an image shorter than 8 bytes, outside the data, or neither PNG nor a 40-byte `BITMAPINFOHEADER`). Other targets ignore the carrier.
+
+### 17.7 Subsystem (ADR-486)
+
+A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then one byte, 2 (`IMAGE_SUBSYSTEM_WINDOWS_GUI`) or 3 (`IMAGE_SUBSYSTEM_WINDOWS_CUI`). When the store holds one, the image's optional-header `Subsystem` field is that byte; without one, an executable is 3 and a DLL 2, as before. The carrier is part of the build's snapshot, so the same request always gives the same image. More than one carrier rejects `XAX.WINDOWS.SUBSYSTEM` / `PE-SUBSYS-UNIQUE` (actual: the count). A carrier whose byte is not 2 or 3, or whose identity is not the prefix plus exactly one byte, rejects `PE-SUBSYS-VALUE` (actual: the byte, or 0 for a wrong length). Other targets ignore the carrier.
 
 ## 18. wasm32 WASI slice (2026-10-02)
 

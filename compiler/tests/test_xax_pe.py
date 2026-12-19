@@ -292,6 +292,60 @@ def thread_callback_fixture():
     return program_store(entry, target, objects), entry, target
 
 
+
+def window_procedure_fixture():
+    """Issue #446, ADR-489: a ``win64-c-effect`` window procedure.  The entry makes a hidden ``STATIC`` window, installs
+    an XAX procedure with ``SetWindowLongPtrA(GWLP_WNDPROC)``, sends it ``WM_USER + 1`` (20, 22) and destroys the
+    window.  The procedure answers that message with ``wparam + lparam`` and passes every message to ``DefWindowProcA``
+    with the window effect Windows supplies.  Exit code: 42 + DestroyWindow's TRUE."""
+    from xax_compiler import EffectDomain, effect_type, foreign_entry_code_type, foreign_entry_pointer_type, IntCompare as C
+
+    api = win32_kernel32_api()
+    b1, b32, b64, mem = bits_type(1), api.b32, api.b64, api.memory_effect
+    window = effect_type(EffectDomain.SYSCALL, 2)
+    procedure_type = foreign_entry_pointer_type(b"win64-c-effect")
+    name = pointer_type(b64, 3, 8)  # the class name "STATIC", one word
+    u32 = b"user32.dll"
+    create = foreign_function_symbol(u32, b"CreateWindowExA", (b32, name, name, b32, b32, b32, b32, b32, b64, b64, b64, b64, window, mem),
+                                     (b64, window, mem), abi=b"win64-c")
+    install = foreign_function_symbol(u32, b"SetWindowLongPtrA", (b64, b32, procedure_type, window), (b64, window), abi=b"win64-c")
+    send = foreign_function_symbol(u32, b"SendMessageA", (b64, b32, b64, b64, window), (b64, window), abi=b"win64-c")
+    default = foreign_function_symbol(u32, b"DefWindowProcA", (b64, b32, b64, b64, window), (b64, window), abi=b"win64-c")
+    destroy = foreign_function_symbol(u32, b"DestroyWindow", (b64, window), (b32, window), abi=b"win64-c")
+
+    procedure_graph = GraphBuilder()
+    block = procedure_graph.block(window, b64, b32, b64, b64)
+    effect, hwnd, message, wparam, lparam = block.params
+    passed, effect = block.op(Operation.CALL_FOREIGN, (hwnd, message, wparam, lparam, effect), (b64, window), entity=default)
+    mine = block.op1(Operation.INT_ZERO_EXTEND, (block.op1(Operation.INT_COMPARE, (message, block.const(b32, 0x401)), b1, attributes=(C.EQ,)),), b64)
+    answer = block.op1(Operation.ADD_WRAP, (wparam, lparam), b64)
+    chosen = block.op1(Operation.ADD_WRAP, (passed, block.op1(Operation.MUL_WRAP, (mine, block.op1(Operation.SUB_WRAP, (answer, passed), b64)), b64)), b64)
+    block.ret(effect, chosen)
+    procedure = procedure_graph.function((window, b64, b32, b64, b64), (window, b64))
+
+    graph = GraphBuilder()
+    block = graph.block(window, api.process_effect)
+    effect, process = block.params
+    text, owner, memory = block.op(Operation.STACK_ALLOC, (), (name, stack_owner_type(), mem), attributes=(8, 8))
+    memory, = block.op(Operation.STORE_BITS_LE, (text, block.const(b64, int.from_bytes(b"STATIC", "little")), memory), (mem,), attributes=(8, 8))
+    zero32, zero64 = block.const(b32, 0), block.const(b64, 0)
+    hwnd, effect, memory = block.op(Operation.CALL_FOREIGN, (zero32, text, text, zero32, zero32, zero32, block.const(b32, 64), block.const(b32, 64),
+                                                             zero64, zero64, zero64, zero64, effect, memory), (b64, window, mem), entity=create)
+    block.op(Operation.STACK_END, (owner, memory), ())
+    address = block.op1(Operation.FUNCTION_ADDRESS, (), procedure_type, entity=procedure)
+    _old, effect = block.op(Operation.CALL_FOREIGN, (hwnd, block.const(b32, 0xFFFFFFFC), address, effect), (b64, window), entity=install)
+    reply, effect = block.op(Operation.CALL_FOREIGN, (hwnd, block.const(b32, 0x401), block.const(b64, 20), block.const(b64, 22), effect), (b64, window), entity=send)
+    destroyed, effect = block.op(Operation.CALL_FOREIGN, (hwnd, effect), (b32, window), entity=destroy)
+    status = block.op1(Operation.ADD_WRAP, (block.op1(Operation.INT_TRUNCATE, (reply,), b32), destroyed), b32)
+    process, = block.op(Operation.CALL_FOREIGN, (status, process), (api.process_effect,), entity=api.exit_process)
+    block.ret(status, effect, process)
+    entry = graph.function((window, api.process_effect), (b32, window, api.process_effect))
+    target = x86_64_windows_pe_target()
+    objects = (*api.types, *api.symbols, b1, window, foreign_entry_code_type(b"win64-c-effect"), procedure_type, name, create, install, send, default, destroy,
+               *procedure_graph.objects.values(), *graph.objects.values())
+    return program_store(entry, target, objects), entry, target
+
+
 class HostedPeTests(unittest.TestCase):
     def test_pe_is_deterministic_and_binds_only_declared_imports(self):
         reader, entry, target = hosted_fixture()
@@ -328,6 +382,46 @@ class HostedPeTests(unittest.TestCase):
             path.write_bytes(pe)
             completed = subprocess.run([str(path)], capture_output=True, timeout=30)
         self.assertEqual(completed.returncode, 39)  # worker 37 + WAIT_OBJECT_0 + two successful BOOLs
+
+    @unittest.skipUnless(WINDOWS_X64, "requires Windows x86-64 host")
+    def test_win64_window_procedure_calls_the_os_with_its_effect(self):
+        reader, entry, target = window_procedure_fixture()
+        pe = emit_pe_executable(compile_native_bound_target(reader, entry.cid, target))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "xax_window_procedure.exe"
+            path.write_bytes(pe)
+            completed = subprocess.run([str(path)], capture_output=True, timeout=30)
+        self.assertEqual(completed.returncode, 43)  # the procedure's 20 + 22, then DestroyWindow's TRUE
+
+    def test_win64_effect_entry_admits_only_leading_non_memory_effects(self):
+        from xax_compiler import EffectDomain, effect_type, foreign_entry_code_type, foreign_entry_pointer_type
+
+        api = win32_kernel32_api()
+        window, b64, mem = effect_type(EffectDomain.SYSCALL, 2), api.b64, api.memory_effect
+        cases = {"window effect": ((window, b64), (window, b64), True), "memory effect": ((mem, b64), (mem, b64), False),
+                 "effect after a value": ((b64, window), (b64, window), False), "effect not returned": ((window, b64), (b64,), False)}
+        pointer = foreign_entry_pointer_type(b"win64-c-effect")
+        for name, (parameters, returns, admitted) in cases.items():
+            with self.subTest(name):
+                callee_graph = GraphBuilder()
+                block = callee_graph.block(*parameters)
+                block.ret(*(block.params[parameters.index(item)] for item in returns))
+                callee = callee_graph.function(parameters, returns)
+                graph = GraphBuilder()
+                block = graph.block(api.process_effect)
+                block.op1(Operation.FUNCTION_ADDRESS, (), pointer, entity=callee)
+                status = block.const(api.b32, 0)
+                process, = block.op(Operation.CALL_FOREIGN, (status, *block.params), (api.process_effect,), entity=api.exit_process)
+                block.ret(status, process)
+                entry = graph.function((api.process_effect,), (api.b32, api.process_effect))
+                objects = (*api.types, *api.symbols, window, foreign_entry_code_type(b"win64-c-effect"), pointer,
+                           *callee_graph.objects.values(), *graph.objects.values())
+                if admitted:
+                    program_store(entry, x86_64_windows_pe_target(), objects)
+                else:
+                    with self.assertRaises(XaxError) as caught:
+                        program_store(entry, x86_64_windows_pe_target(), objects)
+                    self.assertEqual(caught.exception.diagnostic.rule, "GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY")
 
     def test_win64_thread_artifact_matches_executed_evidence(self):
         import json

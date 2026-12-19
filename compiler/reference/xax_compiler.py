@@ -2966,7 +2966,10 @@ WASM32_BROWSER_EVENT_ABI = b"wasm32-browser-event"
 # (ADR-115, OI-42).  The view's pointer and token types are part of the
 # entry type, so the call site can check that it lends exactly that view.
 LEND_ENTRY_ABI = b"sysv-x86_64-c-lend"
-FOREIGN_ENTRY_ABIS = (SYSV_X86_64_C_ABI, b"win64-c", ANDROID_AAPCS64_C_ABI, WASM32_BROWSER_EVENT_ABI, LEND_ENTRY_ABI)
+# A Win64 callback that Windows calls with the non-memory authority it declares (ADR-489), such as a
+# window procedure that calls DefWindowProcA: its effects lead its parameters and results, unchanged.
+WIN64_C_EFFECT_ABI = b"win64-c-effect"
+FOREIGN_ENTRY_ABIS = (SYSV_X86_64_C_ABI, b"win64-c", ANDROID_AAPCS64_C_ABI, WASM32_BROWSER_EVENT_ABI, LEND_ENTRY_ABI, WIN64_C_EFFECT_ABI)
 _CODE_ENTRY_PREFIX = b"code-entry:"
 # A JVM callback (ADR-161): an object implementing one interface method,
 # ``jvm-interface:<interface internal name>.<method name><descriptor>``.
@@ -7469,6 +7472,14 @@ def _parse_graph_uncached(obj: SemanticObject, resolve: Callable[[bytes], Semant
                             admissible = callee_parameters == callee_returns and all(
                                 _is_effect(resolve(cid)) and not _is_memory_effect(resolve(cid)) for cid in callee_parameters
                             )
+                        elif entry_abi == WIN64_C_EFFECT_ABI:
+                            # Windows supplies the leading non-memory effects and takes them back; the
+                            # machine values after them carry no proof (ADR-489).
+                            lead = 0
+                            while (lead < min(len(callee_parameters), len(callee_returns)) and callee_parameters[lead] == callee_returns[lead]
+                                   and _is_effect(resolve(callee_parameters[lead])) and not _is_memory_effect(resolve(callee_parameters[lead]))):
+                                lead += 1
+                            admissible = not any(_is_proof_type(resolve(cid)) for cid in (*callee_parameters[lead:], *callee_returns[lead:]))
                         else:
                             # A C or Java caller cannot supply or receive proof values, so an
                             # entry with effects or resources would hide them (ADR-102, ADR-161).

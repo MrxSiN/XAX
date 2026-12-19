@@ -1453,7 +1453,7 @@ No universal ABI is assumed; C++ and similar ABIs require explicit ABI packages.
 
 A lend entry (`sysv-x86_64-c-lend`, ADR-115) is the one exception to purity. Its type names one view's pointer and token types. The callee MUST take scalars followed by exactly that read-only, initialized view triple, and MUST return one integer followed by the same triple. An operand of that type MUST only be passed to a `sysv-x86_64-c` call that lends a whole, live, initialized view of that extent, passes its memory effect, and returns a memory effect (`LEND-ENTRY-VIEW-LENT`).
 
-`android-aapcs64-c` entries follow the same purity rule. On AArch64 they are the function's own address, and their parameters MUST be 64-bit integers or pointers (ADR-107). `win64-c` entries also follow the purity rule and are the function's own address on x86-64 Windows; another x86-64 ABI profile MUST reject them (`WIN64-ENTRY-TARGET`, ADR-170). On both Linux profiles `e_entry` is the XAX entry function; the program exits explicitly with `exit_group`, the entry is lowered for Linux's aligned no-return-address entry, and returning traps (ADR-086, §21.8).
+`android-aapcs64-c` entries follow the same purity rule. On AArch64 they are the function's own address, and their parameters MUST be 64-bit integers or pointers (ADR-107). `win64-c` entries also follow the purity rule and are the function's own address on x86-64 Windows; another x86-64 ABI profile MUST reject them (`WIN64-ENTRY-TARGET`, ADR-170). A `win64-c-effect` entry (ADR-489) MUST begin its parameters with non-memory effect tokens that begin its results unchanged, and MUST carry no proof value after them (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`); Windows supplies those effects on each call, and the entry is otherwise a `win64-c` entry, rejected the same way on another profile. On both Linux profiles `e_entry` is the XAX entry function; the program exits explicitly with `exit_group`, the entry is lowered for Linux's aligned no-return-address entry, and returning traps (ADR-086, §21.8).
 
 `linux-x86_64-startup-v1` (ADR-094) reads the initial process stack inline, with no code before the entry function. It is owned by the Linux profiles and allowed only in the process entry function (`LINUX-STARTUP-PROCESS-ENTRY`). The declarations have library `linux` and these names: `argc() -> bits<64>`, `arg_length(i)`, `arg_copy(i, ptr<bytes,rw>, memory) -> (bits<64>, memory)`, `envc`, `env_length`, `env_copy`, and `auxv_value(type) -> bits<64>`.
 
@@ -1574,6 +1574,8 @@ The standard ecosystem is a set of independently linked semantic packages (alloc
 Package form (ADR-130). A library is a `PACKAGE` object whose logical identity is `name/version/parameters`, with one `MODULE` of functions and one named build entry per export. Applications call exports by CID, so a program store contains exactly the exports it reaches (unreachable objects are rejected, §3). Families are instantiated per static parameter (view extent, capacity); an instance's view types are part of each export's interface, and a call with another instance's view is rejected (`GRAPH-CALL-CONTRACT`).
 
 Library functions take memory only as borrowed heap-view triples and never allocate. Implemented families: `xax.text` and `xax.collections.hashset_u64` (template stores in `compiler/stdlib/`, instantiated by native workspace transactions, ADR-464).
+
+`xax.text` converts between UTF-8 and UTF-16LE (ADR-490): `utf8_to_utf16` and `utf16_to_utf8` take `(n, cap, source view, destination view)` and return the number of bytes written to `destination[0..result)`, `2^32 - 1` for invalid input, or `2^32 - 2` when the output exceeds `cap` bytes. The UTF-8 side is WTF-8 (ADR-472): a lone surrogate is its three-byte sequence in both directions, so every UTF-16 value round-trips; an encoded surrogate pair, an overlong form, a value above U+10FFFF, a truncated sequence and an odd UTF-16 byte count are invalid.
 
 ### 21.11 Observability
 
@@ -1864,7 +1866,12 @@ declarations MUST keep its exact bytes. The build MUST reject: a foreground
 service without `FOREGROUND_SERVICE`, or at `targetSdk >= 34` without its
 per-type permission and declarable prerequisite; a `BOOT_COMPLETED` receiver
 without `RECEIVE_BOOT_COMPLETED`; a declared component that is not a managed
-class extending `android.app.Service`/`android.content.BroadcastReceiver`.
+class extending `android.app.Service`/`android.content.BroadcastReceiver`
+directly; a service MAY instead extend a named `Service` subclass, which is
+`android.service.notification.NotificationListenerService` (ADR-487).
+A declared service whose intent actions include that class name MUST be
+written with `android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"`
+(ADR-488).
 
 For every managed-class APK the build MUST also reject, from the JNI method
 identities and NDK symbols reachable from its exports and the capability table in

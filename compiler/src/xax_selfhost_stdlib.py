@@ -9,8 +9,8 @@ pinned seed (the Windows seed on Windows).  The package object, whose identity t
 
 Families:
 
-* ``xax.text`` (``text_package(extent)``), over a byte view of ``extent``: ``find_digits``, ``parse_u64``,
-  ``format_u64``, ``skip_spaces``.
+* ``xax.text`` (``text_package(extent)``), over byte views of ``extent``: ``find_digits``, ``parse_u64``,
+  ``format_u64``, ``skip_spaces``, and (#447, ADR-490) ``utf8_to_utf16`` and ``utf16_to_utf8`` between two views.
 * ``xax.collections.hashset_u64`` (``hashset_package(capacity)``): ``insert`` and ``contains`` over a caller-provided
   zeroed table of ``capacity + 1`` words, ``capacity`` a power of two.
 * ``xax.sandbox.seccomp`` (``sandbox_package(allow)``, #355, ADR-465): ``enter`` writes a seccomp filter into a
