@@ -5440,3 +5440,34 @@ One rotation, from `release/0058` (ledger `0058-frame-leading-borrow-x86-64` las
     state: needs a contract for how a callback reaches OS effects and program memory; ADR first), #447 (UTF-8/UTF-16
     in `xax.text`: a library store cannot gain a named export natively, so the edit engine needs a batch form for
     package build entries first), #455 (int32 CLEAR/ADD and `-io` forms, from BBC).
+
+## Release 0059: PE subsystem, Android services, window procedures, UTF-16 text (issues #443, #444, #446, #447) — 2026-12-19
+
+Release 0059 carries four owner-queued issues in one rotation, from `release/0059` (ledger `0059-wndproc-typing`
+last). EXECUTED on Windows 11 and WSL 2 (Ubuntu 24.04). Release label `0059`.
+
+- Changes (decisions in [`XAX_DECISIONS.md`](XAX_DECISIONS.md)):
+  - #444 (PR #464, ADR-486): the `windows-pe-subsystem-v1` carrier sets the PE Subsystem field (2 GUI, 3 console).
+  - #443 (PRs #465 and #466, ADR-487 and ADR-488): a declared Android service may extend
+    `NotificationListenerService` and declares its bind permission.
+  - #446 (PR #467, ADR-489): an XAX function may be a Win64 window procedure (`win64-c-effect` entry) and call
+    `DefWindowProcA` and other OS functions. Registering an own window class is #468.
+  - #447 (PR #469, ADR-490): `xax.text` gains `utf8_to_utf16` and `utf16_to_utf8` in WTF-8.
+- Seeds: Linux `e7469401…` (24,231,498 bytes), Windows `6c569cfc…` (24,254,976 bytes). Both targets confirmed.
+- Evidence: `evidence/run.sh` replayed 415 of 415 transactions from `421eb2ba`; `rotate.sh validate` holds every level
+  (`validated 0059`). V1 records pass with `XAX_REQUIRE_NATIVE=1`; the closure and x86-64 records are regenerated.
+- Fuzzing (`records/0059.fuzz`): 5,000 verifier inputs and 2,000 edit batches: three findings where both sides reject
+  with a different first rule, none open. Independent checker (`records/0059.checker`): driver, request, the new
+  `bbc.xax` and the seven stdlib stores pass in container mode; 49 of 49 declared rejections are rejected.
+- BBC follows (`compiler/integration/bfx/transactions/production_driver/native/README.md`, "Release 0059"): all six
+  driver transactions apply whole; `bbc.exe` `5865ff54…` matches 0058's on 132 of 132 `bind` outputs and BBC's four
+  tests byte for byte.
+- Full suite on WSL 2: 1,735 passed, 438 skipped, 1 failed (`test_packed_activity_passes_the_official_tools` needs
+  `llvm-readelf` on `PATH`). Rerun with the NDK r28c `llvm-readelf` on `PATH`: that file's 2 tests pass.
+- Process note: the first rotation attempt cloned a stale local `release/0059` (before #467 and #469) and was
+  discarded unpushed; the rotation script now checks out and asserts the exact base commit.
+- Open next:
+  - Release 0060: #455 (int32 CLEAR/ADD and `-io` forms, from BBC), then the safety rows of #358 (#456 to #462;
+    #462 needs an ADR amending `docs/SAFETY_SCOPE.md`). restricted-v1 stays in release 0070.
+  - #468: `RegisterClassExA` with an XAX window procedure (a class-name pointer stored in a struct).
+  - After this merges, BBC moves its pin to this release's commit.
