@@ -928,6 +928,6 @@ start while one is running: on another thread (concurrent) or on the same thread
 | JVM library export (`jvm-export-v1`, ADR-434) | Not stated by ADR-504 | Not stated by ADR-504 | |
 | Board interrupt and trap handlers (`XAX_SPEC.md` §21.9g) | By contract | By contract | The package's entry contract states it (docs/06 §6.2). |
 
-A foreign thread API is not an entry of its own: it starts a C callback, under the second row. Nothing here claims that
-a program is free of data races. The verifier checks one activation at a time; what foreign code, a raw access or an
-exposed address shares between threads is not checked (ADR-504).
+A foreign thread API is not an entry of its own: the platform packages' thread declarations take a C callback, under the
+second row. Nothing here claims that a program is free of data races. The verifier checks one activation at a time; what
+foreign code, a raw access or an exposed address shares between threads is not checked (ADR-504).
