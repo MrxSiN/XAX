@@ -105,7 +105,8 @@ xaxc edit closure.xax capability.batch xax_closure.xax
 
 ## Checked
 
-Linux x86-64 with the pinned seed, 2026-12-23. No test in `compiler/tests` covers this tool yet.
+Linux x86-64 with the pinned seed, 2026-12-23. `compiler/tests/test_xax_closure_tool.py` checks the capability
+section of the tool's own build against the reference decoders; no test covers the rest of the record.
 
 Capability section (`v2`):
 
@@ -116,7 +117,10 @@ Capability section (`v2`):
 - EXECUTED: 3,000 byte mutations of one build's snapshot and provenance ended with status 1 (2,897), or with status 0
   and the unchanged record (103).
 - EXECUTED under Wine (not Windows evidence): the Windows store's build writes the same record.
-- NOT RUN: a store whose CIDs are consistent but whose declaration identity is malformed.
+- EXECUTED: 2,000 stores with consistent CIDs and one changed `foreign-function-v1` declaration (truncated, bytes
+  changed or inserted): 793 ended with status 0, 1,206 with status 1, and one with a bounds trap (`SIGILL`) and no
+  output. That one has an identity length encoded in more than 64 bits. The tool does not check that a declaration is
+  well formed: run `xaxc verify` for that.
 
 The record before the capability section (`v1`), checked with the store `closure.batch` makes:
 
