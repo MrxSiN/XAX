@@ -106,8 +106,8 @@ the family parameter is the view extent.
 
 Limits: the operating system's transport and the foreign declarations (which state a call takes and gives) are
 trusted, the peer is not trusted for shape, and the two descriptors are assumed below 65,536. A state is not tied to a
-descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these exports; they are not a proof that no program can send or
-receive out of order.
+descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these
+exports; they are not a proof that no program can send or receive out of order.
 No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
 built from one protocol declaration, and typestate through callbacks
