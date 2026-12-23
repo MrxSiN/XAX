@@ -434,6 +434,10 @@ resource.transition<K>(resource<K, S>, op) -> resource<K, S2>
 
 The verifier rejects operations that are not legal from the current state.
 
+A type whose states mean that a contract's step has run (a synchronized DMA buffer, a sent message) uses the
+contract-owned flag (value 16, alone): no generic operation then makes, moves or ends a value of it
+([ADR-503](../XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)).
+
 ### 10.4 Split and join
 
 Split and join are not universally available. A resource kind may declare them only when it defines a sound algebra for partitioning authority.

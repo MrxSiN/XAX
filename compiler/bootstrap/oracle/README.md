@@ -12,7 +12,8 @@ xax_oracle run <store> <function CID> <argument>...
 
 - Arguments and results are unsigned decimals, one per `bits<N>` parameter or result.
 - Exit 0 prints the results, one per line.
-- Exit 1 prints `trap <payload hex>`: the trap terminator's payload, or `02` for a division by zero.
+- Exit 1 prints `trap <payload hex>`: the trap terminator's payload, `02` for a division by zero, or `03` for an
+  integer overflow (operations 79-84 and 91).
 - Exit 2 prints `decline <operation>`. An operation outside the slices, or `decline 0` for a type that is not
   `bits<1..64>` or a callee that is not a function.
 - Exit 3 prints `fuel` (100,000 block entries and nodes) or `error`.
@@ -126,7 +127,8 @@ request tool's `driver.batch` did for that tool. The rest of the program is unch
   `@op4`), `slice4-floats-types.batch` (float masks) and `slice4-floats.batch` (operations 44-50 and 58-60, `@op5`)
   on `../evolution/ledger-tool/seed.xax`, then slice 5's `slice5-atomics.batch` (`@op6`; `@snode` and `@opx` know
   operations 20-24 and 56), then slice 6's `slice6-snode.batch` and `slice6-indirect.batch`
-  (`function.address` and `call.indirect`) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
+  (`function.address` and `call.indirect`), then slice 7's `slice7-checked.batch`, `slice7-kind.batch`,
+  `slice7-known.batch` and `slice7-trap.batch` (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
   (`tests/test_windows_generator.py`). Change the program by a further batch on `xax_oracle.xax`, then regenerate the
   Windows store.
 
@@ -239,3 +241,23 @@ Both oracles agree on 28 cases: a callee chosen by a branch, a pointer passed to
 in the callee, at 32 and 64 bits. `test_xax_general_language`'s indirect call now goes through `agreed_execute`
 (`../../benchmarks/oracle_indirect_calls_evidence.json`). Still declined: `call.foreign`, `pointer.address`,
 `pointer.rebase` and heap views.
+
+**Slice 7, checked and saturating operations and signed division (EXECUTED, 2026-12-23, Linux x86-64):** operations
+79-95 of ADR-498 (`add`, `sub` and `mul` `.checked.u/s`, `.sat.u/s` and `.wrap.intended`, `sdiv`, `srem`).
+`slice7-checked.batch` adds `@ckv` (the result) and `@ckc` (0, 1 for a zero divisor, 2 for overflow) over the masked
+operands and lets the binary-operation path add them; `slice7-kind.batch` turns code 2 into its own trap kind (100),
+`slice7-known.batch` lets the node classifier know the numbers and `slice7-trap.batch` prints `trap 03`. The text of
+`@ckv` and `@ckc` is straight-line code that a scratch script (not committed) wrote out; it is not copied from the
+compiler. `slice7-kind.batch` through `slice7-trap.batch` are separate batches because one batch takes one `replace`
+here (see slice 6).
+
+- 27,319 cases agree with the operations' mathematical definition: all 17 operations at widths 1, 2, 7, 8, 16, 32, 33,
+  63 and 64, every pair of edge values (0, 1, 2, 3, -1, -2, MIN, MIN+1, MAX, MAX-1, two half-width values and three
+  seeded random ones).
+- 5,625 cases at 64 bits agree with `xax.int.checked`, run by this oracle too: the four `*_overflows_*` predicates for
+  add and sub and `mul_overflows_u64` are true exactly where the checked operation traps `03`, and the four saturating
+  functions return the saturating operation's result (25 values, every pair). The library has no signed multiply,
+  division or wrapping function to compare.
+
+The differential harness is scratch code and is not committed, so no automated test repeats these two runs.
+`tests/test_native_oracle.py` with the Windows generator's tests: 24 passed, 11,394 subtests (Windows x86-64 NOT RUN).

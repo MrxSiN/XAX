@@ -1,0 +1,194 @@
+define @h
+(T0,T1,T2)->(T3,T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2)
+N0 constant 4096 -> T4
+N1 call.foreign entity=@mmap N0 P2 -> T5,T6,T2
+N2 heap.view N1 N1.R1 N1.R2 -> T5,T7,T2 [4096,1]
+N3 constant 1 -> T4
+N4 constant 0 -> T3
+N5 call.foreign entity=@read N4 N2 N0 P1 N2.R2 -> T4,T1,T2
+N6 constant 256 -> T3
+N7 constant 0 -> T4
+N8 checked.store.bits.le N2 N6 N7 N5.R2 -> T2 [8,1]
+N9 constant 264 -> T3
+N10 checked.store.bits.le N2 N9 N3 N8 -> T2 [8,1]
+N11 constant 272 -> T3
+N12 constant 2 -> T4
+N13 checked.store.bits.le N2 N11 N12 N10 -> T2 [8,1]
+N14 constant 280 -> T3
+N15 constant 3 -> T4
+N16 checked.store.bits.le N2 N14 N15 N13 -> T2 [8,1]
+N17 constant 288 -> T3
+N18 constant 127 -> T4
+N19 checked.store.bits.le N2 N17 N18 N16 -> T2 [8,1]
+N20 constant 296 -> T3
+N21 constant 128 -> T4
+N22 checked.store.bits.le N2 N20 N21 N19 -> T2 [8,1]
+N23 constant 304 -> T3
+N24 constant 255 -> T4
+N25 checked.store.bits.le N2 N23 N24 N22 -> T2 [8,1]
+N26 constant 312 -> T3
+N27 constant 32767 -> T4
+N28 checked.store.bits.le N2 N26 N27 N25 -> T2 [8,1]
+N29 constant 320 -> T3
+N30 constant 32768 -> T4
+N31 checked.store.bits.le N2 N29 N30 N28 -> T2 [8,1]
+N32 constant 328 -> T3
+N33 constant 65535 -> T4
+N34 checked.store.bits.le N2 N32 N33 N31 -> T2 [8,1]
+N35 constant 336 -> T3
+N36 constant 2147483647 -> T4
+N37 checked.store.bits.le N2 N35 N36 N34 -> T2 [8,1]
+N38 constant 344 -> T3
+N39 constant 2147483648 -> T4
+N40 checked.store.bits.le N2 N38 N39 N37 -> T2 [8,1]
+N41 constant 352 -> T3
+N42 constant 4294967295 -> T4
+N43 checked.store.bits.le N2 N41 N42 N40 -> T2 [8,1]
+N44 constant 360 -> T3
+N45 constant 9223372036854775807 -> T4
+N46 checked.store.bits.le N2 N44 N45 N43 -> T2 [8,1]
+N47 constant 368 -> T3
+N48 constant 9223372036854775808 -> T4
+N49 checked.store.bits.le N2 N47 N48 N46 -> T2 [8,1]
+N50 constant 376 -> T3
+N51 constant 18446744073709551615 -> T4
+N52 checked.store.bits.le N2 N50 N51 N49 -> T2 [8,1]
+N53 constant 16 -> T4
+N54 constant 15 -> T4
+N55 constant 8 -> T4
+N56 constant 256 -> T4
+N57 udiv N5 N53 -> T4
+N58 bit.and N5 N54 -> T4
+N59 bit.and N57 N54 -> T4
+N60 add.wrap N5 N57 -> T4
+N61 bit.and N60 N54 -> T4
+N62 mul.wrap N57 N15 -> T4
+N63 add.wrap N5 N62 -> T4
+N64 bit.and N63 N54 -> T4
+N65 int.compare N5 N56 -> T9 [3]
+N66 int.zero.extend N65 -> T4
+N67 sub.wrap N3 N66 -> T4
+N68 mul.wrap N58 N55 -> T4
+N69 add.wrap N68 N56 -> T4
+N70 int.truncate N69 -> T3
+N71 checked.load.bits.le N2 N70 N52 -> T4,T2 [8,1]
+N72 constant 11400714819323198485 -> T4
+N73 mul.wrap N5 N72 -> T4
+N74 constant 15111065706836454659 -> T4
+N75 add.wrap N73 N74 -> T4
+N76 rotate.right N75 -> T4 [31]
+N77 bit.xor N75 N76 -> T4
+N78 constant 13787848793156543929 -> T4
+N79 mul.wrap N77 N78 -> T4
+N80 rotate.right N79 -> T4 [29]
+N81 bit.xor N79 N80 -> T4
+N82 constant 10723151780598845931 -> T4
+N83 mul.wrap N81 N82 -> T4
+N84 rotate.right N83 -> T4 [32]
+N85 bit.xor N83 N84 -> T4
+N86 mul.wrap N71 N66 -> T4
+N87 mul.wrap N85 N67 -> T4
+N88 add.wrap N86 N87 -> T4
+N89 mul.wrap N59 N55 -> T4
+N90 add.wrap N89 N56 -> T4
+N91 int.truncate N90 -> T3
+N92 checked.load.bits.le N2 N91 N71.R1 -> T4,T2 [8,1]
+N93 mul.wrap N5 N72 -> T4
+N94 constant 11775387339963357702 -> T4
+N95 add.wrap N93 N94 -> T4
+N96 rotate.right N95 -> T4 [31]
+N97 bit.xor N95 N96 -> T4
+N98 mul.wrap N97 N78 -> T4
+N99 rotate.right N98 -> T4 [29]
+N100 bit.xor N98 N99 -> T4
+N101 mul.wrap N100 N82 -> T4
+N102 rotate.right N101 -> T4 [32]
+N103 bit.xor N101 N102 -> T4
+N104 mul.wrap N92 N66 -> T4
+N105 mul.wrap N103 N67 -> T4
+N106 add.wrap N104 N105 -> T4
+N107 mul.wrap N61 N55 -> T4
+N108 add.wrap N107 N56 -> T4
+N109 int.truncate N108 -> T3
+N110 checked.load.bits.le N2 N109 N92.R1 -> T4,T2 [8,1]
+N111 mul.wrap N5 N72 -> T4
+N112 constant 8439708973090260745 -> T4
+N113 add.wrap N111 N112 -> T4
+N114 rotate.right N113 -> T4 [31]
+N115 bit.xor N113 N114 -> T4
+N116 mul.wrap N115 N78 -> T4
+N117 rotate.right N116 -> T4 [29]
+N118 bit.xor N116 N117 -> T4
+N119 mul.wrap N118 N82 -> T4
+N120 rotate.right N119 -> T4 [32]
+N121 bit.xor N119 N120 -> T4
+N122 mul.wrap N110 N66 -> T4
+N123 mul.wrap N121 N67 -> T4
+N124 add.wrap N122 N123 -> T4
+N125 mul.wrap N64 N55 -> T4
+N126 add.wrap N125 N56 -> T4
+N127 int.truncate N126 -> T3
+N128 checked.load.bits.le N2 N127 N110.R1 -> T4,T2 [8,1]
+N129 mul.wrap N5 N72 -> T4
+N130 constant 5104030606217163788 -> T4
+N131 add.wrap N129 N130 -> T4
+N132 rotate.right N131 -> T4 [31]
+N133 bit.xor N131 N132 -> T4
+N134 mul.wrap N133 N78 -> T4
+N135 rotate.right N134 -> T4 [29]
+N136 bit.xor N134 N135 -> T4
+N137 mul.wrap N136 N82 -> T4
+N138 rotate.right N137 -> T4 [32]
+N139 bit.xor N137 N138 -> T4
+N140 mul.wrap N128 N66 -> T4
+N141 mul.wrap N139 N67 -> T4
+N142 add.wrap N140 N141 -> T4
+N143 constant 200 -> T3
+N144 checked.store.bits.le N2 N143 N88 N128.R1 -> T2 [8,1]
+N145 checked.load.bits.le N2 N143 N144 -> T10,T2 [@B0@,1]
+N146 checked.store.bits.le N2 N4 N7 N145.R1 -> T2 [8,1]
+N147 checked.store.bits.le N2 N4 N145 N146 -> T2 [@B0@,1]
+N148 checked.store.bits.le N2 N143 N106 N147 -> T2 [8,1]
+N149 checked.load.bits.le N2 N143 N148 -> T11,T2 [@B1@,1]
+N150 constant 8 -> T3
+N151 checked.store.bits.le N2 N150 N7 N149.R1 -> T2 [8,1]
+N152 checked.store.bits.le N2 N150 N149 N151 -> T2 [@B1@,1]
+N153 checked.store.bits.le N2 N143 N124 N152 -> T2 [8,1]
+N154 checked.load.bits.le N2 N143 N153 -> T12,T2 [@B2@,1]
+N155 constant 16 -> T3
+N156 checked.store.bits.le N2 N155 N7 N154.R1 -> T2 [8,1]
+N157 checked.store.bits.le N2 N155 N154 N156 -> T2 [@B2@,1]
+N158 checked.store.bits.le N2 N143 N142 N157 -> T2 [8,1]
+N159 checked.load.bits.le N2 N143 N158 -> T13,T2 [@B3@,1]
+N160 constant 24 -> T3
+N161 checked.store.bits.le N2 N160 N7 N159.R1 -> T2 [8,1]
+N162 checked.store.bits.le N2 N160 N159 N161 -> T2 [@B3@,1]
+N163 pointer.cast N2 -> T8
+N164 constant 1 -> T3
+N165 constant 32 -> T4
+N166 call.foreign entity=@write N164 N163 N165 N5.R1 N162 -> T4,T1,T2
+N167 call.direct entity=F@K@ N145 N149 N154 N159 -> T14
+N168 checked.store.bits.le N2 N4 N7 N166.R2 -> T2 [8,1]
+N169 checked.store.bits.le N2 N4 N167 N168 -> T2 [@BR@,1]
+N170 call.foreign entity=@write N164 N163 N55 N166.R1 N169 -> T4,T1,T2
+N171 call.foreign entity=@munmap N2 N2.R1 N170.R2 -> T4,T2
+N172 call.foreign entity=@exit N4 P0 -> T0
+ret N4 N172 N170.R1 N171.R1
+T0 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T1 form3 c0bccc4581f6497319c020d4f090f292851eaca295e91a3814668574aa3ec567
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits32
+T4 bits64
+T5 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T6 form4 933b152d7a3ae1cbd182fd6ece7825ad5a2536c7395b404382763b99acb94833
+T7 form4 053c0cc5fa60fb109dee697d038bf5c3f87f7ea1e9b07652db840c2ea260e6fc
+T8 form2 f615ad96e3f3b84a7bfab041dde4598988ff2ff45d2c382c57a507016ef60f6b
+T9 bits1
+T10 bits@W0@
+T11 bits@W1@
+T12 bits@W2@
+T13 bits@W3@
+T14 bits@WR@
+end
+replace F@E@ @h

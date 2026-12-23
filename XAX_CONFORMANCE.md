@@ -738,7 +738,7 @@ Replacement claims (`XAX_SPEC.md` §21) are separate from C0–C4: C-levels cert
 
 42. **Construction carrier (ADR-210).** `xax_construct.construct` MUST return a verified store or reject; a malformed request (unknown format, operation, type, entity, unbound value, duplicate function, missing release entry) MUST raise, and a verifier failure MUST surface before a store exists. The same request MUST produce identical store bytes. Vectors: `compiler/tests/test_xax_construct.py`.
 
-43. **Next-iteration prefetch and edge sinking (ADR-211).** A prefetch transform MUST add only pure nodes, division only by nonzero constants, and loads proven in bounds; its loaded values MUST feed only `prefetcht0` hints. A sunk edge value MUST equal the wrapped add/sub at its width. Vectors: `compiler/tests/test_x86_64_optimizations.py::EdgeSinkAndPrefetchTests`.
+43. **Next-iteration prefetch and edge sinking (ADR-211, ADR-501).** A prefetch transform MUST add only pure nodes, division only by nonzero constants, and loads proven in bounds; its loaded values MUST feed only `prefetcht0` hints. A deeper prefetch (ADR-501) MUST also follow each added load only through pure steps of the walk's own computation, and MUST give each load the memory token that the loop body passes on, so that no store moves across it. A sunk edge value MUST equal the wrapped add/sub at its width. Vectors: `compiler/tests/test_x86_64_optimizations.py::EdgeSinkAndPrefetchTests`.
 
 ### 23. Snapshot-bound mutation (ADR-186)
 
