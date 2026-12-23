@@ -186,18 +186,20 @@ them; the next subsection gives what each target does once they are lowered.
 
 ### Lowering on x86-64 and AArch64
 
-Three further driver changes, applied in this order, none to `xax_op_typing.xax`:
+Four further driver changes, applied in this order, none to `xax_op_typing.xax`:
 
-- **93 to 95.** One pass after verification, in front of the choice of code generator, rewrites the operation number
+- **93 to 95** (`0060-checked-wrap-intended`). One pass after verification, in front of the choice of code generator, rewrites the operation number
   in the decoded graph to `add.wrap`, `sub.wrap` or `mul.wrap`. Identities and digests still describe the input.
-- **79 to 92, x86-64.** Admission and the register path's operation list treat them as `udiv`; the register emitter
+- **79 to 92, x86-64** (`0060-checked-x86-*`). Admission and the register path's operation list treat them as `udiv`; the register emitter
   calls one new function where it would emit `div`.
-- **79 to 92, AArch64.** The same for admission and path choice; one new emitter serves the register path and the
+- **79 to 92, AArch64** (`0060-checked-a64-*`). The same for admission and path choice; one new emitter serves the register path and the
   frame path, and a new helper drops the words that do not apply.
+- **79 to 92, x86-64 frame path** (`0060-checked-x86-frame-path`). The frame path's `udiv` emitter calls the same function
+  as the register emitter, which there puts the trap in line.
 
 | Target | 79 to 92 | 93 to 95 |
 |---|---|---|
-| x86-64 Linux, Windows PE | lowered; a function outside the register path declines (exit 2) | as the wrap operation |
+| x86-64 Linux, Windows PE | lowered, register and frame path; on the frame path at widths 32 and 64, as `udiv` (others `NATIVE-BITS-SUPPORTED`) | as the wrap operation |
 | AArch64 Linux | lowered, register and frame path | as the wrap operation |
 | Android arm64 shared object | declines (exit 2), as `udiv` does | as the wrap operation |
 | x86-64 Windows and AArch64 bare code | `NATIVE-` / `AARCH64-OP-TARGET-SUPPORTED` | as the wrap operation |
@@ -231,6 +233,20 @@ programs under Wine; neither is device or Windows evidence.
   loader.
 
 NOT RUN: Windows, physical Android or AArch64 hardware, and DEX.
+
+EXECUTED 2026-12-23 for the x86-64 frame path, Linux x86-64 (C1 25,030,442 bytes, 3,184 more than the driver
+without it; C1 builds the same bytes again):
+
+- `xaxc verify` accepts the changed driver.
+- 385 stores of the repository (all below 5 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver without it.
+- Against the native oracle, 168 functions that build an aggregate: each of 79 to 92 at widths 32 and 64, alone, with
+  an unused result, with several live aggregates, after a store, beside a call and in a loop, over pairs of edge
+  values and 2,000 random pairs per function. 272,383 value cases and 74,369 trap cases agree; 1,152 traps also had
+  their reason read. Widths 1, 7, 8, 16, 24, 31, 33, 48 and 63 reject as `udiv` does (each of 79 to 92, beside `udiv` and `urem`).
+- Windows PE under Wine: 875 value cases and 42 trap cases at widths 32 and 64 (the traps not by reason).
+- Each of 79 to 92 built beside `udiv` in 28 function shapes at widths 8, 16, 32 and 64 (some shapes also at 1, 24,
+  33 and 63) on x86-64 and AArch64 Linux: no case ends in exit 2 or a rejection where `udiv` does not.
 
 ### Fixtures
 
