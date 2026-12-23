@@ -10,8 +10,8 @@
 # Exit 0: no difference; 1: a difference; 3: usage or a tool failed.
 #
 # The checking logic is XAX: xax_validate.xax (the subset, the harness batch and the tally), harness.batch.in with the
-# target's declarations, and the oracle. This script is shell because XAX has no way yet to start a process: it runs
-# those programs and passes files between them, as ../evolution/evolve.sh does.
+# target's declarations, and the oracle. This script only runs those programs
+# and passes files between them, as ../evolution/evolve.sh does; replacing it with an XAX program is open work.
 set -u
 die() { echo "validate.sh: $*" >&2; exit 3; }
 [ $# -ge 2 ] || die "usage: validate.sh <store> <entry> [<function>...]"
