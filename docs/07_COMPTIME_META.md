@@ -482,7 +482,7 @@ Each item names the register record that tracks it, with that record's status on
 
 ### 16.1 Budget units
 
-Register: [OI-14](../XAX_OPEN_ISSUES.md#oi-14--compile-time-fuel-units-and-introspection-authority-granularity), `OPEN`.
+Register: [OI-14](../XAX_OPEN_ISSUES.md#oi-14--compile-time-fuel-units-and-introspection-authority-granularity), `CLOSED` (ADR-421, amended 2026-12-04).
 
 The architecture requires bounded evaluation, but the exact portable definition of "fuel" is not fixed.
 
@@ -492,7 +492,7 @@ The chosen unit must be deterministic enough for diagnostics and policy while no
 
 ### 16.2 Granularity of introspection capabilities
 
-Register: [OI-14](../XAX_OPEN_ISSUES.md#oi-14--compile-time-fuel-units-and-introspection-authority-granularity), `OPEN`.
+Register: [OI-14](../XAX_OPEN_ISSUES.md#oi-14--compile-time-fuel-units-and-introspection-authority-granularity), `CLOSED` (ADR-421, amended 2026-12-04).
 
 It is not yet fixed whether introspection authority should be coarse-grained per semantic object class or fine-grained per operation family/property.
 

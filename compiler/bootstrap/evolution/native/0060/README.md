@@ -178,3 +178,37 @@ builds the same bytes again):
   codes as the seed. 153 build and 242 verify.
 
 NOT RUN: Windows, and DEX (its request form for one program declines with and without the operations).
+
+## `stack`: a program that declares a bounded stack (ADR-499, issue #352; ADR-500, issue #460)
+
+The ledger transaction `0060-bounded-stack` adds three functions to the driver and one call in its `main`: the check of
+the `xax-bounded-stack-v1` carrier. The transactions `0060-decode-limits-01` to `-03` change five functions of the driver
+that decode an object or a batch: a loop over a count that the input states also ends at the end of the input, at the
+table's capacity, or at the first rejection. Before, a malformed count could make `verify` and `edit` run for a very
+long time before they rejected the input ([docs/09 §16](../../../../../docs/09_AI_PROTOCOL.md#16-the-native-workspace-adr-360), "Input limits"). The other files are program stores. Each batch adds the carrier to the
+`stack-base-*` store of the same shape, and the store has the batch's name.
+
+| Store | What the program has | `xaxc verify` | with the carrier |
+|---|---|---|---|
+| `stack-base-direct` / `stack-direct` | direct calls | accepts | accepts |
+| `stack-base-recursion` / `stack-recursion` | a recursion group | accepts | `STACK-BOUND-RECURSION` |
+| `stack-base-indirect` / `stack-indirect` | a `call.indirect` | accepts | `STACK-BOUND-INDIRECT-CALL` |
+| `stack-base-callback` / `stack-callback` | a `function.address` | accepts | `STACK-BOUND-CALLBACK` |
+| `stack-base-direct` / `stack-carrier-unknown` | an identity `xax-bounded-stack-v2` | accepts | `STACK-BOUND-CARRIER` |
+
+`compile-time-operation.xax` has a `meta.declared_input` whose result is unused. `verify` and `resolve` accept it, and
+`build` rejects the snapshot (`NATIVE-OP-TARGET-SUPPORTED`, actual 28), so no compile-time operation reaches code generation (ADR-500).
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,464,970 bytes; C1
+builds the same bytes again):
+
+- The table's results. The seed accepts all of the stores, and the batches make them byte for byte.
+- `xaxc verify` accepts the changed driver.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the seed.
+- 25,556 mutated stores, edit records and batches: every command ends within the 5-second limit with an exit status of
+  0 to 2.
+
+NOT RUN: Windows.
