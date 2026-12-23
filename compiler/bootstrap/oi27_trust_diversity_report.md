@@ -2,7 +2,7 @@
 
 ## Selected threshold
 
-For trust-sensitive `xax-semantic-image-v1` releases, retain the ordinary OI-26 Python seed path and run the release-only Go checker in `oi27_independent_checker.go`. The checker independently validates suite-1 BLAKE3/CIDs, canonical store/index structure, and the bounded M11/M14 semantic subset, then re-emits canonical bytes. The compared root is pinned; the comparison projection is raw byte identity.
+For trust-sensitive `xax-semantic-image-v1` releases, retain the ordinary OI-26 Python seed path and run the release-only Go checker in `oi27_independent_checker.go`. The checker independently validates suite-1 BLAKE3/CIDs, canonical store/index structure, and a bounded semantic subset (M11/M14; exact scope now in [ADR-502](../../XAX_DECISIONS.md#adr-502--what-the-independent-checkers-semantic-mode-checks-constants-packages-and-block-dominance-issue-354-release-0060-2026-12-23)), then re-emits canonical bytes. The compared root is pinned; the comparison projection is raw byte identity.
 
 A second full compiler/seed is not a standing maintenance requirement. The independent checker intentionally omits a general META evaluator, target lowerers, package resolution, and other production compiler services.
 
