@@ -2115,6 +2115,7 @@ How are per-OS process entry/exit, thread-local storage, unwind tables (SEH/`.pd
 - Linux enters `e_entry` aligned with no return address. The entry function is lowered for that and traps if it returns.
 - Linux argv/env/auxv are available through the inline `linux-x86_64-startup-v1` ABI (ADR-094, executed).
 - Still missing on Linux: TLS and unwind/debug data.
+- The current cleanup, unwinding and TLS contracts are stated in ADR-509 and `docs/TRUST_BOUNDARY.md` §6; they meet none of the closure criteria below.
 
 ### Closure Criteria
 

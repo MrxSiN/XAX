@@ -74,7 +74,8 @@ A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86
 described in [ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)).
 
 Each end of the channel is a linear resource with one type for each protocol step: the client end has kind 3001 and the
-server end kind 3002, each with states 1, 2 and 3. The types carry no flags and no transitions. A step is a foreign
+server end kind 3002, each with states 1, 2 and 3. As [ADR-508](../../XAX_DECISIONS.md#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23) describes for typestate protocols, the
+types carry no flags and no transitions. A step is a foreign
 declaration of the system call that takes the end in one state and returns it in the next; the exports wrap these
 declarations. A call with an end in another state is a type error that `xaxc verify` rejects, and so are
 `resource.acquire`, `resource.transition` and `resource.release` applied to a channel type or value.
