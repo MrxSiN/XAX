@@ -409,3 +409,85 @@ machine with other work running, 76 rounds in random order. Medians: 200.5 ms be
 prefetch, 190.1 ms with the deeper prefetch and a rotated walk. So the rotation is not adopted.
 
 NOT RUN: Windows, and so the run declared in [`XAX_BENCHMARKS.md` §15.47](../../../../../XAX_BENCHMARKS.md#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298).
+
+## `jvm-library-lock`: classes with linear memory hold the class lock (ADR-516)
+
+Exported methods of a library class with linear memory hold the class lock, so Java threads may call them. In an APK
+build, the `entry` of a class with linear memory holds the class monitor around the function's code.
+
+| Store | Program |
+|---|---|
+| `jvm-library-lock.xax` | A build snapshot of a `JVM_LIBRARY_JAR`; no `resolve` is needed. Its module names the class `xax/fixture/Sum` and two exports. `sum(n)` is `n + (n - 1) + ... + 1`, recursive, with one stack slot in each activation. `sumTwice(n)` calls `sum` twice and adds the results with a function that is not exported. |
+| `jvm-entry-lock-module.xax` | A build snapshot of a libxposed module whose package entry holds one stack slot. |
+
+| Method of `xax/fixture/Sum` | Access in the JAR |
+|---|---|
+| `sum(I)I` (the build entry, recursive) | `public static synchronized` |
+| `sumTwice(I)I` | `public static synchronized` |
+| `f0(II)I` (not exported), the `xax$…` memory methods | `private static` |
+
+In the module's APK, the run's class has `public static entry` with one catch-all handler and three monitor
+instructions, and the private `xax$entry` with the function's code.
+
+A JVM interface callback takes no lock, because it does not reach the linear memory
+(`JVM-CALLBACK-LINEAR-MEMORY`, `XAX_SPEC.md` §21.9c). Both stores are build snapshots of a `JVM_LIBRARY_JAR` with the
+class `xax/fixture/Operator`, the exports `sum` (as above) and `operator`, which returns an `IntUnaryOperator` whose
+function calls a helper. `xaxc verify` accepts both.
+
+| Store | Helper | `xaxc build` |
+|---|---|---|
+| `jvm-callback-pure.xax` | Squares its argument, so `applyAsInt(n)` is `n * n + 1`. | builds |
+| `jvm-callback-memory.xax` | The same, with the argument kept in a block of the linear memory in between. | rejects with `XAX.JVM.ENTRY`, `JVM-CALLBACK-LINEAR-MEMORY` |
+
+### Run
+
+`xaxc build jvm-library-lock.xax sum.jar provenance` with the changed driver, then `javap -p -v -cp sum.jar xax.fixture.Sum`.
+`xaxc build jvm-entry-lock-module.xax module.apk provenance`, then `dexdump -d` on the APK's `classes2.dex`.
+`xaxc build jvm-callback-pure.xax operator.jar provenance`, and the same with `jvm-callback-memory.xax`.
+
+### Evidence
+
+The driver change is the four ledger steps `0060-jvm-lock-marker`, `-entry`, `-lock` and `-callbacks`, applied in this
+order. They were made again on the driver with the lowering of the checked operations; EXECUTED 2026-12-23 on that
+driver, Linux x86-64, OpenJDK 21: `verify` accepts it, C1 (25,097,850 bytes) builds the same bytes again, the four
+fixtures give the results above, `sum` and `sumTwice` are right on 1, 4 and 16 threads under `java -Xverify:all` with
+and without `-Xint`, and of 433 repository stores below 2 MB only these four fixtures give another result than before.
+The evidence below is from the driver before that rebase.
+
+EXECUTED 2026-12-23, Linux x86-64, OpenJDK 21, with the 0059 Linux seed's build of the changed driver (C1, 24,807,434
+bytes; C1 builds the same bytes again), on `release/0060` at `aa3d4af4`:
+
+- `xaxc verify` accepts the changed driver.
+- `jvm-callback-pure.xax` builds the same JAR as the driver before the change. Under `java -Xverify:all`, 16 threads
+  call `sum` and the callback and every result is right. `jvm-callback-memory.xax` is rejected.
+- Programs from a scratch script (not committed) are rejected by the same rule where a callback reaches the memory
+  through two direct calls, through a recursion group, through an indirect call, with a memory effect that another
+  class's member gives, in an executable JAR and in the hooker of a libxposed module. Callbacks that only compute, call
+  helpers directly and indirectly, or take a function's address without calling it give the same bytes as before.
+- The library fixture's JAR has the access flags of the table. Under `java -Xverify:all`, 1, 4 and 16 threads call both
+  exports and every call returns the sum, in each of three runs.
+- A library with linear memory, a callback object and an indirect call passes `java -Xverify:all` with 16 threads.
+- The `entry` of the APK form, built into a JAR by a test variant of the driver that applies it outside APK builds
+  (without the callback check), passes `java -Xverify:all` for integer, long, reference, array and `void` signatures, also with `-Xint`. A trap in it
+  releases the class monitor.
+- The module fixture's APK builds; its DEX was read with a small lister, not with `dexdump`.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver before the change.
+- JVM programs of the tests: libraries without linear memory and the executable JARs have the same bytes as before. The
+  libraries with linear memory differ in the method access flags.
+- One run of `tests/test_xax_jvm*.py`, `tests/test_xax_selfhost_jvm.py`, `tests/test_jvm_catch_*.py`,
+  `tests/test_xax_selfhost_android_jvm.py`, `tests/test_xax_selfhost_dex_jvm.py`, `tests/test_libxposed_lifecycle.py`,
+  `tests/test_xax_libxposed.py`, `tests/test_xax_android_libxposed_jvm.py` and
+  `tests/test_xax_selfhost_general_build.py`: `test_jvm_jars` fails in four cases (`memory`, `stack frames`, `atomics`,
+  `links`). Each is a library with linear memory: the JAR differs from the Python reference's in method access flags and
+  ZIP checksums only, and the provenance with it (ADR-516, Implementation). `test_spirv_modules` and `test_stack_bound`
+  fail too; both also fail in the same run with the driver before this change, and `test_stack_bound` (out of memory
+  when it starts its program) passes when its file runs alone. The other tests pass.
+
+Diagnostic timing, not evidence for a performance claim: one thread calls the fixture's `sum` on a shared Linux machine,
+three runs, the best of eight rounds in each, before and after the lock. It was measured on `release/0060` at
+`ad9d86ac`, before the `xax$` methods became private. `sum(0)`, a call the JIT compiler removed before: about 6.2 ns
+after. `sum(10)`, eleven nested entries: 67 to 80 ns before, 125 ns after. `sum(1000)`: 16.5 to 23.7 µs before, 18.4 to
+18.6 µs after. The APK form was not timed.
+
+NOT RUN: Windows, D8, ART, `dexdump`.
