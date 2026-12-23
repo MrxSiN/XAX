@@ -77,6 +77,7 @@
 - [21. RISC-V RV64 raw slice (`riscv64-baremetal-raw-v1`, ADR-113, 2026-10-03)](#21-risc-v-rv64-raw-slice-riscv64-baremetal-raw-v1-adr-113-2026-10-03)
 - [22. Linux AArch64 slice (`aarch64-linux-elf-*-v1`, ADR-123, 2026-10-03)](#22-linux-aarch64-slice-aarch64-linux-elf--v1-adr-123-2026-10-03)
 - [23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)](#23-spir-v-compute-slice-spirv-compute-v1-adr-124-2026-10-03)
+- [24. Concurrent and reentrant entry (ADR-504)](#24-concurrent-and-reentrant-entry-adr-504)
 
 ## 1. Purpose and scope
 
@@ -910,3 +911,33 @@ Syscalls: `linux-aarch64-syscall-v1`, the §19 template identity with asm-generi
 ## 23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)
 
 Entry contract: `(bits<32> invocation, (ptr<bits<32>>, heap_view<E>, memory)...) -> (view triples)`. Binding *i* of set 0 is triple *i*; binding *k* is the status word; push constant 0 is the launch count. The Vulkan loader and driver are platform-required and recorded as such; the module contains no runtime. Traps raise the status word with `atomicMax` and end only their own invocation.
+
+## 24. Concurrent and reentrant entry (ADR-504)
+
+No kernel operation names mutable global storage: a function reaches bytes only in its own stack allocations, in
+allocations it makes, through its parameters and foreign results, and through target operations (a device or system
+register). So two activations share storage only when a caller, a foreign contract or a target contract gives it to both.
+The table says, for the main ways the platform enters XAX code, whether a second activation may
+start while one is running: on another thread (concurrent) or on the same thread, inside a call the first one made
+(reentrant).
+
+| Entry | Concurrent | Reentrant | Why, and what the caller owes |
+|---|---|---|---|
+| Process entry (ELF `e_entry`, PE entry, browser `_start`, JAR `main`) | No | No | The platform starts it once. |
+| C callbacks: `sysv-x86_64-c`, `win64-c`, `android-aapcs64-c` | Yes | Yes | The entry has no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`), so it receives no view, memory effect or resource; each activation uses its thread's stack. What an integer or pointer argument refers to is outside the proof. |
+| `win64-c-effect` (§17.5) | Yes | Yes | Its only proof values are non-memory effect tokens, beside machine values, and no XAX state survives a call. Windows calls a window procedure on the window's thread. An effect token orders one activation, never two; state kept in OS storage is the program's to synchronize. |
+| `sysv-x86_64-c-lend` (`XAX_SPEC.md` §21.9a) | Yes | Yes | The lent view is read-only. The caller must not write the lent bytes while the C call that was lent them runs (a duty this table states; the verifier cannot check it). |
+| `wasm32-browser-event` (§18a) | No | No | The browser runs one handler to completion and no binding of the package dispatches an event synchronously. Another binding that did would need this row to change first. |
+| JVM interface callbacks (`XAX_SPEC.md` §21.9c) | Yes | Yes | No proof parameters or results, and no stack allocation is reachable (`JVM-ENTRY-SHADOW-STACK`). |
+| Native exports: JNI bridge (`XAX_SPEC.md` §21.9c, ADR-165), Android shared-object JNI (ADR-437), Windows DLL (`XAX_SPEC.md` §21.9h) | Yes | Yes | As for C callbacks. Where an export has a view or memory parameter (the bridge has none), that proof is erased and the caller owes it: no other call may run while this one can write the bytes, or while another writes bytes this one reads. JNI ties a `JNIEnv*` to its thread. |
+| Windows `DllMain` (§21.9h) | No | Not stated | The loader holds its lock, so no second thread enters; `WINDOWS-DLLMAIN-LOADER-LOCK` bounds what it may call. |
+| JVM library export (`jvm-export-v1`, ADR-434) | Not stated by ADR-504 | Not stated by ADR-504 | |
+| Board interrupt and trap handlers (`XAX_SPEC.md` §21.9g) | By contract | By contract | The package's entry contract states it (docs/06 §6.2). |
+| SPIR-V kernel (`XAX_SPEC.md` §21.9f) | Yes | No | Invocations run together by design; each stores only to its own element (`SPIRV-KERNEL-OWN-ELEMENT`). |
+
+Not in the table: the board reset entry, the views profiles that a test host calls, and the generated Android
+managed-class and Activity bridges, which end in one of the native exports above.
+
+A foreign thread API is not an entry of its own: the platform packages' thread declarations take a C callback, under the
+second row. Nothing here claims that a program is free of data races. The verifier checks one activation at a time; what
+foreign code, a raw access or an exposed address shares between threads is not checked (ADR-504).
