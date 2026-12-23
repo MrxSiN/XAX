@@ -241,3 +241,40 @@ builds the same bytes again):
 - `tests/test_oi07_dma.py` passes, and `benchmarks/oi07_dma_contract_owned_evidence.json` is the reference's record.
 
 NOT RUN: Windows; a device with DMA.
+
+## `prefetch`: the next lookup's chain is prefetched three links further (ADR-501, issue #298)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-chain-prefetch` | the driver | the ADR-211 prefetch step also follows three links of the next iteration's chain |
+| `0060-chain-prefetch-x86` | `xax_x86_64_general.xax` | the same step |
+
+The `prefetch-*.xax` stores are Linux x86-64 executables that need no `resolve`. Each is a small `chains` program (a hash
+table with chained nodes, inserted and looked up) that writes `8191 531645` and exits 0.
+
+| Store | The walk | `prefetcht0` before and after |
+|---|---|---|
+| `prefetch-match` | the pattern, with the link masked | 2, 8 |
+| `prefetch-three` | the pattern, with the mask at the link load | 1, 4 |
+| `prefetch-wide` | the mask allows an index past the end of the links | 2, 2 |
+| `prefetch-unbounded` | no mask, so no bound for the next link | 2, 2 |
+| `prefetch-twoback` | two edges go back to the walk's header | 2, 2 |
+| `prefetch-store` | the walk stores to the links | 2, 2 |
+| `prefetch-rebase` | the links' pointer is made inside the walk | 1, 1 |
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,610,874 bytes; C1
+builds the same bytes again):
+
+- `xaxc verify` accepts both changed stores.
+- Each program gives its output from the seed's build and from C1's build. The five programs that do not match the
+  pattern have the same bytes from both.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver before the change.
+
+Diagnostic timing, not evidence for a performance claim: the Windows `chains` program under Wine on a shared Linux
+machine with other work running, 76 rounds in random order. Medians: 200.5 ms before, 184.7 ms with the deeper
+prefetch, 190.1 ms with the deeper prefetch and a rotated walk. So the rotation is not adopted.
+
+NOT RUN: Windows, and so the run declared in [`XAX_BENCHMARKS.md` §15.47](../../../../../XAX_BENCHMARKS.md#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298).
