@@ -93,6 +93,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.44 Android counter cold-start parity on the Pixel, with the null arm (ADR-430; MEASURED, 2026-11-27)](#1544-android-counter-cold-start-parity-on-the-pixel-with-the-null-arm-adr-430-measured-2026-11-27)
     - [15.45 Android counter cold-start parity on the Pixel 8 Pro: parity fails (ADR-430; MEASURED, 2026-11-27)](#1545-android-counter-cold-start-parity-on-the-pixel-8-pro-parity-fails-adr-430-measured-2026-11-27)
     - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
+    - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1267,6 +1268,21 @@ Release 0033's x86-64 changes give the `filestat` executable new bytes (`7a26751
 The run was `python -m benchmarks.linux_filestat` with `XAX_REQUIRE_NATIVE=1` on the release tree: WSL 2 on a Ryzen 9
 5900HS, 31 repetitions, a 32 MiB input. Medians: XAX 0.0419 s; gcc -O3 0.0585, clang -O2 0.0599, gcc -O2 static 0.0620,
 gcc -O2 0.0622, rustc -O3 0.0624. XAX is 0.716x the fastest other arm, so the lead holds on this host.
+
+#### 15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)
+
+Declared before any cited run. It compares two XAX compilers and makes no claim against another language.
+
+| Item | Declaration |
+|---|---|
+| Question | Peak resident memory and time of `xaxc edit`, `verify`, `resolve` and `build` before and after ledger `0060-packed-container` (ADR-496) |
+| Arms | `before`: the release 0059 Linux seed. `after`: that seed's build of the driver with only this ledger entry added (C1, equal to C2) |
+| Input | The same for both arms: the release 0059 driver store, its request and its snapshot (`edit` replaces function `F0` with itself, as `evidence/run.sh` does) |
+| Tool | GNU `time -f "%e %U %M %x"`, one process at a time |
+| Samples | 5 per arm and command, arms alternating within each round, every sample reported |
+| Result | Median peak RSS and its difference in KiB; median wall and user seconds; the size of both compilers. No sample is dropped or repeated |
+| Correctness | Both arms must write byte-identical outputs |
+| Limits | One cloud virtual machine with 4 cores. User time is the time figure to read; wall time is reported but may include other load |
 
 ## Part III — Host setup
 
