@@ -89,3 +89,25 @@ EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the nine batches apply t
 gives the table's results, and the reference gives the same verdicts and rules. `protocol-ok` builds (1,536 bytes,
 SHA-256 `393d5ea2…`) and `protocol-both-paths` builds (1,536 bytes, SHA-256 `7108a29f…`); both exit 42 under Wine 9.0.
 NOT RUN: Windows. No automated test runs these stores.
+
+## `failure`: status paths, traps and an unwinding ABI (ADR-509, issue #459)
+
+Program stores on `../0056/pe-icon-none.xax`, made and run as the `protocol` stores above. `work` creates an event
+(its handle's owner is `resource<459, 1>`, which only `CloseHandle` takes), calls `SetEvent`, and branches on the
+status.
+
+| Store | On the failure path | `xaxc verify` |
+|---|---|---|
+| `failure-status-cleanup` | closes the handle and returns a status | accepts |
+| `failure-status-leak` | returns the status with the handle open | `RESOURCE-LINEAR-CONTINUATION` |
+| `failure-trap-holding` | traps with the handle open | `RESOURCE-LINEAR-CONTINUATION` |
+| `failure-trap-after-release` | closes the handle, then traps | accepts |
+| `failure-unwinding-abi` | none: `main` calls a declaration under `win64-c-unwind` | `FOREIGN-CALL-ABI` |
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the five batches apply to the stores committed here, `verify`
+gives the table's results, and the reference gives the same verdicts and rules. The two accepted programs build
+(1,536 bytes each, SHA-256 `178a4b5d…` and `67e8a8a3…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
+neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
+

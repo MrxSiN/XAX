@@ -340,6 +340,8 @@ There is no fallthrough and no truthiness coercion. `switch` has no fallthrough 
 
 Prototype portable reason 1 denotes `explicit`; reason 2 denotes `integer-divide-by-zero` (ADR-084); additional portable meanings require an explicit specification decision. Target-specific suffix bytes are semantic data but do not acquire portable meaning or implicit cleanup/unwind behavior. `unreachable` is a verifier assertion and MUST be proven unreachable unless a separately defined raw/target construct supplies different semantics.
 
+A function MUST consume, by an operation of the block, every resource value that a block ending in `trap` holds; effect frontiers MAY end at a `trap`. A trap raised while the program holds resources, inside an operation or in a callee, runs no release. What the platform reclaims and whether code outside XAX can intercept a trap are platform facts, not XAX guarantees ([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md#6-failure-traps-status-paths-unwinding-and-thread-local-storage)).
+
 Core `call` has no hidden exceptional successor.
 
 ## 4. Types, values, constants, and layout
@@ -572,6 +574,8 @@ A direct call that transfers a linear resource MUST consume exactly one live inc
 Recoverable errors are ordinary values, normally sums such as `sum<ok:T,err:E>`, and are handled by ordinary control flow.
 
 Foreign unwinding is not core exception semantics. A foreign ABI that may unwind requires an explicit interoperability operation/adapter with visible exceptional control. Such an adapter converts, contains, traps, or explicitly rethrows under the same foreign ABI contract.
+
+A foreign declaration under an ABI without such an adapter is a claim that no unwinding crosses the boundary. A declaration that names an ABI the compiler does not support, an unwinding one included, MUST be rejected. The verifier does not check the foreign function against that claim.
 
 ## 7. Concurrency, atomics, interrupts, and real-time profiles
 

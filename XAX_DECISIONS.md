@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)](#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23)
   - [ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)](#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
@@ -4962,6 +4963,18 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). Specification text in `XAX_SPEC.md` §3.7 and §6.3; no compiler or verifier change. |
+| Problem | #459 asks that every trap and status path has a defined cleanup contract, that foreign unwinding across XAX frames is rejected or handled, and that thread-local storage has a contract. The verifier already required consumption before a `trap`, which the specification did not say. |
+| Decision | (1) A status path is an ordinary path: linear values are consumed on it as on any other. (2) A block that ends in `trap` consumes every resource value it holds; effects end there. A trap raised while resources are held releases nothing. (3) A foreign declaration under a non-adapter ABI claims that nothing unwinds across it. "May unwind" is stated by an ABI name of its own, which is unsupported and rejects (`FOREIGN-CALL-ABI`); no flag is added. (4) XAX code has no thread-local storage. (5) The owner of the table of what is checked and what is trusted is `docs/TRUST_BOUNDARY.md` §6. |
+| Rationale | XAX has no destructors or handlers (`XAX_SPEC.md` §3.7, §5.7), and code that runs after a failed invariant is not safe to rely on. An ABI name is part of a declaration's identity, so it needs no new encoding. |
+| Alternatives | An unwind flag in the declaration identity that always rejects: a new encoding for the same outcome. Run-time cleanup handlers: hidden control flow (§3.6). Rejecting every trapping operation while a resource is held: checked accesses would reject ordinary programs. |
+| Limits | Nothing checks a foreign function against its no-unwind claim, or that a trap is not intercepted outside XAX code; on the JVM it can be caught by Java code. OI-33 stays open for process lifecycle on further platforms, TLS in XAX code, unwind tables and a foreign-exception adapter outside the JVM. |
+| Evidence | EXECUTED 2026-12-23: five stores under `compiler/bootstrap/evolution/native/0060/` (`failure-*`, table in its `README.md`), two accepted and three rejected by the seed and the reference with the same rules; the accepted programs exit 42 under Wine 9.0. Windows: NOT RUN. |
 
 ## ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)
 
