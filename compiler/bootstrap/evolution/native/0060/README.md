@@ -141,27 +141,69 @@ Two kinds of change, nothing else:
 - **Binary integer class.** A test `operation == urem` (or the last test of the same chain) also holds for 79 to 95, so
   the operations get the arity and type rules of `add.wrap`.
 
-A target cannot list the operations (`TARGET-OPERATIONS-CANONICAL`) and no backend lowers them, so `build` rejects a
-program that has one. The table gives the rule for each target family; a used result, an unused result, constant
-operands and a node in a callee all give it.
+A target package cannot list the operations (`TARGET-OPERATIONS-CANONICAL`). The typing ledgers alone lower none of
+them; the next subsection gives what each target does once they are lowered.
 
-| Target family | Rule |
-|---|---|
-| x86-64 (Windows, Linux) | `NATIVE-OP-TARGET-SUPPORTED` |
-| AArch64 | `AARCH64-OP-TARGET-SUPPORTED` |
-| RISC-V | `RISCV64-OP-TARGET-SUPPORTED` |
-| WebAssembly | `WASM-OP-TARGET-SUPPORTED` |
-| SPIR-V | `SPIRV-OP-TARGET-SUPPORTED` |
-| JVM | `JVM-OP-TARGET-SUPPORTED` |
-| Android arm64 library | exit 2 (declined) |
+### Lowering on x86-64 and AArch64
+
+Three further driver changes, applied in this order, none to `xax_op_typing.xax`:
+
+- **93 to 95.** One pass after verification, in front of the choice of code generator, rewrites the operation number
+  in the decoded graph to `add.wrap`, `sub.wrap` or `mul.wrap`. Identities and digests still describe the input.
+- **79 to 92, x86-64.** Admission and the register path's operation list treat them as `udiv`; the register emitter
+  calls one new function where it would emit `div`.
+- **79 to 92, AArch64.** The same for admission and path choice; one new emitter serves the register path and the
+  frame path, and a new helper drops the words that do not apply.
+
+| Target | 79 to 92 | 93 to 95 |
+|---|---|---|
+| x86-64 Linux, Windows PE | lowered; a function outside the register path declines (exit 2) | as the wrap operation |
+| AArch64 Linux | lowered, register and frame path | as the wrap operation |
+| Android arm64 shared object | declines (exit 2), as `udiv` does | as the wrap operation |
+| x86-64 Windows and AArch64 bare code | `NATIVE-` / `AARCH64-OP-TARGET-SUPPORTED` | as the wrap operation |
+| RISC-V, WebAssembly, JVM, SPIR-V | that family's `-OP-TARGET-SUPPORTED` rule | as the wrap operation |
+
+A zero divisor of `sdiv` or `srem` traps as `udiv` does on the same target: on AArch64 that is `brk #6`, which does not
+set `x0`. Overflow traps with reason 3 in the reason register (`RAX`, `x0`).
+
+#### Evidence of the lowering
+
+EXECUTED 2026-12-23, Linux x86-64, with the changed driver (C1, built by the 0059 Linux seed: 24,898,106 bytes, 287,232
+more than without the lowering; C1 builds the same bytes again). AArch64 programs ran under `qemu-aarch64`, Windows
+programs under Wine; neither is device or Windows evidence.
+
+- `xaxc verify` accepts the changed driver.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver without the lowering.
+- Against the native oracle, 513 functions on x86-64 and on AArch64: each of 79 to 95 at widths 8, 16, 32 and 64 over
+  all pairs of edge values and random pairs (2,000 per function), plus widths 1, 7, 24, 33 and 63, an unused result, a
+  guarded node, twelve live values, a loop parameter, the same value as both operands, constant operands and a callee
+  (200 random pairs on AArch64 for these). Results and trap or no trap agree; 3,053 (x86-64) and 3,140 (AArch64) traps
+  also had their reason read. The only failures are widths 33 and 63 on x86-64, which do not build
+  (`NATIVE-AND-IMM32`), as with `udiv`.
+- A recursion-group member and its caller (x86-64 Linux, Windows PE, AArch64 Linux), and a store before a trapping
+  operation that has happened while one after it has not (both architectures, 24 cases each).
+- AArch64 functions on the frame path (they build an aggregate): 350 cases at widths 8, 16, 24, 32 and 64.
+- Both `checked-edges-*` programs exit 0.
+- 93 to 95 beside the wrap operations: byte-identical programs (x86-64 Windows, RISC-V, WebAssembly, AArch64 bare
+  code, SPIR-V); the same instructions in another function order (x86-64 Linux and Windows PE) or under other class
+  names (JVM). On the Android shared object, 2,886 results of 93 to 95 are correct under `qemu-aarch64` through a test
+  loader.
+
+NOT RUN: Windows, physical Android or AArch64 hardware, and DEX.
 
 ### Fixtures
 
 - `checked-w1`, `-w8`, `-w16`, `-w32` and `-w64`: one function per operation at that width, and an `edges` function that
-  returns the number of its checks that fail (0). They run on the native oracle only. `checked-traps.tsv` lists the
-  calls and their results.
+  returns the number of its checks that fail (0). `checked-traps.tsv` lists the calls and their results, which the
+  native oracle gives.
+- `checked-edges-x86_64-linux.xax` and `checked-edges-aarch64-linux.xax`: build requests for a process that calls the
+  five `edges` functions and exits 1 if any check fails, else 0. They need the lowering.
 - `checked-reject-*`: malformed uses, rejected with `TYPE-BITS`, `GRAPH-OP-TYPE` or `GRAPH-OP-ARITY`, and operation 96,
   rejected with `GRAPH-OP-SUPPORTED`.
+
+To run one: `xaxc resolve <fixture> snapshot`, `xaxc build snapshot program provenance`, then run `program`
+(`qemu-aarch64 program` for AArch64).
 
 The `expected` list of `GRAPH-OP-SUPPORTED` still names operations 1 to 78. The Python reference does not know the
 operations and rejects all of them with that rule: it is migration debt (ADR-405), and the native oracle defines them.
@@ -174,7 +216,8 @@ EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the chang
 builds the same bytes again):
 
 - `xaxc verify` accepts the changed driver and the changed `xax_op_typing.xax`.
-- The table's rules, for operations 79, 85, 91 and 93 (JVM and Android: 79 and 91), beside `add.wrap`, which builds.
+- With the typing ledgers alone, operations 79, 85, 91 and 93 (JVM and Android: 79 and 91) did not build beside
+  `add.wrap`, which did: each family rejected with its `-OP-TARGET-SUPPORTED` rule and the Android library declined.
 - For 15 malformed shapes, each of the 17 operations gets the verdict and rule of `add.wrap`.
 - The native oracle gives every result of `checked-traps.tsv`.
 - 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
