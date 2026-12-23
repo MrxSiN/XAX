@@ -172,7 +172,8 @@ func (c *cursor) uleb() (uint64, error) {
 	var shift uint
 	start := c.p
 	for {
-		if c.p >= len(c.b) || shift >= 64 {
+		// The tenth byte holds only bit 63: anything more does not fit in 64 bits.
+		if c.p >= len(c.b) || shift >= 64 || (shift == 63 && c.b[c.p]&0x7f > 1) {
 			return 0, errors.New("bad uleb")
 		}
 		q := c.b[c.p]
@@ -348,6 +349,13 @@ func parseStore(data []byte) (*store, error) {
 		_, e = c.take(int(plen))
 		if e != nil {
 			return nil, e
+		}
+		mc := cursor{b: data[c.p-int(plen) : c.p]}
+		if _, e := mc.uleb(); e != nil { // tooling schema id, then the payload bytes
+			return nil, e
+		}
+		if _, e := mc.lengthPrefixed(); e != nil || mc.p != len(mc.b) {
+			return nil, errors.New("bad metadata record")
 		}
 		rec := append([]byte(nil), data[off:c.p]...)
 		if prevMeta != nil && bytes.Compare(prevMeta, rec) >= 0 {
@@ -826,7 +834,17 @@ func verifyConstant(o *object, s *store) ([32]byte, error) {
 	return o.refs[0], nil
 }
 
-// verifyPackage checks a kind-9 object (XAX_PROTOTYPE_SCHEMA_V1 kind 9). Build entry, feature and configuration names
+// name reads a `bytes` field that must not be empty.
+func (c *cursor) name(what string) ([]byte, error) {
+	b, e := c.lengthPrefixed()
+	if e == nil && len(b) == 0 {
+		e = fmt.Errorf("empty %s", what)
+	}
+	return b, e
+}
+
+// verifyPackage checks a kind-9 object (XAX_PROTOTYPE_SCHEMA_V1 kind 9). The identity and every name are non-empty and
+// there is at least one module, as `xaxc verify` requires. Build entry, feature and configuration names
 // are the schema's named schemas, sorted by name. Where the schema requires a sorted list without saying by what key
 // (dependencies, capabilities), a list of two or more is rejected as not checkable.
 func verifyPackage(o *object, s *store) error {
@@ -848,12 +866,15 @@ func verifyPackage(o *object, s *store) error {
 		used[r] = true
 		return r, nil
 	}
-	if _, e := c.lengthPrefixed(); e != nil {
-		return fmt.Errorf("package logical identity: %w", e)
+	if _, e := c.name("package logical identity"); e != nil {
+		return e
 	}
 	n, e := c.listCount()
 	if e != nil {
 		return e
+	}
+	if n == 0 {
+		return errors.New("package without modules")
 	}
 	var last [32]byte
 	for i := uint64(0); i < n; i++ {
@@ -884,7 +905,7 @@ func verifyPackage(o *object, s *store) error {
 				return e
 			}
 		case 2:
-			if _, e := c.lengthPrefixed(); e != nil {
+			if _, e := c.name("dependency identity"); e != nil {
 				return e
 			}
 		default:
@@ -897,7 +918,7 @@ func verifyPackage(o *object, s *store) error {
 	}
 	var previous []byte
 	for i := uint64(0); i < n; i++ {
-		name, e := c.lengthPrefixed()
+		name, e := c.name("build entry name")
 		if e != nil {
 			return e
 		}
@@ -916,7 +937,7 @@ func verifyPackage(o *object, s *store) error {
 		}
 		previous = nil
 		for i := uint64(0); i < n; i++ {
-			name, e := c.lengthPrefixed()
+			name, e := c.name(what + " name")
 			if e != nil {
 				return e
 			}
@@ -1038,8 +1059,11 @@ func typeOf(v value, g parsedGraph) ([32]byte, error) {
 	return n.results[v.result], nil
 }
 
-// dominators: d[b][a] is true when every path from the entry to block b passes through block a (XAX_SPEC 3.4; a block
-// no path reaches is vacuously dominated by every block).
+// dominators: d[b][a] is true when block a dominates block b (XAX_SPEC 3.4), as the greatest solution of: the entry is
+// dominated by itself; any other block by itself and by what dominates every one of its predecessors; a non-entry block
+// without predecessors by itself only. The specification does not say what dominates an unreachable block; this is what
+// `xaxc verify` does (ADR-502). It follows that an unreachable predecessor-less block that branches into a reachable one
+// takes the other blocks' dominance away from it, and that a cycle of unreachable blocks is dominated by every block.
 func dominators(g parsedGraph) ([][]bool, error) {
 	n := len(g.blocks)
 	if n > 4096 {
@@ -1064,12 +1088,12 @@ func dominators(g parsedGraph) ([][]bool, error) {
 	for changed := true; changed; {
 		changed = false
 		for i := range d {
-			if uint64(i) == g.entry || len(preds[i]) == 0 {
+			if uint64(i) == g.entry {
 				continue
 			}
 			for j := range d[i] {
 				v := i == j
-				if !v {
+				if !v && len(preds[i]) != 0 {
 					v = true
 					for _, p := range preds[i] {
 						v = v && d[p][j]
