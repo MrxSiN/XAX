@@ -60,6 +60,7 @@
   - [17.5 Win64 callbacks and thread handles](#175-win64-callbacks-and-thread-handles)
   - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
   - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
+  - [17.8 Bounded stack (ADR-499)](#178-bounded-stack-adr-499)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -754,6 +755,10 @@ A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an I
 ### 17.7 Subsystem (ADR-486)
 
 A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then one byte, 2 (`IMAGE_SUBSYSTEM_WINDOWS_GUI`) or 3 (`IMAGE_SUBSYSTEM_WINDOWS_CUI`). When the store holds one, the image's optional-header `Subsystem` field is that byte; without one, an executable is 3 and a DLL 2, as before. The carrier is part of the build's snapshot, so the same request always gives the same image. More than one carrier rejects `XAX.WINDOWS.SUBSYSTEM` / `PE-SUBSYS-UNIQUE` (actual: the count). A carrier whose byte is not 2 or 3, or whose identity is not the prefix plus exactly one byte, rejects `PE-SUBSYS-VALUE` (actual: the byte, or 0 for a wrong length). Other targets ignore the carrier.
+
+### 17.8 Bounded stack (ADR-499)
+
+An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member like the subsystem carrier. While a store holds one, `verify`, `resolve` and `build` reject every function with a `call.group_member`, `call.indirect` or `function.address` node (`XAX.BOUNDS.STACK`, rules `STACK-BOUND-RECURSION`, `STACK-BOUND-INDIRECT-CALL` and `STACK-BOUND-CALLBACK`). It holds for every target. The rules, what they guarantee and what they do not cover are in [ADR-499](../XAX_DECISIONS.md#adr-499--bounded-stack-a-program-can-declare-that-its-call-graph-is-finite-and-closed-issue-352-release-0060-2026-12-23).
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
