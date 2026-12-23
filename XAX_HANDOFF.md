@@ -95,6 +95,8 @@ Dated sections (historical records; a later section supersedes an earlier one):
 - [Release 0045 open: x86-64 arena above 2 GiB (hanoi -O0 builds), Android leaf inlining; rotation running — 2026-11-28](#release-0045-open-x86-64-arena-above-2-gib-hanoi--o0-builds-android-leaf-inlining-rotation-running--2026-11-28)
 - [Release process speed and size: measurements, cleanup, ADR-433 — 2026-11-28](#release-process-speed-and-size-measurements-cleanup-adr-433--2026-11-28)
 - [Release 0045 on `main`; BBC pinned; WSL memory and disk settings applied — 2026-11-28](#release-0045-on-main-bbc-pinned-wsl-memory-and-disk-settings-applied--2026-11-28)
+- [Release 0060 paused: five pull requests merged, six work branches open — 2026-12-23](#release-0060-paused-five-pull-requests-merged-six-work-branches-open--2026-12-23)
+- [Release 0060 paused again: memory change and three assurance pull requests merged — 2026-12-23](#release-0060-paused-again-memory-change-and-three-assurance-pull-requests-merged--2026-12-23)
 
 ## Invariants that must not drift
 
@@ -5563,3 +5565,44 @@ driver ledger transaction, rotation or release record yet.
   (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, `confirm x86_64-windows-pe-v1`.
 - Next: #333, since every other driver batch applies after it; then #349, #352/#460, the contract-owned rule, #298 and
   #354, then the rest of the table in the 2026-12-19 section.
+
+## Release 0060 paused again: memory change and three assurance pull requests merged — 2026-12-23
+
+This section supersedes the previous one's work table and next step. Release 0060 is not validated: it has one driver
+transaction, no rotation and no release record.
+
+- Merged into `release/0060` (`0c80c0a6`), each after its Linux and Windows gates passed:
+
+  | Pull request | Content | Left open |
+  |---|---|---|
+  | [#481](https://github.com/MrxSiN/XAX/pull/481) | ADR-502: the independent checker's semantic mode, with real dominance | #354: the mode covers 2 of 297 stores |
+  | [#482](https://github.com/MrxSiN/XAX/pull/482) | ADR-508, ADR-509, ADR-511: protocol, failure and rejection fixtures | #458, #459, #348; no automated test runs the `protocol-*` and `failure-*` stores |
+  | [#483](https://github.com/MrxSiN/XAX/pull/483) | ADR-496, ADR-497, ledger `0060-packed-container`: about 103 MiB less peak memory in `build` | Nothing for #333 and #338 |
+  | [#484](https://github.com/MrxSiN/XAX/pull/484) | ADR-505, ADR-507, ADR-513: capability report, `xax.crypto.ct`, channel, thermal gate, GPU fixtures | #457, #351, #462: verifier rules, devices |
+
+- `test_the_windows_request_is_the_recorded_one` fails until the rotation records a new Windows request. The ledger
+  replay from the release 0059 record passes (416 of 416, one entry replayed). The full replay and the full test suite
+  are NOT RUN.
+- Open work. Workers were stopped part way, so **nothing below is reviewed**, and no batch below is in the ledger.
+  Results are the workers' own logs, on Linux x86-64:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #349 | `checked-arithmetic` | Typing of operations 79 to 95: `b/00` to `b/06`, then `b2/00`, on the driver; `b-opt/00` to `04` on `xax_op_typing.xax`. EXECUTED: verify, a fixed-point self-build, 377 stores the same as the seed, the same verdicts as `add.wrap` on malformed shapes | The driver batches were made on the release 0059 driver: apply them to the merged one, and repeat the checks. Then lowering or a stated rejection on each target, and what the reference does with the operations (it rejects them, `GRAPH-OP-SUPPORTED`) |
+  | #352, #460 | `resource-bounds` (no commits) | `stack.batch` on the merged driver, with fixtures for direct, indirect, callback and recursive calls. EXECUTED: C1 = C2; 377 stores the same as the seed | Finish the comparison on the large stores, commit the fixtures, write ADR-499 and ADR-500 |
+  | - | `contract-owned-resources` (not pushed) | The native rule is written for the release 0059 driver; its final version has not been built | Move it to the current driver, run its checks, write ADR-503 |
+  | #298 | `chain-walk` | Prefetch: `deep-drv.batch`, `deep-x86.batch`. Rotation, applied after it: `rot-drv.batch`, `rot-x86.batch`. EXECUTED: both reach a fixed point; the first changes none of 377 stores, the second 9, all of them tools; small matching and non-matching loops give the expected results. The timing under Wine is a single run and supports no claim | Time both as a diagnostic, land the rotation only if it gains, ADR-501, conformance item 43. The cited run needs the owner's PC |
+  | #461, #350, #456, #353, #356 | `validation-models` | ADR-510, ADR-504, ADR-506, ADR-512 and `compiler/bootstrap/validate-tool`. EXECUTED: 188 compiled functions agree with the native oracle on x86-64 (96,256 cases) and on AArch64 under qemu | Review it. Decide whether the new 179-line `validate.sh` meets the language rule. Update the fixture count. The issues stay open; ADR-452 needs the owner |
+
+- Not started: #299, #300, #301, #358. wasi-sdk and Emscripten are not installed. #299 may start with target-package
+  operations only; #301 needs structured lowering in the driver.
+- `docs/02_SEMANTIC_GRAPH.md` §7.2 says the entry block has no predecessor, but `xaxc verify` accepts one. Such programs
+  built and ran correctly in 12 of 12 runs. The text or the verifier needs a decision (an ADR).
+- The scratch files are on branch `wip-0060-scratch`, folder `wip-0060/session2` (its README lists them). That branch is
+  never merged.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479), #468
+  (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, the #298 benchmark
+  (`XAX_BENCHMARKS.md` §15.47 on `chain-walk`), `confirm x86_64-windows-pe-v1`.
+- Next: one driver batch at a time, each with its request, ledger entry and pull request: #349, #352/#460, the
+  contract-owned rule, #298. Then `validation-models` and the issues not started, the full suite, one rotation, the
+  release pull request and BBC's pin pull request.
