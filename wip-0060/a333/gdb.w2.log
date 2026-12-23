@@ -1,0 +1,63 @@
+Catchpoint 1 (syscall 'mmap' [9])
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9ddad in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9ddad in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9ddee in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9ddee in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9de2f in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9de2f in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9de70 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9de70 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9deb1 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9deb1 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9def2 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9def2 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9df33 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9df33 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9df74 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9df74 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9dfba in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9dfba in ?? ()
+Hardware access (read/write) watchpoint 2: *(unsigned long*)140727264739328
+Hardware access (read/write) watchpoint 3: *(unsigned long*)140727474454632
+Hardware access (read/write) watchpoint 4: *(unsigned long*)140727684169728
+Hardware access (read/write) watchpoint 5: *(unsigned long*)140726530736128
+
+Hardware access (read/write) watchpoint 2: *(unsigned long*)140727264739328
+
+Value = 0
+0x0000000000a23c3d in ?? ()
+
+Hardware access (read/write) watchpoint 3: *(unsigned long*)140727474454632
+
+Value = 0
+0x0000000000a23c3d in ?? ()
+
+Hardware access (read/write) watchpoint 4: *(unsigned long*)140727684169728
+
+Value = 0
+0x0000000000a23c3d in ?? ()
+
+Hardware access (read/write) watchpoint 5: *(unsigned long*)140726530736128
+
+Value = 0
+0x000000000074f671 in ?? ()
+Kill the program being debugged? (y or n) [answered Y; input not from terminal]
+[Inferior 1 (process 31128) killed]

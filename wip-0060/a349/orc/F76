@@ -1,0 +1,9 @@
+R 6a979e79619767b57bf98e9e33b4f33065c9b643e8bcd8248c1345f5476b5280
+F76 c0c8c6ab31573e2cc5d55062e902a3f5b97fd170984b8372f9d740af88b4a5aa
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 constant 1 -> T0
+N1 sub.wrap P1 N0 -> T0
+N2 call.direct entity=F8 P0 N1 -> T0
+ret N2
+T0 bits64

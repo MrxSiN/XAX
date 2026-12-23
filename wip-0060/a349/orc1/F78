@@ -1,0 +1,9 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F78 ca8263e41b1f4c7b30d33fd35d3cc73d6ca52a4fc04b005a651ba5c11886de53
+(T0,T0,T0)->(T0)
+B0(P0:T0,P1:T0,P2:T0)
+N0 sub.wrap P1 P2 -> T0
+N1 mul.wrap P0 N0 -> T0
+N2 add.wrap P2 N1 -> T0
+ret N2
+T0 bits64

@@ -1,0 +1,66 @@
+R ae382616b214769ac921c2a7074c8f417bd7908b9e7e77177ed2f43916916ea3
+F5 1323cbbcaded1fe54a8a30b3dd2bc77c3c41a996de8b5b8cde1ba3dbc1fd661c
+(T0,T0,T0,T0)->(T0)
+B0(P0:T0,P1:T0,P2:T0,P3:T0)
+N0 call.direct entity=F14 P3 -> T0
+N1 call.direct entity=F42 P3 -> T0
+N2 constant 1 -> T0
+N3 constant 0 -> T0
+N4 sub.wrap N2 N1 -> T0
+N5 call.direct entity=F61 P2 -> T0
+N6 add.wrap P1 N5 -> T0
+N7 sub.wrap N6 N2 -> T0
+N8 sub.wrap P3 N2 -> T0
+N9 call.direct entity=F7 P0 N8 -> T0
+N10 int.compare N7 N4 -> T1 [7]
+cbr N10 B1() B4()
+B1()
+N11 sub.wrap N4 N0 -> T0
+N12 sub.wrap N11 P1 -> T0
+N13 int.compare N12 N3 -> T1 [9]
+cbr N13 B2() B3()
+B2()
+N14 call.direct entity=F15 P2 N12 -> T0
+N15 bit.or N9 N14 -> T0
+ret N15
+B3()
+N16 sub.wrap N3 N12 -> T0
+N17 call.direct entity=F7 P2 N16 -> T0
+N18 bit.or N9 N17 -> T0
+ret N18
+B4()
+N19 add.wrap N0 N2 -> T0
+N20 sub.wrap N5 N19 -> T0
+N21 int.compare N20 N3 -> T1 [9]
+cbr N21 B5() B6()
+B5()
+N22 call.direct entity=F15 P2 N20 -> T0
+N23 call.direct entity=F7 N2 N19 -> T0
+N24 int.compare N22 N23 -> T1 [1]
+N25 int.zero.extend N24 -> T0
+N26 add.wrap N2 N25 -> T0
+N27 udiv N22 N26 -> T0
+N28 add.wrap N7 N25 -> T0
+br B7(N27,N28)
+B6()
+N29 sub.wrap N3 N20 -> T0
+N30 call.direct entity=F7 P2 N29 -> T0
+br B7(N30,N7)
+B7(P4:T0,P5:T0)
+N31 int.compare P5 N1 -> T1 [9]
+cbr N31 B8() B9()
+B8()
+N32 call.direct entity=F22 P3 -> T0
+N33 call.direct entity=F7 N32 N0 -> T0
+N34 bit.or N9 N33 -> T0
+ret N34
+B9()
+N35 add.wrap P5 N1 -> T0
+N36 call.direct entity=F7 N35 N0 -> T0
+N37 call.direct entity=F7 N2 N0 -> T0
+N38 sub.wrap P4 N37 -> T0
+N39 bit.or N9 N36 -> T0
+N40 bit.or N39 N38 -> T0
+ret N40
+T0 bits64
+T1 bits1

@@ -1,0 +1,49 @@
+checked-w1.xax|edges (58 checks)|0||0|0
+checked-w1.xax|add.checked.u|1 1|trap 03|trap 03|1
+checked-w1.xax|add.checked.s|1 1|trap 03|trap 03|1
+checked-w1.xax|sub.checked.u|0 1|trap 03|trap 03|1
+checked-w1.xax|sub.checked.s|0 1|trap 03|trap 03|1
+checked-w1.xax|mul.checked.s|1 1|trap 03|trap 03|1
+checked-w1.xax|sdiv|1 1|trap 03|trap 03|1
+checked-w1.xax|sdiv|1 0|trap 02|trap 02|1
+checked-w1.xax|srem|1 0|trap 02|trap 02|1
+checked-w8.xax|edges (369 checks)|0||0|0
+checked-w8.xax|add.checked.u|128 255|trap 03|trap 03|1
+checked-w8.xax|add.checked.s|128 255|trap 03|trap 03|1
+checked-w8.xax|sub.checked.u|128 255|trap 03|trap 03|1
+checked-w8.xax|sub.checked.s|128 127|trap 03|trap 03|1
+checked-w8.xax|mul.checked.u|128 255|trap 03|trap 03|1
+checked-w8.xax|mul.checked.s|128 255|trap 03|trap 03|1
+checked-w8.xax|sdiv|128 255|trap 03|trap 03|1
+checked-w8.xax|sdiv|128 0|trap 02|trap 02|1
+checked-w8.xax|srem|128 0|trap 02|trap 02|1
+checked-w16.xax|edges (369 checks)|0||0|0
+checked-w16.xax|add.checked.u|32768 65535|trap 03|trap 03|1
+checked-w16.xax|add.checked.s|32768 65535|trap 03|trap 03|1
+checked-w16.xax|sub.checked.u|32768 65535|trap 03|trap 03|1
+checked-w16.xax|sub.checked.s|32768 32767|trap 03|trap 03|1
+checked-w16.xax|mul.checked.u|32768 65535|trap 03|trap 03|1
+checked-w16.xax|mul.checked.s|32768 65535|trap 03|trap 03|1
+checked-w16.xax|sdiv|32768 65535|trap 03|trap 03|1
+checked-w16.xax|sdiv|32768 0|trap 02|trap 02|1
+checked-w16.xax|srem|32768 0|trap 02|trap 02|1
+checked-w32.xax|edges (369 checks)|0||0|0
+checked-w32.xax|add.checked.u|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|add.checked.s|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|sub.checked.u|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|sub.checked.s|2147483648 2147483647|trap 03|trap 03|1
+checked-w32.xax|mul.checked.u|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|mul.checked.s|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|sdiv|2147483648 4294967295|trap 03|trap 03|1
+checked-w32.xax|sdiv|2147483648 0|trap 02|trap 02|1
+checked-w32.xax|srem|2147483648 0|trap 02|trap 02|1
+checked-w64.xax|edges (369 checks)|0||0|0
+checked-w64.xax|add.checked.u|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|add.checked.s|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|sub.checked.u|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|sub.checked.s|9223372036854775808 9223372036854775807|trap 03|trap 03|1
+checked-w64.xax|mul.checked.u|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|mul.checked.s|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|sdiv|9223372036854775808 18446744073709551615|trap 03|trap 03|1
+checked-w64.xax|sdiv|9223372036854775808 0|trap 02|trap 02|1
+checked-w64.xax|srem|9223372036854775808 0|trap 02|trap 02|1

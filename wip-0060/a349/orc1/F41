@@ -1,0 +1,10 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F41 78afdb38151974260b5aef276f91606b9e0adf1f33d1949f680a2b983b584d25
+(T0)->(T0)
+B0(P0:T0)
+N0 call.direct entity=F23 P0 -> T0
+N1 constant 9221120237041090560 -> T0
+N2 constant 2143289344 -> T0
+N3 call.direct entity=F78 N0 N1 N2 -> T0
+ret N3
+T0 bits64

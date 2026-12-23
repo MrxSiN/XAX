@@ -1,0 +1,17 @@
+R b3e6c029fc4771d76c8866778da711454a68b80c45131844f0905403c0653631
+F20 c3ca247329c2433416bf5dad203a7aef6d63f42477e20c8ad0913807a13706ff
+(T0,T1,T2,T3,T3)->(T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T3)
+N0 int.truncate P3 -> T4
+N1 checked.load.bits.le P0 N0 P2 -> T4,T2 [4,1]
+N2 constant 4294967040 -> T4
+N3 bit.and N1 N2 -> T4
+N4 int.truncate P4 -> T4
+N5 bit.or N3 N4 -> T4
+N6 checked.store.bits.le P0 N0 N5 N1.R1 -> T2 [4,1]
+ret P0 P1 N6
+T0 form2 4212a370a8bc08bf6d7e194762a534cbd58252e151bb2a165dadf6ec810aadff
+T1 form4 4776812445978ecc4336796680f50d1e24bc77be09ec5fdaca1098edd630d6f7
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits64
+T4 bits32

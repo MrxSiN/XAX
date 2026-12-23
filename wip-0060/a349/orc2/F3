@@ -1,0 +1,16 @@
+R ae382616b214769ac921c2a7074c8f417bd7908b9e7e77177ed2f43916916ea3
+F3 0d6a8564a6b18816fb0fd0c6a9d18f58f0e9e907751730f0c2449a8bd39c582b
+(T0,T1,T2,T3)->(T3,T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3)
+N0 constant 8 -> T3
+N1 mul.wrap P3 N0 -> T3
+N2 constant 1040384 -> T3
+N3 add.wrap N1 N2 -> T3
+N4 int.truncate N3 -> T4
+N5 checked.load.bits.le P0 N4 P2 -> T3,T2 [8,1]
+ret N5 P0 P1 N5.R1
+T0 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T1 form4 fa9bd62ea14b1905accb9b5eba8bf112696d2e9948af7ca7d28521b5b6eaaee4
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits64
+T4 bits32

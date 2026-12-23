@@ -1,0 +1,175 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F54 90a6788185b6de00198af40269b42297a2277a275ad760feba13aaa08e5cf8f0
+(T0,T0,T0,T0)->(T0)
+B0(P0:T0,P1:T0,P2:T0,P3:T0)
+N0 constant 2 -> T0
+N1 udiv P3 N0 -> T0
+N2 sub.wrap P3 N1 -> T0
+N3 constant 1 -> T0
+N4 sub.wrap N2 N3 -> T0
+N5 bit.and P1 N2 -> T0
+N6 constant 0 -> T0
+N7 int.compare N5 N6 -> T1 [2]
+N8 int.zero.extend N7 -> T0
+N9 bit.and P2 N2 -> T0
+N10 int.compare N9 N6 -> T1 [2]
+N11 int.zero.extend N10 -> T0
+N12 add.wrap P1 P2 -> T0
+N13 bit.and N12 P3 -> T0
+N14 sub.wrap P1 P2 -> T0
+N15 bit.and N14 P3 -> T0
+N16 mul.wrap P1 P2 -> T0
+N17 bit.and N16 P3 -> T0
+N18 int.compare N13 P1 -> T1 [3]
+N19 int.zero.extend N18 -> T0
+N20 int.compare P1 P2 -> T1 [3]
+N21 int.zero.extend N20 -> T0
+N22 int.compare P1 N6 -> T1 [2]
+N23 int.zero.extend N22 -> T0
+N24 int.compare P1 N6 -> T1 [1]
+N25 int.zero.extend N24 -> T0
+N26 add.wrap P1 N25 -> T0
+N27 udiv N17 N26 -> T0
+N28 int.compare N27 P2 -> T1 [2]
+N29 int.zero.extend N28 -> T0
+N30 bit.and N23 N29 -> T0
+N31 bit.xor P1 N13 -> T0
+N32 bit.xor P2 N13 -> T0
+N33 bit.and N31 N32 -> T0
+N34 bit.and N33 N2 -> T0
+N35 int.compare N34 N6 -> T1 [2]
+N36 int.zero.extend N35 -> T0
+N37 bit.xor P1 P2 -> T0
+N38 bit.xor P1 N15 -> T0
+N39 bit.and N37 N38 -> T0
+N40 bit.and N39 N2 -> T0
+N41 int.compare N40 N6 -> T1 [2]
+N42 int.zero.extend N41 -> T0
+N43 sub.wrap N6 P1 -> T0
+N44 bit.and N43 P3 -> T0
+N45 bit.xor N44 P1 -> T0
+N46 mul.wrap N45 N8 -> T0
+N47 bit.xor P1 N46 -> T0
+N48 sub.wrap N6 P2 -> T0
+N49 bit.and N48 P3 -> T0
+N50 bit.xor N49 P2 -> T0
+N51 mul.wrap N50 N11 -> T0
+N52 bit.xor P2 N51 -> T0
+N53 mul.wrap N47 N52 -> T0
+N54 bit.and N53 P3 -> T0
+N55 int.compare N47 N6 -> T1 [2]
+N56 int.zero.extend N55 -> T0
+N57 int.compare N47 N6 -> T1 [1]
+N58 int.zero.extend N57 -> T0
+N59 add.wrap N47 N58 -> T0
+N60 udiv N54 N59 -> T0
+N61 int.compare N60 N52 -> T1 [2]
+N62 int.zero.extend N61 -> T0
+N63 bit.and N56 N62 -> T0
+N64 bit.xor N8 N11 -> T0
+N65 add.wrap N4 N64 -> T0
+N66 int.compare N65 N54 -> T1 [3]
+N67 int.zero.extend N66 -> T0
+N68 bit.or N63 N67 -> T0
+N69 bit.xor N2 N4 -> T0
+N70 mul.wrap N69 N8 -> T0
+N71 bit.xor N4 N70 -> T0
+N72 bit.xor N2 N4 -> T0
+N73 mul.wrap N72 N64 -> T0
+N74 bit.xor N4 N73 -> T0
+N75 int.compare N52 N6 -> T1 [1]
+N76 int.zero.extend N75 -> T0
+N77 add.wrap N52 N76 -> T0
+N78 udiv N47 N77 -> T0
+N79 int.compare N52 N6 -> T1 [1]
+N80 int.zero.extend N79 -> T0
+N81 add.wrap N52 N80 -> T0
+N82 urem N47 N81 -> T0
+N83 sub.wrap N6 N78 -> T0
+N84 bit.and N83 P3 -> T0
+N85 bit.xor N84 N78 -> T0
+N86 mul.wrap N85 N64 -> T0
+N87 bit.xor N78 N86 -> T0
+N88 sub.wrap N6 N82 -> T0
+N89 bit.and N88 P3 -> T0
+N90 bit.xor N89 N82 -> T0
+N91 mul.wrap N90 N8 -> T0
+N92 bit.xor N82 N91 -> T0
+N93 int.compare P2 N6 -> T1 [1]
+N94 int.zero.extend N93 -> T0
+N95 int.compare P1 N2 -> T1 [1]
+N96 int.zero.extend N95 -> T0
+N97 int.compare P2 P3 -> T1 [1]
+N98 int.zero.extend N97 -> T0
+N99 bit.and N96 N98 -> T0
+N100 bit.xor P3 N13 -> T0
+N101 mul.wrap N100 N19 -> T0
+N102 bit.xor N13 N101 -> T0
+N103 bit.xor N71 N13 -> T0
+N104 mul.wrap N103 N36 -> T0
+N105 bit.xor N13 N104 -> T0
+N106 bit.xor N6 N15 -> T0
+N107 mul.wrap N106 N21 -> T0
+N108 bit.xor N15 N107 -> T0
+N109 bit.xor N71 N15 -> T0
+N110 mul.wrap N109 N42 -> T0
+N111 bit.xor N15 N110 -> T0
+N112 bit.xor P3 N17 -> T0
+N113 mul.wrap N112 N30 -> T0
+N114 bit.xor N17 N113 -> T0
+N115 bit.xor N74 N17 -> T0
+N116 mul.wrap N115 N68 -> T0
+N117 bit.xor N17 N116 -> T0
+N118 mul.wrap N19 N0 -> T0
+N119 mul.wrap N36 N0 -> T0
+N120 mul.wrap N21 N0 -> T0
+N121 mul.wrap N42 N0 -> T0
+N122 mul.wrap N30 N0 -> T0
+N123 mul.wrap N68 N0 -> T0
+N124 mul.wrap N99 N0 -> T0
+N125 bit.xor N3 N124 -> T0
+N126 mul.wrap N125 N94 -> T0
+N127 bit.xor N124 N126 -> T0
+N128 constant 79 -> T0
+N129 int.compare P0 N128 -> T1 [1]
+N130 int.zero.extend N129 -> T0
+N131 mul.wrap N118 N130 -> T0
+N132 add.wrap N6 N131 -> T0
+N133 constant 80 -> T0
+N134 int.compare P0 N133 -> T1 [1]
+N135 int.zero.extend N134 -> T0
+N136 mul.wrap N119 N135 -> T0
+N137 add.wrap N132 N136 -> T0
+N138 constant 81 -> T0
+N139 int.compare P0 N138 -> T1 [1]
+N140 int.zero.extend N139 -> T0
+N141 mul.wrap N120 N140 -> T0
+N142 add.wrap N137 N141 -> T0
+N143 constant 82 -> T0
+N144 int.compare P0 N143 -> T1 [1]
+N145 int.zero.extend N144 -> T0
+N146 mul.wrap N121 N145 -> T0
+N147 add.wrap N142 N146 -> T0
+N148 constant 83 -> T0
+N149 int.compare P0 N148 -> T1 [1]
+N150 int.zero.extend N149 -> T0
+N151 mul.wrap N122 N150 -> T0
+N152 add.wrap N147 N151 -> T0
+N153 constant 84 -> T0
+N154 int.compare P0 N153 -> T1 [1]
+N155 int.zero.extend N154 -> T0
+N156 mul.wrap N123 N155 -> T0
+N157 add.wrap N152 N156 -> T0
+N158 constant 91 -> T0
+N159 int.compare P0 N158 -> T1 [1]
+N160 int.zero.extend N159 -> T0
+N161 mul.wrap N127 N160 -> T0
+N162 add.wrap N157 N161 -> T0
+N163 constant 92 -> T0
+N164 int.compare P0 N163 -> T1 [1]
+N165 int.zero.extend N164 -> T0
+N166 mul.wrap N94 N165 -> T0
+N167 add.wrap N162 N166 -> T0
+ret N167
+T0 bits64
+T1 bits1

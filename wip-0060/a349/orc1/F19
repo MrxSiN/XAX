@@ -1,0 +1,20 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F19 3ab2abe0ce08c266b8836c6f21df2c6413f25a90c376561201b193f59d6e2325
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 1 -> T0
+br B1(P0,N0)
+B1(P1:T0,P2:T0)
+N1 constant 0 -> T0
+N2 int.compare P1 N1 -> T1 [1]
+cbr N2 B3(P2) B2(P1,P2)
+B2(P3:T0,P4:T0)
+N3 constant 1 -> T0
+N4 sub.wrap P3 N3 -> T0
+N5 constant 2 -> T0
+N6 mul.wrap P4 N5 -> T0
+br B1(N4,N6)
+B3(P5:T0)
+ret P5
+T0 bits64
+T1 bits1

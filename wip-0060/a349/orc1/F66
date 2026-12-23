@@ -1,0 +1,31 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F66 abcf019655a5ec9a28612f5da97aa17e340a6f4e1dc2978e15173021b7776b7e
+(T0,T1,T2,T0,T3,T2,T4,T4)->(T0,T1,T2,T0,T3,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T0,P4:T3,P5:T2,P6:T4,P7:T4)
+N0 constant 4294967296 -> T4
+N1 udiv P7 N0 -> T4
+N2 urem P7 N0 -> T4
+N3 call.direct entity=F91 P0 P1 P2 N2 -> T4,T0,T1,T2
+N4 constant 16 -> T4
+N5 add.wrap P6 N4 -> T4
+N6 call.direct entity=F2 P3 P4 P5 N5 -> T4,T0,T3,T2
+N7 constant 56 -> T4
+N8 add.wrap P6 N7 -> T4
+N9 call.direct entity=F2 N6.R1 N6.R2 N6.R3 N8 -> T4,T0,T3,T2
+N10 constant 40 -> T4
+N11 mul.wrap N6 N10 -> T4
+N12 add.wrap N9 N11 -> T4
+N13 call.direct entity=F2 N9.R1 N9.R2 N9.R3 N12 -> T4,T0,T3,T2
+N14 mul.wrap N1 N4 -> T4
+N15 add.wrap N13 N14 -> T4
+N16 constant 8 -> T4
+N17 add.wrap N15 N16 -> T4
+N18 call.direct entity=F2 N13.R1 N13.R2 N13.R3 N17 -> T4,T0,T3,T2
+N19 bit.and N3 N18 -> T4
+N20 call.direct entity=F13 N18.R1 N18.R2 N18.R3 N15 N19 -> T0,T3,T2
+ret N3.R1 N3.R2 N3.R3 N20 N20.R1 N20.R2
+T0 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T1 form4 3f5c8e3779860667ed838f1c7bb30d71b46ddd4f748ba76b5572e95efbed172c
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 form4 fa9bd62ea14b1905accb9b5eba8bf112696d2e9948af7ca7d28521b5b6eaaee4
+T4 bits64

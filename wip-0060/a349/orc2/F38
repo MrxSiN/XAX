@@ -1,0 +1,49 @@
+R ae382616b214769ac921c2a7074c8f417bd7908b9e7e77177ed2f43916916ea3
+F38 6b209dfbeac255dba38fd15078232ae111c5746d66831ca0df399bac57c136d7
+(T0,T1,T2,T3,T3)->(T3,T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T3)
+N0 constant 0 -> T3
+N1 add.wrap P3 N0 -> T3
+N2 int.truncate N1 -> T4
+N3 checked.load.bits.le P0 N2 P2 -> T3,T2 [8,1]
+N4 add.wrap P4 N0 -> T3
+N5 int.truncate N4 -> T4
+N6 checked.load.bits.le P0 N5 N3.R1 -> T3,T2 [8,1]
+N7 bit.xor N3 N6 -> T3
+N8 constant 8 -> T3
+N9 add.wrap P3 N8 -> T3
+N10 int.truncate N9 -> T4
+N11 checked.load.bits.le P0 N10 N6.R1 -> T3,T2 [8,1]
+N12 add.wrap P4 N8 -> T3
+N13 int.truncate N12 -> T4
+N14 checked.load.bits.le P0 N13 N11.R1 -> T3,T2 [8,1]
+N15 bit.xor N11 N14 -> T3
+N16 bit.or N7 N15 -> T3
+N17 constant 16 -> T3
+N18 add.wrap P3 N17 -> T3
+N19 int.truncate N18 -> T4
+N20 checked.load.bits.le P0 N19 N14.R1 -> T3,T2 [8,1]
+N21 add.wrap P4 N17 -> T3
+N22 int.truncate N21 -> T4
+N23 checked.load.bits.le P0 N22 N20.R1 -> T3,T2 [8,1]
+N24 bit.xor N20 N23 -> T3
+N25 bit.or N16 N24 -> T3
+N26 constant 24 -> T3
+N27 add.wrap P3 N26 -> T3
+N28 int.truncate N27 -> T4
+N29 checked.load.bits.le P0 N28 N23.R1 -> T3,T2 [8,1]
+N30 add.wrap P4 N26 -> T3
+N31 int.truncate N30 -> T4
+N32 checked.load.bits.le P0 N31 N29.R1 -> T3,T2 [8,1]
+N33 bit.xor N29 N32 -> T3
+N34 bit.or N25 N33 -> T3
+N35 constant 0 -> T3
+N36 int.compare N34 N35 -> T5 [1]
+N37 int.zero.extend N36 -> T3
+ret N37 P0 P1 N32.R1
+T0 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T1 form4 4776812445978ecc4336796680f50d1e24bc77be09ec5fdaca1098edd630d6f7
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits64
+T4 bits32
+T5 bits1

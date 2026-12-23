@@ -1,0 +1,16 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F40 77649d3619557992a8e69ff981c301c384d8e98ffeef2f79e849430288b444f1
+(T0,T0,T0,T0)->(T0)
+B0(P0:T0,P1:T0,P2:T0,P3:T0)
+N0 constant 1 -> T0
+N1 constant 0 -> T0
+N2 call.direct entity=F85 P0 P1 -> T0
+N3 call.direct entity=F70 P0 P1 -> T0
+N4 bit.and P3 N3 -> T0
+N5 call.direct entity=F7 N0 P2 -> T0
+N6 sub.wrap N5 N0 -> T0
+N7 sub.wrap N1 N2 -> T0
+N8 call.direct entity=F78 N4 N7 N2 -> T0
+N9 bit.and N8 N6 -> T0
+ret N9
+T0 bits64

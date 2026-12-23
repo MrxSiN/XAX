@@ -1,0 +1,10 @@
+R 6a979e79619767b57bf98e9e33b4f33065c9b643e8bcd8248c1345f5476b5280
+F26 4ac37238082a70ef2c2219518d1a57e5a0b7a39c3e1d6d95fa8b0e0e31b6f69f
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 64 -> T0
+N1 int.compare P0 N0 -> T1 [1]
+N2 int.zero.extend N1 -> T0
+ret N2
+T0 bits64
+T1 bits1

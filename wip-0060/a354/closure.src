@@ -1,0 +1,873 @@
+// xax_closure <snapshot> <artifact> <provenance> <out>
+// O: output view, the output cursor at byte 267386880. W: state view. K: BLAKE3 scratch.
+
+ext lb b501bb9a7900ddd76bb9862a2a9fef5cb88c4378adb4606b6b3034aca757b1aa (P32,V256,M,u64) -> (P32,V256,M,u64)
+ext ld 785b46733a747f7e9745e0618228fe4758bc3b5f8e9ed489857ced75825701d2 (P32,V256,M,u64) -> (P32,V256,M,u64)
+ext uget b6a4e3b2a8de22323e923f95a179d99c1ffb289dd82dfea1a2cc5f4f0388d42f (P32,V256,M,u64) -> (P32,V256,M,u64)
+ext st 7b9668df7ffb91f44fed9a47206f80dada56c2818f0de4a4b4ac78ff11d7475d (P32,V256,M,u64,u64) -> (P32,V256,M)
+ext sb c3ca247329c2433416bf5dad203a7aef6d63f42477e20c8ad0913807a13706ff (P32,V256,M,u64,u64) -> (P32,V256,M)
+ext b3 2b3c6bc1e97171dc2b78da67493fdda93d82e537d516d2636fa7a6a05bf1a42d (RO32,V256,M,P32,V2K,M,u64) -> (RO32,V256,M,P32,V2K,M)
+ext hopen b01d65a13c11da59c30737488dbcb9906a0a95f34dd60ab24a9d61667801a034 (u32,CP8,V4K,M,u32,u32,FS) -> (CP8,V4K,M,FS,u64)
+ext hread e082207c83ae149eb73f6cc6c81a56474bb593a7203e0af8aaadc3c84aa6d12a (u32,P8,V64K,M,u64,FS) -> (P8,V64K,M,FS,u64)
+ext hwrite 7b193559d1b4a73681be7b722aed06a30f9b16261579eca99a55ca521bfbebfb (u32,P8,V64K,M,u64,FS) -> (P8,V64K,M,FS,u64)
+ext hclose 1c3b6d0b4430e20a05335e1fbc2492791f7e798f3895054b51cb98527d985af7 (u32,FS) -> (u64,FS)
+ext hexit fa6250d8ecd9dd06ba0493c0d659c7f3b94d044b73d156ba46e41c3eecdf93eb (u32,PR) -> (PR)
+
+// ---- output ----
+def @putc (P32,V256,M,u64) -> (P32,V256,M)
+B0(%O, c:u64):
+    op,ov,om,cur = call @ld $O #267386880
+    ok = int.compare cur #267386872 -> b1 [3]
+    cbr ok B1($O c cur) B2($O)
+B1(%O, c:u64, cur:u64):
+    op,ov,om = call @sb $O cur c
+    next = add.wrap cur #1 -> u64
+    op,ov,om = call @st $O #267386880 next
+    br B2($O)
+B2(%O):
+    ret $O
+end
+
+def @put8 (P32,V256,M,u64,u64) -> (P32,V256,M)
+B0(%O, w:u64, n:u64):
+    br B1($O w n)
+B1(%O, w:u64, n:u64):
+    more = int.compare n #0 -> b1 [2]
+    cbr more B2($O w n) B3($O)
+B2(%O, w:u64, n:u64):
+    c = urem w #256 -> u64
+    w2 = udiv w #256 -> u64
+    n2 = sub.wrap n #1 -> u64
+    op,ov,om = call @putc $O c
+    br B1($O w2 n2)
+B3(%O):
+    ret $O
+end
+
+def @hexd (P32,V256,M,u64) -> (P32,V256,M)
+B0(%O, b:u64):
+    hi = udiv b #16 -> u64
+    lo = urem b #16 -> u64
+    ha = int.compare hi #10 -> b1 [6]
+    haz = int.zero.extend ha -> u64
+    hadj = mul.wrap haz #39 -> u64
+    h1 = add.wrap hi #48 -> u64
+    h = add.wrap h1 hadj -> u64
+    la = int.compare lo #10 -> b1 [6]
+    laz = int.zero.extend la -> u64
+    ladj = mul.wrap laz #39 -> u64
+    l1 = add.wrap lo #48 -> u64
+    l = add.wrap l1 ladj -> u64
+    op,ov,om = call @putc $O h
+    op,ov,om = call @putc $O l
+    ret $O
+end
+
+def @hexs (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M)
+B0(%V, %O, off:u64, n:u64):
+    br B1($V $O off n #0)
+B1(%V, %O, off:u64, n:u64, i:u64):
+    more = int.compare i n -> b1 [3]
+    cbr more B2($V $O off n i) B3($V $O)
+B2(%V, %O, off:u64, n:u64, i:u64):
+    at = add.wrap off i -> u64
+    vp,vv,vm,b = call @lb $V at
+    op,ov,om = call @hexd $O b
+    j = add.wrap i #1 -> u64
+    br B1($V $O off n j)
+B3(%V, %O):
+    ret $V $O
+end
+
+def @dec (P32,V256,M,u64) -> (P32,V256,M)
+B0(%O, v:u64):
+    br B1($O v #1)
+B1(%O, v:u64, p:u64):
+    q = udiv v p -> u64
+    big = int.compare q #10 -> b1 [6]
+    p10 = mul.wrap p #10 -> u64
+    cbr big B1($O v p10) B2($O v p)
+B2(%O, v:u64, p:u64):
+    q = udiv v p -> u64
+    d = urem q #10 -> u64
+    c = add.wrap d #48 -> u64
+    op,ov,om = call @putc $O c
+    p2 = udiv p #10 -> u64
+    done = int.compare p2 #0 -> b1 [1]
+    cbr done B3($O) B2($O v p2)
+B3(%O):
+    ret $O
+end
+
+// bytes 0x21..0x7e other than backslash as themselves, every other byte as \xHH
+def @esc (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M)
+B0(%V, %O, off:u64, n:u64):
+    br B1($V $O off n #0)
+B1(%V, %O, off:u64, n:u64, i:u64):
+    more = int.compare i n -> b1 [3]
+    cbr more B2($V $O off n i) B5($V $O)
+B2(%V, %O, off:u64, n:u64, i:u64):
+    at = add.wrap off i -> u64
+    vp,vv,vm,b = call @lb $V at
+    d = sub.wrap b #33 -> u64
+    r = int.compare d #94 -> b1 [3]
+    s = int.compare b #92 -> b1 [2]
+    plain = bit.and r s -> b1
+    cbr plain B3($V $O off n i b) B4($V $O off n i b)
+B3(%V, %O, off:u64, n:u64, i:u64, b:u64):
+    op,ov,om = call @putc $O b
+    j = add.wrap i #1 -> u64
+    br B1($V $O off n j)
+B4(%V, %O, off:u64, n:u64, i:u64, b:u64):
+    op,ov,om = call @put8 $O #0x785c #2
+    op,ov,om = call @hexd $O b
+    j = add.wrap i #1 -> u64
+    br B1($V $O off n j)
+B5(%V, %O):
+    ret $V $O
+end
+
+// ---- bytes ----
+def @cp32 (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M)
+B0(%V, %W, src:u64, dst:u64):
+    br B1($V $W src dst #0)
+B1(%V, %W, src:u64, dst:u64, i:u64):
+    from = add.wrap src i -> u64
+    vp,vv,vm,b = call @lb $V from
+    to = add.wrap dst i -> u64
+    wp,wv,wm = call @sb $W to b
+    j = add.wrap i #1 -> u64
+    more = int.compare j #32 -> b1 [3]
+    cbr more B1($V $W src dst j) B2($V $W)
+B2(%V, %W):
+    ret $V $W
+end
+
+// 1 when the 32 bytes at V a equal the 32 bytes at W b
+def @eq32 (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %W, a:u64, b:u64):
+    br B1($V $W a b #0 #0)
+B1(%V, %W, a:u64, b:u64, i:u64, diff:u64):
+    x = add.wrap a i -> u64
+    vp,vv,vm,p = call @lb $V x
+    y = add.wrap b i -> u64
+    wp,wv,wm,q = call @lb $W y
+    e = bit.xor p q -> u64
+    diff2 = bit.or diff e -> u64
+    j = add.wrap i #1 -> u64
+    more = int.compare j #32 -> b1 [3]
+    cbr more B1($V $W a b j diff2) B2($V $W diff2)
+B2(%V, %W, diff:u64):
+    z = int.compare diff #0 -> b1 [1]
+    r = int.zero.extend z -> u64
+    ret $V $W r
+end
+
+// ---- files ----
+// copy the NUL-terminated path at W off into the 4 KiB path view Q
+def @path (P32,V256,M,P8,V4K,M,u64) -> (P32,V256,M,P8,V4K,M)
+B0(%W, qp:P8, qv:V4K, qm:M, off:u64):
+    br B1($W qp qv qm off #0)
+B1(%W, qp:P8, qv:V4K, qm:M, off:u64, i:u64):
+    at = add.wrap off i -> u64
+    wp,wv,wm,b = call @lb $W at
+    i32 = int.truncate i -> u32
+    c = int.truncate b -> u8
+    qm = checked.store.bits.le qp i32 c qm -> M [1,1]
+    j = add.wrap i #1 -> u64
+    end = int.compare b #0 -> b1 [1]
+    full = int.compare j #4096 -> b1 [6]
+    stop = bit.or end full -> b1
+    cbr stop B2($W qp qv qm) B1($W qp qv qm off j)
+B2(%W, qp:P8, qv:V4K, qm:M):
+    ret $W qp qv qm
+end
+
+// the first n bytes of the path view Q (with its NUL) into W at off
+def @stash (P8,V4K,M,P32,V256,M,u64,u64) -> (P8,V4K,M,P32,V256,M)
+B0(qp:P8, qv:V4K, qm:M, %W, off:u64, n:u64):
+    br B1(qp qv qm $W off n #0)
+B1(qp:P8, qv:V4K, qm:M, %W, off:u64, n:u64, i:u64):
+    more = int.compare i n -> b1 [3]
+    cbr more B2(qp qv qm $W off n i) B3(qp qv qm $W)
+B2(qp:P8, qv:V4K, qm:M, %W, off:u64, n:u64, i:u64):
+    i32 = int.truncate i -> u32
+    c,qm = checked.load.bits.le qp i32 qm -> u8,M [1,1]
+    b = int.zero.extend c -> u64
+    to = add.wrap off i -> u64
+    wp,wv,wm = call @sb $W to b
+    j = add.wrap i #1 -> u64
+    br B1(qp qv qm $W off n j)
+B3(qp:P8, qv:V4K, qm:M, %W):
+    ret qp qv qm $W
+end
+
+// read fd to its end into V at 0; the length, or 2^64-1 (a failed open or read, or 240 MiB and more)
+def @slurp (P8,V64K,M,P32,V256,M,u64,FS) -> (P8,V64K,M,P32,V256,M,FS,u64)
+B0(sp:P8, sv:V64K, sm:M, %V, fd:u64, fs:FS):
+    bad = int.compare fd #0x8000000000000000 -> b1 [6]
+    cbr bad B5(sp sv sm $V fs) B1(sp sv sm $V fd fs #0)
+B1(sp:P8, sv:V64K, sm:M, %V, fd:u64, fs:FS, off:u64):
+    f = int.truncate fd -> u32
+    sp,sv,sm,fs,r = call @hread f sp sv sm #65536 fs
+    e = int.compare r #65536 -> b1 [5]
+    cbr e B5(sp sv sm $V fs) B2(sp sv sm $V fd fs off r)
+B2(sp:P8, sv:V64K, sm:M, %V, fd:u64, fs:FS, off:u64, r:u64):
+    z = int.compare r #0 -> b1 [1]
+    cbr z B6(sp sv sm $V fs off) B3(sp sv sm $V fd fs off r)
+B3(sp:P8, sv:V64K, sm:M, %V, fd:u64, fs:FS, off:u64, r:u64):
+    end = add.wrap off r -> u64
+    over = int.compare end #251658240 -> b1 [6]
+    cbr over B5(sp sv sm $V fs) B4(sp sv sm $V fd fs off r #0)
+B4(sp:P8, sv:V64K, sm:M, %V, fd:u64, fs:FS, off:u64, r:u64, i:u64):
+    i32 = int.truncate i -> u32
+    c,sm = checked.load.bits.le sp i32 sm -> u8,M [1,1]
+    b = int.zero.extend c -> u64
+    to = add.wrap off i -> u64
+    vp,vv,vm = call @sb $V to b
+    j = add.wrap i #1 -> u64
+    more = int.compare j r -> b1 [3]
+    next = add.wrap off r -> u64
+    cbr more B4(sp sv sm $V fd fs off r j) B1(sp sv sm $V fd fs next)
+B5(sp:P8, sv:V64K, sm:M, %V, fs:FS):
+    ret sp sv sm $V fs #0xffffffffffffffff
+B6(sp:P8, sv:V64K, sm:M, %V, fs:FS, off:u64):
+    ret sp sv sm $V fs off
+end
+
+// write n bytes of O from 0 to fd; 0, or 3 on a short write
+def @spill (P32,V256,M,P8,V64K,M,u64,u64,FS) -> (P32,V256,M,P8,V64K,M,FS,u64)
+B0(%O, sp:P8, sv:V64K, sm:M, fd:u64, n:u64, fs:FS):
+    br B1($O sp sv sm fd n fs #0)
+B1(%O, sp:P8, sv:V64K, sm:M, fd:u64, n:u64, fs:FS, off:u64):
+    more = int.compare off n -> b1 [3]
+    cbr more B2($O sp sv sm fd n fs off) B5($O sp sv sm fs #0)
+B2(%O, sp:P8, sv:V64K, sm:M, fd:u64, n:u64, fs:FS, off:u64):
+    left = sub.wrap n off -> u64
+    over = int.compare left #65536 -> b1 [5]
+    oz = int.zero.extend over -> u64
+    ex = sub.wrap left #65536 -> u64
+    cut = mul.wrap oz ex -> u64
+    c = sub.wrap left cut -> u64
+    br B3($O sp sv sm fd n fs off c #0)
+B3(%O, sp:P8, sv:V64K, sm:M, fd:u64, n:u64, fs:FS, off:u64, c:u64, i:u64):
+    from = add.wrap off i -> u64
+    op,ov,om,b = call @lb $O from
+    i32 = int.truncate i -> u32
+    c8 = int.truncate b -> u8
+    sm = checked.store.bits.le sp i32 c8 sm -> M [1,1]
+    j = add.wrap i #1 -> u64
+    more = int.compare j c -> b1 [3]
+    cbr more B3($O sp sv sm fd n fs off c j) B4($O sp sv sm fd n fs off c)
+B4(%O, sp:P8, sv:V64K, sm:M, fd:u64, n:u64, fs:FS, off:u64, c:u64):
+    f = int.truncate fd -> u32
+    sp,sv,sm,fs,w = call @hwrite f sp sv sm c fs
+    same = int.compare w c -> b1 [1]
+    next = add.wrap off c -> u64
+    cbr same B1($O sp sv sm fd n fs next) B5($O sp sv sm fs #3)
+B5(%O, sp:P8, sv:V64K, sm:M, fs:FS, rc:u64):
+    ret $O sp sv sm fs rc
+end
+
+// create the output (path in Q) only when code is 0; the exit status
+def @finish (P32,V256,M,P8,V64K,M,P8,V4K,M,u64,FS) -> (P32,V256,M,P8,V64K,M,P8,V4K,M,FS,u64)
+B0(%O, sp:P8, sv:V64K, sm:M, qp:P8, qv:V4K, qm:M, code:u64, fs:FS):
+    bad = int.compare code #0 -> b1 [2]
+    cbr bad B3($O sp sv sm qp qv qm fs code) B1($O sp sv sm qp qv qm fs)
+B1(%O, sp:P8, sv:V64K, sm:M, qp:P8, qv:V4K, qm:M, fs:FS):
+    op,ov,om,n = call @ld $O #267386880
+    full = int.compare n #267386872 -> b1 [6]
+    cbr full B3($O sp sv sm qp qv qm fs #3) B2($O sp sv sm qp qv qm fs n)
+B2(%O, sp:P8, sv:V64K, sm:M, qp:P8, qv:V4K, qm:M, fs:FS, n:u64):
+    path = pointer.cast qp -> CP8
+    cp,qv,qm,fs,fd = call @hopen #4294967196:u32 path qv qm #577:u32 #420:u32 fs
+    nf = int.compare fd #0x8000000000000000 -> b1 [6]
+    cbr nf B3($O sp sv sm qp qv qm fs #3) B4($O sp sv sm qp qv qm fs n fd)
+B3(%O, sp:P8, sv:V64K, sm:M, qp:P8, qv:V4K, qm:M, fs:FS, rc:u64):
+    ret $O sp sv sm qp qv qm fs rc
+B4(%O, sp:P8, sv:V64K, sm:M, qp:P8, qv:V4K, qm:M, fs:FS, n:u64, fd:u64):
+    op,ov,om,sp,sv,sm,fs,rc = call @spill $O sp sv sm fd n fs
+    f = int.truncate fd -> u32
+    x,fs = call @hclose f fs
+    br B3($O sp sv sm qp qv qm fs rc)
+end
+
+// ---- the store is exactly what its CIDs name ----
+// T 0: a CID preimage; T 201326592: each record's CID position, by index; T 209715200: 1 once referenced
+// 0 when the 32 bytes at a sort before those at b, 1 when equal, 2 when after
+def @order (P32,V256,M,u64,u64) -> (P32,V256,M,u64)
+B0(%V, a:u64, b:u64):
+    br B1($V a b #0)
+B1(%V, a:u64, b:u64, i:u64):
+    x = add.wrap a i -> u64
+    vp,vv,vm,p = call @lb $V x
+    y = add.wrap b i -> u64
+    vp,vv,vm,q = call @lb $V y
+    same = int.compare p q -> b1 [1]
+    j = add.wrap i #1 -> u64
+    more = int.compare j #32 -> b1 [3]
+    go = bit.and same more -> b1
+    cbr go B1($V a b j) B2($V p q)
+B2(%V, p:u64, q:u64):
+    lt = int.compare p q -> b1 [3]
+    gt = int.compare p q -> b1 [5]
+    zl = int.zero.extend lt -> u64
+    zg = int.zero.extend gt -> u64
+    t = sub.wrap #1 zl -> u64
+    r = add.wrap t zg -> u64
+    ret $V r
+end
+
+// 1 when the record at p names its bytes: CID = BLAKE3("XAX-SEM-1" and the record after the CID)
+def @hashed (P32,V256,M,P32,V256,M,P32,V2K,M,u64) -> (P32,V256,M,P32,V256,M,P32,V2K,M,u64)
+B0(%V, %T, kp:P32, kv:V2K, km:M, p:u64):
+    vp,vv,vm,u = call @uget $V p
+    rl = urem u #4294967296 -> u64
+    start = udiv u #4294967296 -> u64
+    body = add.wrap start #32 -> u64
+    n = sub.wrap rl #32 -> u64
+    tp,tv,tm = call @st $T #0 #0x2d584158
+    tp,tv,tm = call @st $T #4 #0x2d4d4553
+    tp,tv,tm = call @st $T #8 #49
+    br B1($V $T kp kv km start body n #0)
+B1(%V, %T, kp:P32, kv:V2K, km:M, start:u64, body:u64, n:u64, i:u64):
+    more = int.compare i n -> b1 [3]
+    cbr more B2($V $T kp kv km start body n i) B3($V $T kp kv km start n)
+B2(%V, %T, kp:P32, kv:V2K, km:M, start:u64, body:u64, n:u64, i:u64):
+    from = add.wrap body i -> u64
+    vp,vv,vm,b = call @lb $V from
+    to = add.wrap i #9 -> u64
+    tp,tv,tm = call @sb $T to b
+    j = add.wrap i #1 -> u64
+    br B1($V $T kp kv km start body n j)
+B3(%V, %T, kp:P32, kv:V2K, km:M, start:u64, n:u64):
+    ro = pointer.cast tp -> RO32
+    len = add.wrap n #9 -> u64
+    ro,tv,tm,kp,kv,km = call @b3 ro tv tm kp kv km len
+    br B4($V $T kp kv km start #0 #0)
+B4(%V, %T, kp:P32, kv:V2K, km:M, start:u64, i:u64, diff:u64):
+    w = mul.wrap i #4 -> u64
+    k = add.wrap w #1728 -> u64
+    k32 = int.truncate k -> u32
+    d,km = checked.load.bits.le kp k32 km -> u32,M [4,1]
+    e = int.zero.extend d -> u64
+    at = add.wrap start w -> u64
+    vp,vv,vm,c = call @ld $V at
+    x = bit.xor c e -> u64
+    diff2 = bit.or diff x -> u64
+    j = add.wrap i #1 -> u64
+    more = int.compare j #8 -> b1 [3]
+    cbr more B4($V $T kp kv km start j diff2) B5($V $T kp kv km diff2)
+B5(%V, %T, kp:P32, kv:V2K, km:M, diff:u64):
+    z = int.compare diff #0 -> b1 [1]
+    r = int.zero.extend z -> u64
+    ret $V $T kp kv km r
+end
+
+// the index of the record whose CID is the 32 bytes at r, among count, or 2^64-1
+def @search (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %T, r:u64, count:u64):
+    br B1($V $T r #0 count)
+B1(%V, %T, r:u64, lo:u64, hi:u64):
+    more = int.compare lo hi -> b1 [3]
+    cbr more B2($V $T r lo hi) B4($V $T #0xffffffffffffffff)
+B2(%V, %T, r:u64, lo:u64, hi:u64):
+    s = add.wrap lo hi -> u64
+    mid = udiv s #2 -> u64
+    w = mul.wrap mid #4 -> u64
+    at = add.wrap w #201326592 -> u64
+    tp,tv,tm,c = call @ld $T at
+    vp,vv,vm,o = call @order $V r c
+    eq = int.compare o #1 -> b1 [1]
+    cbr eq B4($V $T mid) B3($V $T r lo hi mid o)
+B3(%V, %T, r:u64, lo:u64, hi:u64, mid:u64, o:u64):
+    less = int.compare o #0 -> b1 [1]
+    next = add.wrap mid #1 -> u64
+    cbr less B1($V $T r lo mid) B1($V $T r next hi)
+B4(%V, %T, found:u64):
+    ret $V $T found
+end
+
+// mark every record the record at p references; 1, or 0 when a reference is not in the store
+def @refs (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %T, p:u64, count:u64):
+    vp,vv,vm,u = call @uget $V p
+    rl = urem u #4294967296 -> u64
+    start = udiv u #4294967296 -> u64
+    end = add.wrap start rl -> u64
+    s = add.wrap start #33 -> u64
+    vp,vv,vm,u1 = call @uget $V s
+    r = udiv u1 #4294967296 -> u64
+    vp,vv,vm,u2 = call @uget $V r
+    nref = urem u2 #4294967296 -> u64
+    x = udiv u2 #4294967296 -> u64
+    size = mul.wrap nref #32 -> u64
+    stop = add.wrap x size -> u64
+    past = int.compare stop end -> b1 [5]
+    cbr past B4($V $T #0) B1($V $T x nref count)
+B1(%V, %T, x:u64, left:u64, count:u64):
+    none = int.compare left #0 -> b1 [1]
+    cbr none B4($V $T #1) B2($V $T x left count)
+B2(%V, %T, x:u64, left:u64, count:u64):
+    vp,vv,vm,tp,tv,tm,j = call @search $V $T x count
+    miss = int.compare j #0xffffffffffffffff -> b1 [1]
+    cbr miss B4($V $T #0) B3($V $T x left count j)
+B3(%V, %T, x:u64, left:u64, count:u64, j:u64):
+    w = mul.wrap j #4 -> u64
+    at = add.wrap w #209715200 -> u64
+    tp,tv,tm = call @st $T at #1
+    x2 = add.wrap x #32 -> u64
+    left2 = sub.wrap left #1 -> u64
+    br B1($V $T x2 left2 count)
+B4(%V, %T, ok:u64):
+    ret $V $T ok
+end
+
+// 0 when records are in CID order, each CID names its record, each reference is in the store and every
+// record except the root is referenced (so, hashes admitting no cycle, the root reaches all of them); else 1
+def @closed (P32,V256,M,P32,V256,M,P32,V2K,M,u64) -> (P32,V256,M,P32,V256,M,P32,V2K,M,u64)
+B0(%V, %T, kp:P32, kv:V2K, km:M, n:u64):
+    vp,vv,vm,u = call @uget $V #39
+    count = urem u #4294967296 -> u64
+    p1 = udiv u #4294967296 -> u64
+    vp,vv,vm,u2 = call @uget $V p1
+    p2 = udiv u2 #4294967296 -> u64
+    vp,vv,vm,u3 = call @uget $V p2
+    p0 = udiv u3 #4294967296 -> u64
+    many = int.compare count #1048576 -> b1 [6]
+    cbr many B12($V $T kp kv km #1) B1($V $T kp kv km n count p0 p0 #0)
+B1(%V, %T, kp:P32, kv:V2K, km:M, n:u64, count:u64, p0:u64, p:u64, i:u64):
+    more = int.compare i count -> b1 [3]
+    cbr more B2($V $T kp kv km n count p0 p i) B6($V $T kp kv km count p0 p0 #0)
+B2(%V, %T, kp:P32, kv:V2K, km:M, n:u64, count:u64, p0:u64, p:u64, i:u64):
+    vp,vv,vm,u = call @uget $V p
+    rl = urem u #4294967296 -> u64
+    start = udiv u #4294967296 -> u64
+    end = add.wrap start rl -> u64
+    over = int.compare end n -> b1 [5]
+    tiny = int.compare rl #34 -> b1 [3]
+    huge = int.compare rl #134217728 -> b1 [6]
+    b0 = bit.or over tiny -> b1
+    bad = bit.or b0 huge -> b1
+    cbr bad B12($V $T kp kv km #1) B3($V $T kp kv km n count p0 p i start end)
+B3(%V, %T, kp:P32, kv:V2K, km:M, n:u64, count:u64, p0:u64, p:u64, i:u64, start:u64, end:u64):
+    w = mul.wrap i #4 -> u64
+    at = add.wrap w #201326592 -> u64
+    tp,tv,tm = call @st $T at start
+    mat = add.wrap w #209715200 -> u64
+    tp,tv,tm = call @st $T mat #0
+    first = int.compare i #0 -> b1 [1]
+    cbr first B5($V $T kp kv km n count p0 p i end) B4($V $T kp kv km n count p0 p i start end at)
+B4(%V, %T, kp:P32, kv:V2K, km:M, n:u64, count:u64, p0:u64, p:u64, i:u64, start:u64, end:u64, at:u64):
+    q = sub.wrap at #4 -> u64
+    tp,tv,tm,prev = call @ld $T q
+    vp,vv,vm,o = call @order $V prev start
+    up = int.compare o #0 -> b1 [1]
+    cbr up B5($V $T kp kv km n count p0 p i end) B12($V $T kp kv km #1)
+B5(%V, %T, kp:P32, kv:V2K, km:M, n:u64, count:u64, p0:u64, p:u64, i:u64, end:u64):
+    vp,vv,vm,tp,tv,tm,kp,kv,km,ok = call @hashed $V $T kp kv km p
+    fine = int.compare ok #1 -> b1 [1]
+    j = add.wrap i #1 -> u64
+    cbr fine B1($V $T kp kv km n count p0 end j) B12($V $T kp kv km #1)
+B6(%V, %T, kp:P32, kv:V2K, km:M, count:u64, p0:u64, p:u64, i:u64):
+    more = int.compare i count -> b1 [3]
+    cbr more B7($V $T kp kv km count p0 p i) B8($V $T kp kv km count #0)
+B7(%V, %T, kp:P32, kv:V2K, km:M, count:u64, p0:u64, p:u64, i:u64):
+    vp,vv,vm,tp,tv,tm,ok = call @refs $V $T p count
+    vp,vv,vm,u = call @uget $V p
+    rl = urem u #4294967296 -> u64
+    start = udiv u #4294967296 -> u64
+    end = add.wrap start rl -> u64
+    fine = int.compare ok #1 -> b1 [1]
+    j = add.wrap i #1 -> u64
+    cbr fine B6($V $T kp kv km count p0 end j) B12($V $T kp kv km #1)
+B8(%V, %T, kp:P32, kv:V2K, km:M, count:u64, i:u64):
+    more = int.compare i count -> b1 [3]
+    cbr more B9($V $T kp kv km count i) B12($V $T kp kv km #0)
+B9(%V, %T, kp:P32, kv:V2K, km:M, count:u64, i:u64):
+    w = mul.wrap i #4 -> u64
+    mat = add.wrap w #209715200 -> u64
+    tp,tv,tm,m = call @ld $T mat
+    j = add.wrap i #1 -> u64
+    lone = int.compare m #0 -> b1 [1]
+    cbr lone B10($V $T kp kv km count i j) B8($V $T kp kv km count j)
+B10(%V, %T, kp:P32, kv:V2K, km:M, count:u64, i:u64, j:u64):
+    w = mul.wrap i #4 -> u64
+    at = add.wrap w #201326592 -> u64
+    tp,tv,tm,c = call @ld $T at
+    vp,vv,vm,o = call @order $V c #7
+    root = int.compare o #1 -> b1 [1]
+    cbr root B8($V $T kp kv km count j) B12($V $T kp kv km #1)
+B12(%V, %T, kp:P32, kv:V2K, km:M, rc:u64):
+    ret $V $T kp kv km rc
+end
+
+// ---- the record ----
+def @header (P32,V256,M,P32,V256,M) -> (P32,V256,M,P32,V256,M)
+B0(%W, %O):
+    lit "xax-closure-v1\n"
+    lit "artifact blake3 "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #400 #32
+    lit " bytes "
+    wp,wv,wm,la = call @ld $W #264
+    op,ov,om = call @dec $O la
+    lit "\nsnapshot "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #0 #32
+    lit "\nrequest "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #32 #32
+    lit "\ntarget "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #64 #32
+    lit "\nprofile "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #96 #32
+    lit "\ncompiler "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #128 #32
+    lit "\nlowering "
+    wp,wv,wm,op,ov,om = call @hexs $W $O #160 #32
+    lit "\nproducer "
+    wp,wv,wm,pl = call @ld $W #256
+    none = int.compare pl #0 -> b1 [1]
+    cbr none B1($W $O) B2($W $O pl)
+B1(%W, %O):
+    op,ov,om = call @putc $O #45
+    br B3($W $O)
+B2(%W, %O, pl:u64):
+    wp,wv,wm,op,ov,om = call @hexs $W $O #512 pl
+    br B3($W $O)
+B3(%W, %O):
+    lit "\n"
+    ret $W $O
+end
+
+// a kind 6 object whose identity starts "foreign-function-v1": import <cid> <abi> <library> <symbol>
+// 1, or 0 when its strings pass the identity's end
+def @import (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %O, body:u64, cid:u64):
+    vp,vv,vm,u = call @uget $V body
+    len = urem u #4294967296 -> u64
+    q = udiv u #4294967296 -> u64
+    short = int.compare len #19 -> b1 [3]
+    cbr short B6($V $O #1) B1($V $O q len cid)
+B1(%V, %O, q:u64, len:u64, cid:u64):
+    vp,vv,vm,a = call @ld $V q
+    q4 = add.wrap q #4 -> u64
+    vp,vv,vm,b = call @ld $V q4
+    q8 = add.wrap q #8 -> u64
+    vp,vv,vm,c = call @ld $V q8
+    q12 = add.wrap q #12 -> u64
+    vp,vv,vm,d = call @ld $V q12
+    q15 = add.wrap q #15 -> u64
+    vp,vv,vm,e = call @ld $V q15
+    x1 = bit.xor a #0x65726f66 -> u64
+    x2 = bit.xor b #0x2d6e6769 -> u64
+    x3 = bit.xor c #0x636e7566 -> u64
+    x4 = bit.xor d #0x6e6f6974 -> u64
+    x5 = bit.xor e #0x31762d6e -> u64
+    y1 = bit.or x1 x2 -> u64
+    y2 = bit.or x3 x4 -> u64
+    y3 = bit.or y1 y2 -> u64
+    y = bit.or y3 x5 -> u64
+    other = int.compare y #0 -> b1 [2]
+    cbr other B6($V $O #1) B2($V $O q len cid)
+B2(%V, %O, q:u64, len:u64, cid:u64):
+    lit "import "
+    vp,vv,vm,op,ov,om = call @hexs $V $O cid #32
+    end = add.wrap q len -> u64
+    r = add.wrap q #19 -> u64
+    br B3($V $O r end #3)
+B3(%V, %O, r:u64, end:u64, k:u64):
+    vp,vv,vm,u = call @uget $V r
+    sl = urem u #4294967296 -> u64
+    r1 = udiv u #4294967296 -> u64
+    stop = add.wrap r1 sl -> u64
+    over = int.compare stop end -> b1 [5]
+    cbr over B6($V $O #0) B4($V $O r1 sl stop end k)
+B4(%V, %O, r1:u64, sl:u64, stop:u64, end:u64, k:u64):
+    op,ov,om = call @putc $O #32
+    vp,vv,vm,op,ov,om = call @esc $V $O r1 sl
+    k2 = sub.wrap k #1 -> u64
+    more = int.compare k2 #0 -> b1 [2]
+    cbr more B3($V $O stop end k2) B5($V $O)
+B5(%V, %O):
+    op,ov,om = call @putc $O #10
+    br B6($V $O #1)
+B6(%V, %O, ok:u64):
+    ret $V $O ok
+end
+
+// a package: package <cid> <logical identity>; 1, or 0 for an identity of 4 KiB or more
+def @package (P32,V256,M,P32,V256,M,u64,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %O, body:u64, cid:u64):
+    vp,vv,vm,u = call @uget $V body
+    len = urem u #4294967296 -> u64
+    q = udiv u #4294967296 -> u64
+    big = int.compare len #4096 -> b1 [6]
+    cbr big B2($V $O #0) B1($V $O q len cid)
+B1(%V, %O, q:u64, len:u64, cid:u64):
+    lit "package "
+    vp,vv,vm,op,ov,om = call @hexs $V $O cid #32
+    op,ov,om = call @putc $O #32
+    vp,vv,vm,op,ov,om = call @esc $V $O q len
+    op,ov,om = call @putc $O #10
+    br B2($V $O #1)
+B2(%V, %O, ok:u64):
+    ret $V $O ok
+end
+
+// the record at p (its CID): object <cid> <kind>, then what its kind adds; W 268 collects which of the
+// provenance's request, target and profile the store holds; W 272 is the record's end. 1, or 0 when malformed
+def @object (P32,V256,M,P32,V256,M,P32,V256,M,u64) -> (P32,V256,M,P32,V256,M,P32,V256,M,u64)
+B0(%V, %W, %O, p:u64):
+    wp,wv,wm,end = call @ld $W #272
+    at = add.wrap p #32 -> u64
+    vp,vv,vm,kind = call @lb $V at
+    wide = int.compare kind #128 -> b1 [6]
+    cbr wide B6($V $W $O #0) B1($V $W $O p end kind)
+B1(%V, %W, %O, p:u64, end:u64, kind:u64):
+    at = add.wrap p #33 -> u64
+    vp,vv,vm,u = call @uget $V at
+    r = udiv u #4294967296 -> u64
+    vp,vv,vm,u2 = call @uget $V r
+    nref = urem u2 #4294967296 -> u64
+    r2 = udiv u2 #4294967296 -> u64
+    size = mul.wrap nref #32 -> u64
+    r3 = add.wrap r2 size -> u64
+    past = int.compare r3 end -> b1 [6]
+    cbr past B6($V $W $O #0) B2($V $W $O p end kind r3)
+B2(%V, %W, %O, p:u64, end:u64, kind:u64, r3:u64):
+    vp,vv,vm,u = call @uget $V r3
+    bl = urem u #4294967296 -> u64
+    body = udiv u #4294967296 -> u64
+    stop = add.wrap body bl -> u64
+    exact = int.compare stop end -> b1 [2]
+    cbr exact B6($V $W $O #0) B3($V $W $O p kind body)
+B3(%V, %W, %O, p:u64, kind:u64, body:u64):
+    lit "object "
+    vp,vv,vm,op,ov,om = call @hexs $V $O p #32
+    op,ov,om = call @putc $O #32
+    op,ov,om = call @dec $O kind
+    op,ov,om = call @putc $O #10
+    vp,vv,vm,wp,wv,wm,a = call @eq32 $V $W p #32
+    vp,vv,vm,wp,wv,wm,b = call @eq32 $V $W p #64
+    vp,vv,vm,wp,wv,wm,c = call @eq32 $V $W p #96
+    b2 = mul.wrap b #2 -> u64
+    c4 = mul.wrap c #4 -> u64
+    ab = bit.or a b2 -> u64
+    abc = bit.or ab c4 -> u64
+    wp,wv,wm,mask = call @ld $W #268
+    mask2 = bit.or mask abc -> u64
+    wp,wv,wm = call @st $W #268 mask2
+    foreign = int.compare kind #6 -> b1 [1]
+    cbr foreign B4($V $W $O p body) B5($V $W $O p kind body)
+B4(%V, %W, %O, p:u64, body:u64):
+    vp,vv,vm,op,ov,om,ok = call @import $V $O body p
+    br B6($V $W $O ok)
+B5(%V, %W, %O, p:u64, kind:u64, body:u64):
+    pack = int.compare kind #9 -> b1 [1]
+    cbr pack B7($V $W $O p body) B6($V $W $O #1)
+B6(%V, %W, %O, ok:u64):
+    ret $V $W $O ok
+B7(%V, %W, %O, p:u64, body:u64):
+    vp,vv,vm,op,ov,om,ok = call @package $V $O body p
+    br B6($V $W $O ok)
+end
+
+// the snapshot store of n bytes in V: the header's lines, then every record in store order (CID order); 0, or 1
+def @closure (P32,V256,M,P32,V256,M,P32,V256,M,u64) -> (P32,V256,M,P32,V256,M,P32,V256,M,u64)
+B0(%V, %W, %O, n:u64):
+    vp,vv,vm,magic = call @ld $V #0
+    vp,vv,vm,major = call @lb $V #4
+    vp,vv,vm,minor = call @lb $V #5
+    vp,vv,vm,suite = call @lb $V #6
+    x1 = bit.xor magic #0x00584158 -> u64
+    x2 = bit.xor major #1 -> u64
+    x3 = bit.xor suite #1 -> u64
+    y1 = bit.or x1 x2 -> u64
+    y2 = bit.or x3 minor -> u64
+    y = bit.or y1 y2 -> u64
+    vp,vv,vm,wp,wv,wm,root = call @eq32 $V $W #7 #0
+    goodm = int.compare y #0 -> b1 [1]
+    goodr = int.compare root #1 -> b1 [1]
+    long = int.compare n #42 -> b1 [6]
+    g1 = bit.and goodm goodr -> b1
+    good = bit.and g1 long -> b1
+    cbr good B1($V $W $O n) B6($V $W $O #1)
+B1(%V, %W, %O, n:u64):
+    vp,vv,vm,u = call @uget $V #39
+    count = urem u #4294967296 -> u64
+    p1 = udiv u #4294967296 -> u64
+    vp,vv,vm,u2 = call @uget $V p1
+    p2 = udiv u2 #4294967296 -> u64
+    vp,vv,vm,u3 = call @uget $V p2
+    p3 = udiv u3 #4294967296 -> u64
+    wp,wv,wm = call @st $W #268 #0
+    wp,wv,wm,op,ov,om = call @header $W $O
+    lit "objects "
+    op,ov,om = call @dec $O count
+    op,ov,om = call @putc $O #10
+    br B2($V $W $O n count p3 #0)
+B2(%V, %W, %O, n:u64, count:u64, p:u64, i:u64):
+    more = int.compare i count -> b1 [3]
+    cbr more B3($V $W $O n count p i) B5($V $W $O)
+B3(%V, %W, %O, n:u64, count:u64, p:u64, i:u64):
+    vp,vv,vm,u = call @uget $V p
+    rl = urem u #4294967296 -> u64
+    start = udiv u #4294967296 -> u64
+    end = add.wrap start rl -> u64
+    over = int.compare end n -> b1 [5]
+    cbr over B6($V $W $O #1) B4($V $W $O n count start end i)
+B4(%V, %W, %O, n:u64, count:u64, start:u64, end:u64, i:u64):
+    wp,wv,wm = call @st $W #272 end
+    vp,vv,vm,wp,wv,wm,op,ov,om,ok = call @object $V $W $O start
+    fine = int.compare ok #1 -> b1 [1]
+    j = add.wrap i #1 -> u64
+    cbr fine B2($V $W $O n count end j) B6($V $W $O #1)
+B5(%V, %W, %O):
+    wp,wv,wm,mask = call @ld $W #268
+    all = int.compare mask #7 -> b1 [1]
+    cbr all B7($V $W $O) B6($V $W $O #1)
+B6(%V, %W, %O, rc:u64):
+    ret $V $W $O rc
+B7(%V, %W, %O):
+    lit "end\n"
+    br B6($V $W $O #0)
+end
+
+// the CID preimage of the provenance envelope of n bytes (at most 4 KiB) in V, at O 0: "XAX-SEM-1" and the
+// envelope from its kind on; its length
+def @preimage (P32,V256,M,P32,V256,M,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %O, n:u64):
+    op,ov,om = call @st $O #0 #0x2d584158
+    op,ov,om = call @st $O #4 #0x2d4d4553
+    op,ov,om = call @st $O #8 #49
+    vp,vv,vm,u = call @uget $V #0
+    p0 = udiv u #4294967296 -> u64
+    start = add.wrap p0 #32 -> u64
+    small = int.compare n #4096 -> b1 [4]
+    z = int.zero.extend small -> u64
+    lim = mul.wrap n z -> u64
+    br B1($V $O start lim start #9)
+B1(%V, %O, start:u64, lim:u64, i:u64, len:u64):
+    more = int.compare i lim -> b1 [3]
+    cbr more B2($V $O start lim i len) B3($V $O len)
+B2(%V, %O, start:u64, lim:u64, i:u64, len:u64):
+    vp,vv,vm,b = call @lb $V i
+    op,ov,om = call @sb $O len b
+    j = add.wrap i #1 -> u64
+    len2 = add.wrap len #1 -> u64
+    br B1($V $O start lim j len2)
+B3(%V, %O, len:u64):
+    ret $V $O len
+end
+
+// 1 when the envelope's CID (in V) is the 32 bytes at W 432
+def @cidok (P32,V256,M,P32,V256,M) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %W):
+    vp,vv,vm,u = call @uget $V #0
+    p0 = udiv u #4294967296 -> u64
+    vp,vv,vm,wp,wv,wm,same = call @eq32 $V $W p0 #432
+    ret $V $W same
+end
+
+// the provenance envelope of n bytes in V: checks its layout and the artifact digest at W 400, and copies its
+// snapshot, request, target, profile CIDs to W 0, 32, 64, 96, the compiler and lowering identities to W 128 and
+// 160, the producer to W 512 (its length at W 256); 0, or 1
+def @prov (P32,V256,M,P32,V256,M,u64) -> (P32,V256,M,P32,V256,M,u64)
+B0(%V, %W, n:u64):
+    vp,vv,vm,u = call @uget $V #0
+    rl = urem u #4294967296 -> u64
+    p0 = udiv u #4294967296 -> u64
+    total = add.wrap p0 rl -> u64
+    exact = int.compare total n -> b1 [1]
+    small = int.compare n #4096 -> b1 [4]
+    fits = bit.and exact small -> b1
+    cbr fits B1($V $W n p0) B8($V $W #1)
+B1(%V, %W, n:u64, p0:u64):
+    k = add.wrap p0 #32 -> u64
+    vp,vv,vm,kind = call @lb $V k
+    s = add.wrap p0 #33 -> u64
+    vp,vv,vm,schema = call @lb $V s
+    c = add.wrap p0 #34 -> u64
+    vp,vv,vm,count = call @lb $V c
+    refs = add.wrap p0 #35 -> u64
+    q = add.wrap p0 #163 -> u64
+    vp,vv,vm,u = call @uget $V q
+    bl = urem u #4294967296 -> u64
+    q1 = udiv u #4294967296 -> u64
+    stop = add.wrap q1 bl -> u64
+    vp,vv,vm,form = call @lb $V q1
+    x1 = bit.xor kind #10 -> u64
+    x2 = bit.xor schema #1 -> u64
+    x3 = bit.xor count #4 -> u64
+    x4 = bit.xor stop n -> u64
+    x5 = bit.xor form #5 -> u64
+    y1 = bit.or x1 x2 -> u64
+    y2 = bit.or x3 x4 -> u64
+    y3 = bit.or y1 y2 -> u64
+    y = bit.or y3 x5 -> u64
+    good = int.compare y #0 -> b1 [1]
+    cbr good B2($V $W n refs q1 #0 #0 #0) B8($V $W #1)
+// the four reference indices in body order, a permutation of 0..3
+B2(%V, %W, n:u64, refs:u64, q1:u64, j:u64, seen:u64, bad:u64):
+    a = add.wrap q1 #1 -> u64
+    at = add.wrap a j -> u64
+    vp,vv,vm,x = call @lb $V at
+    low = bit.and x #3 -> u64
+    e0 = int.compare x #0 -> b1 [1]
+    e1 = int.compare x #1 -> b1 [1]
+    e2 = int.compare x #2 -> b1 [1]
+    e3 = int.compare x #3 -> b1 [1]
+    z0 = int.zero.extend e0 -> u64
+    z1 = int.zero.extend e1 -> u64
+    z2 = int.zero.extend e2 -> u64
+    z3 = int.zero.extend e3 -> u64
+    w1 = mul.wrap z1 #2 -> u64
+    w2 = mul.wrap z2 #4 -> u64
+    w3 = mul.wrap z3 #8 -> u64
+    o1 = bit.or z0 w1 -> u64
+    o2 = bit.or w2 w3 -> u64
+    bits = bit.or o1 o2 -> u64
+    seen2 = bit.or seen bits -> u64
+    rel = mul.wrap low #32 -> u64
+    src = add.wrap refs rel -> u64
+    dst = mul.wrap j #32 -> u64
+    vp,vv,vm,wp,wv,wm = call @cp32 $V $W src dst
+    next = add.wrap j #1 -> u64
+    more = int.compare next #4 -> b1 [3]
+    cbr more B2($V $W n refs q1 next seen2 bad) B3($V $W n q1 seen2)
+B3(%V, %W, n:u64, q1:u64, seen:u64):
+    d = add.wrap q1 #5 -> u64
+    vp,vv,vm,wp,wv,wm,same = call @eq32 $V $W d #400
+    f = add.wrap q1 #37 -> u64
+    vp,vv,vm,wp,wv,wm = call @cp32 $V $W f #128
+    g = add.wrap q1 #69 -> u64
+    vp,vv,vm,wp,wv,wm = call @cp32 $V $W g #160
+    h = add.wrap q1 #101 -> u64
+    vp,vv,vm,pl = call @lb $V h
+    start = add.wrap q1 #102 -> u64
+    stop = add.wrap start pl -> u64
+    whole = int.compare stop n -> b1 [1]
+    short = int.compare pl #64 -> b1 [4]
+    perm = int.compare seen #15 -> b1 [1]
+    match = int.compare same #1 -> b1 [1]
+    g1 = bit.and whole short -> b1
+    g2 = bit.and perm match -> b1
+    good = bit.and g1 g2 -> b1
+    cbr good B4($V $W start pl) B8($V $W #1)
+B4(%V, %W, start:u64, pl:u64):
+    wp,wv,wm = call @st $W #256 pl
+    br B5($V $W start pl #0)
+B5(%V, %W, start:u64, pl:u64, i:u64):
+    more = int.compare i pl -> b1 [3]
+    cbr more B6($V $W start pl i) B7($V $W)
+B6(%V, %W, start:u64, pl:u64, i:u64):
+    from = add.wrap start i -> u64
+    vp,vv,vm,b = call @lb $V from
+    to = add.wrap i #512 -> u64
+    wp,wv,wm = call @sb $W to b
+    j = add.wrap i #1 -> u64
+    br B5($V $W start pl j)
+B7(%V, %W):
+    br B8($V $W #0)
+B8(%V, %W, rc:u64):
+    ret $V $W rc
+end

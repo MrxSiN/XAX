@@ -1,0 +1,30 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F8 1702ea1a762d90fab41a68e71df390f9b2956ce0fead7aada837336b99a7661e
+(T0,T1,T2,T3)->(T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3)
+N0 constant 1 -> T3
+br B1(P0,P1,P2,N0)
+B1(P4:T0,P5:T1,P6:T2,P7:T3)
+N1 constant 10 -> T3
+N2 udiv P3 N1 -> T3
+N3 int.compare P7 N2 -> T4 [4]
+N4 mul.wrap P7 N1 -> T3
+cbr N3 B1(P4,P5,P6,N4) B2(P4,P5,P6,P7)
+B2(P8:T0,P9:T1,P10:T2,P11:T3)
+N5 udiv P3 P11 -> T3
+N6 constant 10 -> T3
+N7 urem N5 N6 -> T3
+N8 constant 48 -> T3
+N9 add.wrap N7 N8 -> T3
+N10 call.direct entity=F67 P8 P9 P10 N9 -> T0,T1,T2
+N11 udiv P11 N6 -> T3
+N12 constant 0 -> T3
+N13 int.compare N11 N12 -> T4 [1]
+cbr N13 B3(N10,N10.R1,N10.R2) B2(N10,N10.R1,N10.R2,N11)
+B3(P12:T0,P13:T1,P14:T2)
+ret P12 P13 P14
+T0 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T1 form4 fa9bd62ea14b1905accb9b5eba8bf112696d2e9948af7ca7d28521b5b6eaaee4
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits64
+T4 bits1

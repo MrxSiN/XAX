@@ -1,0 +1,8 @@
+R bc2eec762ab4a8e95e2d3a1b76ed1af4291c70c6cbddb655a490b75f9d373b1f
+F93 fa6250d8ecd9dd06ba0493c0d659c7f3b94d044b73d156ba46e41c3eecdf93eb
+(T0,T1)->(T1)
+B0(P0:T0,P1:T1)
+N0 call.foreign entity=5d5071125f01d292b590cd994ca90d3a531408f8e39031ff2f0537209abff1ac P0 P1 -> T1
+ret N0
+T0 bits32
+T1 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b

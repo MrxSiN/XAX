@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env -i PATH=/usr/bin:/bin HOME=/root WINEDEBUG=-all WINEPREFIX=/tmp/claude-0/s/057629755247/scratchpad/b/wp /usr/lib/wine/wine64 "$@"

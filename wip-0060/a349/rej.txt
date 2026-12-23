@@ -1,0 +1,5 @@
+code XAX.WORKSPACE.BATCH
+entity batch
+rule WORKSPACE-BATCH-HANDLE
+expected N<i> of the function
+actual 78

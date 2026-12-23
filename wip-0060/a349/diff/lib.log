@@ -1,0 +1,11 @@
+exports add_overflows_s64 add_overflows_u64 add_sat_s64 add_sat_u64 mul_overflows_u64 sub_overflows_s64 sub_overflows_u64 sub_sat_s64 sub_sat_u64
+add_overflows_s64 op 80 cases 625 mismatches 0
+add_overflows_u64 op 79 cases 1250 mismatches 0
+add_sat_s64 op 86 cases 1875 mismatches 0
+add_sat_u64 op 85 cases 2500 mismatches 0
+mul_overflows_u64 op 83 cases 3125 mismatches 0
+sub_overflows_s64 op 82 cases 3750 mismatches 0
+sub_overflows_u64 op 81 cases 4375 mismatches 0
+sub_sat_s64 op 88 cases 5000 mismatches 0
+sub_sat_u64 op 87 cases 5625 mismatches 0
+exit 0

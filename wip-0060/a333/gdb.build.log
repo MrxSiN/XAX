@@ -1,0 +1,93 @@
+Catchpoint 1 (syscall 'mmap' [9])
+Catchpoint 2 (syscall 'munmap' [11])
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9ddad in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9ddad in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9ddee in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9ddee in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9de2f in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9de2f in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9de70 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9de70 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9deb1 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9deb1 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9def2 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9def2 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9df33 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9df33 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9df74 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9df74 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9dfba in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9dfba in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9dffb in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9dffb in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e03c in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e03c in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e07d in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e07d in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e0c3 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e0c3 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e104 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e104 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e145 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e145 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e186 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e186 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e1c7 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e1c7 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e208 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e208 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e249 in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e249 in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e28a in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e28a in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e2cb in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e2cb in ?? ()
+
+Catchpoint 1 (call to syscall mmap), 0x0000000000e9e30c in ?? ()
+
+Catchpoint 1 (returned from syscall mmap), 0x0000000000e9e30c in ?? ()
+
+Catchpoint 2 (call to syscall munmap), 0x0000000000ea33e0 in ?? ()
+[Inferior 1 (process 4274) exited normally]

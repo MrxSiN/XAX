@@ -1,0 +1,5 @@
+exec(open('/tmp/claude-0/s/057629755247/scratchpad/a349/mk.py').read())
+f,objs=binop(79,32)
+open(sys.argv[1],'wb').write(store(f, objs, x86_64_windows_pe_target()))
+f,objs=binop(Operation.ADD_WRAP,32)
+open(sys.argv[2],'wb').write(store(f, objs, x86_64_windows_pe_target()))

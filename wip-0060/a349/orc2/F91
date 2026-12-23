@@ -1,0 +1,30 @@
+R ae382616b214769ac921c2a7074c8f417bd7908b9e7e77177ed2f43916916ea3
+F91 f5b34ab75d4b7073d80657cf153f3fd4af383d84a8c32235d64d17d86e3a0903
+(T0,T1,T2,T3)->(T3,T0,T1,T2)
+B0(P0:T0,P1:T1,P2:T2,P3:T3)
+N0 constant 0 -> T3
+br B1(P0,P1,P2,N0,N0)
+B1(P4:T0,P5:T1,P6:T2,P7:T3,P8:T3)
+N1 int.compare P7 P3 -> T4 [6]
+cbr N1 B3(P4,P5,P6,P8) B2(P4,P5,P6)
+B2(P9:T0,P10:T1,P11:T2)
+N2 int.truncate P7 -> T5
+N3 checked.load.bits.le P9 N2 P11 -> T6,T2 [1,1]
+N4 int.zero.extend N3 -> T3
+N5 constant 48 -> T3
+N6 sub.wrap N4 N5 -> T3
+N7 constant 10 -> T3
+N8 mul.wrap P8 N7 -> T3
+N9 add.wrap N8 N6 -> T3
+N10 constant 1 -> T3
+N11 add.wrap P7 N10 -> T3
+br B1(P9,P10,N3.R1,N11,N9)
+B3(P12:T0,P13:T1,P14:T2,P15:T3)
+ret P15 P12 P13 P14
+T0 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T1 form4 3f5c8e3779860667ed838f1c7bb30d71b46ddd4f748ba76b5572e95efbed172c
+T2 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T3 bits64
+T4 bits1
+T5 bits32
+T6 bits8
