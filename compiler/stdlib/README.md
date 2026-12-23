@@ -77,8 +77,8 @@ Each end of the channel is a linear resource with one type for each protocol ste
 server end kind 3002, each with states 1, 2 and 3. As [ADR-508](../../XAX_DECISIONS.md#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23) describes for typestate protocols, the
 types carry no flags and no transitions. A step is a foreign
 declaration of the system call that takes the end in one state and returns it in the next; the exports wrap these
-declarations. A call with an end in another state is a type error that `xaxc verify` rejects, and so are
-`resource.acquire`, `resource.transition` and `resource.release` applied to a channel type or value.
+declarations. A call with an end in another state is a type error that `xaxc verify` rejects. So are
+`resource.transition` and `resource.release` of a channel end, and `resource.acquire` of a channel type.
 
 | Export | Takes end | Gives end | Result |
 |---|---|---|---|
@@ -106,7 +106,8 @@ the family parameter is the view extent.
 
 Limits: the operating system's transport and the foreign declarations (which state a call takes and gives) are
 trusted, the peer is not trusted for shape, and the two descriptors are assumed below 65,536. A state is not tied to a
-descriptor: the caller passes each end with its own descriptor. As for every ADR-493 subset, a program that does not go through these exports gets no guarantee.
+descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these exports; they are not a proof that no program can send or
+receive out of order.
 No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
 built from one protocol declaration, and typestate through callbacks
