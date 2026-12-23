@@ -41,6 +41,8 @@ AAPCS64 on Android, Win64 on Windows; all four arguments travel in registers.
 | 4 | The host ended the input |
 | 5 | The host returned a read value outside 0 to 255 and other than -1 |
 | 6 | The liveness budget ran out: more than N loop-body entries since the last read (release 0048) |
+| 7 | int32 cells only: a cell would leave int32 (release 0060) |
+| 8 | int32 cells only: `.` on a cell outside 0 to 255; the host is not called (release 0060) |
 
 - `tape` must be a zero-filled, writable 2,147,246,080-byte region (the decision's view; a lazily committed
   reservation costs only the pages a program touches: `mmap` with `MAP_NORESERVE` on Android, `MEM_RESERVE` plus
@@ -53,6 +55,9 @@ AAPCS64 on Android, Win64 on Windows; all four arguments travel in registers.
   count again from 0. A folded group counts none: BBC's -O1 writes a clear loop as CLEAR and a multiply loop as
   `[`, then only ADD, MUL, CHECK and MOVE, then CLEAR, then `]` (its body runs at most once); -O0 folds nothing, so
   every loop counts there. The G29 host uses N = 100,000.
+- **int32 cells** (`--cells int32`, release 0060, [INT32.md](INT32.md)): the tape is the same region, read as
+  536,811,520 little-endian signed 32-bit cells at 4-byte steps. `,` stores 0 to 255. The plain forms' statuses 4 and
+  5 mean something else here, so the two int32 failures have their own numbers, 7 and 8. A budget failure is still 6.
 - Calls are synchronous on the caller's thread; the decision keeps no state outside the tape.
 - `ctx` is passed to `io` unchanged.
 
@@ -110,7 +115,7 @@ framing `frame_io` for the two targets (`bbc` stores the target as 2 or 3 where 
   body; a folded group's check block only jumps to the body. A helper, `fold`, scans the `[`'s body in the record
   to tell the two apart. A `,` that stored its byte passes 0 as the count. Block 3, the `limits` status, returns
   3 + 3 x its second parameter: B0 passes 0 (status 3) and a check block 1 (status 6), so B0, its constants and
-  the reference indexes are unchanged; the blocks after a `[` move up by one per earlier `[`.
+  the reference indexes are unchanged (with int32 cells it returns 3 + the parameter, which is 0, 3, 4 or 5); the blocks after a `[` move up by one per earlier `[`.
 - A host request is a package with two modules: `bfc_io_abi_v1` (the build entry) and the decision with its
   `bfc_io_v1` export. `frame_io` writes one `REPLACE_REFERENCE` of the second module, with the export symbol and
   module objects it hashes (an export symbol names its function's CID in its body, so it is rebuilt per program).
@@ -128,7 +133,7 @@ committed); their placeholder decision is `imp_io`'s decision for `,.`, so the h
 
 ## Limits
 
-- Cells are 8-bit and wrap (#266 adds 32-bit cells).
+- Cells are 8-bit and wrap, or checked 32-bit with `--cells int32`.
 - hanoi at -O1 does not build as an Android shared object in either decision form; its DLL builds.
 - hanoi at -O0 declines as a callback DLL (exit 5), with and without the liveness budget (EXECUTED 2026-11-30).
 

@@ -33,7 +33,8 @@ decoder and `compile_bfx` transactions that implement them. Where older sections
 directory describe id `01`, its u32 count, power opcodes or the packer, they are historical.
 
 [INT32.md](INT32.md) (2026-12-02, release 0049): BFX id `03` with a profile byte replaces `02`; checked int32
-cells for the standard importer and `bbc --cells int32` ([transactions/int32/](transactions/int32/README.md)).
+cells and `bbc --cells int32` ([transactions/int32/](transactions/int32/README.md)); folded at `-O1` and in the
+callback forms since release 0060.
 
 [GMUL.md](GMUL.md) (2026-12-05, issue #296): BFX opcode `05`, a multiply that checks and adds only when the
 current cell is not 0, in the decoder and both importers ([transactions/gmul/](transactions/gmul/README.md)). BBC's
