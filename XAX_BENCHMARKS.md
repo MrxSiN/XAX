@@ -1306,7 +1306,7 @@ Every sample, in round order (user seconds; peak RSS in KiB):
 | `build` | before | 110.62, 152.93, 146.20, 164.32, 159.27 | 2,989,232, 2,989,232, 2,989,232, 2,989,488, 2,989,488 |
 | `build` | after | 122.58, 128.79, 107.86, 162.57, 127.31 | 2,884,560, 2,884,612, 2,883,804, 2,883,852, 2,884,208 |
 
-Read the memory columns only. Other processes shared the machine during the run: user time for one arm of `build` varies by up to 54 s between rounds, more than the difference between the arms, so the times support no claim of a gain or a loss.
+Read the memory columns only. Other processes shared the machine during the run: user time for one arm of `build` varies by more than 50 s between rounds, more than the difference between the arms, so the times support no claim of a gain or a loss.
 
 ## Part III — Host setup
 
