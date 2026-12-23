@@ -85,7 +85,7 @@ class OI07DmaVocabularyTests(unittest.TestCase):
         )
 
     def test_committed_evidence_reproduces(self):
-        committed = json.loads((Path(__file__).parents[1] / "benchmarks" / "oi07_dma_contract_owned_evidence.json").read_text())
+        committed = json.loads((Path(__file__).parents[1] / "benchmarks" / "oi07_dma_evidence.json").read_text())
         self.assertEqual(collect_evidence(), committed)
 
 

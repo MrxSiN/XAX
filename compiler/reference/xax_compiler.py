@@ -1811,7 +1811,7 @@ def _oi07_dma_target(*, coherent: bool) -> SemanticObject:
 
     bits32 = TargetValueConstraint(TargetValueConstraintKind.BITS, 32)
     effect = TargetValueConstraint(TargetValueConstraintKind.EFFECT, EffectDomain.DEVICE, 7)
-    state = lambda value: TargetValueConstraint(TargetValueConstraintKind.CONTRACT_OWNED_RESOURCE, DMA_RESOURCE_KIND, int(value))
+    state = lambda value: TargetValueConstraint(TargetValueConstraintKind.RESOURCE, DMA_RESOURCE_KIND, int(value))
     host_unmapped = state(DmaResourceState.HOST_UNMAPPED)
     host_mapped = state(DmaResourceState.HOST_MAPPED)
     host_dirty = state(DmaResourceState.HOST_DIRTY)
@@ -2541,12 +2541,7 @@ def dma_resource_types() -> tuple[SemanticObject, ...]:
         DmaResourceState.HOST_STALE: (DmaResourceState.HOST_MAPPED,),
     }
     return tuple(
-        resource_type(
-            DMA_RESOURCE_KIND,
-            int(state),
-            flags=ResourceFlags.CONTRACT_OWNED,
-            transitions=tuple(int(item) for item in transitions[state]),
-        )
+        resource_type(DMA_RESOURCE_KIND, int(state), transitions=tuple(int(item) for item in transitions[state]))
         for state in DmaResourceState
     )
 
