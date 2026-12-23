@@ -333,7 +333,7 @@ device-pending  device work is outstanding and explicit synchronization is requi
 host-stale      host ownership returned but invalidate is required before host read
 ```
 
-The prototype encodes these states as compact integers 1–6 under one experimental DMA resource kind. The semantic names and transition meaning are the standard; a future store-local/interner encoding may compress the numbers without changing meaning. No separate DMA object kind is introduced.
+The prototype encodes these states as compact integers 1–6 under one experimental DMA resource kind. Its types are contract-owned (§10.3). The semantic names and transition meaning are the standard; a future store-local/interner encoding may compress the numbers without changing meaning. No separate DMA object kind is introduced.
 
 The shared legal transition envelope demonstrated by the two packages is:
 
