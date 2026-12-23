@@ -124,6 +124,61 @@ gives the table's results, and the reference gives the same verdicts and rules. 
 (1,536 bytes each, SHA-256 `178a4b5d…` and `67e8a8a3…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
 neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
 
+## Ledgers 0060-checked: typing of the checked and saturating operations (ADR-498, issue #349)
+
+| Batches | Store | Change |
+|---|---|---|
+| `0060-checked-01-*` to `0060-checked-08-*` | the driver | eight functions |
+| `0060-checked-typing-01-*` to `0060-checked-typing-05-*` | `xax_op_typing.xax` | the five functions of the same rules |
+
+Each batch changes one function, because the edit engine does not replace a function and its ancestor in one batch.
+Two kinds of change, nothing else:
+
+- **Known operations.** A check `operation <= 78` becomes `operation <= 95`.
+- **Binary integer class.** A test `operation == urem` (or the last test of the same chain) also holds for 79 to 95, so
+  the operations get the arity and type rules of `add.wrap`.
+
+A target cannot list the operations (`TARGET-OPERATIONS-CANONICAL`) and no backend lowers them, so `build` rejects a
+program that has one. The table gives the rule for each target family; a used result, an unused result, constant
+operands and a node in a callee all give it.
+
+| Target family | Rule |
+|---|---|
+| x86-64 (Windows, Linux) | `NATIVE-OP-TARGET-SUPPORTED` |
+| AArch64 | `AARCH64-OP-TARGET-SUPPORTED` |
+| RISC-V | `RISCV64-OP-TARGET-SUPPORTED` |
+| WebAssembly | `WASM-OP-TARGET-SUPPORTED` |
+| SPIR-V | `SPIRV-OP-TARGET-SUPPORTED` |
+| JVM | `JVM-OP-TARGET-SUPPORTED` |
+| Android arm64 library | exit 2 (declined) |
+
+### Fixtures
+
+- `checked-w1`, `-w8`, `-w16`, `-w32` and `-w64`: one function per operation at that width, and an `edges` function that
+  returns the number of its checks that fail (0). They run on the native oracle only. `checked-traps.tsv` lists the
+  calls and their results.
+- `checked-reject-*`: malformed uses, rejected with `TYPE-BITS`, `GRAPH-OP-TYPE` or `GRAPH-OP-ARITY`, and operation 96,
+  rejected with `GRAPH-OP-SUPPORTED`.
+
+The `expected` list of `GRAPH-OP-SUPPORTED` still names operations 1 to 78. The Python reference does not know the
+operations and rejects all of them with that rule: it is migration debt (ADR-405), and the native oracle defines them.
+
+Views and batches write the operations as `op79` to `op95`; they have no names there yet.
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,448,954 bytes; C1
+builds the same bytes again):
+
+- `xaxc verify` accepts the changed driver and the changed `xax_op_typing.xax`.
+- The table's rules, for operations 79, 85, 91 and 93 (JVM and Android: 79 and 91), beside `add.wrap`, which builds.
+- For 15 malformed shapes, each of the 17 operations gets the verdict and rule of `add.wrap`.
+- The native oracle gives every result of `checked-traps.tsv`.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the seed. 153 build and 242 verify.
+
+NOT RUN: Windows, and DEX (its request form for one program declines with and without the operations).
+
 ## `stack`: a program that declares a bounded stack (ADR-499, issue #352; ADR-500, issue #460)
 
 The ledger transaction `0060-bounded-stack` adds three functions to the driver and one call in its `main`: the check of
