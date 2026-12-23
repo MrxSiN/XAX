@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
   - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
   - [ADR-490 — `xax.text` UTF-8 and UTF-16 conversion in WTF-8 (issue #447, release 0059, 2026-12-19)](#adr-490--xaxtext-utf-8-and-utf-16-conversion-in-wtf-8-issue-447-release-0059-2026-12-19)
   - [ADR-489 — Win64 callbacks with OS authority: the `win64-c-effect` entry (issue #446, release 0059, 2026-12-19)](#adr-489--win64-callbacks-with-os-authority-the-win64-c-effect-entry-issue-446-release-0059-2026-12-19)
@@ -4958,6 +4959,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. |
+| Decision | (1) **Record.** An artifact's SBOM-equivalent record is the text format `xax-closure-v1`: artifact BLAKE3 digest and length, snapshot, request, target and profile CIDs, compiler and lowering identities, producer, then every object CID with its kind, each `foreign-function-v1` declaration's ABI, library and symbol, and each package's logical identity. (2) **Derivation.** It is derived only from the build's provenance, snapshot and artifact, by a native tool outside the compiler (`compiler/bootstrap/closure-tool/`, whose README owns the format). The tool writes nothing unless the digests, CIDs and reference closure agree. (3) **Meaning.** It is derived data: not a semantic object, not an attestation and not a build output. |
+| Rationale | #354 item 4: the provenance already binds the artifact digest to the snapshot, and the snapshot holds every object of the closure, so no compiler or provenance change is needed. The driver stays unchanged and any earlier build with its provenance can be described. Text with one line per fact compares with `diff`. |
+| Alternatives | A record written by `xaxc build`: a driver change for data that is already derivable. CycloneDX or SPDX JSON: package-and-license models that do not carry CIDs, kinds or ABI imports; a converter can come later. An `evidence` tool command: that tool is release machinery with a different job. |
+| Limits | Unsigned. It lists the snapshot closure's declarations, not the artifact's linked import table. Kind 6 families other than `foreign-function-v1` are listed as objects only. No compiler test covers the tool yet. |
+| Evidence | EXECUTED on Linux x86-64: see `compiler/bootstrap/closure-tool/README.md` "Checked". The Windows store is NOT RUN. |
 
 ## ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)
 
