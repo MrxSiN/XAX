@@ -26,3 +26,22 @@ the same in both stores. They were generated from function views by scratch tool
   around private copies `@argc0`, `@argv0`, `@cb0`).
 
 What they do: [INT32.md](../../INT32.md).
+
+## Release 0060: folded int32 records and the callback forms (issue #455)
+
+| Batch | Store | Parent root | Result root |
+|---|---|---|---|
+| `0060-int32-fold-bbc.batch` | `../../bbc.xax` | `7aa3751e…` | `733f110f…` |
+| `0060-int32-fold-request.batch` | `../../bbc_request.xax` | `02ed799a…` | `ac8fa0e0…` |
+
+The two batches differ only in their `R` line. Each defines and replaces:
+
+- `@std32`: the standard importer. It lowers CLEAR, ADD, CHECK and MOVE for profile `01` and drops the pre-pass flag
+  that declined them. In profile `01` the seven int32 constants now come before the constant pool.
+- `@io32`: the callback importer. It lowers profile `01` (it returned status 7 before).
+- `@cbfx32` and `@fold32`: `compile_bfx` runs the fold at level `1` in both profiles and puts the profile byte in front
+  of its input. `@fold32` is BBC's `compiler/fold.bf` (SHA-256 `e5526f4d…`) compiled by the release 0059 `bbc.exe`
+  with `bind windows-x86_64 -O1`, with the source view's type and bound (268,500,991) in place of the tape's. The
+  fold it replaces was a `-O0` import.
+
+A profile `00` record imports to the same decision as before, byte for byte.

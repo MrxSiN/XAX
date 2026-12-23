@@ -56,5 +56,5 @@ mask, one load of cell `p` per group).
 ## Limits
 
 - No BBC program emits `05` yet; the handler is tested through a `fold.bf` that does (see the evidence).
-- Profile `01` (int32) does not fold, so it never sees `05`.
+- Profile `01` (int32) does not fold multiply loops, so it never sees `05`.
 - Android ARM64 builds use the same importer; no phone run is recorded here (see the evidence).

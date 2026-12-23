@@ -477,6 +477,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
   - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
+  - [ADR-492 — Folded int32 records and int32 callback decisions (issue #455, release 0060, 2026-12-23)](#adr-492--folded-int32-records-and-int32-callback-decisions-issue-455-release-0060-2026-12-23)
   - [ADR-490 — `xax.text` UTF-8 and UTF-16 conversion in WTF-8 (issue #447, release 0059, 2026-12-19)](#adr-490--xaxtext-utf-8-and-utf-16-conversion-in-wtf-8-issue-447-release-0059-2026-12-19)
   - [ADR-489 — Win64 callbacks with OS authority: the `win64-c-effect` entry (issue #446, release 0059, 2026-12-19)](#adr-489--win64-callbacks-with-os-authority-the-win64-c-effect-entry-issue-446-release-0059-2026-12-19)
   - [ADR-488 — A notification listener service declares its bind permission (issue #443, release 0059, 2026-12-19)](#adr-488--a-notification-listener-service-declares-its-bind-permission-issue-443-release-0059-2026-12-19)
@@ -5073,6 +5074,17 @@ operations, shown by native rejection fixtures.
   ([`XAX_SPEC.md` §21.9f](XAX_SPEC.md#219f-spir-v-compute-for-vulkan), ADR-124), its native build (ADR-321) and the XAX
   Vulkan host batches in `compiler/benchmarks/vulkan_gpu/`, which check none of the launch requirements by rule.
 - **Specification or verifier change:** none. Structured lowering (#301) must keep the same rules.
+
+## ADR-492 — Folded int32 records and int32 callback decisions (issue #455, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). |
+| Decision | (1) Both BBC importers lower CLEAR, ADD, CHECK and MOVE in BFX profile `01`. CLEAR of a negative cell is an overflow. ADD is one bounds check and one checked addition. (2) `compile_bfx` runs its fold at level `1` in profile `01` too, with the profile byte in front of the fold's input. (3) The callback decision runs profile `01` and returns two new statuses: 7 when a cell would leave int32, 8 for `.` on a cell outside 0 to 255 (the host is not called). The plain forms keep 4 and 5. |
+| Rationale | BBC's int32 design (`docs/26_INT32_PROFILE.md` in BBC) fixes the meaning of the folded forms, so lowering them needs no new format. In the callback interface 4, 5 and 6 are taken, and a host must be able to tell "the input ended" from an overflow; reusing them would change what existing hosts see. |
+| Alternatives | One int32 status for both callback failures: loses which one it was. Statuses 4 and 5 in both forms with the callback's own ones moved: breaks every existing host. Folding multiply loops with per-target checks: reports an overflow where the source first fails at the tape edge, so it needs its own proof; they stay loops. A second fold function for int32: BBC keeps one `fold.bf`. |
+| Limits | After a nonzero status the tape is unspecified. The liveness budget counts no entries of a folded clear loop, as in the byte profile. |
+| Evidence | `compiler/integration/bfx/int32_fold_evidence.json`: both stores verify; byte-profile output equals release 0059's `bbc.exe` on 633 of 633 runs; int32 programs agree with an independent interpreter under Wine and qemu. Windows and phone: NOT RUN. |
 
 ## ADR-491 — Release records signed with the owner's Ed25519 key (issue #354, 2026-12-19)
 
