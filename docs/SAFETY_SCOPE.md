@@ -2,7 +2,8 @@
 
 A safety claim about XAX names its mechanism. This document classifies the domains that the safety audit
 ([#358](https://github.com/MrxSiN/XAX/issues/358)) lists beyond memory safety: each is guaranteed by the verifier
-(with its rule), guaranteed by a platform library (with the contract it checks), or out of scope (with the reason).
+(with its rule), guaranteed by a target contract or a platform library (with the contract it checks), in scope and not
+yet covered (with what is missing), or out of scope (with the reason).
 Nothing here adds a rule; the rules are in the documents linked. The foreign-code boundary every claim stops at is in
 [`TRUST_BOUNDARY.md`](TRUST_BOUNDARY.md).
 
@@ -20,6 +21,9 @@ Nothing here adds a rule; the rules are in the documents linked. The foreign-cod
   resource states). The property holds if the contract matches the hardware; the contract is trusted.
 - **Platform library:** a library checks the property at run time or by construction under its own contract; programs
   that bypass the library get no guarantee.
+- **In scope, not yet covered:** XAX intends to guarantee a stated subset and does not yet. The class in parentheses is
+  the planned one. The subset, its trusted parts and its exclusions are recorded in
+  [ADR-493](../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23).
 - **Out of scope:** XAX makes no claim, for the reason given.
 
 ## 2. Domains
@@ -28,14 +32,15 @@ Nothing here adds a rule; the rules are in the documents linked. The foreign-cod
 |---|---|---|---|
 | Hardware and device I/O: MMIO | Target contract | `device<K>` contracts and a target-defined address space ([`04_MEMORY_RESOURCES.md` §8.3](04_MEMORY_RESOURCES.md#83-mmio-and-device-memory)): access widths, alignment, read/write availability and side effects are checked against the declared contract; volatile accesses keep their trace (§8.2). | The contract is trusted to describe the device. No production target ships a device contract yet; the board profile uses fixed placement only. |
 | Hardware and device I/O: DMA | Target contract | The six OI-07 buffer states on `resource<K,state>` ([§8.4](04_MEMORY_RESOURCES.md#84-dma)): a missing cache clean, invalidate or synchronize fails the target contract (`TARGET-OPERATION-TYPE`). | Experimental resource kind; the device's own access to memory is outside XAX. |
-| GPU | Out of scope for now | OI-34 (first production GPU target) is open; SPIR-V/Vulkan lowering is tracked in [#301](https://github.com/MrxSiN/XAX/issues/301). Launch, transfer and synchronization are explicit effects when the target exists. | No GPU memory-safety or race-freedom claim is made. |
-| Energy and thermal | Out of scope | XAX has no model of power or temperature; a cost model estimates instructions, not joules. | A platform library could enforce budgets through platform capabilities; none exists. |
-| Physical actuation | Out of scope | Effects on the physical world go through foreign or device calls whose consequences XAX cannot see. | Application-specific invariants ([#356](https://github.com/MrxSiN/XAX/issues/356)) could state preconditions on actuator commands; not implemented. |
-| Distributed systems | Out of scope | Network and IPC are platform capabilities ([`XAX_SPEC.md` §12.4](../XAX_SPEC.md#124-platform-capabilities)); XAX verifies each process separately and makes no claim about protocols, consensus or partial failure. | Protocol and typestate checking is a possible library capability (#358). |
+| GPU | In scope, not yet covered (target contract, platform library) | Planned ([ADR-493](../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)): the `spirv-vulkan-compute-v1` kernel rules ([`XAX_SPEC.md` §21.9f](../XAX_SPEC.md#219f-spir-v-compute-for-vulkan)) and a checked XAX host launch. | No GPU memory-safety or race-freedom guarantee yet; other GPU APIs are excluded. |
+| Energy and thermal | In scope, not yet covered (platform library) | Planned ([ADR-493](../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)): work units gated on the platform's reported thermal status. | No library exists. Joules, watts and temperatures are excluded; a cost model estimates instructions, not energy. |
+| Physical actuation | In scope, not yet covered (target contract, platform library) | Planned ([ADR-493](../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)): actuator commands as target operations with resource states, and run-time command limits. | No actuator package exists. Physical consequences are excluded; application invariants are [#356](https://github.com/MrxSiN/XAX/issues/356). |
+| Distributed systems | In scope, not yet covered (platform library) | Planned ([ADR-493](../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)): two-party protocols as resource states over platform network or IPC capabilities ([`XAX_SPEC.md` §12.4](../XAX_SPEC.md#124-platform-capabilities)). | No library exists; XAX verifies each process separately. Needs typestate across calls ([#458](https://github.com/MrxSiN/XAX/issues/458)). Consensus and liveness are excluded. |
 | Updates | Verifier (artifact identity) and out of scope (deployment) | Every object is content-addressed and checked against its CID ([§15.6](../XAX_SPEC.md#156-integrity-signatures-provenance-trust)); a release pins exact seeds. | Producer identity and signatures are not provided ([#354](https://github.com/MrxSiN/XAX/issues/354)); rollout, rollback and crash consistency of an update are the platform's. |
 
 ## 3. Reading a claim
 
 - "Verified" means the verifier class above, for XAX code only; it never covers a foreign callee.
 - "Checked against the target contract" means the contract is trusted.
+- A domain marked in scope, not yet covered, carries no XAX guarantee.
 - A domain marked out of scope carries no XAX guarantee, even when a program in it was compiled by XAX.
