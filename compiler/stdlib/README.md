@@ -71,7 +71,7 @@ The qemu trace holds instruction addresses only. Data addresses on AArch64 are c
 A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86-64 `AF_UNIX` stream socket pair
 (the distributed subset of
 [ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
-described in [ADR-513](../../XAX_DECISIONS.md#adr-513--two-safety-scope-pieces-a-two-party-channel-library-and-gpu-kernel-fixtures-issue-462-release-0060-2026-12-23)).
+described in [ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)).
 
 Each end is a linear resource whose state is the protocol step: the client end has kind 3001 and the server end kind
 3002, each with states 1, 2 and 3. A call with an end in another state is a type error that `xaxc verify` rejects.
@@ -103,3 +103,33 @@ No authentication, encryption, timeout, reconnection or third party; a silent pe
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
 built from one protocol declaration, and typestate through callbacks
 ([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
+
+## `xax.platform.thermal`
+
+A gate before each unit of work (the energy and thermal subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+[ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)),
+for Linux x86-64.
+
+`gate(limit, path view, buffer view, filesystem)` reads the platform's thermal report from the named file and returns
+0 (start the unit), 1 (the report is above `limit`) or 2 (no report: the file cannot be opened or read, or it is not 1
+to 15 bytes of decimal digits with an optional final newline). The caller must stop on 1 and 2.
+
+The report is a throttling level the platform publishes as a number, for example
+`/sys/class/thermal/cooling_device<n>/cur_state`. What the levels mean belongs to the platform. A temperature is not a
+report in this sense: ADR-493 excludes temperatures. A test source (any regular file) is an injected source.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.platform.thermal.harness.xax` | `xax.platform.thermal.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `66a74d6c…`; verify accepts |
+| `xax.platform.thermal.xax` | the harness's `gate`, packaged by `xax_build.package` | harness | root `ab4e56fb…`; verify accepts |
+| (not committed) | `xax.platform.thermal.windows.batch` on the harness | `66a74d6c…` | `xaxc build` rejects with `NATIVE-FOREIGN-ABI` |
+
+The harness reads a mode byte and a path from standard input, runs up to four units with limit 1, and exits with
+16 times the verdict plus the number of units run. In mode 1 the third unit writes `3` to the source.
+`tests/test_xax_thermal.py` covers: all units under the limit; no unit over the limit, at the start and after a change;
+no unit after a failed query; and the Windows rejection. The run against the real platform report is skipped on a host
+with no cooling device.
+
+The energy and thermal row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: no real platform
+report has let a unit run yet (NOT RUN). Joules, watts, temperatures and the heat of one unit are excluded.
