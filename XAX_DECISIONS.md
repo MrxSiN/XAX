@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)](#adr-510--translation-validation-compiled-functions-against-the-native-oracle-issue-461-release-0060-2026-12-23)
   - [ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)](#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)
   - [ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)](#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23)
   - [ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)](#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23)
@@ -4965,6 +4966,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). A tool and its record; no compiler, verifier or level change. |
+| Problem | #461 asks for evidence that the machine code means what the verified graph means. The release gates compare compiler with compiler (C1 = C2) and hosted programs on fixed cases; `xaxc diff` compares two stores, not a store with its code. |
+| Decision | (1) Differential validation, not proof: `compiler/bootstrap/validate-tool/validate.sh` builds, for each function of a stated subset, a harness that runs the function's compiled code on 512 edge and pseudo-random input tuples and compares each result or trap with the native oracle (ADR-405, independent of the compiler). The harness is a native XAX batch; the runner is a thin shell script. (2) The subset (1 to 4 integer parameters of 8 to 64 bits, one integer result, no foreign call, raw address or heap view, inside the oracle's slices) is stated in the tool's README, and every function outside it is listed as skipped with the reason. (3) Targets: x86-64 natively; AArch64 under `qemu-aarch64`, labelled emulated. (4) A release records both transcripts as `compiler/bootstrap/evidence/records/<n>.validate`, beside the V2 record; the V2 levels are unchanged and `rotate.sh` does not read it. |
+| Alternatives | A proof of each lowering (a proof tool is the owner's decision, ADR-511). A validator that reads the emitted bytes and proves them equal to the graph: a second backend's worth of work. Comparing with the Python reference executor: migration debt (ADR-405). |
+| Limits | Inputs not tried are not checked. A function is compiled inside the harness, possibly inlined, so the bytes of a particular image are not checked. Trap payloads are not compared. The production compiler's own functions take heap views: 1 of the driver's 1,106 functions is in the subset, so this does not validate the compiler. |
+| Evidence | `compiler/bootstrap/validate-tool/README.md` "Evidence". |
 
 ## ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)
 
