@@ -478,6 +478,8 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)](#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)
   - [ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)](#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23)
   - [ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)](#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23)
+  - [ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)](#adr-512--functional-contracts-wait-for-the-owners-decision-on-adr-452-issue-356-release-0060-2026-12-23)
+  - [ADR-506 — Real-time profiles: nothing is checked in 0060; the first profile is restricted-v1 (issue #353, release 0060, 2026-12-23)](#adr-506--real-time-profiles-nothing-is-checked-in-0060-the-first-profile-is-restricted-v1-issue-353-release-0060-2026-12-23)
   - [ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)](#adr-504--threads-and-shared-memory-one-ownership-rule-at-the-spawn-and-termination-summaries-issues-350-and-456-release-0060-2026-12-23)
   - [ADR-502 — What the independent checker's semantic mode checks: constants, packages and block dominance (issue #354, release 0060, 2026-12-23)](#adr-502--what-the-independent-checkers-semantic-mode-checks-constants-packages-and-block-dominance-issue-354-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
@@ -5015,6 +5017,28 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Limits | A value carries its state, not the identity of the session: two sessions of one protocol have the same types, and the verifier does not check that a step's value and handle belong together. A declaration that takes only the raw handle is outside the protocol. A callback that continues a protocol is not provided. The fixtures show mistakes a program can make with the protocol's declarations; they are not a claim against the author of the declarations. |
 | Alternatives | List the transitions in the types: a `resource.transition` would then move the state without the step having run. A protocol object kind in the kernel: no requirement needs it beyond these rules. |
 | Evidence | EXECUTED 2026-12-23: ten stores under `compiler/bootstrap/evolution/native/0060/` (`protocol-*`, table in its `README.md`), two accepted and eight rejected by the seed and the reference with the same rules; the accepted programs exit 42 under Wine 9.0. Windows: NOT RUN. |
+
+## ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Deferral, the agent's call under the owner's standing rule to decide (2026-12-23). It does not accept ADR-452, which needs the owner. No specification, schema, verifier or compiler change. |
+| Problem | #356 asks for preconditions, postconditions and invariants as semantic objects, an optional SMT prover outside the trusted core, and refinement types on `bits<N>`. |
+| Deferred, and why | Obligations: ADR-452 is the proposal and awaits the owner. Refinement types and a prover: a refinement is a precondition on a value, so its form follows the obligation form ADR-452 settles; adding types first would make two ways to state the same fact. A trusted SMT solver stays rejected (OI-19). |
+| What XAX has today | Checked accesses and operations trap instead of going out of bounds. A program can state a condition itself (compare, `cbr`, `trap`), which is a runtime check and not a proof. The x86-64 backends prove some ranges and drop the check ([ADR-148](#adr-148--x86-64-register-path-range-proven-checks-lowering-view-and-call-aware-allocation-oi-38), [ADR-453](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)): facts of a lowering, not contracts a caller can state or rely on. |
+| Next step | The owner accepts, changes or rejects ADR-452. If accepted, its own first changes: the schema tag, the oracle's enumeration mode, the profile gate in `xaxc build` and the tests its "Acceptance" row lists. Range contracts on `bits<N>` are then proposed as predicates a backend may use once verified. |
+| Evidence | NOT RUN: nothing is implemented. ADR-452's fixtures (`compiler/tests/fixtures/obligations`) are its evidence, not this record's. |
+
+## ADR-506 — Real-time profiles: nothing is checked in 0060; the first profile is restricted-v1 (issue #353, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Deferral, the agent's call under the owner's standing rule to decide (2026-12-23). No specification, verifier or compiler change, and no profile that is not enforced is added. |
+| Problem | #353 asks for a strict profile (no allocation, no foreign call without a timing contract, no unbounded loop, no recursion), a bound per loop with a labelled cycle estimate, an interrupt-handler entry contract checked against it, and a program built under it. `XAX_SPEC.md` §7.6 states the policy; nothing checks it. |
+| Deferred, and why | All four. The first profile is `restricted-v1` ([ADR-470](#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16), OI-71), which the owner accepted and which is release 0070's work: building a second profile in 0060 would have to be redone there. Timing bounds need a target timing contract that no target has. |
+| What XAX has today | The native size report gives each function's stack bound (#334); ADR-499 (#352) is this release's work on rejecting a build by stack bound. Neither is a real-time guarantee. No XAX build under any profile is a claim about time. |
+| Next step | In release 0070, OI-71 in this order: `RESTRICTED-RECURSION` and `RESTRICTED-INDIRECT` (graph inspection only), then `RESTRICTED-ALLOCATION` and `RESTRICTED-UNUSED-RESULT`, then `RESTRICTED-LOOP-BOUND`, whose forms [ADR-504](#adr-504--threads-and-shared-memory-one-ownership-rule-at-the-spawn-and-termination-summaries-issues-350-and-456-release-0060-2026-12-23) reuses. After it, a real-time profile adds what `restricted-v1` lacks: a progress contract on foreign calls (ADR-504), a per-target cycle estimate labelled an estimate, and the handler entry contract of §7.4. |
+| Evidence | NOT RUN: nothing is implemented. |
 
 ## ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)
 
