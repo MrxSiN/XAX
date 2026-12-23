@@ -224,9 +224,9 @@ NOT RUN: Windows.
 | `0060-contract-owned-typing` | `xax_op_typing.xax` | the same functions |
 | `0060-contract-owned-store-verifier` | `xax_store_verifier.xax` | the decoder of a target package accepts constraint 6 |
 
-The DMA types and the two OI-07 target packages of the Python reference use the flag and the constraint, and so do the
-`protocol` and `failure` stores above. The channel `xax.ipc.request_reply` follows when the pinned seed knows the flag,
-because its test runs the pinned seed.
+The `protocol` and `failure` stores above use the flag. The DMA types, the two OI-07 target packages of the Python
+reference and the channel `xax.ipc.request_reply` follow when the pinned seed knows the flag, because their tests run the
+pinned seed.
 
 ### Evidence
 
@@ -234,11 +234,10 @@ EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the chang
 builds the same bytes again):
 
 - `xaxc verify` accepts the three changed stores.
-- The DMA flow of the reference, with the flag, verifies.
+- The DMA flow of the reference, built with the flag, verifies.
 - The `protocol` and `failure` stores give the results of their tables.
 - 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
   codes as the seed.
-- `tests/test_oi07_dma.py` passes, and `benchmarks/oi07_dma_contract_owned_evidence.json` is the reference's record.
 
 NOT RUN: Windows; a device with DMA.
 
