@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-514 — A foreign call takes no code pointer whose interface has a proof value (issue #458, release 0060, 2026-12-23)](#adr-514--a-foreign-call-takes-no-code-pointer-whose-interface-has-a-proof-value-issue-458-release-0060-2026-12-23)
   - [ADR-513 — Safety-scope pieces: GPU kernel fixtures, a two-party channel and a thermal gate (issue #462, release 0060, 2026-12-23)](#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)
   - [ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)](#adr-512--functional-contracts-wait-for-the-owners-decision-on-adr-452-issue-356-release-0060-2026-12-23)
   - [ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)](#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)
@@ -4979,6 +4980,20 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-514 — A foreign call takes no code pointer whose interface has a proof value (issue #458, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). One verifier rule in the production driver and `xax_op_typing.xax`; the Python reference is frozen and does not have it (ADR-405). |
+| Problem | The type of a call-interface pointer (ADR-443) carries the function's interface, and `call.indirect` holds a call to it, proof values included. A foreign declaration has no way to state proof values for a function it is given. The type for a foreign callback is a foreign entry type, whose interface has none (ADR-102, ADR-489); the specification did not say which call-interface pointers a foreign call takes. |
+| Decision | A `call.foreign` MUST NOT take or return a value whose type reaches a call-interface pointer whose interface holds a proof type: an effect or a resource, which includes a heap view. Rule `FOREIGN-CALL-CODE-POINTER`, code `XAX.FOREIGN.CALL`, entity the calling function, expected and actual the declared and the call's types, as `FOREIGN-CALL-CONTRACT`. |
+| Reaches | Through the elements of pointers, tuples, arrays and sums, and through the input and output types of each interface found, so a proof type behind a further call-interface pointer counts. Each type is visited once outside and once inside an interface, so the walk is bounded by the types of the store. An interface that lists a type the store does not hold is refused, because the type cannot be classified. |
+| Stays valid | A call-interface pointer whose interface reaches no proof type; a foreign entry type; every `call.direct`, `call.group` and `call.indirect` of an XAX function. |
+| Where | Checked after the contract match (`FOREIGN-CALL-CONTRACT`), on the call's operand and result types. |
+| Limits | The rule covers the operand and result types of `call.foreign`. It adds no rule for other operations. |
+| Alternatives | Refuse every call-interface pointer at a foreign call: a machine-only function has nothing to lose, and foreign functions may take such an address as data. Trust the declaration: a declaration states the types it takes, not that the foreign side supplies proofs. |
+| Evidence | EXECUTED 2026-12-23, Linux x86-64: five stores under `compiler/bootstrap/evolution/native/0060/` (`foreign-pointer-*`, table in its `README.md`), two accepted and three rejected; `verify` accepts both changed compiler stores; the changed driver reaches a byte-identical fixed point; the 105 `declared_rejections` fixtures give the same records as the seed; 383 stores of the repository (below 2 MB) resolve, build and verify as with the seed. Windows: NOT RUN. |
 
 ## ADR-513 — Safety-scope pieces: GPU kernel fixtures, a two-party channel and a thermal gate (issue #462, release 0060, 2026-12-23)
 

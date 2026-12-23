@@ -216,6 +216,39 @@ builds the same bytes again):
 
 NOT RUN: Windows.
 
+## `foreign-pointer`: code pointers with proof interfaces at a foreign call (ADR-514, issue #458)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-foreign-code-pointer` | the driver | the rule `FOREIGN-CALL-CODE-POINTER` |
+| `0060-foreign-code-pointer-typing` | `xax_op_typing.xax` | the same rule |
+
+Program stores on `../0056/pe-icon-none.xax`, made as the `protocol` stores above. Each takes the address of a XAX
+function, which is a call-interface pointer (`XAX_SPEC.md`, "Call-interface pointers"), or declares a foreign function
+that returns one. `IsBadCodePtr`, `IsBadReadPtr` and `GetProcAddress` stand for any declaration with such a parameter or
+result.
+
+| Store | What the program does | `xaxc verify` |
+|---|---|---|
+| `foreign-pointer-machine-only` | passes the address of a `(bits32) -> (bits32)` function to a declaration | accepts |
+| `foreign-pointer-proof-interface` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-pointer-through-pointer-machine-only` | a member passes a pointer to a pointer to a `(bits32) -> (bits32)` function | accepts |
+| `foreign-pointer-through-pointer` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-pointer-result` | a declaration returns a pointer to a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+
+The declarations' and types' object bytes came from a scratch encoder over the reference's builders (not committed); the
+graphs are hand-written view text. A foreign entry type passed to a declaration is unaffected: its interface has no
+proof values (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`).
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed's build of the changed driver (C1; C1 builds the same bytes
+again): the five batches apply to the stores committed here and `verify` gives the table's results. The two accepted
+programs build (1,536 bytes each, SHA-256 `8f6fa6de…` and `79878597…`) and exit 42 under Wine 9.0. The changed
+`xax_op_typing.xax` gives the same verdicts; run through the Python reference, which renders its records, the three
+rejections read `FOREIGN-CALL-CONTRACT`. The reference itself is frozen and does not have the rule (ADR-405). NOT RUN:
+Windows. No automated test runs these stores.
+
 ## `contract-owned`: a resource type that its contract owns (ADR-503)
 
 | Batch | Store | Change |
