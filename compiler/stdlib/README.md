@@ -5,7 +5,7 @@ Each `.xax` store here is a library family or a program that exercises one. Fami
 
 ## `xax.crypto.ct`
 
-Constant-time primitives over bytes ([ADR-505](../../XAX_DECISIONS.md)). Guarantee: platform library, by construction,
+Constant-time primitives over bytes ([ADR-505](../../XAX_DECISIONS.md#adr-505--secrets-a-constant-time-library-now-the-secret-qualifier-and-its-rules-are-designed-not-implemented-issue-351-release-0060-2026-12-23)). Guarantee: platform library, by construction,
 for the builds checked below. It is not a verifier property: nothing stops a caller from branching on a secret.
 
 | Export | Parameters | Result |
