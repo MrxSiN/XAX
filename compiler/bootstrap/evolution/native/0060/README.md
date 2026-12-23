@@ -48,3 +48,44 @@ EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the six batches apply, `
 the reference gives the same verdicts and rules. The seed's PE is 2,560 bytes, SHA-256
 `ebad8e85d0396b55e7dab93493961c0b2a1649266fa2a19ed13ae0549cbb7b75`, equal to the reference's; it exits 54 under Wine
 9.0 with Xvfb. NOT RUN: Windows. No automated test runs these stores.
+
+## `protocol`: a typestate protocol checked through calls (ADR-508, issue #458)
+
+Program stores, not ledger transactions. Each batch applies to `../0056/pe-icon-none.xax` (a Windows x86-64
+executable); the store has the batch's name.
+
+The protocol has one resource type per state, `resource<458, state>`, with no flags and no transitions. Three
+`win64-c` declarations name the states: `CreateEventA` gives state 1, `SetEvent` takes state 1 and gives state 2,
+`CloseHandle` takes state 2. The XAX functions `open`, `signal` and `finish` each wrap one declaration, and `main`
+calls them with `call.direct`.
+
+| Store | What the program does | `xaxc verify` |
+|---|---|---|
+| `protocol-ok` | open, signal, finish | accepts |
+| `protocol-both-paths` | open, signal, branch on the status, finish on both paths | accepts |
+| `protocol-wrong-order` | finishes before signalling | `GRAPH-CALL-CONTRACT` |
+| `protocol-state-skipped` | moves state 1 to state 2 with `resource.transition` | `RESOURCE-STATE-TRANSITION` |
+| `protocol-released-generically` | ends the value with `resource.release` | `RESOURCE-TERMINAL-ALLOWED` |
+| `protocol-dropped-on-path` | one of two paths does not finish | `RESOURCE-EACH-CONTROL-PATH` |
+| `protocol-duplicated` | signals the same value twice | `RESOURCE-LINEAR-CONTINUATION` |
+| `protocol-look-alike` | passes a same-kind type that lists a transition to `signal` | `GRAPH-CALL-CONTRACT` |
+| `protocol-callback-address` | takes the `win64-c` entry address of a function that takes the value | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+
+In `protocol-look-alike` the other type is only a parameter type of a module member (`member`), so the rejection is at
+the call.
+
+### Run
+
+Linux x86-64, from the repository root (Wine is not Windows evidence):
+
+```sh
+x=compiler/bootstrap/seed/xaxc-linux-x86_64; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
+$x build $f/protocol-ok.xax $t/protocol.exe $t/prov && wine $t/protocol.exe; echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the nine batches apply to the stores committed here, `verify`
+gives the table's results, and the reference gives the same verdicts and rules. `protocol-ok` builds (1,536 bytes,
+SHA-256 `393d5ea2…`) and `protocol-both-paths` builds (1,536 bytes, SHA-256 `7108a29f…`); both exit 42 under Wine 9.0.
+NOT RUN: Windows. No automated test runs these stores.
