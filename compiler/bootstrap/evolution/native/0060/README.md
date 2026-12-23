@@ -48,3 +48,16 @@ EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the six batches apply, `
 the reference gives the same verdicts and rules. The seed's PE is 2,560 bytes, SHA-256
 `ebad8e85d0396b55e7dab93493961c0b2a1649266fa2a19ed13ae0549cbb7b75`, equal to the reference's; it exits 54 under Wine
 9.0 with Xvfb. NOT RUN: Windows. No automated test runs these stores.
+
+## Ledger 0060-packed-container: the container buffer packed eight bytes to a word (ADR-496, issue #333)
+
+`0060-packed-container.batch` on the driver redefines nine functions and replaces the topmost, F956 (the native image
+build). The others are reached through it: F266, F491, F519, F889, F388, F929, F881 and F922.
+
+- The sites are the 407 loads and stores whose address derives from state slot 222, the buffer's start. They were found
+  by following that value through arithmetic, block parameters, calls and returns over every function's view.
+- Each site reloads the slot, takes word `R + (A - R) / 8` and lane `(A - R) mod 8`, and reads or replaces that byte, as
+  `../0018/README.md` describes. The allocation in F956 becomes `(cap + 7) / 8` words.
+- The generator was a scratch script (not committed); the store is the source from now on.
+
+Checks are in ADR-496 and `XAX_BENCHMARKS.md` §15.48.
