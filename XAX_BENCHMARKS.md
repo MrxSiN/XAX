@@ -93,6 +93,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.44 Android counter cold-start parity on the Pixel, with the null arm (ADR-430; MEASURED, 2026-11-27)](#1544-android-counter-cold-start-parity-on-the-pixel-with-the-null-arm-adr-430-measured-2026-11-27)
     - [15.45 Android counter cold-start parity on the Pixel 8 Pro: parity fails (ADR-430; MEASURED, 2026-11-27)](#1545-android-counter-cold-start-parity-on-the-pixel-8-pro-parity-fails-adr-430-measured-2026-11-27)
     - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
+    - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1267,6 +1268,45 @@ Release 0033's x86-64 changes give the `filestat` executable new bytes (`7a26751
 The run was `python -m benchmarks.linux_filestat` with `XAX_REQUIRE_NATIVE=1` on the release tree: WSL 2 on a Ryzen 9
 5900HS, 31 repetitions, a 32 MiB input. Medians: XAX 0.0419 s; gcc -O3 0.0585, clang -O2 0.0599, gcc -O2 static 0.0620,
 gcc -O2 0.0622, rustc -O3 0.0624. XAX is 0.716x the fastest other arm, so the lead holds on this host.
+
+#### 15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)
+
+Declared before any cited run. It compares two XAX compilers and makes no claim against another language.
+
+| Item | Declaration |
+|---|---|
+| Question | Peak resident memory and time of `xaxc edit`, `verify`, `resolve` and `build` before and after ledger `0060-packed-container` (ADR-496) |
+| Arms | `before`: the release 0059 Linux seed. `after`: that seed's build of the driver with only this ledger entry added (C1, equal to C2) |
+| Input | The same for both arms: the release 0059 driver store, its request and its snapshot (`edit` replaces function `F0` with itself, as `evidence/run.sh` does) |
+| Tool | GNU `time -f "%e %U %M %x"`, one process at a time |
+| Samples | 5 per arm and command, arms alternating within each round, every sample reported |
+| Result | Median peak RSS and its difference in KiB; median wall and user seconds; the size of both compilers. No sample is dropped or repeated |
+| Correctness | Both arms must write byte-identical outputs |
+| Limits | One cloud virtual machine with 4 cores. User time is the time figure to read; wall time is reported but may include other load |
+
+**Result (MEASURED, 2026-12-23).** Compiler size: 24,231,498 bytes before, 24,448,618 after (+0.9%). Outputs were byte-identical in every round. Medians of 5:
+
+| Command | Peak RSS before (KiB) | after (KiB) | Difference (KiB) | User time before (s) | after (s) | Wall time before (s) | after (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `edit` | 2,360,496 | 2,359,472 | -1,024 | 32.53 | 26.01 | 33.76 | 28.31 |
+| `verify` | 1,671,680 | 1,671,204 | -476 | 28.07 | 25.08 | 28.80 | 27.30 |
+| `resolve` | 1,803,392 | 1,802,824 | -568 | 29.64 | 26.55 | 30.65 | 29.16 |
+| `build` | 2,989,232 | 2,884,208 | -105,024 | 152.93 | 127.31 | 166.33 | 140.14 |
+
+Every sample, in round order (user seconds; peak RSS in KiB):
+
+| Command | Arm | User time | Peak RSS |
+|---|---|---|---|
+| `edit` | before | 24.30, 25.65, 34.82, 32.53, 37.11 | 2,360,496, 2,360,368, 2,360,240, 2,360,496, 2,360,624 |
+| `edit` | after | 26.01, 25.58, 33.51, 23.75, 30.58 | 2,359,644, 2,359,452, 2,359,236, 2,359,472, 2,359,664 |
+| `verify` | before | 23.18, 23.85, 38.72, 28.07, 30.78 | 1,671,680, 1,671,552, 1,671,680, 1,671,936, 1,671,680 |
+| `verify` | after | 22.61, 25.08, 28.74, 22.35, 28.84 | 1,671,456, 1,671,204, 1,671,068, 1,671,200, 1,671,440 |
+| `resolve` | before | 23.99, 26.16, 35.00, 29.64, 33.45 | 1,803,392, 1,803,264, 1,803,264, 1,803,392, 1,803,520 |
+| `resolve` | after | 23.96, 27.69, 24.17, 27.77, 26.55 | 1,802,956, 1,802,824, 1,802,636, 1,802,800, 1,803,084 |
+| `build` | before | 110.62, 152.93, 146.20, 164.32, 159.27 | 2,989,232, 2,989,232, 2,989,232, 2,989,488, 2,989,488 |
+| `build` | after | 122.58, 128.79, 107.86, 162.57, 127.31 | 2,884,560, 2,884,612, 2,883,804, 2,883,852, 2,884,208 |
+
+Read the memory columns only. Other processes shared the machine during the run: user time for one arm of `build` varies by more than 50 s between rounds, more than the difference between the arms, so the times support no claim of a gain or a loss.
 
 ## Part III — Host setup
 

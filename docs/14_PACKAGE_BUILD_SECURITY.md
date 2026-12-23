@@ -407,7 +407,8 @@ producer_identity
 Provenance is evidence; trust policy determines which producers or attestations are accepted.
 
 The [closure record](../compiler/bootstrap/closure-tool/README.md) (ADR-494) lists an artifact's semantic closure from
-its provenance and snapshot. It is derived data, not an attestation.
+its provenance and snapshot, and what the declarations of that closure say they reach (ADR-507). It is derived data: not
+an attestation and not enforcement.
 
 ### 12.3 Trust metadata
 
