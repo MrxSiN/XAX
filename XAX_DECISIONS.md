@@ -478,6 +478,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)](#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)
   - [ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)](#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23)
   - [ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)](#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23)
+  - [ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)](#adr-504--threads-and-shared-memory-one-ownership-rule-at-the-spawn-and-termination-summaries-issues-350-and-456-release-0060-2026-12-23)
   - [ADR-502 — What the independent checker's semantic mode checks: constants, packages and block dominance (issue #354, release 0060, 2026-12-23)](#adr-502--what-the-independent-checkers-semantic-mode-checks-constants-packages-and-block-dominance-issue-354-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
@@ -5014,6 +5015,91 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Limits | A value carries its state, not the identity of the session: two sessions of one protocol have the same types, and the verifier does not check that a step's value and handle belong together. A declaration that takes only the raw handle is outside the protocol. A callback that continues a protocol is not provided. The fixtures show mistakes a program can make with the protocol's declarations; they are not a claim against the author of the declarations. |
 | Alternatives | List the transitions in the types: a `resource.transition` would then move the state without the step having run. A protocol object kind in the kernel: no requirement needs it beyond these rules. |
 | Evidence | EXECUTED 2026-12-23: ten stores under `compiler/bootstrap/evolution/native/0060/` (`protocol-*`, table in its `README.md`), two accepted and eight rejected by the seed and the reference with the same rules; the accepted programs exit 42 under Wine 9.0. Windows: NOT RUN. |
+
+## ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Design accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The spawn contract, the thread rules and the termination summary are **not implemented**. Release 0060 adds the entry table (docs/11 §24) and two rejection fixtures; no compiler or verifier change. |
+| Problem | #350: `XAX_SPEC.md` §7.3 says no data race may exist, and nothing states what a thread may share or whether an entry may be called concurrently. #456: nothing says which functions terminate or how a blocking call is described. |
+| Today | A foreign entry has no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`), so a thread started through `CreateThread` or `pthread_create` receives no view, memory effect or resource. Atomic operations are checked for one activation (`ATOMIC-*`). XAX has no mutable global storage. Sharing through an exposed address, a raw access or what a foreign function does is outside the verifier. No race check exists. |
+| Decision | (1) Race freedom comes from ownership at the one place storage changes agent, the spawn, checked per function; there is no whole-program race analysis. (2) The first form moves whole views and shares them read-only or atomic-only; plain data passes between threads only at spawn and join. (3) No deadlock freedom: a blocking declaration has unknown progress, which a strict profile rejects. (4) Termination is a per-function summary, not an effect. |
+| Alternatives | `Send`/`Sync` as traits of types: XAX has no traits and no generic code at run time; the property here is of the value's class and of a resource type's flag. A lock-set or happens-before analysis of the whole program: it needs callee bodies and a model of every foreign thread. An `effect<diverge>` for loops: every function with an unproved loop and all its callers change signature. |
+| Limits | A design. It does not cover release/acquire transfer of plain data, scoped threads over stack storage, lock ordering, or any foreign library's implementation. Nothing here claims that a program is free of data races or deadlocks, or that it terminates. |
+| Evidence | EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: `fixtures/declared_rejections/d022` (a `CreateThread` worker that takes a view) and `d023` (a `win64-c-effect` entry that takes the memory effect) reject with `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`, with the reference's record (`tests/test_xax_selfhost_verify_exact.py`). Everything else: NOT RUN. |
+
+### ADR-504 the thread model
+
+**Agents and order.** An agent is docs/06 §2.1's execution agent. For plain accesses the only new happens-before edges
+are spawn to the thread's first node, and the thread's return to the join that consumes it. Atomics give the edges of
+docs/06 §3.
+
+**Spawn and join.** A foreign declaration may carry a `spawn-v1` contract naming its entry input and its argument
+inputs, and a `join-v1` contract. The entry input's type is a code-entry type `code-entry:thread-v1:<abi>:<interface>`
+that names the interface of the thread function. Spawn consumes the values that cross and returns a linear
+`resource<Thread<interface>, running>` (ADR-508 states); join consumes it and returns the function's proof results. A
+join traps unless its wait succeeded; there is no timed join. A thread resource that reaches a return unjoined rejects
+by the existing linearity rules; a detached thread is a spawn whose function returns no proof value.
+
+A thread function takes fresh effect tokens of the domains the declaration lists (as `win64-c-effect` does, ADR-489),
+then the values that cross, and returns its triples and resources in order (the shape of the lend entry, ADR-115). It
+is verified as an ordinary function of that interface.
+
+**What crosses.**
+
+| Value | Crosses | How |
+|---|---|---|
+| integer, float, aggregate or sum of them | copied | nothing to check |
+| whole heap-view triple (pointer, view token, memory) | moved | the spawner's pointers into it die until join returns the triple |
+| read share or atomic share of a view (below) | shared | one part per thread |
+| resource whose type has the new flag `thread-transferable` | moved | off by default: a lock held by a thread, a window, a TLS value |
+| stack storage or its owner, a memory effect without its view, an `unsafe` effect, another agent's effect token | never | |
+
+An exposed address is an integer and may cross, and gives no access by itself: only `pointer_rebase` inside a live view
+makes a pointer of it.
+
+**Shares.** `view.share(mode)` consumes a whole triple and returns a partitionable resource
+`resource<Share<mode, E>>` and a copyable handle. Each spawn takes one part (the existing split rules) and join returns
+it; `view.reclaim` consumes the whole resource (`RESOURCE-JOIN-SIBLINGS`) and returns the triple. Inside an agent,
+`share.open(handle)` gives a pointer and a local memory-effect chain that orders that agent's accesses only.
+
+- Mode `read`: a read pointer; stores reject.
+- Mode `atomic`: only `ATOMIC-*` operations on it; plain loads and stores reject. The backend must not forward,
+  duplicate or reorder these accesses beyond docs/06 §3.
+
+**Locks and channels** are libraries over foreign declarations with a `guard-v1` contract: acquire returns the
+protected triple and a `held` resource, release consumes both. The lock's implementation is trusted to give exclusion.
+
+**Rules, each checked from the function's own nodes, operand types and the declarations it calls:**
+
+| Rule | Rejects |
+|---|---|
+| `THREAD-SPAWN-CONTRACT` | a spawn whose entry is not a thread code address of the declared interface, or whose operands differ from it |
+| `THREAD-ENTRY-INTERFACE` | a `function.address` at a thread entry type whose function does not have the shape above |
+| `THREAD-SEND` | a crossing value of a "never" or untransferable class |
+| `THREAD-SHARE-MODE` | a store through a read share, or a plain access through an atomic share |
+| `THREAD-JOIN-RETURNS` | a join whose results are not exactly what was moved |
+
+**Implementation order.** The spawn and join contracts with moved views (reference verifier, native driver, an entry
+adapter like the lend entry's, the Win32 and pthread declarations, a rejection store per rule); then shares; then the
+`guard-v1` library; then a normative section in docs/06 and `XAX_SPEC.md` §7.
+
+### ADR-504 termination and progress
+
+**By construction.** A function returns, traps or faults after finitely many nodes when, in itself and every function
+it reaches by `call.direct`: no graph has a cycle, and there is no `call.group_member`, `call.indirect` or
+`call.foreign`. Direct calls cannot form a cycle without a recursion group, because a function's identity includes its
+callees'. Atomic read-modify-write lowered as a retry loop is lock-free, not bounded under contention. Nothing reports
+this class yet.
+
+**Loops.** A cycle counts as bounded in the forms `XAX_SPEC.md` §7.6 item 2 already defines for `restricted-v1`
+(release 0070); the constant limit plus the step must not wrap. #456 adds no second set of forms. A recursion group is
+`unknown` until a decreasing-argument rule is specified.
+
+**Summary.** Each function gets `terminates` or `unknown`, computed bottom-up from its graph and its callees'
+summaries, reported like the stack bound and required only by a profile or a declaration that asks. A foreign
+declaration may state a progress class (`returns`, `blocks`, `unknown`; docs/06 §4.3); it is trusted, not proved, and
+`unknown` is the default. Only `returns` keeps a caller in `terminates`.
 
 ## ADR-502 — What the independent checker's semantic mode checks: constants, packages and block dominance (issue #354, release 0060, 2026-12-23)
 
