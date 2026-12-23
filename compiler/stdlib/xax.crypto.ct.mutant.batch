@@ -1,0 +1,36 @@
+R a7565edaf5ff7a85267d42f8d3857d29cdb6bd8588196d1937566c538054d9e5
+F1
+define @ct_equal_early
+(T0,T1,T2,T3,T1,T2,T3)->(T0,T1,T2,T3,T1,T2,T3)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T1,P5:T2,P6:T3)
+N0 constant 0 -> T0
+br B1(P0,P1,P2,P3,P4,P5,P6,N0)
+B1(P7:T0,P8:T1,P9:T2,P10:T3,P11:T1,P12:T2,P13:T3,P14:T0)
+N1 int.compare P14 P7 -> T4 [3]
+N2 constant 1 -> T0
+cbr N1 B2(P7,P8,P9,P10,P11,P12,P13,P14) B4(P8,P9,P10,P11,P12,P13,N2)
+B2(P15:T0,P16:T1,P17:T2,P18:T3,P19:T1,P20:T2,P21:T3,P22:T0)
+N3 int.truncate P22 -> T5
+N4 checked.load.bits.le P16 N3 P18 -> T6,T3 [1,1]
+N5 int.zero.extend N4 -> T0
+N6 int.truncate P22 -> T5
+N7 checked.load.bits.le P19 N6 P21 -> T6,T3 [1,1]
+N8 int.zero.extend N7 -> T0
+N9 int.compare N5 N8 -> T4 [1]
+N10 constant 0 -> T0
+cbr N9 B3(P15,P16,P17,N4.R1,P19,P20,N7.R1,P22) B4(P16,P17,N4.R1,P19,P20,N7.R1,N10)
+B3(P23:T0,P24:T1,P25:T2,P26:T3,P27:T1,P28:T2,P29:T3,P30:T0)
+N11 constant 1 -> T0
+N12 add.wrap P30 N11 -> T0
+br B1(P23,P24,P25,P26,P27,P28,P29,N12)
+B4(P31:T1,P32:T2,P33:T3,P34:T1,P35:T2,P36:T3,P37:T0)
+ret P37 P31 P32 P33 P34 P35 P36
+T0 bits64
+T1 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T2 form4 d1a1a6dea529aaeaf5137fd225cb9a949344855bd5d63d5ee8a944ed0cb7eb97
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T4 bits1
+T5 bits32
+T6 bits8
+end
+replace F1 @ct_equal_early

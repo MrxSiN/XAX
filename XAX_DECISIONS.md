@@ -474,14 +474,19 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
-  - [ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)](#adr-510--translation-validation-compiled-functions-against-the-native-oracle-issue-461-release-0060-2026-12-23)
+  - [ADR-513 — Safety-scope pieces: GPU kernel fixtures, a two-party channel and a thermal gate (issue #462, release 0060, 2026-12-23)](#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)
+  - [ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)](#adr-512--functional-contracts-wait-for-the-owners-decision-on-adr-452-issue-356-release-0060-2026-12-23)
   - [ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)](#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)
+  - [ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)](#adr-510--translation-validation-compiled-functions-against-the-native-oracle-issue-461-release-0060-2026-12-23)
   - [ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)](#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23)
   - [ADR-508 — Typestate protocols are resource states moved by declared calls (issue #458, release 0060, 2026-12-23)](#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23)
-  - [ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)](#adr-512--functional-contracts-wait-for-the-owners-decision-on-adr-452-issue-356-release-0060-2026-12-23)
+  - [ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)](#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23)
   - [ADR-506 — Real-time profiles: nothing is checked in 0060; the first profile is restricted-v1 (issue #353, release 0060, 2026-12-23)](#adr-506--real-time-profiles-nothing-is-checked-in-0060-the-first-profile-is-restricted-v1-issue-353-release-0060-2026-12-23)
+  - [ADR-505 — Secrets: a constant-time library now; the `secret` qualifier and its rules are designed, not implemented (issue #351, release 0060, 2026-12-23)](#adr-505--secrets-a-constant-time-library-now-the-secret-qualifier-and-its-rules-are-designed-not-implemented-issue-351-release-0060-2026-12-23)
   - [ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)](#adr-504--threads-and-shared-memory-one-ownership-rule-at-the-spawn-and-termination-summaries-issues-350-and-456-release-0060-2026-12-23)
   - [ADR-502 — What the independent checker's semantic mode checks: constants, packages and block dominance (issue #354, release 0060, 2026-12-23)](#adr-502--what-the-independent-checkers-semantic-mode-checks-constants-packages-and-block-dominance-issue-354-release-0060-2026-12-23)
+  - [ADR-497 — The compiler's other tables stay as they are; the memory profile decides (issues #333 and #338, release 0060, 2026-12-23)](#adr-497--the-compilers-other-tables-stay-as-they-are-the-memory-profile-decides-issues-333-and-338-release-0060-2026-12-23)
+  - [ADR-496 — The container buffer packed eight bytes to a word (issue #333, release 0060, 2026-12-23)](#adr-496--the-container-buffer-packed-eight-bytes-to-a-word-issue-333-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
   - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
@@ -4970,16 +4975,26 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
 
-## ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)
+## ADR-513 — Safety-scope pieces: GPU kernel fixtures, a two-party channel and a thermal gate (issue #462, release 0060, 2026-12-23)
 
 | Field | Record |
 |---|---|
-| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). A tool and its record; no compiler, verifier or level change. |
-| Problem | #461 asks for evidence that the machine code means what the verified graph means. The release gates compare compiler with compiler (C1 = C2) and hosted programs on fixed cases; `xaxc diff` compares two stores, not a store with its code. |
-| Decision | (1) Differential validation, not proof: `compiler/bootstrap/validate-tool/validate.sh` builds, for each function of a stated subset, a harness that runs the function's compiled code on 512 edge and pseudo-random input tuples and compares each result or trap with the native oracle (ADR-405, independent of the compiler). The harness is a native XAX batch; the runner is a thin shell script. (2) The subset (1 to 4 integer parameters of 8 to 64 bits, one integer result, no foreign call, raw address or heap view, inside the oracle's slices) is stated in the tool's README, and every function outside it is listed as skipped with the reason. (3) Targets: x86-64 natively; AArch64 under `qemu-aarch64`, labelled emulated. (4) A release records both transcripts as `compiler/bootstrap/evidence/records/<n>.validate`, beside the V2 record; the V2 levels are unchanged and `rotate.sh` does not read it. |
-| Alternatives | A proof of each lowering (a proof tool is the owner's decision, ADR-511). A validator that reads the emitted bytes and proves them equal to the graph: a second backend's worth of work. Comparing with the Python reference executor: migration debt (ADR-405). |
-| Limits | Inputs not tried are not checked. A function is compiled inside the harness, possibly inlined, so the bytes of a particular image are not checked. Trap payloads are not compared. The production compiler's own functions take heap views: 1 of the driver's 1,106 functions is in the subset, so this does not validate the compiler. |
-| Evidence | `compiler/bootstrap/validate-tool/README.md` "Evidence". |
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. It adds pieces of three ADR-493 subsets and covers no row. |
+| Decision | (1) **GPU.** `compiler/tests/fixtures/gpu_kernel/` holds native batches for one kernel the build accepts, one racing kernel and one wrong entry contract that the build rejects. (2) **Distributed.** `xax.ipc.request_reply` (`compiler/stdlib/`) is a platform library for one request and one reply between two processes over a Linux x86-64 socket pair. The protocol step is the type of a linear resource, one kind for each end, with no flags and no transitions (ADR-508); a step is a foreign declaration of the system call that takes one state and returns the next, so a call out of order with these values is a type error. Received bytes are checked for length; a gone peer is a status value. (3) **Energy and thermal.** `xax.platform.thermal` (`compiler/stdlib/`) reads a platform report from a file before each unit and tells the caller to stop above a limit or when the query fails. (4) **Not done.** The XAX GPU launch library and a physical-device run; a run against a real thermal report; the actuator package, which waits for the resource change of release 0060 (ADR-503). |
+| Rationale | ADR-493 names the fixtures each subset needs. These are the ones that can be built and run on the release host with no device, no new specification text and no verifier change. |
+| Limits | The distributed row also needs one protocol declaration that builds both ends and typestate checked through callbacks (#458). The GPU row needs the launch library and the device run. The thermal row needs a run on a host that publishes a report. No row changes state. |
+| Evidence | EXECUTED on Linux x86-64 with the pinned seed: `tests/test_xax_gpu_kernel_fixtures.py`, `tests/test_xax_request_reply.py`, `tests/test_xax_thermal.py` (injected reports). No GPU ran a module and no real thermal report was read successfully. |
+
+## ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Deferral, the agent's call under the owner's standing rule to decide (2026-12-23). It does not accept ADR-452, which needs the owner. No specification, schema, verifier or compiler change. |
+| Problem | #356 asks for preconditions, postconditions and invariants as semantic objects, an optional SMT prover outside the trusted core, and refinement types on `bits<N>`. |
+| Deferred, and why | Obligations: ADR-452 is the proposal and awaits the owner. Refinement types and a prover: a refinement is a precondition on a value, so its form follows the obligation form ADR-452 settles; adding types first would make two ways to state the same fact. A trusted SMT solver stays rejected (OI-19). |
+| What XAX has today | Checked accesses and operations trap instead of going out of bounds. A program can state a condition itself (compare, `cbr`, `trap`), which is a runtime check and not a proof. The x86-64 backends prove some ranges and drop the check ([ADR-148](#adr-148--x86-64-register-path-range-proven-checks-lowering-view-and-call-aware-allocation-oi-38), [ADR-453](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)): facts of a lowering, not contracts a caller can state or rely on. |
+| Next step | The owner accepts, changes or rejects ADR-452. If accepted, its own first changes: the schema tag, the oracle's enumeration mode, the profile gate in `xaxc build` and the tests its "Acceptance" row lists. Range contracts on `bits<N>` are then proposed as predicates a backend may use once verified. |
+| Evidence | NOT RUN: nothing is implemented. ADR-452's fixtures (`compiler/tests/fixtures/obligations`) are its evidence, not this record's. |
 
 ## ADR-511 — Verifier assurance: a rejection corpus for every guarantee (issue #348, release 0060, 2026-12-23)
 
@@ -4992,6 +5007,17 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A proof in Lean or Coq now: a second language and toolchain in the repository, against the language rule without the owner's decision. Fuzzing alone: it gives no named, stable case per rule. |
 | Limits | One or a few cases per rule, not every rule of the verifier (litmus, runtime-assist and other rules have none here). A corpus shows what is refused, not that nothing unsound is accepted. The stores were written by the existing test program builders and a scratch script (not committed). |
 | Evidence | EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: `tests/test_xax_selfhost_verify_exact.py` passes (9 tests, 105 declared rejection stores, each with the reference's exact record). Windows: NOT RUN. |
+
+## ADR-510 — Translation validation: compiled functions against the native oracle (issue #461, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). A tool and its record; no compiler, verifier or level change. |
+| Problem | #461 asks for evidence that the machine code means what the verified graph means. The release gates compare compiler with compiler (C1 = C2) and hosted programs on fixed cases; `xaxc diff` compares two stores, not a store with its code. |
+| Decision | (1) Differential validation, not proof: `compiler/bootstrap/validate-tool/validate.sh` builds, for each function of a stated subset, a harness that runs the function's compiled code on 512 edge and pseudo-random input tuples and compares each result or trap with the native oracle (ADR-405, independent of the compiler). The harness is a native XAX batch; the runner is a thin shell script. (2) The subset (1 to 4 integer parameters of 8 to 64 bits, one integer result, no foreign call, raw address or heap view, inside the oracle's slices) is stated in the tool's README, and every function outside it is listed as skipped with the reason. (3) Targets: x86-64 natively; AArch64 under `qemu-aarch64`, labelled emulated. (4) A release records both transcripts as `compiler/bootstrap/evidence/records/<n>.validate`, beside the V2 record; the V2 levels are unchanged and `rotate.sh` does not read it. |
+| Alternatives | A proof of each lowering (a proof tool is the owner's decision, ADR-511). A validator that reads the emitted bytes and proves them equal to the graph: a second backend's worth of work. Comparing with the Python reference executor: migration debt (ADR-405). |
+| Limits | Inputs not tried are not checked. A function is compiled inside the harness, possibly inlined, so the bytes of a particular image are not checked. Trap payloads are not compared. The production compiler's own functions take heap views: 1 of the driver's 1,106 functions is in the subset, so this does not validate the compiler. |
+| Evidence | `compiler/bootstrap/validate-tool/README.md` "Evidence". |
 
 ## ADR-509 — Failure contracts: traps, status paths, foreign unwinding and thread-local storage (issue #459, release 0060, 2026-12-23)
 
@@ -5018,16 +5044,38 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | List the transitions in the types: a `resource.transition` would then move the state without the step having run. A protocol object kind in the kernel: no requirement needs it beyond these rules. |
 | Evidence | EXECUTED 2026-12-23: ten stores under `compiler/bootstrap/evolution/native/0060/` (`protocol-*`, table in its `README.md`), two accepted and eight rejected by the seed and the reference with the same rules; the accepted programs exit 42 under Wine 9.0. Windows: NOT RUN. |
 
-## ADR-512 — Functional contracts wait for the owner's decision on ADR-452 (issue #356, release 0060, 2026-12-23)
+## ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)
 
 | Field | Record |
 |---|---|
-| Status | Deferral, the agent's call under the owner's standing rule to decide (2026-12-23). It does not accept ADR-452, which needs the owner. No specification, schema, verifier or compiler change. |
-| Problem | #356 asks for preconditions, postconditions and invariants as semantic objects, an optional SMT prover outside the trusted core, and refinement types on `bits<N>`. |
-| Deferred, and why | Obligations: ADR-452 is the proposal and awaits the owner. Refinement types and a prover: a refinement is a precondition on a value, so its form follows the obligation form ADR-452 settles; adding types first would make two ways to state the same fact. A trusted SMT solver stays rejected (OI-19). |
-| What XAX has today | Checked accesses and operations trap instead of going out of bounds. A program can state a condition itself (compare, `cbr`, `trap`), which is a runtime check and not a proof. The x86-64 backends prove some ranges and drop the check ([ADR-148](#adr-148--x86-64-register-path-range-proven-checks-lowering-view-and-call-aware-allocation-oi-38), [ADR-453](#adr-453--x86-64-ranges-bound-the-clamp-select-idiom-and-x--x-330-step-2-release-0055-2026-12-10)): facts of a lowering, not contracts a caller can state or rely on. |
-| Next step | The owner accepts, changes or rejects ADR-452. If accepted, its own first changes: the schema tag, the oracle's enumeration mode, the profile gate in `xaxc build` and the tests its "Acceptance" row lists. Range contracts on `bits<N>` are then proposed as predicates a backend may use once verified. |
-| Evidence | NOT RUN: nothing is implemented. ADR-452's fixtures (`compiler/tests/fixtures/obligations`) are its evidence, not this record's. |
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. Part (1) is implemented; part (2) is design only. Amends ADR-494: the record is now `xax-closure-v2`. |
+| Problem | #457 asks that every OS-reaching call need a capability value derived from the entry's grants, that a capability only narrow, and that the build report the capability set of the image. Today the verifier has no authority values: effect types order operations (`XAX_SPEC.md` §4.5), and any program can declare a foreign function with any signature, so a call may reach the OS with no token that names a permission. |
+| Decision | (1) **Report.** The closure record (ADR-494, `compiler/bootstrap/closure-tool/`) gains a capability section: one `capability <cid> <domains>` line for each `foreign-function-v1` declaration of the snapshot closure, which covers syscalls, startup reads, `xax-host-v1` host operations and C, COM, JVM and Wasm imports, and one `indirect <cid> <domains>` line for each indirect call contract (the callee may be foreign code). `<domains>` are the effect domains of the declared interface types. It is a statement of what the program declares, not of what it may do, and it enforces nothing. (2) **Enforcement (not implemented).** The rules below. |
+| Evidence | EXECUTED on Linux x86-64: `compiler/bootstrap/closure-tool/README.md` "Checked". The Windows store ran under Wine only. |
+
+### ADR-507 capability values (design, not implemented)
+
+A capability is a value of `resource<K,state>` (§5.7): `K` is in a reserved kind range and names a capability class
+(`filesystem`, `network`, `process`, `memory-map`, `time`, `random`, `device`, `all`); `state` is a bit set of rights
+of that class. It has no run-time representation. Rules, each with a rejection code:
+
+| Rule | Statement |
+|---|---|
+| `CAP-SOURCE` | No operation creates a capability. `resource.acquire`, `release`, `discard`, `split`, `join` and a general `transition` reject a capability kind, as ADR-503 does for a contract-owned kind; a foreign result of a capability type is rejected except as in `CAP-RETURN`. A capability enters a program only as a parameter of the entry function, or of a platform callback whose entry contract names it. |
+| `CAP-GRANT` | The build request names the granted set: pairs of class and rights. Each capability parameter of the entry must be one of them, at most once. The set is part of the request, so of the build identity, and the closure record lists it. |
+| `CAP-NARROW` | The one derivation is `capability.narrow`: from state `s` to state `t` with `t & s == t`. Nothing widens. |
+| `CAP-IMPORT` | The target package holds a table: (ABI, library, symbol or system call number) to the class and rights it needs. A declaration absent from the table needs class `all`. A declaration must take a capability of that class whose state holds those rights, and return it unchanged. A system call number that is not a literal of the declaration's register template needs `all`. |
+| `CAP-INDIRECT` | An indirect call whose pointer may be foreign code needs class `all` in its call contract. |
+| `CAP-RETURN` | A function returns every capability it takes, as it does an effect token (§6), so a caller keeps its authority and a callee cannot keep it. |
+
+Where it goes: the typing and resource rules of the production verifier (`xax_op_typing`, driver verify), the capability
+tables in the target packages, one field in the build request, and a profile switch, so that existing programs verify
+unchanged until they opt in. Trusted: the target tables (what a system call or import can do) and the platform that
+runs the entry. It does not confine foreign code (§12.3): a library that a program may call can use any authority of the
+process. Process confinement stays with `xax.sandbox.seccomp` (ADR-465).
+
+Not decided here: capabilities returned by the OS for one object (a directory handle that only narrows further), and
+revocation.
 
 ## ADR-506 — Real-time profiles: nothing is checked in 0060; the first profile is restricted-v1 (issue #353, release 0060, 2026-12-23)
 
@@ -5039,6 +5087,45 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | What XAX has today | The native size report gives each function's stack bound (#334); ADR-499 (#352) is this release's work on rejecting a build by stack bound. Neither is a real-time guarantee. No XAX build under any profile is a claim about time. |
 | Next step | In release 0070, OI-71 in this order: `RESTRICTED-RECURSION` and `RESTRICTED-INDIRECT` (graph inspection only), then `RESTRICTED-ALLOCATION` and `RESTRICTED-UNUSED-RESULT`, then `RESTRICTED-LOOP-BOUND`, whose forms [ADR-504](#adr-504--threads-and-shared-memory-one-ownership-rule-at-the-spawn-and-termination-summaries-issues-350-and-456-release-0060-2026-12-23) reuses. After it, a real-time profile adds what `restricted-v1` lacks: a progress contract on foreign calls (ADR-504), a per-target cycle estimate labelled an estimate, and the handler entry contract of §7.4. |
 | Evidence | NOT RUN: nothing is implemented. |
+
+## ADR-505 — Secrets: a constant-time library now; the `secret` qualifier and its rules are designed, not implemented (issue #351, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. Part (1) is implemented; part (2) is design only. |
+| Problem | #351 asks for a `secret` type qualifier with `declassify` and verifier rules, a backend obligation for a constant-time profile, and randomness and key-handling contracts. Today no value can be marked secret, and no rule limits what a branch or address may depend on. |
+| Decision | (1) **Library.** `xax.crypto.ct` (`compiler/stdlib/`, ADR-464 family, parameter: view extent) exports `equal`, `select`, `cmov` and `cswap` over bytes with a public length. They use mask arithmetic only. Its guarantee is "platform library, by construction, for these builds": it is checked on the machine code of the pinned Linux seed for x86-64 and AArch64 (`compiler/stdlib/README.md`), and the verifier proves nothing about secrecy. Randomness and zeroizing stay with `xax.platform.random` (ADR-467). (2) **Qualifier, rules and profile (not in this release).** Below. |
+| Limits | The guarantee is per build: another backend, seed or inlining decision needs the checks again. The harness and the library are compiled in one image; the backend inlines, so the check covers the whole image. Data-independent timing modes (DOITM, DIT) are not set. No timing measurement on hardware. |
+| Evidence | EXECUTED on Linux x86-64 (`compiler/tests/test_xax_crypto_ct.py`): results against a model; identical valgrind instruction and data address traces for different secrets; the early-exit mutant differs. AArch64 under qemu only: results, identical instruction address traces; data addresses from the listing. |
+
+### ADR-505 secret values (design, not implemented)
+
+**Type.** `secret<T>` is a new type form (the next free form number) with one reference, to a `bits<N>` type. It is not
+nested and does not wrap pointers, links, floats, effects or resources. Secret memory is `ptr<secret<bits<N>>>`; a tuple
+element may be `secret<bits<N>>`. It has the representation and ABI of `T`, so lowering needs no new layout.
+
+| Rule | Statement |
+|---|---|
+| `SECRET-TYPE` | The form above; anything else is not canonical. |
+| `SECRET-FLOW` | An operation with a secret operand has only secret value results. An operand may be `secret<bits<N>>` where the operation takes `bits<N>`; a public result type is then rejected. This covers arithmetic, bit operations, rotates, conversions, comparisons (`secret<bits<1>>`), tuple make and field. |
+| `SECRET-BRANCH` | A `cbr` condition, a `switch` value and a `call.indirect` callee are public. |
+| `SECRET-ADDRESS` | An index, offset, length or address operand of a load, store, pointer operation or bulk operation is public. |
+| `SECRET-OP` | Under the constant-time profile, a secret operand of an operation outside the target's constant-time set is rejected: at least `udiv`, `urem`, signed division and every float operation; multiplication only where the target declares it constant-time. |
+| `SECRET-STORE` | A secret is stored only through `ptr<secret<…>>`. A load through it yields a secret. No pointer cast or `pointer.address` removes the qualifier from a pointee. |
+| `SECRET-CALL` | A secret is passed or returned only where the signature says `secret`. A foreign declaration or entry contract that says so is a trusted statement about that code. |
+| `SECRET-DECLASSIFY` | `declassify: secret<bits<N>> -> bits<N>` is a raw operation with a waiver (§5.6). It is the only way out, the module's policy may forbid it, and the closure record (ADR-494) lists each one. |
+
+**Constant-time profile.** A build policy, part of the build identity. Under it a backend adds no branch, address or
+variable-latency instruction that depends on a secret: no branch for a select on a secret condition, no table lookup by a
+secret index, no early exit in a copy or compare of secret storage, and secret spills only to the frame. A backend that
+does not implement the profile rejects a request for it (`SECRET-TARGET`). Each backend that implements it ships trace or
+listing tests like this release's. The profile does not set processor timing modes; a target may require that the entry
+does.
+
+Where it goes: the type decoder, `xax_op_typing` and driver verify (the rules are local typing rules, so no new data-flow
+analysis), one profile field in the build request, and each backend's select lowering. Existing programs have no secret
+types and verify unchanged. Not decided: secret floats, secret pointers, erasure of secret locals and registers, and
+speculative-execution barriers.
 
 ## ADR-504 — Threads and shared memory: one ownership rule at the spawn, and termination summaries (issues #350 and #456, release 0060, 2026-12-23)
 
@@ -5137,6 +5224,30 @@ declaration may state a progress class (`returns`, `blocks`, `unknown`; docs/06 
 | Coverage | It does **not** cover the current compiler. Of the 297 committed `.xax` files, `verify` accepts 2 (`m11_compiler_subset.xax`, `m14_selfhost_compiler.xax`). The production driver, the request store, BBC's stores and the standard library pass `container` mode only. The one file that fails `container` mode is a negative fixture with a missing reference. |
 | Rationale | A checker that rejects what it does not read can only be wrong by accepting, so the claim is testable. The rest of the language is most of the verifier; reimplementing it in Go would be the second compiler OI-27 declined. |
 | Evidence | EXECUTED on Linux x86-64 with the 0059 Linux seed and Go 1.27.5. `compiler/tests/test_oi27_bootstrap_diversity.py` checks 22 stores in `compiler/tests/fixtures/independent_checker/` (7 accepted, 15 rejected); `xaxc verify` accepts the same 7 and none of the 15. Differential runs against `xaxc verify`: 17,334 generated graph programs, 5,690 stores with one mutated object and re-derived CIDs, 3,719 byte-mutated containers with a repaired digest and 6,208 stores with mutated non-semantic records. `verify` accepted no store that `xaxc verify` did not accept. It rejected some that `xaxc verify` accepts: mutated-in operations and opaque kinds outside the claim, and non-semantic records whose tool id does not fit in 64 bits. The runs are tests of agreement, not a proof. |
+
+## ADR-497 — The compiler's other tables stay as they are; the memory profile decides (issues #333 and #338, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). No store change. |
+| Decision | After ADR-496, issue #333 ends with no further table change. Counters inside the compiler are not added: the pages each region touched are read from outside the process (`/proc/<pid>/pagemap` when the compiler unmaps its regions), which costs the compiler nothing. |
+| Rationale | A page profile of `build` (Linux x86-64, the driver compiling the release 0059 driver, run with each arm of `XAX_BENCHMARKS.md` §15.48) accounts for 2,908.5 MiB of touched pages before ADR-496 and 2,807.1 MiB after it. After it: 1,294 MiB in the main arena, 884.9 MiB and 423.5 MiB in the two 2 GiB regions, 68.8 MiB in the per-value tables' region and 136 MiB in all others. The whole difference, 101.4 MiB, is in the main arena. Its largest contiguous part is a 508 MiB span written during verification; reading the allocator's callers puts most of it in the per-block states of the largest function (15 words a record). No region is large because of its reservation: what is left is data in use, one field to a word. |
+| Alternatives | (a) Size the per-value tables (`VCAP`) by the function: they are reserved at their largest size but touched only up to the value count, about 2 MiB each, so this changes reserved address space, which ADR-460 already made free, and not residency. (b) Two 32-bit fields per word in the decoded program and in the verifier's block states: the largest regions left, but every reader and writer in the decoder, the typing engine and the backends changes, inside the trusted verifier. It waits for a program that needs it, as ADR-386 says. (c) Freeing the verifier's block states before the backend runs: they are already rewound between functions, and the largest function's pages stay resident because `xax-host-v1` has no operation that returns part of a region. Adding one is a host ABI change with no user today. (d) Decoding on demand: OI-18 measured a cache as slower and larger. |
+| Falsification condition | A program that fails for memory in one of these regions on a supported host. |
+| Limits | One input (the compiler itself), one host. |
+
+## ADR-496 — The container buffer packed eight bytes to a word (issue #333, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). |
+| Decision | The buffer in which the driver assembles an ELF or PE container (state slot 222) holds eight bytes to a word, little-endian, instead of one. It is allocated at `(cap + 7) / 8` words. The byte addresses the writers compute are unchanged: each of the 407 accesses turns the old address into a word and a byte lane, as ledger 0018 did for the code image (ADR-381). |
+| Rationale | It was the last large buffer with one byte per 64-bit word: 185 MiB for a 24 MB compiler. The saving in resident memory is smaller, 101 MiB, because tables allocated after it now use pages it used to hold. |
+| Alternatives | One shared accessor function instead of code in place: a helper would have to carry the heap view and the token through every caller, and the calls would not inline into the largest functions. Writing the container straight into the output region: the writers patch headers and tables after the code is placed, through the same buffer. |
+| Scope | The driver only. The standalone `xax_x86_64_general.xax` keeps its byte buffer: its container functions differ since ledger 0044, and packing changes no output byte. |
+| Cost | The compiler grows from 24,231,498 to 24,448,618 bytes (0.9%). |
+| Evidence | EXECUTED (2026-12-23, Linux x86-64): `edit`, `verify` and `resolve` of the changed driver exit 0; C1 = C2; the release 0059 seed and C2 agree on 284 repository stores (146 built, 225 verified, 0 different); C2 builds the release 0059 driver for Windows to the committed Windows seed's bytes. MEASURED: peak resident memory of `build` 2,989,232 KiB before and 2,884,208 KiB after, 105,024 KiB (3.5%) less; `edit`, `verify` and `resolve` within 1,024 KiB (`XAX_BENCHMARKS.md` §15.48). |
+| Limits | Android, JVM, WebAssembly and SPIR-V outputs use other buffers. |
 
 ## ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)
 
