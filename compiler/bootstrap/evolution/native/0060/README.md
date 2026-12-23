@@ -66,7 +66,8 @@ Checks are in ADR-496 and `XAX_BENCHMARKS.md` §15.48.
 Program stores, not ledger transactions. Each batch applies to `../0056/pe-icon-none.xax` (a Windows x86-64
 executable); the store has the batch's name.
 
-The protocol has one resource type per state, `resource<458, state>`, with no flags and no transitions. Three
+The protocol has one resource type per state, `resource<458, state>`, with the contract-owned flag (ADR-503,
+[below](#contract-owned-a-resource-type-that-its-contract-owns-adr-503)) and no transitions. Three
 `win64-c` declarations name the states: `CreateEventA` gives state 1, `SetEvent` takes state 1 and gives state 2,
 `CloseHandle` takes state 2. The XAX functions `open`, `signal` and `finish` each wrap one declaration, and `main`
 calls them with `call.direct`.
@@ -92,21 +93,23 @@ the call.
 Linux x86-64, from the repository root (Wine is not Windows evidence):
 
 ```sh
-x=compiler/bootstrap/seed/xaxc-linux-x86_64; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
+x=<a compiler with ADR-503>; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
 $x build $f/protocol-ok.xax $t/protocol.exe $t/prov && wine $t/protocol.exe; echo $?
 ```
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the ten batches apply to the stores committed here, `verify`
-gives the table's results, and the reference gives the same verdicts and rules. `protocol-ok` builds (1,536 bytes,
-SHA-256 `393d5ea2…`) and `protocol-both-paths` builds (1,536 bytes, SHA-256 `7108a29f…`); both exit 42 under Wine 9.0.
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed's build of the driver with `0060-contract-owned` (the 0059 seed
+itself does not know the flag and rejects these stores with `TYPE-RESOURCE-CANONICAL`): the ten batches apply to the
+stores committed here and `verify` gives the table's results. `protocol-ok` builds (1,536 bytes, SHA-256 `172d4550…`)
+and `protocol-both-paths` builds (1,536 bytes, SHA-256 `4a67ef7f…`); both exit 42 under Wine 9.0. The first version of
+these stores, without the flag, gave the same results with the seed and the reference.
 NOT RUN: Windows. No automated test runs these stores.
 
 ## `failure`: status paths, traps and an unwinding ABI (ADR-509, issue #459)
 
 Program stores on `../0056/pe-icon-none.xax`, made and run as the `protocol` stores above. `work` creates an event
-(its handle's owner is `resource<459, 1>`, which only `CloseHandle` takes), calls `SetEvent`, and branches on the
+(its handle's owner is the contract-owned `resource<459, 1>`, which only `CloseHandle` takes), calls `SetEvent`, and branches on the
 status.
 
 | Store | On the failure path | `xaxc verify` |
@@ -119,9 +122,9 @@ status.
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the five batches apply to the stores committed here, `verify`
-gives the table's results, and the reference gives the same verdicts and rules. The two accepted programs build
-(1,536 bytes each, SHA-256 `178a4b5d…` and `67e8a8a3…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
+EXECUTED 2026-12-23, Linux x86-64, with the same compiler as the `protocol` stores: the five batches apply to the
+stores committed here and `verify` gives the table's results. The two accepted programs build
+(1,536 bytes each, SHA-256 `178a4b5d…` and `e3a9f750…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
 neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
 
 ## Ledgers 0060-checked: typing of the checked and saturating operations (ADR-498, issue #349)
@@ -212,3 +215,28 @@ builds the same bytes again):
   0 to 2.
 
 NOT RUN: Windows.
+
+## `contract-owned`: a resource type that its contract owns (ADR-503)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-contract-owned` | the driver | flag 16 of a resource type, value constraint 6 of a target operation, and the rules of ADR-503 |
+| `0060-contract-owned-typing` | `xax_op_typing.xax` | the same functions |
+| `0060-contract-owned-store-verifier` | `xax_store_verifier.xax` | the decoder of a target package accepts constraint 6 |
+
+The `protocol` and `failure` stores above use the flag. The DMA types, the two OI-07 target packages of the Python
+reference and the channel `xax.ipc.request_reply` follow when the pinned seed knows the flag, because their tests run the
+pinned seed.
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,466,618 bytes; C1
+builds the same bytes again):
+
+- `xaxc verify` accepts the three changed stores.
+- The DMA flow of the reference, built with the flag, verifies.
+- The `protocol` and `failure` stores give the results of their tables.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the seed.
+
+NOT RUN: Windows; a device with DMA.

@@ -994,6 +994,10 @@ class TargetValueConstraintKind(IntEnum):
     EFFECT = 3
     FUNCTION_POINTER = 4
     POINTER = 5
+    CONTRACT_OWNED_RESOURCE = 6  # ADR-503: a RESOURCE whose type has CONTRACT_OWNED
+
+
+_RESOURCE_CONSTRAINT_KINDS = (TargetValueConstraintKind.RESOURCE, TargetValueConstraintKind.CONTRACT_OWNED_RESOURCE)
 
 
 # OI-07 bounded DMA vocabulary.  These state IDs are semantic resource states,
@@ -2110,7 +2114,7 @@ def decode_native_target(obj: SemanticObject, allow_carrier: bool = False) -> Na
             for constraint in (*contract.operands, *contract.results):
                 if constraint.kind == TargetValueConstraintKind.BITS:
                     valid_constraint = constraint.primary >= 1 and constraint.secondary == 0
-                elif constraint.kind == TargetValueConstraintKind.RESOURCE:
+                elif constraint.kind in _RESOURCE_CONSTRAINT_KINDS:
                     valid_constraint = constraint.primary >= 1 and constraint.secondary >= 1
                 elif constraint.kind == TargetValueConstraintKind.EFFECT:
                     valid_constraint = constraint.primary in EffectDomain._value2member_map_ and constraint.secondary >= 0
@@ -2130,7 +2134,7 @@ def decode_native_target(obj: SemanticObject, allow_carrier: bool = False) -> Na
             for constraint in (*contract.operands, *contract.results):
                 if constraint.kind == TargetValueConstraintKind.BITS:
                     valid_constraint = constraint.primary >= 1 and constraint.secondary == 0
-                elif constraint.kind == TargetValueConstraintKind.RESOURCE:
+                elif constraint.kind in _RESOURCE_CONSTRAINT_KINDS:
                     valid_constraint = constraint.primary >= 1 and constraint.secondary >= 1
                 elif constraint.kind == TargetValueConstraintKind.EFFECT:
                     valid_constraint = constraint.primary in EffectDomain._value2member_map_ and constraint.secondary >= 0
@@ -2298,6 +2302,7 @@ class ResourceFlags(IntFlag):
     PARTITIONABLE = 2
     RELEASABLE = 4
     ACQUIRABLE = 8
+    CONTRACT_OWNED = 16  # ADR-503; excludes the other flags
 
 
 class OpaqueKind(IntEnum):
@@ -2492,6 +2497,11 @@ def memory_effect_type() -> SemanticObject:
     return effect_type(EffectDomain.MEMORY)
 
 
+def _canonical_resource_flags(flags: int) -> bool:
+    generic = ResourceFlags.AFFINE | ResourceFlags.PARTITIONABLE | ResourceFlags.RELEASABLE | ResourceFlags.ACQUIRABLE
+    return flags == ResourceFlags.CONTRACT_OWNED or not flags & ~int(generic)
+
+
 def resource_type(
     kind: int,
     state: int,
@@ -2506,7 +2516,7 @@ def resource_type(
         flags = ResourceFlags(flags)
     except ValueError as error:
         raise ValueError("invalid resource flags") from error
-    if int(flags) & ~int(ResourceFlags.AFFINE | ResourceFlags.PARTITIONABLE | ResourceFlags.RELEASABLE | ResourceFlags.ACQUIRABLE):
+    if not _canonical_resource_flags(int(flags)):
         raise ValueError("invalid resource flags")
     transitions = tuple(sorted(set(transitions)))
     if any(target < 1 or target == state for target in transitions):
@@ -4088,12 +4098,11 @@ def _decode_resource_type(obj: SemanticObject) -> _ResourceType:
     transition_count = cursor.uleb()
     transitions = tuple(cursor.uleb() for _ in range(transition_count))
     cursor.end("TYPE-BODY")
-    known_flags = int(ResourceFlags.AFFINE | ResourceFlags.PARTITIONABLE | ResourceFlags.RELEASABLE | ResourceFlags.ACQUIRABLE)
     if (
         obj.references
         or kind < 1
         or state < 1
-        or flags_value & ~known_flags
+        or not _canonical_resource_flags(flags_value)
         or transitions != tuple(sorted(set(transitions)))
         or any(target < 1 or target == state for target in transitions)
         or (kind, state, flags_value, instance, transitions) == (1, 1, int(ResourceFlags.RELEASABLE), 0, ())
@@ -5760,7 +5769,8 @@ def _verify_resource_effect_node(
     elif operation == Operation.RESOURCE_TRANSITION:
         target = resource(target_cids[0])
         if (
-            (target.kind, bool(target.flags & ResourceFlags.AFFINE), target.instance)
+            (source.flags | target.flags) & ResourceFlags.CONTRACT_OWNED
+            or (target.kind, bool(target.flags & ResourceFlags.AFFINE), target.instance)
             != (source.kind, bool(source.flags & ResourceFlags.AFFINE), source.instance)
             or target.state not in source.transitions
         ):
@@ -5793,10 +5803,13 @@ def _target_constraint_matches(
             return decode_bits_width(type_object) == constraint.primary and constraint.secondary == 0
         except XaxError:
             return False
-    if constraint.kind == TargetValueConstraintKind.RESOURCE:
+    if constraint.kind in _RESOURCE_CONSTRAINT_KINDS:
         if not _is_resource(type_object):
             return False
         resource = _decode_resource_type(type_object)
+        owned = resource.flags == ResourceFlags.CONTRACT_OWNED
+        if owned != (constraint.kind == TargetValueConstraintKind.CONTRACT_OWNED_RESOURCE):
+            return False
         return (resource.kind, resource.state) == (constraint.primary, constraint.secondary)
     if constraint.kind == TargetValueConstraintKind.EFFECT:
         if not _is_effect(type_object):
@@ -5858,14 +5871,23 @@ def _verify_target_node(
         for index, (type_cid, constraint) in enumerate(zip(actual, constraints)):
             if not _target_constraint_matches(constraint, type_cid, resolve):
                 fail("XAX.TARGET.OPERATION", graph.cid.hex(), "TARGET-OPERATION-TYPE", [label, index, constraint.kind.name.lower(), constraint.primary, constraint.secondary], type_cid.hex())
-    resource_inputs = [_decode_resource_type(resolve(cid)) for cid, constraint in zip(node.operand_types, contract.operands) if constraint.kind == TargetValueConstraintKind.RESOURCE]
-    resource_outputs = [_decode_resource_type(resolve(cid)) for cid, constraint in zip(node.results, contract.results) if constraint.kind == TargetValueConstraintKind.RESOURCE]
-    if resource_inputs and resource_outputs:
-        for source in resource_inputs:
-            for target_resource in resource_outputs:
-                if source.kind == target_resource.kind and source.instance == target_resource.instance:
-                    if source.state != target_resource.state and target_resource.state not in source.transitions:
-                        fail("XAX.TARGET.OPERATION", graph.cid.hex(), "TARGET-OPERATION-RESOURCE-TRANSITION", [source.kind, source.state, list(source.transitions)], [target_resource.kind, target_resource.state])
+    resource_inputs = [(cid, _decode_resource_type(resolve(cid))) for cid, constraint in zip(node.operand_types, contract.operands) if constraint.kind in _RESOURCE_CONSTRAINT_KINDS]
+    resource_outputs = [(cid, _decode_resource_type(resolve(cid))) for cid, constraint in zip(node.results, contract.results) if constraint.kind in _RESOURCE_CONSTRAINT_KINDS]
+    for source_cid, source in resource_inputs:
+        for result_cid, target_resource in resource_outputs:
+            if source.kind != target_resource.kind:
+                continue
+            # ADR-503: a contract-owned resource keeps its instance, and its type while the state is unchanged.
+            broken = bool((source.flags | target_resource.flags) & ResourceFlags.CONTRACT_OWNED) and (
+                source.instance != target_resource.instance
+                or (source.state == target_resource.state and source_cid != result_cid)
+            )
+            if broken or (
+                source.instance == target_resource.instance
+                and source.state != target_resource.state
+                and target_resource.state not in source.transitions
+            ):
+                fail("XAX.TARGET.OPERATION", graph.cid.hex(), "TARGET-OPERATION-RESOURCE-TRANSITION", [source.kind, source.state, list(source.transitions)], [target_resource.kind, target_resource.state])
     effect_inputs = [cid for cid, constraint in zip(node.operand_types, contract.operands) if constraint.kind == TargetValueConstraintKind.EFFECT]
     effect_outputs = [cid for cid, constraint in zip(node.results, contract.results) if constraint.kind == TargetValueConstraintKind.EFFECT]
     if effect_inputs != effect_outputs:
