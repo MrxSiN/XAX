@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
   - [ADR-490 — `xax.text` UTF-8 and UTF-16 conversion in WTF-8 (issue #447, release 0059, 2026-12-19)](#adr-490--xaxtext-utf-8-and-utf-16-conversion-in-wtf-8-issue-447-release-0059-2026-12-19)
   - [ADR-489 — Win64 callbacks with OS authority: the `win64-c-effect` entry (issue #446, release 0059, 2026-12-19)](#adr-489--win64-callbacks-with-os-authority-the-win64-c-effect-entry-issue-446-release-0059-2026-12-19)
   - [ADR-488 — A notification listener service declares its bind permission (issue #443, release 0059, 2026-12-19)](#adr-488--a-notification-listener-service-declares-its-bind-permission-issue-443-release-0059-2026-12-19)
@@ -4957,6 +4958,95 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted. The owner decided that all 36 rows of the safety audit are to be covered (2026-12-18, #358) and that release 0060 takes every open issue (2026-12-19). The subsets below are the agent's call under the owner's standing rule to decide (2026-12-23). |
+| Decision | Energy and thermal, physical actuation, distributed systems and GPU (audit rows 20, 25, 33 and 19) are in scope. Each is **not yet covered**: it becomes covered only when its subset below is met by committed fixtures, and then only for that subset. [`docs/SAFETY_SCOPE.md`](docs/SAFETY_SCOPE.md) is amended to say so. No specification text, store or ledger changes. |
+| Rationale | The owner wants every row covered. A row can be checked only against a stated property, so each is narrowed to what XAX can observe or decide: a platform's thermal report, operations of a declared target package, messages of a declared protocol, and kernels of one GPU profile. |
+| Alternatives rejected | Marking a row covered because the language has effects, resources or target operations: a mechanism without a contract and fixtures guarantees nothing (FND-011). Joule or watt budgets from the cost model: an estimate is not a guarantee ([`XAX_SPEC.md` §7.6](XAX_SPEC.md#76-real-time-profiles)). New kernel operations for power, actuators, networks or GPUs: the existing platform, target and resource mechanisms can carry them (ADR-056). Unqualified "physical" or "distributed" safety: not checkable. |
+| Runtime cost expectation | None until a program links a library. Then a thermal query per unit of work, a limit test per actuator command, a shape check per received message, and the checked accesses a kernel already has. |
+| Falsification condition | A subset cannot be checked by its stated fixtures, or needs a hidden runtime. |
+| Supersedes / superseded by | Supersedes the "Out of scope" classification of these four domains in `docs/SAFETY_SCOPE.md` (#357, release 0054). |
+| Evidence | EXECUTED on Linux x86-64: `xaxc verify` of the committed stores `d015` and `d016` in `compiler/tests/fixtures/declared_rejections` rejects with `TARGET-OPERATION-SCOPE-SUPPORTED` and `TARGET-OPERATION-MEMORY-SPACES`, so the production verifier checks target-operation contracts. This covers no row. All four subsets: NOT RUN. |
+| Limits | Scope only. No library, target package, rule or fixture is added. |
+
+Rules common to all four subsets: a guarantee stops at the foreign boundary
+([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md)); a program that bypasses the library or contract gets none; and
+where a subset depends on a resource state, the program must be able to reach that state only through the declared
+operations, shown by native rejection fixtures.
+
+### ADR-493 energy and thermal
+
+- **Property:** work run through the library does not start a new unit while the platform reports a thermal status
+  above the limit the program declared. A failed or unknown report counts as above the limit.
+- **Mechanism:** platform library. It queries the platform's thermal status through a declared foreign or platform
+  operation before each unit and returns a value the caller must handle when it stops.
+- **Covered when:** a XAX library for at least one hosted target with a thermal interface has fixtures for: all units
+  run under the limit; no unit starts over the limit or after a failed query; a target without the interface rejects
+  at build. The stop paths may use an injected status source, labelled as such; one run uses the real platform query.
+- **Trusted:** the platform's report and its own throttling. **Excluded:** joules, watts, temperatures, battery, the
+  duration or heat of one unit, and cost-model estimates.
+- **Builds on:** platform capabilities ([`XAX_SPEC.md` §12.4](XAX_SPEC.md#124-platform-capabilities)), foreign
+  contracts (§12.3), target capabilities where absence means unavailable (§11.2), `device` effects (§6.1) and errors
+  as values (§6.3).
+- **Specification or verifier change:** none.
+
+### ADR-493 physical actuation
+
+- **Property:** for one declared actuator package, a command reaches the actuator only through the package's
+  operations, only while the program holds the actuator in the state the operation requires, and only with a value
+  inside the declared limits. Every returning path disarms.
+- **Mechanism:** target contract for operations and state (target operations with `resource<K,state>` operands and a
+  device effect); platform library for limits, which refuses an out-of-range value as an error and never clamps it.
+- **Covered when:** an actuator target package and its library exist, and native fixtures show the accepted program
+  and a rejection for: a command in the wrong state, a return without disarming, and use of the operations on another
+  target. A run shows an out-of-range value refused; emulator runs are labelled as emulator runs.
+- **Trusted:** that the contract matches the hardware, the device, its sensors and its hardware interlock or watchdog.
+  **Excluded:** physical consequences, whether the limits are right, deadlines (#353), traps, faults, hangs and power
+  loss (they run no disarm), and commands sent through other foreign calls.
+- **Builds on:** target operations ([ADR-056](#adr-056--m13-accelerator-semantics-remain-target-package-contracts-behind-one-generic-target-operation)),
+  board packages with device effects ([`XAX_SPEC.md` §21.9g](XAX_SPEC.md#219g-board-packages)), device contracts
+  ([`docs/04_MEMORY_RESOURCES.md` §8.3](docs/04_MEMORY_RESOURCES.md#83-mmio-and-device-memory)) and linear resources
+  ([`XAX_SPEC.md` §5.7](XAX_SPEC.md#57-resources)).
+- **Specification or verifier change:** none for run-time limits. Proving limits statically needs the refinement types
+  of #356.
+
+### ADR-493 distributed systems
+
+- **Property:** on one declared two-party channel, each XAX endpoint sends and accepts messages only in the declared
+  order and shape, and loss of the peer is a value the program must handle.
+- **Mechanism:** platform library. The channel is a linear resource whose state is the protocol step, so order is a
+  verifier matter inside each process; received bytes are checked at run time before use.
+- **Covered when:** one protocol declaration builds both ends, typestate is checked through calls and callbacks
+  (#458), and fixtures show: two processes completing it; an out-of-order send or receive rejected by `xaxc verify`;
+  a short or malformed message rejected at run time; a closed peer returned as an error.
+- **Trusted:** the operating system's transport. The peer is not trusted for shape. **Excluded:** consensus, more than
+  two parties, ordering across channels, exactly-once delivery, reconnection, liveness, clocks, authentication and
+  encryption (#351).
+- **Builds on:** linear resources ([`XAX_SPEC.md` §5.7](XAX_SPEC.md#57-resources)), checked access (§5.2), errors as
+  values (§6.3), `network` effects (§6.1) and network and IPC capabilities (§12.4).
+- **Specification or verifier change:** the typestate work of #458.
+
+### ADR-493 GPU
+
+- **Property:** a kernel accesses only its bound storage views, has no data race between invocations, and the host
+  reads results only after the dispatch completes.
+- **Mechanism:** target contract for the kernel (`spirv-vulkan-compute-v1`: entry contract, own-element rule
+  `SPIRV-KERNEL-OWN-ELEMENT`, checked accesses that raise a status word), rejected by the production compiler at build,
+  not by `verify`; platform library for the host launch.
+- **Covered when:** committed native fixtures show `xaxc build` accepting a kernel and rejecting a racing one and a
+  wrong entry contract; a XAX launch library supplies distinct buffers of each view's extent with a count below
+  `2^30`, waits for completion before reading and has fixtures; and a physical-device run shows the status word for an
+  out-of-bounds access and results equal to a CPU oracle.
+- **Trusted:** the Vulkan driver, its shader compiler and the GPU. **Excluded:** CUDA, Metal and DXIL, floats and 64-bit
+  integers, workgroup memory, barriers, user atomics, timing, and host code that does not use the library.
+- **Builds on:** the SIMD/GPU boundary ([`XAX_SPEC.md` §7.5](XAX_SPEC.md#75-simdgpu-boundary)), the profile
+  ([`XAX_SPEC.md` §21.9f](XAX_SPEC.md#219f-spir-v-compute-for-vulkan), ADR-124), its native build (ADR-321) and the XAX
+  Vulkan host batches in `compiler/benchmarks/vulkan_gpu/`, which check none of the launch requirements by rule.
+- **Specification or verifier change:** none. Structured lowering (#301) must keep the same rules.
 
 ## ADR-491 — Release records signed with the owner's Ed25519 key (issue #354, 2026-12-19)
 
