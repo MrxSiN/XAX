@@ -1,0 +1,217 @@
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_android_counter.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_contract.py
+diff -ru -x __pycache__ /home/user/XAX/compiler/reference/xax_inline.py /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy/xax_inline.py
+--- /home/user/XAX/compiler/reference/xax_inline.py	2026-12-23 07:09:02.902785889 +0000
++++ /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy/xax_inline.py	2026-12-23 08:38:31.917922908 +0000
+@@ -462,6 +462,32 @@
+             block = options[0][4] if options else None
+         if not pending:
+             pending.extend(block for block in reversed(blocks) if id(block) not in placed)
++    import os
++    if os.environ.get('ROT', '1') == '1':
++        order = _rotate(order, successors)
++    return order
++
++
++def _rotate(order, successors):
++    preds = {}
++    for block in order:
++        for target in successors[id(block)]:
++            preds.setdefault(id(target), []).append(block)
++    i = 1
++    while i + 2 < len(order):
++        head, visit, latch = order[i], order[i + 1], order[i + 2]
++        hs, vs, ls = successors[id(head)], successors[id(visit)], successors[id(latch)]
++        if (len(hs) == 2 and len(vs) == 2 and len(ls) == 1 and ls[0] is head and latch is not head
++                and sum(t is visit for t in hs) == 1 and sum(t is latch for t in vs) == 1
++                and preds.get(id(visit)) == [head] and preds.get(id(latch)) == [visit]
++                and all(t not in (head, latch) for t in vs if t is not latch)
++                and all(t not in (latch,) for t in hs)
++                and all(n.node.operation in (Operation.CONSTANT, Operation.INT_COMPARE) for n in head.nodes)
++                and [t for t in vs if t is not latch][0].kind != TerminatorKind.TRAP):
++            order[i:i + 3] = [latch, head, visit]
++            i += 3
++        else:
++            i += 1
+     return order
+ 
+ 
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_native.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_native_blake3_store.py
+diff -ru -x __pycache__ /home/user/XAX/compiler/reference/xax_prefetch.py /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy/xax_prefetch.py
+--- /home/user/XAX/compiler/reference/xax_prefetch.py	2026-12-23 07:09:02.906785889 +0000
++++ /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy/xax_prefetch.py	2026-12-23 08:37:22.375451567 +0000
+@@ -166,5 +166,119 @@
+                 continue
+             blocks, graph = candidate, view
+             marks[next_head] = tuple(prefetches)
++            deep = _deepen(graph, resolve, body_index, walk, inner, head, next_head, tuple(prefetches))
++            if deep is not None:
++                graph, extra_marks = deep
++                blocks = list(graph.blocks)
++                marks.update(extra_marks)
+             break
+     return graph, marks
++
++
++import os
++LINKS = int(os.environ.get('LINKS', '3'))
++_STEP = frozenset({Operation.INT_ZERO_EXTEND, Operation.INT_TRUNCATE, Operation.BIT_AND, Operation.MUL_WRAP})
++
++
++def _deepen(graph, resolve, body_index, walk, inner, head, next_head, prefetches):
++    if not LINKS:
++        return None
++    incoming = {}
++    for source, block in enumerate(graph.blocks):
++        for target, args in block.terminator.edges:
++            incoming.setdefault(target, []).append((source, args))
++    node_of = lambda v: graph.blocks[v.block].nodes[v.index] if v.tag == 1 else None
++
++    def trace(value):
++        while value.tag == 0 and value.block != walk and len(incoming.get(value.block, ())) == 1:
++            value = incoming[value.block][0][1][value.index]
++        return value
++
++    def is_constant(v):
++        n = node_of(v)
++        return n is not None and n.operation == Operation.CONSTANT
++
++    def chain(value):
++        steps = []
++        for _ in range(4):
++            value = trace(value)
++            node = node_of(value)
++            if node is None or node.operation not in _STEP or value.result:
++                break
++            if node.operation in (Operation.INT_ZERO_EXTEND, Operation.INT_TRUNCATE):
++                steps.append((node, 0))
++                value = node.operands[0]
++                continue
++            constant = [k for k in (0, 1) if is_constant(trace(node.operands[k]))]
++            if len(constant) != 1:
++                break
++            steps.append((node, 1 - constant[0]))
++            value = node.operands[1 - constant[0]]
++        return steps, trace(value)
++
++    body = graph.blocks[body_index]
++    (_, arguments), = body.terminator.edges
++    back = [args for source, args in incoming.get(walk, ()) if source in inner]
++    if len(back) != 1:
++        return None
++    back = back[0]
++    for i, argument in enumerate(arguments):
++        first, root = chain(argument)
++        if root != head:
++            continue
++        step, result = chain(back[i])
++        load = node_of(result)
++        if load is None or load.operation != Operation.CHECKED_LOAD_BITS_LE or result.result or result.block not in inner:
++            continue
++        if load.operands[0].block != graph.entry:
++            continue
++        index, cursor = chain(load.operands[1])
++        if cursor != ValueRef.parameter(walk, i):
++            continue
++        token = load.operands[2]
++        while True:
++            token = trace(token)
++            n = node_of(token)
++            if n is None or n.operation != Operation.CHECKED_LOAD_BITS_LE:
++                break
++            token = n.operands[2]
++        if token.tag != 0 or token.block != walk:
++            continue
++        nodes = list(body.nodes)
++        region = arguments[token.index]
++
++        def add(node, operands):
++            nodes.append(replace(node, operands=operands))
++            return ValueRef.node_result(body_index, len(nodes) - 1)
++
++        def emit(steps, value):
++            for node, position in reversed(steps):
++                operands = list(node.operands)
++                for k in range(len(operands)):
++                    if k == position:
++                        operands[k] = value
++                    else:
++                        constant = node_of(trace(operands[k]))
++                        operands[k] = add(constant, ())
++                value = add(node, tuple(operands))
++            return value
++
++        current, steps, loads = next_head, first, []
++        for _ in range(LINKS):
++            position = emit(index, emit(steps, current))
++            current = add(load, (load.operands[0], position, region))
++            region = ValueRef.node_result(body_index, current.index, 1)
++            loads.append((current, position))
++            steps = step
++        candidate = list(graph.blocks)
++        candidate[body_index] = replace(body, nodes=tuple(nodes), terminator=Terminator(
++            body.terminator.kind, body.terminator.values,
++            ((walk, tuple(region if k == token.index else a for k, a in enumerate(arguments))),), body.terminator.payload))
++        view = replace(graph, blocks=tuple(candidate))
++        widths, constants = _widths_and_constants(view, resolve)
++        bounds = upper_bounds(view, widths, constants)
++        limit = pointer_extent_from_graph(view, load.operands[0], resolve) - load.attributes[0]
++        if any(bounds(position) is None or bounds(position) > limit for _, position in loads):
++            return None
++        return view, {current: prefetches for current, _ in loads}
++    return None
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_aarch64_emit.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_aarch64_frame.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_aarch64_general.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_aarch64_lower.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_android.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_android_elf.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_android_managed_rules.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_android_resources.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_android_rules.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_apk.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_apk_signing.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_blake3.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_cfg.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_compiler.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_dex.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_dex_jvm.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_dex_writer.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_diagnostics.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_driver.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_ed25519.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_edit.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_facts.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_accel.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_emit.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_frame.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_image.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_ranges.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_regalloc.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_spirv.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_view.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_general_wasm.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_graph.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_jvm.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_jvm_class.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_jvm_code.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_jvm_emit.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_render.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_render_graph.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_request.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_resolve.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_riscv64.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_riscv64_backend.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_seed.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_semantic.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_stdlib.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_store.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_target.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_typing.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_verify.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_views_backend.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_writer.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_x86_64_backend.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_selfhost_x86_64_general.py
+Only in /tmp/claude-0/s/057629755247/scratchpad/a298/refcopy: xax_vector.py
