@@ -66,7 +66,8 @@ Checks are in ADR-496 and `XAX_BENCHMARKS.md` §15.48.
 Program stores, not ledger transactions. Each batch applies to `../0056/pe-icon-none.xax` (a Windows x86-64
 executable); the store has the batch's name.
 
-The protocol has one resource type per state, `resource<458, state>`, with no flags and no transitions. Three
+The protocol has one resource type per state, `resource<458, state>`, with the contract-owned flag (ADR-503,
+[below](#contract-owned-a-resource-type-that-its-contract-owns-adr-503)) and no transitions. Three
 `win64-c` declarations name the states: `CreateEventA` gives state 1, `SetEvent` takes state 1 and gives state 2,
 `CloseHandle` takes state 2. The XAX functions `open`, `signal` and `finish` each wrap one declaration, and `main`
 calls them with `call.direct`.
@@ -92,21 +93,23 @@ the call.
 Linux x86-64, from the repository root (Wine is not Windows evidence):
 
 ```sh
-x=compiler/bootstrap/seed/xaxc-linux-x86_64; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
+x=<a compiler with ADR-503>; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
 $x build $f/protocol-ok.xax $t/protocol.exe $t/prov && wine $t/protocol.exe; echo $?
 ```
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the ten batches apply to the stores committed here, `verify`
-gives the table's results, and the reference gives the same verdicts and rules. `protocol-ok` builds (1,536 bytes,
-SHA-256 `393d5ea2…`) and `protocol-both-paths` builds (1,536 bytes, SHA-256 `7108a29f…`); both exit 42 under Wine 9.0.
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed's build of the driver with `0060-contract-owned` (the 0059 seed
+itself does not know the flag and rejects these stores with `TYPE-RESOURCE-CANONICAL`): the ten batches apply to the
+stores committed here and `verify` gives the table's results. `protocol-ok` builds (1,536 bytes, SHA-256 `172d4550…`)
+and `protocol-both-paths` builds (1,536 bytes, SHA-256 `4a67ef7f…`); both exit 42 under Wine 9.0. The first version of
+these stores, without the flag, gave the same results with the seed and the reference.
 NOT RUN: Windows. No automated test runs these stores.
 
 ## `failure`: status paths, traps and an unwinding ABI (ADR-509, issue #459)
 
 Program stores on `../0056/pe-icon-none.xax`, made and run as the `protocol` stores above. `work` creates an event
-(its handle's owner is `resource<459, 1>`, which only `CloseHandle` takes), calls `SetEvent`, and branches on the
+(its handle's owner is the contract-owned `resource<459, 1>`, which only `CloseHandle` takes), calls `SetEvent`, and branches on the
 status.
 
 | Store | On the failure path | `xaxc verify` |
@@ -119,9 +122,9 @@ status.
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the five batches apply to the stores committed here, `verify`
-gives the table's results, and the reference gives the same verdicts and rules. The two accepted programs build
-(1,536 bytes each, SHA-256 `178a4b5d…` and `67e8a8a3…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
+EXECUTED 2026-12-23, Linux x86-64, with the same compiler as the `protocol` stores: the five batches apply to the
+stores committed here and `verify` gives the table's results. The two accepted programs build
+(1,536 bytes each, SHA-256 `178a4b5d…` and `e3a9f750…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
 neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
 
 ## Ledgers 0060-checked: typing of the checked and saturating operations (ADR-498, issue #349)
@@ -129,7 +132,7 @@ neither run takes the failure path. NOT RUN: Windows. No automated test runs the
 | Batches | Store | Change |
 |---|---|---|
 | `0060-checked-01-*` to `0060-checked-08-*` | the driver | eight functions |
-| `0060-checked-typing-01-*` to `0060-checked-typing-05-*` | `xax_op_typing.xax` | the five functions of the same rules |
+| `0060-checked-typing-01-*` to `0060-checked-typing-06-*` | `xax_op_typing.xax` | the six functions of the same rules |
 
 Each batch changes one function, because the edit engine does not replace a function and its ancestor in one batch.
 Two kinds of change, nothing else:
@@ -215,6 +218,11 @@ NOT RUN: Windows.
 
 ## `foreign-pointer`: code pointers with proof interfaces at a foreign call (ADR-514, issue #458)
 
+| Batch | Store | Change |
+|---|---|---|
+| `0060-foreign-code-pointer` | the driver | the rule `FOREIGN-CALL-CODE-POINTER` |
+| `0060-foreign-code-pointer-typing` | `xax_op_typing.xax` | the same rule |
+
 Program stores on `../0056/pe-icon-none.xax`, made as the `protocol` stores above. Each takes the address of a XAX
 function, which is a call-interface pointer (`XAX_SPEC.md`, "Call-interface pointers"), or declares a foreign function
 that returns one. `IsBadCodePtr`, `IsBadReadPtr` and `GetProcAddress` stand for any declaration with such a parameter or
@@ -235,7 +243,70 @@ proof values (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`).
 ### Evidence
 
 EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed's build of the changed driver (C1; C1 builds the same bytes
-again): the five batches apply to the stores committed here and `verify` gives the table's results. The two accepted programs build (1,536 bytes each, SHA-256
-`8f6fa6de…` and `79878597…`) and exit 42 under Wine 9.0. The changed `xax_op_typing.xax` gives the same verdicts; run
-through the Python reference, which renders its records, the three rejections read `FOREIGN-CALL-CONTRACT`. The
-reference itself is frozen and does not have the rule (ADR-405). NOT RUN: Windows. No automated test runs these stores.
+again): the five batches apply to the stores committed here and `verify` gives the table's results. The two accepted
+programs build (1,536 bytes each, SHA-256 `8f6fa6de…` and `79878597…`) and exit 42 under Wine 9.0. The changed
+`xax_op_typing.xax` gives the same verdicts; run through the Python reference, which renders its records, the three
+rejections read `FOREIGN-CALL-CONTRACT`. The reference itself is frozen and does not have the rule (ADR-405). NOT RUN:
+Windows. No automated test runs these stores.
+
+## `contract-owned`: a resource type that its contract owns (ADR-503)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-contract-owned` | the driver | flag 16 of a resource type, value constraint 6 of a target operation, and the rules of ADR-503 |
+| `0060-contract-owned-typing` | `xax_op_typing.xax` | the same functions |
+| `0060-contract-owned-store-verifier` | `xax_store_verifier.xax` | the decoder of a target package accepts constraint 6 |
+
+The `protocol` and `failure` stores above use the flag. The DMA types, the two OI-07 target packages of the Python
+reference and the channel `xax.ipc.request_reply` follow when the pinned seed knows the flag, because their tests run the
+pinned seed.
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,466,618 bytes; C1
+builds the same bytes again):
+
+- `xaxc verify` accepts the three changed stores.
+- The DMA flow of the reference, built with the flag, verifies.
+- The `protocol` and `failure` stores give the results of their tables.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the seed.
+
+NOT RUN: Windows; a device with DMA.
+
+## `prefetch`: the next lookup's chain is prefetched three links further (ADR-501, issue #298)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-chain-prefetch` | the driver | the ADR-211 prefetch step also follows three links of the next iteration's chain |
+| `0060-chain-prefetch-x86` | `xax_x86_64_general.xax` | the same step |
+
+The `prefetch-*.xax` stores are Linux x86-64 executables that need no `resolve`. Each is a small `chains` program (a hash
+table with chained nodes, inserted and looked up) that writes `8191 531645` and exits 0.
+
+| Store | The walk | `prefetcht0` before and after |
+|---|---|---|
+| `prefetch-match` | the pattern, with the link masked | 2, 8 |
+| `prefetch-three` | the pattern, with the mask at the link load | 1, 4 |
+| `prefetch-wide` | the mask allows an index past the end of the links | 2, 2 |
+| `prefetch-unbounded` | no mask, so no bound for the next link | 2, 2 |
+| `prefetch-twoback` | two edges go back to the walk's header | 2, 2 |
+| `prefetch-store` | the walk stores to the links | 2, 2 |
+| `prefetch-rebase` | the links' pointer is made inside the walk | 1, 1 |
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, with the 0059 Linux seed's build of the changed driver (C1, 24,610,874 bytes; C1
+builds the same bytes again):
+
+- `xaxc verify` accepts both changed stores.
+- Each program gives its output from the seed's build and from C1's build. The five programs that do not match the
+  pattern have the same bytes from both.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver before the change.
+
+Diagnostic timing, not evidence for a performance claim: the Windows `chains` program under Wine on a shared Linux
+machine with other work running, 76 rounds in random order. Medians: 200.5 ms before, 184.7 ms with the deeper
+prefetch, 190.1 ms with the deeper prefetch and a rotated walk. So the rotation is not adopted.
+
+NOT RUN: Windows, and so the run declared in [`XAX_BENCHMARKS.md` §15.47](../../../../../XAX_BENCHMARKS.md#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298).

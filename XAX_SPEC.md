@@ -430,11 +430,12 @@ foreign trust boundary like `call.foreign`'s declaration. No operation turns an 
 
 A `call.foreign` MUST NOT take or return a value whose type reaches a call-interface pointer whose interface holds a
 proof type, meaning a type with no machine value: an effect or a resource, which includes a heap view
-(`XAX.FOREIGN.CALL`, `FOREIGN-CALL-CODE-POINTER`, ADR-514). A foreign callback is a foreign entry type instead. A type reaches such a pointer when it is one, or when it is a
-pointer, tuple, array or sum with an element type that reaches one; the input and output types of an interface are
-followed the same way, so a proof type behind a further call-interface pointer counts. An interface that lists a type
-the store does not hold is refused too, because that type cannot be classified. A call-interface pointer whose
-interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid.
+(`XAX.FOREIGN.CALL`, `FOREIGN-CALL-CODE-POINTER`, ADR-514). A foreign callback is a foreign entry type instead. A type
+reaches such a pointer when it is one, or when it is a pointer, tuple, array or sum with an element type that reaches
+one; the input and output types of an interface are followed the same way, so a proof type behind a further
+call-interface pointer counts. An interface that lists a type the store does not hold is refused too, because that
+type cannot be classified. A call-interface pointer whose interface reaches no proof type and a foreign entry type,
+whose interface has no proof values, stay valid.
 
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 
@@ -566,6 +567,8 @@ A canonical resource has type `resource<K,state>`.
 Resource acquisition, transfer, state transition, split/join where supported, release, and permitted affine discard are explicit graph operations.
 
 A linear resource MUST reach exactly one allowed terminal transfer/release on every terminating path unless transferred out. An affine resource may be discarded only by an explicit kind-approved operation. No implicit RAII destructor exists.
+
+A resource type may be **contract-owned** ([ADR-503](XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)). Such a type is linear and has no other flag. The generic resource operations MUST NOT make a value of it, move a value of it to another state or type, or release, discard, split or join one; a transfer at the same type is allowed. Only a target operation whose contract names the contract-owned kind and state, or a call whose declared interface returns the type, yields a value of it. Through a target operation the value keeps its instance, and its exact type while the state is unchanged.
 
 ## 6. Effects, calls, and errors
 

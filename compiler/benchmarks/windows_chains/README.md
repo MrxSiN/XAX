@@ -60,3 +60,11 @@ the 0043 seed (XAX_BENCHMARKS.md 15.41).
 
 `chains_v4_request.batch` is the v4 form (OI-58, 2026-11-27): a batch for `bbc_request.xax` at `f114fb45`, the root
 the committed batch names. `v4_run1.txt` and `v4_run2.txt` are its runs (XAX_BENCHMARKS.md 15.42).
+
+## Placement variants (declared run)
+
+XAX_BENCHMARKS.md 15.47 declares the next cited run and its exact commands. `chains_place.batch` is the v4 form plus a
+call of `@PAD`, a function that returns 0; it names the same root as `chains_v4_request.batch`. `chains_place1.batch`
+to `chains_place8.batch` apply to its result and replace `@PAD` by one with that many additions, which moves the code
+after it. `chains.c`, `chains_soa.c` (`-DPAD=p`) and `chains.rs` (`--cfg pad="p"`) put `p` bytes of NOPs at the start
+of `main` for the same purpose; `p = 0` gives the program as before.

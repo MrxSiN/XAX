@@ -1,0 +1,14 @@
+R bce321aea364191969e3330670fd747830783ef0a77697b2ae21d2f6da6a3a30
+F3
+define @PAD
+(T0)->(T0)
+B0(P0:T0)
+N0 add.wrap P0 P0 -> T0
+N1 add.wrap N0 P0 -> T0
+N2 add.wrap N1 P0 -> T0
+N3 constant 0 -> T0
+N4 bit.and N2 N3 -> T0
+ret N4
+T0 bits64
+end
+replace F3 @PAD
