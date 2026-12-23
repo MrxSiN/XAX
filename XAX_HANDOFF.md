@@ -5506,3 +5506,33 @@ the owner's key (#471, ADR-491). BBC pins it (BBC#35, `XAX_PIN.json`: Windows se
 
 - Next: #455 on `release/0060`, then the table's order. An issue larger than one release lands its largest sound piece
   with the reason recorded; none is dropped silently. restricted-v1 stays in release 0070 (ADR-470, OI-71).
+
+## Release 0060 in progress: int32 folding, safety scope, closure record, window class — 2026-12-23
+
+Interim record of the cloud session that continues release 0060. Nothing here is a validated release: no driver ledger
+transaction, rotation or release record exists yet.
+
+- Open pull requests, in merge order (each later branch includes the earlier ones, so merge from the top):
+
+  | Pull request | Content | Left for its issue |
+  |---|---|---|
+  | [#475](https://github.com/MrxSiN/XAX/pull/475) | Ecosystem policy 2.0.0. Linked: [BBC#36](https://github.com/MrxSiN/BBC/pull/36), [XAX-MCP#16](https://github.com/MrxSiN/XAX-MCP/pull/16), [.github#1](https://github.com/MrxSiN/.github/pull/1) | - |
+  | [#476](https://github.com/MrxSiN/XAX/pull/476) | ADR-493: the four out-of-scope domains get checkable subsets | #462: the libraries, packages and fixtures of the four rows |
+  | [#477](https://github.com/MrxSiN/XAX/pull/477) | ADR-494: the closure record tool | #354: the independent checker's semantic mode for object kinds 5 and 9 |
+  | [#478](https://github.com/MrxSiN/XAX/pull/478) | ADR-495: `WNDCLASSEXA.lpszClassName` from a program string | #468: the Windows run in `compiler/bootstrap/evolution/native/0060/README.md` |
+  | [#479](https://github.com/MrxSiN/XAX/pull/479), with [BBC#37](https://github.com/MrxSiN/BBC/pull/37) | ADR-492: folded int32 records, int32 callback decisions (statuses 7 and 8) | #455: the Windows and phone runs in the pull request |
+
+- Tested with XAX `e1920f9b` plus these branches, BBC `1999904f` plus BBC#36 and BBC#37, the release 0059 Linux seed.
+  EXECUTED and MEASURED results are in each pull request and in
+  `compiler/integration/bfx/int32_fold_evidence.json`. NOT RUN: anything on Windows or a phone. XAX-MCP needs no
+  change for these.
+- Decisions made by the agent under the owner's rule to decide: ADR-492 to ADR-495. The int32 callback failures got new
+  statuses instead of reusing 4 and 5. Multiply loops stay loops in the int32 profile. `lpszClassName` needs no
+  compiler change.
+- In work on their own branches, not reviewed yet: `memory-tables` (#333, #338, the only holder of the production
+  driver), `checked-arithmetic` (#349), `resource-bounds` (#352, #460), `chain-walk` (#298) and `checker-kinds` (#354).
+  Except on `memory-tables`, their driver batches stay outside the ledger until they are applied in issue order.
+- BBC's stores moved with #479, so the release's BBC rebuild starts from `bbc.xax` root `733f110f…` and
+  `bbc_request.xax` root `ac8fa0e0…`. The driver batches of this release must follow there with `rebuild.sh`.
+- Next: review and apply the branches above in the order #333, #349, #352/#460, then #350/#456 and the rest of the
+  previous section's table; one rotation at the end. `confirm x86_64-windows-pe-v1` needs the owner's PC.
