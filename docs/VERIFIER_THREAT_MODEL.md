@@ -24,27 +24,116 @@ accepts a store that breaks it, which is a soundness gap.
 
 ## 2. Guarantees
 
-Each line is one testable statement about every accepted program's XAX code. "Fixtures" are rejection cases in
-`compiler/tests/fixtures/declared_rejections/` named by rule; the adversarial fuzzing of #347 adds generated cases.
+Each line is one testable statement about every accepted program's XAX code. The rejection fixtures of each are in
+the corpus table (§2.1); the adversarial fuzzing of #347 adds generated cases.
 
-| # | An accepted program never… | Rules | Fixtures |
-|---|---|---|---|
-| G1 | reads or writes outside the storage a pointer derives from | `MEMORY-CALL-POINTER-BOUNDS`, checked-access bounds (runtime trap), `MEMORY-ENTRY-STORE-SLICE` | e001, e002, e019, e026–e028 |
-| G2 | writes through a read pointer or reads through a write-only one | `MEMORY-WRITE-PERMISSION`, `MEMORY-READ-PERMISSION` | e003, e004, e007, e010–e012 |
-| G3 | uses storage after its lifetime ends | `MEMORY-LIFETIME-LIVE` | e005, e016, e023–e025 |
-| G4 | reads memory before it is initialized | `MEMORY-INITIALIZED` | e015 |
-| G5 | performs a misaligned typed access | `MEMORY-ALIGNMENT` | e006, e009 |
-| G6 | duplicates or drops a linear token (memory effect, resource) | `MEMORY-EFFECT-LINEAR`, `RESOURCE-LINEAR-*`, `MEMORY-RESOURCE-TRANSFER` | e008, e014, e017, e018, e020 |
-| G7 | calls a function with arguments its contract does not admit | `GRAPH-CALL-CONTRACT`, `FOREIGN-CALL-CONTRACT`, `INDIRECT-CALL-*` | d002, d003, d011, d019, d020, e021, e022 |
-| G8 | takes the address of a function as an entry it does not implement | `GRAPH-FUNCTION-ADDRESS-*` | d001, d005, d007, d009, d010, d012–d014, d017, d018 |
-| G9 | lends a view it does not own, or keeps one after lending it | `LEND-ENTRY-VIEW-LENT` | d004, d006, d008 |
-| G10 | uses a target operation, scope or memory space its target does not declare | `TARGET-OPERATION-*` | d015, d016 |
-| G11 | turns an integer into a dereferenceable pointer outside a live view | `pointer.rebase` rules (§4 of the memory document); `pointer.address` needs a waiver | — |
-| G12 | reaches undefined behavior: every partial operation (division by zero, a failed checked access) traps with a portable reason | `XAX_SPEC.md` §4.2, §5 | conformance tests |
-| G13 | is a store whose objects do not match their CIDs or that holds an unreachable object | the store decoder and reachability check | store regeneration and #347 |
+| # | An accepted program never… | Rules |
+|---|---|---|
+| G1 | reads or writes outside the storage a pointer derives from | `MEMORY-CALL-POINTER-BOUNDS`, checked-access bounds (runtime trap), `MEMORY-ENTRY-STORE-SLICE` |
+| G2 | writes through a read pointer or reads through a write-only one | `MEMORY-WRITE-PERMISSION`, `MEMORY-READ-PERMISSION` |
+| G3 | uses storage after its lifetime ends | `MEMORY-LIFETIME-LIVE` |
+| G4 | reads memory before it is initialized | `MEMORY-INITIALIZED` |
+| G5 | performs a misaligned typed access | `MEMORY-ALIGNMENT` |
+| G6 | duplicates or drops a linear token (memory effect, resource) | `MEMORY-EFFECT-LINEAR`, `RESOURCE-LINEAR-*`, `MEMORY-RESOURCE-TRANSFER` |
+| G7 | calls a function with arguments its contract does not admit | `GRAPH-CALL-CONTRACT`, `FOREIGN-CALL-CONTRACT`, `INDIRECT-CALL-*` |
+| G8 | takes the address of a function as an entry it does not implement | `GRAPH-FUNCTION-ADDRESS-*` |
+| G9 | lends a view it does not own, or keeps one after lending it | `LEND-ENTRY-VIEW-LENT` |
+| G10 | uses a target operation, scope or memory space its target does not declare | `TARGET-OPERATION-*` |
+| G11 | turns an integer into a dereferenceable pointer outside a live view | `pointer.rebase` rules (§4 of the memory document); `pointer.address` needs a waiver |
+| G12 | reaches undefined behavior: every partial operation (division by zero, a failed checked access) traps with a portable reason | `XAX_SPEC.md` §4.2, §5 |
+| G13 | is a store whose objects do not match their CIDs or that holds an unreachable object | the store decoder and reachability check |
 
 Raw accesses (`raw.*`) are outside G1–G5: each needs an explicit waiver attribute and an `unsafe` effect, so the
 exception is visible in the graph (`MEMORY-RAW-*`).
+
+### 2.1 Adversarial corpus
+
+Each fixture is one store in `compiler/tests/fixtures/declared_rejections/`, named `<id>_<rule>.xax`: the reference
+verifier rejects it with that rule and the production verifier writes the same diagnostic record
+(`compiler/tests/test_xax_selfhost_verify_exact.py`). Every guarantee has at least one. A fixture shows one way of
+breaking a guarantee being refused; it does not show that no other way exists.
+
+| Guarantee | Rule | Fixtures |
+|---|---|---|
+| G1 | `MEMORY-ENTRY-STORE-SLICE` | e001, e002, e019 |
+| G1 | `MEMORY-ENTRY-STORE-LOAD-RESULT` | e013 |
+| G1 | `MEMORY-CALL-POINTER-BOUNDS` | e026–e028 |
+| G2 | `MEMORY-WRITE-PERMISSION` | e003, e010, e011 |
+| G2 | `MEMORY-READ-PERMISSION` | e004, e007, e012 |
+| G2 | `ATOMIC-WRITE-PERMISSION` | a002 |
+| G2 | `ATOMIC-READ-PERMISSION` | a003 |
+| G3 | `MEMORY-LIFETIME-LIVE` | e005, e016, e023–e025 |
+| G4 | `MEMORY-INITIALIZED` | e015 |
+| G4 | `ATOMIC-INITIALIZED` | a001 |
+| G5 | `MEMORY-ALIGNMENT` | e006, e009, a004 |
+| G6 | `MEMORY-EFFECT-LINEAR` | e008, e014, a005 |
+| G6 | `MEMORY-RESOURCE-TRANSFER` | e017, e018, e020 |
+| G6 | `RESOURCE-ACQUIRE-ALLOWED` | r001 |
+| G6 | `RESOURCE-TERMINAL-ALLOWED` | r002, r003 |
+| G6 | `RESOURCE-STATE-TRANSITION` | r004 |
+| G6 | `RESOURCE-PARTITION-CONTRACT` | r005 |
+| G6 | `RESOURCE-PARTITIONABLE` | r006 |
+| G6 | `RESOURCE-JOIN-SIBLINGS` | r007 |
+| G6 | `RESOURCE-EFFECT-OP-CONTRACT` | r008 |
+| G6 | `RESOURCE-LINEAR-CONTINUATION` | r009, r010, r012 |
+| G6 | `RESOURCE-EACH-CONTROL-PATH` | r011 |
+| G6 | `RESOURCE-EXPLICIT-BLOCK-PARAMETER` | r013 |
+| G6 | `RESOURCE-BLOCK-PREDECESSOR` | r014 |
+| G6 | `ATOMIC-MEMORY-EFFECT` | a006 |
+| G6 | `ATOMIC-FENCE-EFFECT` | a010 |
+| G7 | `INDIRECT-CALL-BOUNDED-CONTRACT` | d002 |
+| G7 | `FOREIGN-CALL-CONTRACT` | d003, d011 |
+| G7 | `INDIRECT-CALL-TARGET-INTERFACE` | d019 |
+| G7 | `INDIRECT-CALL-TARGET-TYPE` | d020 |
+| G7 | `FOREIGN-FUNCTION-NONEMPTY` | d021 |
+| G7 | `INDIRECT-CALL-STACK-POINTERS` | e021 |
+| G7 | `INDIRECT-CALL-STACK-PROOF` | e022 |
+| G8 | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` | d001, d005, d007, d009, d010, d012–d014, d022, d023 |
+| G8 | `GRAPH-FUNCTION-ADDRESS-TYPE` | d017 |
+| G8 | `GRAPH-FUNCTION-ADDRESS-INTERFACE` | d018 |
+| G9 | `LEND-ENTRY-VIEW-LENT` | d004, d006, d008 |
+| G10 | `TARGET-OPERATION-SCOPE-SUPPORTED` | d015 |
+| G10 | `TARGET-OPERATION-MEMORY-SPACES` | d016 |
+| G11 | `MEMORY-ADDRESS-EXPOSE-WAIVER` | p001 |
+| G11 | `MEMORY-REBASE-ADDRESS-WIDTH` | p002 |
+| G11 | `MEMORY-REBASE-NO-AUTHORITY-GAIN` | p003 |
+| G11 | `MEMORY-REBASE-EXTENT` | p004 |
+| G11 | `MEMORY-REBASE-ALIGNMENT` | p005 |
+| G11 | `MEMORY-ADDRESS-NO-AUTHORITY-GAIN` | p006 |
+| G11 | `MEMORY-ADDRESS-ALIGNMENT` | p007 |
+| G11 | `MEMORY-POINTER-STORE-LOCAL-PROVENANCE` | p008 |
+| G11 | `MEMORY-LINK-RECORD-ONLY` | p009 |
+| G11 | `MEMORY-LINK-MAKE-RECORD` | p010 |
+| G11 | `MEMORY-LINK-MAKE-TYPE` | p011 |
+| G11 | `MEMORY-LINK-FOLLOW-NO-AUTHORITY-GAIN` | p012 |
+| G11 | `MEMORY-LINK-FOLLOW-ALIGNMENT` | p013 |
+| G12 | `GRAPH-SSA-DOMINANCE` | u001 |
+| G12 | `GRAPH-VALUE-DEFINED` | u002 |
+| G12 | `INT-ROTATE-AMOUNT` | u003 |
+| G12 | `INT-TRUNCATE-NARROWS` | u004 |
+| G12 | `MEMORY-RAW-WAIVER` | u005 |
+| G12 | `ATOMIC-RESULT-TYPE` | a007 |
+| G12 | `ATOMIC-VALUE-TYPE` | a008 |
+| G12 | `ATOMIC-CMPXCHG-RESULT` | a009 |
+| G12 | `ATOMIC-ORDER-ENUM` | a011 |
+| G12 | `ATOMIC-ORDER-LEGAL` | a012 |
+| G12 | `ATOMIC-SCOPE-ENUM` | a013 |
+| G12 | `ATOMIC-RMW-KIND` | a014 |
+| G12 | `ATOMIC-CMPXCHG-FAILURE-NOT-STRONGER` | a015 |
+| G12 | `ATOMIC-CMPXCHG-FAILURE-ORDER` | a016 |
+| G12 | `ATOMIC-CMPXCHG-STRENGTH` | a017 |
+| G13 | `ID-ROOTED-STORE` | s001 |
+| G13 | `ID-REFERENCE-RESOLVED` | s002 |
+| G13 | `ID-CID-INTEGRITY` | s003 |
+| G13 | `SER-STORE-DIGEST` | s004 |
+| G13 | `SER-STORE-LENGTH` | s005 |
+| G13 | `SER-RECORDS-SORTED-UNIQUE` | s006 |
+| G13 | `ID-ROOT-PRESENT` | s007 |
+
+For G12 the fixtures cover what is rejected before a program runs: a value used where it is not defined, an immediate
+with no meaning for its width, a raw access without a waiver, and an atomic operation with no defined type or order.
+That a partial operation traps at run time (a zero divisor, a failed checked access) is not a rejection; the
+conformance and differential tests cover it.
 
 ## 3. Assumptions
 
@@ -90,8 +179,16 @@ On paper and short; a mechanized proof of the core rules (G1–G6) is not done (
   open.
 - **Metric.** The same record counts the soundness fixes the release carries (`soundness fixes=<n>`). Fixes are
   described publicly only as verifier hardening until any advisory is published.
+- **Enforcement.** Both are procedure, not tooling: no step of `compiler/bootstrap/seed/rotate.sh` (`gate`, `build`,
+  `confirm`, `validate`) reads `records/<n>.fuzz`, so a release can be validated with no fuzzing record or with an open
+  finding. The person releasing is responsible for the gate.
 
 ## 6. Not yet provided
 
-Tracked in [#348](https://github.com/MrxSiN/XAX/issues/348): a mechanized proof (Lean or Coq) of G1–G6, and an
-adversarial corpus with several cases for every rule (G11–G13 have none in `declared_rejections`).
+Tracked in [#348](https://github.com/MrxSiN/XAX/issues/348)
+([ADR-511](../XAX_DECISIONS.md#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)):
+
+- a mechanized proof (Lean or Coq) of G1–G6, which waits for the owner's decision on a proof tool;
+- several cases for every rule: the corpus covers each guarantee and the `ATOMIC-*` and `RESOURCE-*` families, not every
+  rule the verifier has;
+- a release tool that enforces the gate of §5.

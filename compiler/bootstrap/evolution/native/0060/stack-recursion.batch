@@ -1,0 +1,6 @@
+R 576ac832cfce7d5ff072d83ebb4559850177d1adacf4a157b6cc4497f5a8deb1
+F1
+define @bounded
+object 6 0x147861782d626f756e6465642d737461636b2d7631
+end
+member @bounded

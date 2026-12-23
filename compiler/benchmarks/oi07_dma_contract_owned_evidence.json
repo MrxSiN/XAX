@@ -1,0 +1,243 @@
+{
+  "claims": {
+    "cache_maintenance": "clean/invalidate are explicit only on the non-coherent package; coherent shared memory omits them",
+    "framework": "no device framework or new object kind; both flows use resource<K,state>, effect<device,7>, and generic target-op contracts",
+    "shared_states": "six state IDs cover mapping, host/device ownership, cache-dirty/stale state, and in-flight unsynchronized device work in both packages",
+    "synchronization": "device write produces device_pending; synchronize is the only transition back to transferable device_owned"
+  },
+  "flows": {
+    "coherent_shared": {
+      "action_sequence": [
+        "acquire",
+        "map",
+        "host_write",
+        "device_acquire",
+        "device_write",
+        "synchronize",
+        "host_acquire",
+        "host_read",
+        "unmap",
+        "release"
+      ],
+      "all_execution_match": true,
+      "deployment_blake3": "1f002b130a4bfc6251ad2960157ae056c340375b2284ef1653f4103a1e4e2d77",
+      "deployment_bytes": 148,
+      "deployment_sha256": "f0cced0149631db08e6f338b439f7384d660fabaaa76e4272408e20203d2a466",
+      "deterministic": true,
+      "entry_cid": "6855662a083e98216ac3610ab989674a5a05c879d634a2e6f309639588a4f80a",
+      "execution": [
+        {
+          "expected": [
+            0
+          ],
+          "input": [
+            0,
+            0
+          ],
+          "result": [
+            0
+          ]
+        },
+        {
+          "expected": [
+            16
+          ],
+          "input": [
+            7,
+            9
+          ],
+          "result": [
+            16
+          ]
+        },
+        {
+          "expected": [
+            1
+          ],
+          "input": [
+            4294967295,
+            2
+          ],
+          "result": [
+            1
+          ]
+        },
+        {
+          "expected": [
+            0
+          ],
+          "input": [
+            2147483648,
+            2147483648
+          ],
+          "result": [
+            0
+          ]
+        }
+      ],
+      "memory_spaces": [
+        {
+          "device_visible": true,
+          "host_visible": true,
+          "id": 1
+        }
+      ],
+      "program_root": "7aef9975de7538adf6e331acbe24113012a453cd18a4a5411b4964bef7c9dd87",
+      "state_ids_used_by_target": [
+        1,
+        2,
+        4,
+        5
+      ],
+      "synchronizing_actions": [
+        "synchronize"
+      ],
+      "target_cid": "3bd3d9118ea84c2ae7250c9f7337d3398dca9ec9dc65f3aa6b7422cc92f18217",
+      "target_identity": "oi07-coherent-shared-dma-v1"
+    },
+    "noncoherent_split": {
+      "action_sequence": [
+        "acquire",
+        "map",
+        "host_write",
+        "cache_clean",
+        "device_acquire",
+        "device_write",
+        "synchronize",
+        "host_acquire",
+        "cache_invalidate",
+        "host_read",
+        "unmap",
+        "release"
+      ],
+      "all_execution_match": true,
+      "deployment_blake3": "2d36b2dbae9ad02463702dad5b09784b411eda26d12c73c9bb7d34e83f4dcf5a",
+      "deployment_bytes": 163,
+      "deployment_sha256": "72e1e02ca66811246aee575c86f65ef3f5061840097cc7215b60d24fea3dec55",
+      "deterministic": true,
+      "entry_cid": "684a3725e037da4079fad1a18f7752c42ad588ee5267b79441b07530a118dc53",
+      "execution": [
+        {
+          "expected": [
+            0
+          ],
+          "input": [
+            0,
+            0
+          ],
+          "result": [
+            0
+          ]
+        },
+        {
+          "expected": [
+            16
+          ],
+          "input": [
+            7,
+            9
+          ],
+          "result": [
+            16
+          ]
+        },
+        {
+          "expected": [
+            1
+          ],
+          "input": [
+            4294967295,
+            2
+          ],
+          "result": [
+            1
+          ]
+        },
+        {
+          "expected": [
+            0
+          ],
+          "input": [
+            2147483648,
+            2147483648
+          ],
+          "result": [
+            0
+          ]
+        }
+      ],
+      "memory_spaces": [
+        {
+          "device_visible": false,
+          "host_visible": true,
+          "id": 1
+        },
+        {
+          "device_visible": true,
+          "host_visible": false,
+          "id": 2
+        }
+      ],
+      "program_root": "9803401fa41ca8b52832f60ce697e132ff604a7363759de8dcfe6241e5010b3e",
+      "state_ids_used_by_target": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "synchronizing_actions": [
+        "synchronize"
+      ],
+      "target_cid": "ac9693756682f41f044ddff80dce4aa42301327ab000f1bdb2e4d8735734c82d",
+      "target_identity": "oi07-noncoherent-split-dma-v1"
+    }
+  },
+  "negative": {
+    "coherent_without_synchronize": {
+      "code": "XAX.TARGET.OPERATION",
+      "rule": "TARGET-OPERATION-TYPE"
+    },
+    "noncoherent_without_cache_clean": {
+      "code": "XAX.TARGET.OPERATION",
+      "rule": "TARGET-OPERATION-TYPE"
+    },
+    "noncoherent_without_synchronize": {
+      "code": "XAX.TARGET.OPERATION",
+      "rule": "TARGET-OPERATION-TYPE"
+    }
+  },
+  "schema": "xax.oi07-dma-v1",
+  "shared_action_vocabulary": {
+    "acquire": 1,
+    "cache_clean": 4,
+    "cache_invalidate": 9,
+    "device_acquire": 5,
+    "device_write": 6,
+    "host_acquire": 8,
+    "host_read": 10,
+    "host_write": 3,
+    "map": 2,
+    "release": 12,
+    "synchronize": 7,
+    "unmap": 11
+  },
+  "shared_resource_kind": 1002,
+  "shared_state_vocabulary": {
+    "device_owned": 4,
+    "device_pending": 5,
+    "host_dirty": 3,
+    "host_mapped": 2,
+    "host_stale": 6,
+    "host_unmapped": 1
+  },
+  "state_type_cids": {
+    "device_owned": "adef9e305b9526d40b9e95a4e3446daa2b2af7c63a9f1d476dea1aaed601ef35",
+    "device_pending": "2d7361eb4c9a0516316b4a835bce08692a1e95f39e13c2f257be44983a5bdf43",
+    "host_dirty": "36fc55b78beb4195d2750cf69b315680a579099b207218f52d80a7a5b6fa7af3",
+    "host_mapped": "23ed4f13a1e3051374ada4fd5b1f91f250a9166d62fb2898e8a303a162199a96",
+    "host_stale": "074f8dc6c587f942b71e2979afde27bb7cc999eb43c592a813ada632366ee903",
+    "host_unmapped": "2496e489cd4ab174c362926c1717980e7b4c8e11ff6247dfac4667b185fffa7b"
+  }
+}

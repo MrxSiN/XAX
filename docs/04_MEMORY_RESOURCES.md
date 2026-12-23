@@ -333,7 +333,7 @@ device-pending  device work is outstanding and explicit synchronization is requi
 host-stale      host ownership returned but invalidate is required before host read
 ```
 
-The prototype encodes these states as compact integers 1–6 under one experimental DMA resource kind. The semantic names and transition meaning are the standard; a future store-local/interner encoding may compress the numbers without changing meaning. No separate DMA object kind is introduced.
+The prototype encodes these states as compact integers 1–6 under one experimental DMA resource kind. Its types are contract-owned (§10.3). The semantic names and transition meaning are the standard; a future store-local/interner encoding may compress the numbers without changing meaning. No separate DMA object kind is introduced.
 
 The shared legal transition envelope demonstrated by the two packages is:
 
@@ -433,6 +433,10 @@ resource.transition<K>(resource<K, S>, op) -> resource<K, S2>
 ```
 
 The verifier rejects operations that are not legal from the current state.
+
+A type whose states mean that a contract's step has run (a synchronized DMA buffer, a sent message) uses the
+contract-owned flag (value 16, alone): no generic operation then makes, moves or ends a value of it
+([ADR-503](../XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)).
 
 ### 10.4 Split and join
 

@@ -39,7 +39,8 @@ from xax_compiler import (
     write_store,
 )
 
-OUTPUT = Path(__file__).with_name("oi07_dma_evidence.json")
+# ADR-503; oi07_dma_evidence.json is the earlier record and stays as it is.
+OUTPUT = Path(__file__).with_name("oi07_dma_contract_owned_evidence.json")
 
 
 def _state_map():
@@ -136,7 +137,7 @@ def _flow_evidence(coherent: bool):
         "action_sequence": [DmaAction(i.semantic_code).name.lower() for i in view.instructions],
         "state_ids_used_by_target": sorted({
             c.secondary for op in description.target_operations for c in (*op.operands, *op.results)
-            if c.kind.name == "RESOURCE"
+            if c.kind.name == "CONTRACT_OWNED_RESOURCE"
         }),
         "synchronizing_actions": [DmaAction(i.semantic_code).name.lower() for i in view.instructions if i.synchronizes],
         "deployment_bytes": len(first.deployment),

@@ -948,7 +948,9 @@ runs `verify` on it and publishes it only on success. `move` and `prune-dead` ar
 
 **Input limits (#352).** `xaxc` reads its whole input file into memory and then decodes it, so a malformed store or
 batch costs about its own size in memory and is rejected (exit 1) before any further work. A batch holds at most
-4,096 mutations (above). There is no separate limit on store size, object count or graph size: a valid store costs
+4,096 mutations (above). A count that the input states
+(parameters, nodes, references, words of a constant) is bounded by the input's own length and the decoder's tables, so a
+false count does not cost time. There is no separate limit on store size, object count or graph size: a valid store costs
 time and memory in proportion to its contents. Measured with the 0054 Windows seed on 2026-12-11:
 
 | Input | Exit | Seconds | Peak memory (MiB) |
