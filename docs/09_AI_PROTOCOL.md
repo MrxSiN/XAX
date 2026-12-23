@@ -842,7 +842,10 @@ success, 1 a rejection (the output is then a diagnostic record), 2 a decline and
 workspace adds no command of its own: the driver's function is at the general backend's values-per-function limit.
 
 **View.** The first line is `R <root CID>`. An empty selector lists `F<n> <CID>` for every function in store order
-(`group-member` marks a recursion group's member, which has no graph of its own). Selector `F<n>` shows one function:
+(`group-member` marks a recursion group's member, which has no graph of its own). Selector `artifact` gives the same
+list and then, when the root is a `BUILD` request, one line `artifact <KIND>` for each artifact it asks for
+([ADR-517](../XAX_DECISIONS.md#adr-517--one-batch-turns-an-executable-store-into-a-windows-dll-artifact-kind-issue-472-release-0060-2026-12-23)).
+Selector `F<n>` shows one function:
 
 ```text
 R 50e526e2...
@@ -945,6 +948,35 @@ transaction is an edit record, applied by the same engine, so a stale root rejec
 (`WORKSPACE-EXPECTED-ROOT`) and the mutation preconditions are the workspace's. The output is a candidate; the client
 runs `verify` on it and publishes it only on success. `move` and `prune-dead` are Python-workspace forms only; a signature change or function-wide retyping is a
 `define` and `replace` of the function and its callers.
+
+**Artifact kind (ADR-517).** The batch line `artifact <KIND>` changes what the store's root `BUILD` request asks for.
+`<KIND>` is `NATIVE_IMAGE`, `ACCELERATOR_DEPLOYMENT`, `ANDROID_UNSIGNED_APK`, `ANDROID_SIGNED_APK`,
+`JVM_LIBRARY_JAR`, `JVM_EXECUTABLE_JAR` or `WINDOWS_DLL`; an executable is `NATIVE_IMAGE`. The line may stand anywhere
+among the edits, once. The engine rebuilds the request and keeps its package, entry, target and profile; a `PACKAGE`
+states no artifact kind. The kind the request already asks for changes nothing. `verify` decides whether the edited
+store holds; whether the program can be built as that kind is decided by `resolve` and `build`.
+
+The line becomes the edit record's ARTIFACT mutation: kind 11, the root request's CID, then the artifact kind as one
+byte. The Python reference (`xax_selfhost_edit.edit_record`) has no such mutation.
+
+| Rejected | Code and rule |
+|---|---|
+| no name, or an unknown one | `XAX.WORKSPACE.BATCH`, `WORKSPACE-BATCH-ARTIFACT` |
+| a second `artifact` line or mutation | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-ONCE` |
+| a root that is not a `BUILD` request (a program or snapshot store) | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-REQUEST` |
+| a request for more than one artifact | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-COUNT` |
+| a record that names an object other than the root | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-OWNER` |
+| a record kind outside 1-7 | `XAX.EDIT.RECORD`, `EDIT-ARTIFACT-KIND` |
+
+**Windows DLL (ADR-259, ADR-261).** Exports, forwards and the DllMain function are module members that nothing calls,
+so they need `member`: an export is `object 6` with `windows-pe-export-v1`, the name and the function's CID, and the
+DllMain carrier is `windows-pe-dllmain-v1` and the CID, each written as the length-prefixed identity. The package's build
+entry must be one of the exports (`replace F<n> @name` on the old entry also moves the build entry). A batch cannot
+write `@name` inside an object body, so a carrier for a function that the same batch defines needs that function's CID
+first: apply the `define` and its `member` or `replace` line alone, read the CID from the candidate's list, then apply
+the whole batch to the original store. A CID names content, so it is the same in both runs.
+[`native/0060`](../compiler/bootstrap/evolution/native/0060/README.md#artifact-one-batch-turns-an-executable-into-a-windows-dll-adr-517-issue-472)
+has a complete batch.
 
 **Input limits (#352).** `xaxc` reads its whole input file into memory and then decodes it, so a malformed store or
 batch costs about its own size in memory and is rejected (exit 1) before any further work. A batch holds at most
