@@ -55,6 +55,14 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
         self.assertEqual(checker(self.binary,"container",p).returncode,0)
         self.assertNotEqual(checker(self.binary,"verify",p,"-").returncode,0)
 
+    def test_semantic_mode_fixtures(self):
+        """ADR-502: ``xaxc verify`` accepts every ``accept_`` store here and no ``reject_`` store."""
+        fixtures=sorted((Path(__file__).parent/"fixtures"/"independent_checker").glob("*.xax"))
+        self.assertEqual(len(fixtures),22)
+        for path in fixtures:
+            with self.subTest(fixture=path.name):
+                self.assertEqual(checker(self.binary,"verify",path,"-").returncode,0 if path.name.startswith("accept_") else 1)
+
     def test_hash_checker_catches_rehashed_inner_corruption(self):
         p=self._path("hashbug.xax",_rehashed_inner_corruption(M11.read_bytes()))
         self.assertNotEqual(checker(self.binary,"container",p).returncode,0)
