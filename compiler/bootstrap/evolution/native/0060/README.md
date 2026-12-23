@@ -123,4 +123,3 @@ EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the five batches apply t
 gives the table's results, and the reference gives the same verdicts and rules. The two accepted programs build
 (1,536 bytes each, SHA-256 `178a4b5d…` and `67e8a8a3…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
 neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
-
