@@ -447,6 +447,13 @@ function calls a helper. `xaxc verify` accepts both.
 
 ### Evidence
 
+The driver change is the four ledger steps `0060-jvm-lock-marker`, `-entry`, `-lock` and `-callbacks`, applied in this
+order. They were made again on the driver with the lowering of the checked operations; EXECUTED 2026-12-23 on that
+driver, Linux x86-64, OpenJDK 21: `verify` accepts it, C1 (25,097,850 bytes) builds the same bytes again, the four
+fixtures give the results above, `sum` and `sumTwice` are right on 1, 4 and 16 threads under `java -Xverify:all` with
+and without `-Xint`, and of 433 repository stores below 2 MB only these four fixtures give another result than before.
+The evidence below is from the driver before that rebase.
+
 EXECUTED 2026-12-23, Linux x86-64, OpenJDK 21, with the 0059 Linux seed's build of the changed driver (C1, 24,807,434
 bytes; C1 builds the same bytes again), on `release/0060` at `aa3d4af4`:
 
