@@ -129,7 +129,7 @@ neither run takes the failure path. NOT RUN: Windows. No automated test runs the
 | Batches | Store | Change |
 |---|---|---|
 | `0060-checked-01-*` to `0060-checked-08-*` | the driver | eight functions |
-| `0060-checked-typing-01-*` to `0060-checked-typing-05-*` | `xax_op_typing.xax` | the five functions of the same rules |
+| `0060-checked-typing-01-*` to `0060-checked-typing-06-*` | `xax_op_typing.xax` | the six functions of the same rules |
 
 Each batch changes one function, because the edit engine does not replace a function and its ancestor in one batch.
 Two kinds of change, nothing else:
