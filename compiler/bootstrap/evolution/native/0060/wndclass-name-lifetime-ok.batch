@@ -1,0 +1,29 @@
+R 8c1aaa02859931373d0769656a5cf372a4ff28f446129bf2a4e87cd12e731b1f
+F1
+define @m
+(T0,T1)->(T2,T0,T1)
+B0(P0:T0,P1:T1)
+N0 stack.alloc -> T3,T4,T5 [16,8]
+N1 constant 8319100054299763032 -> T6
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 stack.alloc -> T3,T4,T5 [80,8]
+N4 constant 80 -> T6
+N5 store.bits.le N3 N4 N3.R2 -> T5 [8,8]
+N6 pointer.address N0 -> T6 [1]
+N7 address.offset N3 -> T3 [64]
+N8 store.bits.le N7 N6 N5 -> T5 [8,8]
+N9 call.foreign entity=c4522ba3e4ace895790a9d7f5a949cd65d71915bb6ec98e6d2c7ddff37783ad8 N3 P0 N8 N2 -> T2,T0,T5,T5
+N10 stack.end N3.R1 N9.R2
+N11 stack.end N0.R1 N9.R3
+N12 constant 0 -> T2
+N13 call.foreign entity=8718568ef087172920355a78db42489d2d7c3391463aebb73164f523cb03e5e4 N12 P1 -> T1
+ret N12 N9.R1 N13
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T6 bits64
+end
+replace F1 @m
