@@ -1,0 +1,95 @@
+# The closure record of an artifact, as an XAX program (ADR-494, issue #354)
+
+`xax_closure.xax` is an XAX build request store. It writes an SBOM-like record of one artifact's semantic closure from
+what a build already leaves: the provenance record, the snapshot store it names and the artifact.
+
+```text
+xaxc resolve xax_closure.xax tool.snapshot     # xax_closure_windows.xax with the Windows seed
+xaxc build tool.snapshot xax_closure tool.provenance
+xax_closure <snapshot> <artifact> <provenance> <out>
+```
+
+`<snapshot>` and `<provenance>` are those of `xaxc build <snapshot> <artifact> <provenance>`. Exit status:
+
+| Status | Meaning |
+|---|---|
+| 0 | the record was written |
+| 1 | rejected: nothing is written (see "What is checked") |
+| 3 | not four arguments, a file that cannot be read or written, or an input of 240 MiB or more |
+
+`<out>` is opened only after every check passed; after a status 3 from writing it, it may be partial.
+
+## The record (`xax-closure-v1`)
+
+ASCII lines, each ended by a newline, in this order. CIDs and identities are lowercase hexadecimal.
+
+```text
+xax-closure-v1
+artifact blake3 <digest> bytes <length>
+snapshot <cid>
+request <cid>
+target <cid>
+profile <cid>
+compiler <identity>
+lowering <identity>
+producer <bytes in hexadecimal, or - when empty>
+objects <count>
+object <cid> <kind number>               one per object, in CID order; the three lines below follow their object
+import <cid> <abi> <library> <symbol>    after an object that is a `foreign-function-v1` declaration
+package <cid> <logical identity>         after a package object
+end
+```
+
+In `abi`, `library`, `symbol` and the logical identity, the bytes `0x21` to `0x7e` stand for themselves, except the
+backslash. Every other byte is `\x` and two hexadecimal digits, so a field holds no space or newline. The record holds no
+path, time or host name: the same inputs make the same bytes.
+
+## What is checked
+
+Nothing is written unless all of these hold:
+
+- the provenance envelope is a build object of form `PROVENANCE`, its CID is the BLAKE3 of its bytes, and its artifact
+  digest is the BLAKE3 of `<artifact>`;
+- the snapshot's header root is the provenance's snapshot CID, and the request, target and profile it names are objects
+  of the store;
+- the store's records are in CID order, each CID is the BLAKE3 of its object, every reference is an object of the store
+  and every object but the root is referenced. So the listed objects are exactly the root's closure.
+
+## What it does not say
+
+- A provenance record is not signed. The record does not prove that the compiler built the artifact from the snapshot:
+  rebuild and compare, or verify a signature, for that.
+- The tool does not check semantic validity or the store's index and digest: run `xaxc verify <snapshot> <out>`.
+- `import` lines are the declarations in the snapshot's closure, which may be more than the artifact links. Other kind 6
+  objects (targets, exports, Android component and SDK declarations) appear only as `object` lines.
+
+Limits: snapshot and artifact under 240 MiB, fewer than 2^20 objects, object records under 128 MiB, a provenance under
+4 KiB with a producer identity of at most 64 bytes, argument paths under 4 KiB.
+
+## How it was made
+
+`closure.batch` is a native batch (docs/09_AI_PROTOCOL.md §16) on `../evolution/request-tool/xax_request.xax`, whose
+byte helpers, BLAKE3 and file functions it calls by CID; it replaces that store's `main`. A scratch script assigned the
+`P` and `N` numbers and is not kept. Change the tool by a further batch on `xax_closure.xax`, then `xaxc verify`.
+`xax_closure_windows.xax` is `sh ../windows/generator/generate.sh xax_closure.xax xax_closure_windows.xax`.
+
+```text
+xaxc edit ../evolution/request-tool/xax_request.xax closure.batch xax_closure.xax
+```
+
+## Checked
+
+Linux x86-64 with the pinned seed, 2026-12-23. No test in `compiler/tests` covers this tool yet.
+
+- EXECUTED: the batch makes the committed store, which `xaxc verify` accepts.
+- EXECUTED: the records of the evidence tool's build (425 objects, 13 imports) and of the compiler's self-build (16,525
+  objects, 39 imports, 24 MB artifact) equal, line for line, records derived with the reference decoders. MEASURED: the
+  second took 1.85 s wall time and 67 MB peak RSS.
+- EXECUTED, status 1 and no output: a changed or truncated artifact; another build's provenance; a truncated, extended,
+  empty or wrong-CID provenance, and one naming a snapshot, request, target or profile that the store does not hold; a
+  store with an object removed, added, repeated, reordered or changed in kind or body, with another header root or with
+  a missing reference; a 65-byte producer identity.
+- EXECUTED, status 3: a missing input, three arguments, an unwritable output.
+- EXECUTED: 3,000 byte mutations of one build's snapshot and provenance ended with status 1, or with status 0 and the
+  unchanged record.
+- NOT RUN: the Windows store on Windows. `generate.sh` made it, the Linux seed builds it, and `xaxc verify` accepted it.
