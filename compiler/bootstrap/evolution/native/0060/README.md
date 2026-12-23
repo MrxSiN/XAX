@@ -69,6 +69,7 @@ calls them with `call.direct`.
 | `protocol-dropped-on-path` | one of two paths does not finish | `RESOURCE-EACH-CONTROL-PATH` |
 | `protocol-duplicated` | signals the same value twice | `RESOURCE-LINEAR-CONTINUATION` |
 | `protocol-look-alike` | passes a same-kind type that lists a transition to `signal` | `GRAPH-CALL-CONTRACT` |
+| `protocol-foreign-wrong-state` | passes state 1 to the `CloseHandle` declaration | `FOREIGN-CALL-CONTRACT` |
 | `protocol-callback-address` | takes the `win64-c` entry address of a function that takes the value | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
 
 In `protocol-look-alike` the other type is only a parameter type of a module member (`member`), so the rejection is at
@@ -85,7 +86,7 @@ $x build $f/protocol-ok.xax $t/protocol.exe $t/prov && wine $t/protocol.exe; ech
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the nine batches apply to the stores committed here, `verify`
+EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the ten batches apply to the stores committed here, `verify`
 gives the table's results, and the reference gives the same verdicts and rules. `protocol-ok` builds (1,536 bytes,
 SHA-256 `393d5ea2…`) and `protocol-both-paths` builds (1,536 bytes, SHA-256 `7108a29f…`); both exit 42 under Wine 9.0.
 NOT RUN: Windows. No automated test runs these stores.
