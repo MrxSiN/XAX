@@ -905,3 +905,16 @@ Syscalls: `linux-aarch64-syscall-v1`, the §19 template identity with asm-generi
 ## 23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)
 
 Entry contract: `(bits<32> invocation, (ptr<bits<32>>, heap_view<E>, memory)...) -> (view triples)`. Binding *i* of set 0 is triple *i*; binding *k* is the status word; push constant 0 is the launch count. The Vulkan loader and driver are platform-required and recorded as such; the module contains no runtime. Traps raise the status word with `atomicMax` and end only their own invocation.
+
+Control flow ([ADR-515](../XAX_DECISIONS.md)). A graph in the structured class is lowered with `OpSelectionMerge` and
+`OpLoopMerge` and real blocks; every other graph is a dispatch loop (one `OpSwitch` in a loop). The committed driver
+emits the dispatch loop for every graph until the ADR-515 change is integrated. The structured class:
+
+- at most 256 blocks and 512 edges, every block reachable, no `trap` terminator;
+- every block emitted exactly once, in a place its edges reach by a branch, a merge, `continue` or `break`;
+- a back edge goes only to the innermost loop's header;
+- a loop has one target outside it where control goes on; any other way out is a path only that branch reaches;
+- a block with several predecessors follows the merge of the innermost selection they all leave.
+
+Each loop is entered through a selection that every live invocation takes, so no value computed in the loop dominates
+the code after it. Both lowerings keep values in Function variables and have the same bindings, traps and race rule.
