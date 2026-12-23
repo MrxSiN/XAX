@@ -475,6 +475,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)](#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23)
+  - [ADR-505 — Secrets: a constant-time library now; the `secret` qualifier and its rules are designed, not implemented (issue #351, release 0060, 2026-12-23)](#adr-505--secrets-a-constant-time-library-now-the-secret-qualifier-and-its-rules-are-designed-not-implemented-issue-351-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
   - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
@@ -4995,6 +4996,45 @@ process. Process confinement stays with `xax.sandbox.seccomp` (ADR-465).
 
 Not decided here: capabilities returned by the OS for one object (a directory handle that only narrows further), and
 revocation.
+
+## ADR-505 — Secrets: a constant-time library now; the `secret` qualifier and its rules are designed, not implemented (issue #351, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. Part (1) is implemented; part (2) is design only. |
+| Problem | #351 asks for a `secret` type qualifier with `declassify` and verifier rules, a backend obligation for a constant-time profile, and randomness and key-handling contracts. Today no value can be marked secret, and no rule limits what a branch or address may depend on. |
+| Decision | (1) **Library.** `xax.crypto.ct` (`compiler/stdlib/`, ADR-464 family, parameter: view extent) exports `equal`, `select`, `cmov` and `cswap` over bytes with a public length. They use mask arithmetic only. Its guarantee is "platform library, by construction, for these builds": it is checked on the machine code of the pinned Linux seed for x86-64 and AArch64 (`compiler/stdlib/README.md`), and the verifier proves nothing about secrecy. Randomness and zeroizing stay with `xax.platform.random` (ADR-467). (2) **Qualifier, rules and profile (not in this release).** Below. |
+| Limits | The guarantee is per build: another backend, seed or inlining decision needs the checks again. The harness and the library are compiled in one image; the backend inlines, so the check covers the whole image. Data-independent timing modes (DOITM, DIT) are not set. No timing measurement on hardware. |
+| Evidence | EXECUTED on Linux x86-64 (`compiler/tests/test_xax_crypto_ct.py`): results against a model; identical valgrind instruction and data address traces for different secrets; the early-exit mutant differs. AArch64 under qemu only: results, identical instruction address traces; data addresses from the listing. |
+
+### ADR-505 secret values (design, not implemented)
+
+**Type.** `secret<T>` is a new type form (the next free form number) with one reference, to a `bits<N>` type. It is not
+nested and does not wrap pointers, links, floats, effects or resources. Secret memory is `ptr<secret<bits<N>>>`; a tuple
+element may be `secret<bits<N>>`. It has the representation and ABI of `T`, so lowering needs no new layout.
+
+| Rule | Statement |
+|---|---|
+| `SECRET-TYPE` | The form above; anything else is not canonical. |
+| `SECRET-FLOW` | An operation with a secret operand has only secret value results. An operand may be `secret<bits<N>>` where the operation takes `bits<N>`; a public result type is then rejected. This covers arithmetic, bit operations, rotates, conversions, comparisons (`secret<bits<1>>`), tuple make and field. |
+| `SECRET-BRANCH` | A `cbr` condition, a `switch` value and a `call.indirect` callee are public. |
+| `SECRET-ADDRESS` | An index, offset, length or address operand of a load, store, pointer operation or bulk operation is public. |
+| `SECRET-OP` | Under the constant-time profile, a secret operand of an operation outside the target's constant-time set is rejected: at least `udiv`, `urem`, signed division and every float operation; multiplication only where the target declares it constant-time. |
+| `SECRET-STORE` | A secret is stored only through `ptr<secret<…>>`. A load through it yields a secret. No pointer cast or `pointer.address` removes the qualifier from a pointee. |
+| `SECRET-CALL` | A secret is passed or returned only where the signature says `secret`. A foreign declaration or entry contract that says so is a trusted statement about that code. |
+| `SECRET-DECLASSIFY` | `declassify: secret<bits<N>> -> bits<N>` is a raw operation with a waiver (§5.6). It is the only way out, the module's policy may forbid it, and the closure record (ADR-494) lists each one. |
+
+**Constant-time profile.** A build policy, part of the build identity. Under it a backend adds no branch, address or
+variable-latency instruction that depends on a secret: no branch for a select on a secret condition, no table lookup by a
+secret index, no early exit in a copy or compare of secret storage, and secret spills only to the frame. A backend that
+does not implement the profile rejects a request for it (`SECRET-TARGET`). Each backend that implements it ships trace or
+listing tests like this release's. The profile does not set processor timing modes; a target may require that the entry
+does.
+
+Where it goes: the type decoder, `xax_op_typing` and driver verify (the rules are local typing rules, so no new data-flow
+analysis), one profile field in the build request, and each backend's select lowering. Existing programs have no secret
+types and verify unchanged. Not decided: secret floats, secret pointers, erasure of secret locals and registers, and
+speculative-execution barriers.
 
 ## ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)
 
