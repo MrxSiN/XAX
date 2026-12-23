@@ -127,6 +127,46 @@ stores committed here and `verify` gives the table's results. The two accepted p
 (1,536 bytes each, SHA-256 `178a4b5d…` and `e3a9f750…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
 neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
 
+## `spirv`: structured control flow in SPIR-V kernels (ADR-515, issue #301)
+
+Build snapshot stores of seven `spirv-vulkan-compute-v1` kernels. Every kernel reads `r = src[invocation]`, runs its
+control-flow graph on `r` with a fuel counter of 12, and stores into `out[invocation]`; `src` and `out` are 64 words.
+The stores were written by a scratch script over the reference's graph builder (not committed).
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-spirv-structured` | the driver | the structured lowering, tried before the dispatch loop (ADR-515) |
+
+The 0059 seed emits the dispatch loop for all seven.
+
+| Store (`spirv-….xax`) | Graph (blocks) | Lowering with the change | Module bytes, seed → changed driver | SHA-256, seed / changed |
+|---|---|---|---|---|
+| `if-else` | an if with two arms and a join (5) | structured | 4,372 → 3,832 | `e735b8e8…` / `9aa765b1…` |
+| `loop-break` | a loop with a break that has its own `if` on the way out (9) | structured | 7,436 → 6,700 | `bbcba4be…` / `58a48853…` |
+| `nested-loops` | three nested loops (10) | structured | 7,900 → 7,528 | `69d2a77d…` / `0246a6a5…` |
+| `trap-in-loop` | a loop with a bounds check and a division check (5) | structured | 5,692 → 5,356 | `9b456499…` / `05b16e67…` |
+| `access-after-loop` | a loop with a return inside a branch, then more accesses (7) | structured | 7,840 → 7,356 | `1634e45e…` / `4d5e2b2c…` |
+| `irreducible` | two blocks that jump to each other, both entered from outside (5) | dispatch loop | 5,516 → 5,516 | `9460e386…` (same bytes) |
+| `two-exit-targets` | an inner loop that leaves to two places outside it (8) | dispatch loop | 6,956 → 6,956 | `77097549…` (same bytes) |
+
+### Run
+
+Linux x86-64, from the repository root. With the committed seed this gives the "seed" bytes; put a compiler built from
+the changed driver in `x` for the others.
+
+```sh
+x=compiler/bootstrap/seed/xaxc-linux-x86_64; f=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d)
+$x build $f/spirv-if-else.xax $t/m.spv $t/prov && spirv-val --target-env vulkan1.1 $t/m.spv
+```
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64. The committed seed (SHA-256 `e7469401…`) accepts the seven stores (`verify`) and
+builds them; its modules equal the Python reference's. The changed driver (ADR-515, "Evidence") builds them too. All
+modules of both pass `spirv-val --target-env vulkan1.1`. The changed driver's modules give the reference executor's
+buffers and status word on llvmpipe (Mesa 25.2.8, a CPU) for launch counts 64, 37, 1 and 0. NOT RUN: a physical GPU.
+No automated test runs these stores.
+
 ## Ledgers 0060-checked: typing of the checked and saturating operations (ADR-498, issue #349)
 
 | Batches | Store | Change |
