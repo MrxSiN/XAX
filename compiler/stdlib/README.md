@@ -75,7 +75,7 @@ described in [ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-k
 
 Each end of the channel is a linear resource with one type for each protocol step: the client end has kind 3001 and the
 server end kind 3002, each with states 1, 2 and 3. As [ADR-508](../../XAX_DECISIONS.md#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23) describes for typestate protocols, the
-types carry no flags and no transitions. A step is a foreign
+types have the contract-owned flag ([ADR-503](../../XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)) and no transitions. A step is a foreign
 declaration of the system call that takes the end in one state and returns it in the next; the exports wrap these
 declarations. A call with an end in another state is a type error that `xaxc verify` rejects. So are
 `resource.transition` and `resource.release` of a channel end, and `resource.acquire` of a channel type.
@@ -93,14 +93,14 @@ the family parameter is the view extent.
 
 | Store | Made by | Parent root | Expected result |
 |---|---|---|---|
-| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `d2255dff…`; two processes, exit 0 |
-| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `7d2e6960…`; verify accepts |
-| (not committed) | `…out_of_order.batch` on the harness | `d2255dff…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
-| (not committed) | `…generic_release.batch` | `d2255dff…` | rejects with `RESOURCE-TERMINAL-ALLOWED`: an end ended without its close |
-| (not committed) | `…generic_transition.batch` | `d2255dff…` | rejects with `RESOURCE-STATE-TRANSITION`: state 2 without a send |
-| (not committed) | `…generic_acquire.batch` | `d2255dff…` | rejects with `RESOURCE-ACQUIRE-ALLOWED`: an end out of nothing |
-| (not committed) | `…short.batch` on the harness | `d2255dff…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
-| (not committed) | `…closed.batch` on the harness | `d2255dff…` | exit 34: send and receive both report the gone peer (2) |
+| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `cbdd6c2a…`; two processes, exit 0 |
+| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `16045f04…`; verify accepts |
+| (not committed) | `…out_of_order.batch` on the harness | `cbdd6c2a…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
+| (not committed) | `…generic_release.batch` | `cbdd6c2a…` | rejects with `RESOURCE-TERMINAL-ALLOWED`: an end ended without its close |
+| (not committed) | `…generic_transition.batch` | `cbdd6c2a…` | rejects with `RESOURCE-STATE-TRANSITION`: state 2 without a send |
+| (not committed) | `…generic_acquire.batch` | `cbdd6c2a…` | rejects with `RESOURCE-ACQUIRE-ALLOWED`: an end out of nothing |
+| (not committed) | `…short.batch` on the harness | `cbdd6c2a…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
+| (not committed) | `…closed.batch` on the harness | `cbdd6c2a…` | exit 34: send and receive both report the gone peer (2) |
 
 `tests/test_xax_request_reply.py` runs these with the pinned Linux seed.
 
