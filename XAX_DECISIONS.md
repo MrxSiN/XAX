@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)](#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
   - [ADR-494 — The closure record of an artifact, `xax-closure-v1` (issue #354, 2026-12-23)](#adr-494--the-closure-record-of-an-artifact-xax-closure-v1-issue-354-2026-12-23)
   - [ADR-493 — Safety scope: energy, physical, distributed and GPU domains come into scope (issue #462, 2026-12-23)](#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)
@@ -4961,6 +4962,39 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. Part (1) is implemented; part (2) is design only. Amends ADR-494: the record is now `xax-closure-v2`. |
+| Problem | #457 asks that every OS-reaching call need a capability value derived from the entry's grants, that a capability only narrow, and that the build report the capability set of the image. Today the verifier has no authority values: effect types order operations (`XAX_SPEC.md` §4.5), and any program can declare a foreign function with any signature, so a call may reach the OS with no token that names a permission. |
+| Decision | (1) **Report.** The closure record (ADR-494, `compiler/bootstrap/closure-tool/`) gains a capability section: one `capability <cid> <domains>` line for each `foreign-function-v1` declaration of the snapshot closure, which covers syscalls, startup reads, `xax-host-v1` host operations and C, COM, JVM and Wasm imports, and one `indirect <cid> <domains>` line for each indirect call contract (the callee may be foreign code). `<domains>` are the effect domains of the declared interface types. It is a statement of what the program declares, not of what it may do, and it enforces nothing. (2) **Enforcement (not implemented).** The rules below. |
+| Evidence | EXECUTED on Linux x86-64: `compiler/bootstrap/closure-tool/README.md` "Checked". The Windows store ran under Wine only. |
+
+### ADR-507 capability values (design, not implemented)
+
+A capability is a value of `resource<K,state>` (§5.7): `K` is in a reserved kind range and names a capability class
+(`filesystem`, `network`, `process`, `memory-map`, `time`, `random`, `device`, `all`); `state` is a bit set of rights
+of that class. It has no run-time representation. Rules, each with a rejection code:
+
+| Rule | Statement |
+|---|---|
+| `CAP-SOURCE` | No operation creates a capability. `resource.acquire`, `release`, `discard`, `split`, `join` and a general `transition` reject a capability kind, as ADR-503 does for a contract-owned kind; a foreign result of a capability type is rejected except as in `CAP-RETURN`. A capability enters a program only as a parameter of the entry function, or of a platform callback whose entry contract names it. |
+| `CAP-GRANT` | The build request names the granted set: pairs of class and rights. Each capability parameter of the entry must be one of them, at most once. The set is part of the request, so of the build identity, and the closure record lists it. |
+| `CAP-NARROW` | The one derivation is `capability.narrow`: from state `s` to state `t` with `t & s == t`. Nothing widens. |
+| `CAP-IMPORT` | The target package holds a table: (ABI, library, symbol or system call number) to the class and rights it needs. A declaration absent from the table needs class `all`. A declaration must take a capability of that class whose state holds those rights, and return it unchanged. A system call number that is not a literal of the declaration's register template needs `all`. |
+| `CAP-INDIRECT` | An indirect call whose pointer may be foreign code needs class `all` in its call contract. |
+| `CAP-RETURN` | A function returns every capability it takes, as it does an effect token (§6), so a caller keeps its authority and a callee cannot keep it. |
+
+Where it goes: the typing and resource rules of the production verifier (`xax_op_typing`, driver verify), the capability
+tables in the target packages, one field in the build request, and a profile switch, so that existing programs verify
+unchanged until they opt in. Trusted: the target tables (what a system call or import can do) and the platform that
+runs the entry. It does not confine foreign code (§12.3): a library that a program may call can use any authority of the
+process. Process confinement stays with `xax.sandbox.seccomp` (ADR-465).
+
+Not decided here: capabilities returned by the OS for one object (a directory handle that only narrows further), and
+revocation.
 
 ## ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)
 
