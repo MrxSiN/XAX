@@ -47,12 +47,15 @@ class RequestReplyTests(unittest.TestCase):
     def test_closed_peer_is_an_error(self):
         self.assertEqual(self.status("closed"), 16 * 2 + 2)  # send and receive both report the gone peer
 
-    def test_out_of_order_receive_is_rejected_by_verify(self):
-        store = self.store("out_of_order")
-        self.assertEqual(subprocess.run([SEED, "verify", store, self.other]).returncode, 1)
-        text = self.directory / "rejection.txt"
-        subprocess.run([SEED, "edit", HARNESS, self.other, text], check=True)  # the record as text
-        self.assertIn(b"rule GRAPH-CALL-CONTRACT\n", text.read_bytes())
+    def test_wrong_order_and_generic_operations_are_rejected_by_verify(self):
+        for scenario, rule in (("out_of_order", "GRAPH-CALL-CONTRACT"), ("generic_release", "RESOURCE-TERMINAL-ALLOWED"),
+                               ("generic_transition", "RESOURCE-STATE-TRANSITION"), ("generic_acquire", "RESOURCE-ACQUIRE-ALLOWED")):
+            with self.subTest(scenario):
+                store = self.store(scenario)
+                self.assertEqual(subprocess.run([SEED, "verify", store, self.other]).returncode, 1)
+                text = self.directory / "rejection.txt"
+                subprocess.run([SEED, "edit", HARNESS, self.other, text], check=True)  # the record as text
+                self.assertIn(f"rule {rule}\n".encode(), text.read_bytes())
 
     def test_exports_are_the_harness_functions(self):
         library, harness = ({item.cid for item in StoreReader(path.read_bytes()).objects() if item.kind == Kind.FUNCTION}

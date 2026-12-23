@@ -73,8 +73,11 @@ A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86
 [ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
 described in [ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)).
 
-Each end is a linear resource whose state is the protocol step: the client end has kind 3001 and the server end kind
-3002, each with states 1, 2 and 3. A call with an end in another state is a type error that `xaxc verify` rejects.
+Each end of the channel is a linear resource with one type for each protocol step: the client end has kind 3001 and the
+server end kind 3002, each with states 1, 2 and 3. The types carry no flags and no transitions. A step is a foreign
+declaration of the system call that takes the end in one state and returns it in the next; the exports wrap these
+declarations. A call with an end in another state is a type error that `xaxc verify` rejects, and so are
+`resource.acquire`, `resource.transition` and `resource.release` applied to a channel type or value.
 
 | Export | Takes end | Gives end | Result |
 |---|---|---|---|
@@ -89,16 +92,20 @@ the family parameter is the view extent.
 
 | Store | Made by | Parent root | Expected result |
 |---|---|---|---|
-| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `ada0d643…`; two processes, exit 0 |
-| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `e4a4bd1f…`; verify accepts |
-| (not committed) | `…out_of_order.batch` on the harness | `ada0d643…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
-| (not committed) | `…short.batch` on the harness | `ada0d643…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
-| (not committed) | `…closed.batch` on the harness | `ada0d643…` | exit 34: send and receive both report the gone peer (2) |
+| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `d2255dff…`; two processes, exit 0 |
+| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `7d2e6960…`; verify accepts |
+| (not committed) | `…out_of_order.batch` on the harness | `d2255dff…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
+| (not committed) | `…generic_release.batch` | `d2255dff…` | rejects with `RESOURCE-TERMINAL-ALLOWED`: an end ended without its close |
+| (not committed) | `…generic_transition.batch` | `d2255dff…` | rejects with `RESOURCE-STATE-TRANSITION`: state 2 without a send |
+| (not committed) | `…generic_acquire.batch` | `d2255dff…` | rejects with `RESOURCE-ACQUIRE-ALLOWED`: an end out of nothing |
+| (not committed) | `…short.batch` on the harness | `d2255dff…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
+| (not committed) | `…closed.batch` on the harness | `d2255dff…` | exit 34: send and receive both report the gone peer (2) |
 
-`tests/test_xax_request_reply.py` runs the five rows with the pinned Linux seed.
+`tests/test_xax_request_reply.py` runs these with the pinned Linux seed.
 
-Limits: the operating system's transport is trusted, the peer is not trusted for shape, and the two descriptors are
-assumed below 65,536. As for every ADR-493 subset, a program that does not go through these exports gets no guarantee.
+Limits: the operating system's transport and the foreign declarations (which state a call takes and gives) are
+trusted, the peer is not trusted for shape, and the two descriptors are assumed below 65,536. A state is not tied to a
+descriptor: the caller passes each end with its own descriptor. As for every ADR-493 subset, a program that does not go through these exports gets no guarantee.
 No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
 built from one protocol declaration, and typestate through callbacks
