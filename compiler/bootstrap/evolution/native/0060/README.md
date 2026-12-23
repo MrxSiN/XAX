@@ -277,3 +277,45 @@ machine with other work running, 76 rounds in random order. Medians: 200.5 ms be
 prefetch, 190.1 ms with the deeper prefetch and a rotated walk. So the rotation is not adopted.
 
 NOT RUN: Windows, and so the run declared in [`XAX_BENCHMARKS.md` §15.47](../../../../../XAX_BENCHMARKS.md#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298).
+
+## `jvm-library-lock`: exported methods of a JVM library hold the class lock (ADR-516)
+
+Exported methods of a library class with linear memory hold the class lock, so Java threads may call them.
+
+`jvm-library-lock.xax` is a program store, a build snapshot of a `JVM_LIBRARY_JAR`; no `resolve` is needed. Its module
+names the class `xax/fixture/Sum` and two exports. `sum(n)` is `n + (n - 1) + ... + 1`, recursive, with one stack slot in
+each activation. `sumTwice(n)` calls `sum` twice and adds the results with a function that is not exported.
+
+| Method | Access in the JAR |
+|---|---|
+| `sum(I)I` (the build entry, recursive) | `public static synchronized` |
+| `sumTwice(I)I` | `public static synchronized` |
+| `f0(II)I` (not exported) | `private static` |
+
+### Run
+
+`xaxc build jvm-library-lock.xax sum.jar provenance` with the changed driver, then `javap -p -v -cp sum.jar xax.fixture.Sum`.
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, OpenJDK 21, with the 0059 Linux seed's build of the changed driver (C1, 24,613,626
+bytes; C1 builds the same bytes again):
+
+- `xaxc verify` accepts the changed driver.
+- The fixture's JAR has the access flags of the table. Under `java -Xverify:all`, 1, 4 and 16 threads call both exports
+  and every call returns the sum, in each of three runs.
+- 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
+  codes as the driver before the change.
+- JVM programs of the tests: libraries without linear memory and the executable JARs have the same bytes as before. The
+  libraries with linear memory differ in the method access flags.
+- A libxposed module that uses a stack slot builds to the same APK bytes as before.
+- `tests/test_xax_selfhost_general_build.py` and `tests/test_xax_selfhost_android_jvm.py`: 30 tests pass and
+  `test_jvm_jars` fails in four cases (`memory`, `stack frames`, `atomics`, `links`). Each is a library with linear
+  memory, for which the Python reference still writes `public static` methods (ADR-516, Implementation).
+
+Diagnostic timing, not evidence for a performance claim: one thread calls the fixture's `sum` on a shared Linux machine,
+three runs, the best of eight rounds in each, before and after the change. `sum(0)`, a call the JIT compiler removed
+before: about 6.2 ns after. `sum(10)`, eleven nested entries: 67 to 80 ns before, 125 ns after. `sum(1000)`: 16.5 to
+23.7 µs before, 18.4 to 18.6 µs after.
+
+NOT RUN: Windows, D8, ART.
