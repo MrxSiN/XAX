@@ -18,6 +18,13 @@ fn next_key(mut x: u64) -> u64 {
 }
 
 fn main() {
+    // Placement (XAX_BENCHMARKS.md 15.47): NOPs at the start of main move every loop.
+    #[cfg(pad = "16")]
+    unsafe { std::arch::asm!(".nops 16") };
+    #[cfg(pad = "32")]
+    unsafe { std::arch::asm!(".nops 32") };
+    #[cfg(pad = "48")]
+    unsafe { std::arch::asm!(".nops 48") };
     let mut keys = vec![0u64; NODES];
     let mut next = vec![NONE; NODES];
     let mut buckets = vec![NONE; BUCKETS];

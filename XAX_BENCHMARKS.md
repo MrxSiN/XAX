@@ -93,6 +93,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.44 Android counter cold-start parity on the Pixel, with the null arm (ADR-430; MEASURED, 2026-11-27)](#1544-android-counter-cold-start-parity-on-the-pixel-with-the-null-arm-adr-430-measured-2026-11-27)
     - [15.45 Android counter cold-start parity on the Pixel 8 Pro: parity fails (ADR-430; MEASURED, 2026-11-27)](#1545-android-counter-cold-start-parity-on-the-pixel-8-pro-parity-fails-adr-430-measured-2026-11-27)
     - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
+    - [15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1267,6 +1268,91 @@ Release 0033's x86-64 changes give the `filestat` executable new bytes (`7a26751
 The run was `python -m benchmarks.linux_filestat` with `XAX_REQUIRE_NATIVE=1` on the release tree: WSL 2 on a Ryzen 9
 5900HS, 31 repetitions, a 32 MiB input. Medians: XAX 0.0419 s; gcc -O3 0.0585, clang -O2 0.0599, gcc -O2 static 0.0620,
 gcc -O2 0.0622, rustc -O3 0.0624. XAX is 0.716x the fastest other arm, so the lead holds on this host.
+
+#### 15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)
+
+Declared before any cited run (ADR-430 (5)). Nothing below has run as evidence. It replaces neither §15.41 nor §15.42.
+The cited run needs a real Windows host: **BLOCKED** where none is available, and a Wine or Linux timing is a
+diagnostic that this declaration does not read.
+
+**Workload.** The `chains` program of `compiler/benchmarks/windows_chains` (1,048,576 inserts, then 1,048,576
+successful lookups). Every binary of every arm must write `1048576 9437420` and exit 0 before it is timed.
+
+**Arms.** One cited XAX arm and five baselines, each built at four placements, plus one null arm:
+
+| Arm | Program | Build |
+|---|---|---|
+| `xax` | the v4 walk (§15.42), as `chains_place.batch` | the compiler under test |
+| `gcc-O2`, `gcc-O3` | `chains.c` | `gcc -O2`, `gcc -O3`, each with `-DPAD=p` |
+| `gcc-O2-soa`, `gcc-O3-soa` | `chains_soa.c` | `gcc -O2`, `gcc -O3`, each with `-DPAD=p` |
+| `rustc-O3` | `chains.rs` | `rustc -C opt-level=3 -C panic=abort -C codegen-units=1`, `--cfg pad="p"` |
+| `null` | `../null_c/null.c` | `gcc -O2 -static` (one binary) |
+
+The compiler under test is the Windows compiler that holds the change under test: `out\xaxc2.exe` of
+`sh compiler/bootstrap/seed/selfbuild.sh out`, or the release 0060 Windows seed once it is rotated. Its SHA-256 and
+those of all binaries, the gcc and rustc versions, the host, power plan and background load are recorded.
+
+**Placements (four per arm).** §15.41 and OI-58 found that code placement moves this workload by more than the margin
+sought, so no arm is timed at one address only.
+
+- Baselines: `p` is 0, 16, 32 and 48. `p` bytes of NOPs at the start of `main` move every later loop by `p` bytes.
+- XAX: `chains_place.batch` is the v4 form plus a call of a function `@PAD` that returns 0 (`k = 0`);
+  `chains_place1.batch` to `chains_place8.batch` replace `@PAD` by one with `k` additions before the 0. For each of
+  the four 16-byte slots of a 64-byte line, the arm takes the smallest `k` whose binary has its first `prefetcht0` in
+  that slot, judged by disassembly only, before any timing. If `k` of 0 to 8 does not fill all four slots, further
+  variants of the same form are added until they are filled, before any timing.
+
+**Harness.** `xbench.exe` from `xbench_request.batch`, built by the compiler under test: 34 rounds, each running all
+25 binaries once, the order rotating by one per round; the first 3 rounds are warm-up and are dropped. That gives 31
+samples per binary and 124 per arm. Samples are `ticks / 10,000,000` seconds.
+
+**Analysis.** The 124 samples of an arm's four placements are pooled. `xax_verdict` (`compiler/bootstrap/verdict-tool`)
+reads the seven pooled arms and applies ADR-430: the declared role is **leadership**; XAX passes when its pooled median
+is at most 0.9999x the fastest baseline's pooled median and a one-sided Mann-Whitney test gives p < 0.05. The whole
+command set runs **twice** (two separate `xbench` invocations of the same binaries); the workload passes only when both
+runs pass. Every placement's own median is reported beside the pooled one. No sample, placement or arm is dropped, and
+no run is repeated to change a verdict; a run with a nonzero exit status or wrong output is invalid, is reported, and
+is run again whole.
+
+**Evidence.** `compiler/benchmarks/windows_chains_r4_<date>_run1.json` and `_run2.json`: the fields of
+`windows_chains_soa_evidence_20261126.json` (`results.<arm>.wall_seconds_samples`, `host`, `method`), plus
+`role: "leadership"`, `r4_device`, and each arm's per-placement samples under `placements`. The raw `xbench` output is
+committed as `samples_r4_run1.txt` and `samples_r4_run2.txt`. The conversion to JSON is a one-off command, as before.
+
+**Commands** (Windows, `cmd.exe`, from `compiler\benchmarks\windows_chains`; `X` is the compiler under test):
+
+```text
+set X=..\..\..\out\xaxc2.exe
+mkdir build
+git show f114fb45:compiler/integration/bfx/bbc_request.xax > build\bbc_request_f114.xax
+%X% edit build\bbc_request_f114.xax chains_place.batch build\place0.xax
+%X% verify build\place0.xax build\place0.rej
+for /L %k in (1,1,8) do %X% edit build\place0.xax chains_place%k.batch build\place%k.xax && %X% verify build\place%k.xax build\place%k.rej
+for /L %k in (0,1,8) do %X% resolve build\place%k.xax build\snap%k.xax && %X% build build\snap%k.xax build\xax%k.exe build\xax%k.provenance
+for /L %k in (0,1,8) do llvm-objdump -d --x86-asm-syntax=intel build\xax%k.exe | findstr prefetcht0
+for %p in (0 16 32 48) do gcc -O2 -DPAD=%p chains.c -o build\gcc-O2_%p.exe
+for %p in (0 16 32 48) do gcc -O3 -DPAD=%p chains.c -o build\gcc-O3_%p.exe
+for %p in (0 16 32 48) do gcc -O2 -DPAD=%p chains_soa.c -o build\gcc-O2-soa_%p.exe
+for %p in (0 16 32 48) do gcc -O3 -DPAD=%p chains_soa.c -o build\gcc-O3-soa_%p.exe
+rustc -C opt-level=3 -C panic=abort -C codegen-units=1 chains.rs -o build\rustc-O3_0.exe
+for %p in (16 32 48) do rustc -C opt-level=3 -C panic=abort -C codegen-units=1 --cfg pad=\"%p\" chains.rs -o build\rustc-O3_%p.exe
+gcc -O2 -static ..\null_c\null.c -o build\null.exe
+%X% edit build\bbc_request_f114.xax xbench_request.batch build\xbench.xax
+%X% resolve build\xbench.xax build\xbench_snap.xax && %X% build build\xbench_snap.xax build\xbench.exe build\xbench.provenance
+```
+
+Copy the four chosen XAX binaries to `build\xax_0.exe` to `build\xax_3.exe`, then run in `build`, once per run:
+
+```text
+xbench.exe null.exe xax_0.exe gcc-O2_0.exe gcc-O3_0.exe gcc-O2-soa_0.exe gcc-O3-soa_0.exe rustc-O3_0.exe xax_1.exe gcc-O2_16.exe gcc-O3_16.exe gcc-O2-soa_16.exe gcc-O3-soa_16.exe rustc-O3_16.exe xax_2.exe gcc-O2_32.exe gcc-O3_32.exe gcc-O2-soa_32.exe gcc-O3-soa_32.exe rustc-O3_32.exe xax_3.exe gcc-O2_48.exe gcc-O3_48.exe gcc-O2-soa_48.exe gcc-O3-soa_48.exe rustc-O3_48.exe >NUL 2>..\samples_r4_run1.txt
+```
+
+The verdict, per evidence file:
+
+```text
+%X% resolve ..\..\bootstrap\verdict-tool\xax_verdict_windows.xax build\verdict.xax && %X% build build\verdict.xax build\xax_verdict.exe build\verdict.provenance
+build\xax_verdict.exe ..\windows_chains_r4_<date>_run1.json build\verdict_run1.txt
+```
 
 ## Part III — Host setup
 

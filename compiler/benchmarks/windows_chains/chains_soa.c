@@ -8,6 +8,9 @@
 #include <windows.h>
 
 enum { NODES = 1 << 20, BUCKETS = 1 << 16 };
+#ifndef PAD
+#define PAD 0 /* placement (XAX_BENCHMARKS.md 15.47): that many bytes of NOPs at the start of main move every loop */
+#endif
 
 static uint64_t next_key(uint64_t x) {
     x ^= x << 13;
@@ -19,6 +22,9 @@ static uint64_t next_key(uint64_t x) {
 static void *map(size_t bytes) { return VirtualAlloc(0, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); }
 
 int main(void) {
+#if PAD
+    __asm__ volatile(".nops %c0" :: "i"(PAD));
+#endif
     uint64_t *keys = map((NODES + 1) * sizeof(uint64_t));
     uint32_t *next = map((NODES + 1) * sizeof(uint32_t));
     uint32_t *buckets = map(BUCKETS * sizeof(uint32_t));
