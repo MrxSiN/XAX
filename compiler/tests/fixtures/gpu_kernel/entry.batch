@@ -1,0 +1,20 @@
+R e68923165c6e228b913a8432391698561a6d29d1ed981cfc02c649f2772e82e4
+F0
+define @wrong_entry
+(T0,T1,T2,T3,T0)->(T1,T2,T3)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T0)
+N0 constant 4 -> T0
+N1 mul.wrap P0 N0 -> T0
+N2 checked.load.bits.le P1 N1 P3 -> T0,T3 [4,1]
+N3 constant 3 -> T0
+N4 mul.wrap N2 N3 -> T0
+N5 constant 1 -> T0
+N6 add.wrap N4 N5 -> T0
+N7 checked.store.bits.le P1 N1 N6 N2.R1 -> T3 [4,1]
+ret P1 P2 N7
+T0 bits32
+T1 form2 4212a370a8bc08bf6d7e194762a534cbd58252e151bb2a165dadf6ec810aadff
+T2 form4 1b51f652a821d538d6674c17c21b837d870c2bc72cdf0fad1f9de827a4b9228c
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+replace F0 @wrong_entry
