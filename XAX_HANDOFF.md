@@ -5506,3 +5506,60 @@ the owner's key (#471, ADR-491). BBC pins it (BBC#35, `XAX_PIN.json`: Windows se
 
 - Next: #455 on `release/0060`, then the table's order. An issue larger than one release lands its largest sound piece
   with the reason recorded; none is dropped silently. restricted-v1 stays in release 0070 (ADR-470, OI-71).
+
+## Release 0060 in progress: int32 folding, safety scope, closure record, window class — 2026-12-23
+
+Interim record of the cloud session that continues release 0060. Nothing here is a validated release: no driver ledger
+transaction, rotation or release record exists yet.
+
+- Open pull requests, in merge order (each later branch includes the earlier ones, so merge from the top):
+
+  | Pull request | Content | Left for its issue |
+  |---|---|---|
+  | [#475](https://github.com/MrxSiN/XAX/pull/475) | Ecosystem policy 2.0.0. Linked: [BBC#36](https://github.com/MrxSiN/BBC/pull/36), [XAX-MCP#16](https://github.com/MrxSiN/XAX-MCP/pull/16), [.github#1](https://github.com/MrxSiN/.github/pull/1) | - |
+  | [#476](https://github.com/MrxSiN/XAX/pull/476) | ADR-493: the four out-of-scope domains get checkable subsets | #462: the libraries, packages and fixtures of the four rows |
+  | [#477](https://github.com/MrxSiN/XAX/pull/477) | ADR-494: the closure record tool | #354: the independent checker's semantic mode for object kinds 5 and 9 |
+  | [#478](https://github.com/MrxSiN/XAX/pull/478) | ADR-495: `WNDCLASSEXA.lpszClassName` from a program string | #468: the Windows run in `compiler/bootstrap/evolution/native/0060/README.md` |
+  | [#479](https://github.com/MrxSiN/XAX/pull/479), with [BBC#37](https://github.com/MrxSiN/BBC/pull/37) | ADR-492: folded int32 records, int32 callback decisions (statuses 7 and 8) | #455: the Windows and phone runs in the pull request |
+
+- Tested with XAX `e1920f9b` plus these branches, BBC `1999904f` plus BBC#36 and BBC#37, the release 0059 Linux seed.
+  EXECUTED and MEASURED results are in each pull request and in
+  `compiler/integration/bfx/int32_fold_evidence.json`. NOT RUN: anything on Windows or a phone. XAX-MCP needs no
+  change for these.
+- Decisions made by the agent under the owner's rule to decide: ADR-492 to ADR-495. The int32 callback failures got new
+  statuses instead of reusing 4 and 5. Multiply loops stay loops in the int32 profile. `lpszClassName` needs no
+  compiler change.
+- In work on their own branches, not reviewed yet: `memory-tables` (#333, #338, the only holder of the production
+  driver), `checked-arithmetic` (#349), `resource-bounds` (#352, #460), `chain-walk` (#298) and `checker-kinds` (#354).
+  Except on `memory-tables`, their driver batches stay outside the ledger until they are applied in issue order.
+- BBC's stores moved with #479, so the release's BBC rebuild starts from `bbc.xax` root `733f110f…` and
+  `bbc_request.xax` root `ac8fa0e0…`. The driver batches of this release must follow there with `rebuild.sh`.
+- Next: review and apply the branches above in the order #333, #349, #352/#460, then #350/#456 and the rest of the
+  previous section's table; one rotation at the end. `confirm x86_64-windows-pe-v1` needs the owner's PC.
+
+## Release 0060 paused: five pull requests merged, six work branches open — 2026-12-23
+
+This section supersedes the previous one's pull request table and next step. Release 0060 is not validated: there is no
+driver ledger transaction, rotation or release record yet.
+
+- Merged into `release/0060` (`89b67323`): #475 to #479. Merged into `main`: BBC#36 and BBC#37 (`8fdf3bb`), XAX-MCP#16
+  (`d308e79`), .github#1 (`719f40c`). XAX's Linux and Windows gates and XAX-MCP's jobs passed; BBC and .github have no
+  pull request checks. The full suite is NOT RUN.
+- Owner instruction: pull requests of this work are merged by the agent once their checks pass, in dependency order.
+- Open work. Nothing here is reviewed, and no driver batch is in the ledger:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #333, #338 | `memory-tables` (no commits) | A generator packs the byte-per-word buffer of state slot 222 eight bytes to a word; `a333/b1/pack.batch` exists and was never applied. NOT RUN: any memory or time measurement | Apply it to a driver copy, verify, self-build, measure; then the other sub-batches; ADR-496 and ADR-497 |
+  | #349 | `checked-arithmetic` | ADR-498, specification text and the native oracle's operations 79 to 95 are committed. EXECUTED: the oracle passes its own edge checks at widths 1, 8, 16, 32 and 64. Fixtures are committed without a README entry | Finish the driver typing batches (`a349/apply.py`, 7 generated so far), then lowering |
+  | #352, #460 | `resource-bounds` (no commits) | Hook point found; fixtures made in scratch | The stack rejection batch, then ADR-499 and ADR-500 |
+  | #298 | `chain-walk` | The benchmark declaration is committed. Prototype of both passes as a patch of a scratch copy of the reference compiler (`a298/refcopy.diff`). Diagnostic of its programs under Wine, 34 runs in each of 3 or 4 placements, not evidence for a claim: median 155 ms as built, 146 ms with 4 links and rotation, 148 ms for the C twin | The native prefetch batch, then the rotation batch; ADR-501 |
+  | #354 | `checker-kinds` | The checker reads object kinds 5 and 9. In random mutations it accepted nothing that `xaxc verify` rejects, but a directed case shows it accepts an operand from a block that does not dominate its use | Fix that case; ADR-502 with the exact claim |
+  | - | `contract-owned-resources` (no commits) | Owner-approved verifier rule: a target contract can own a resource kind | ADR-503, then the native rule |
+
+- The scratch generators, batches and notes named above are on branch `wip-0060-scratch`, folder `wip-0060`. That branch
+  is never merged.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479), #468
+  (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, `confirm x86_64-windows-pe-v1`.
+- Next: #333, since every other driver batch applies after it; then #349, #352/#460, the contract-owned rule, #298 and
+  #354, then the rest of the table in the 2026-12-19 section.
