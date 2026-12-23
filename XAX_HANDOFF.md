@@ -5536,3 +5536,30 @@ transaction, rotation or release record exists yet.
   `bbc_request.xax` root `ac8fa0e0…`. The driver batches of this release must follow there with `rebuild.sh`.
 - Next: review and apply the branches above in the order #333, #349, #352/#460, then #350/#456 and the rest of the
   previous section's table; one rotation at the end. `confirm x86_64-windows-pe-v1` needs the owner's PC.
+
+## Release 0060 paused: five pull requests merged, six work branches open — 2026-12-23
+
+This section supersedes the previous one's pull request table and next step. Release 0060 is not validated: there is no
+driver ledger transaction, rotation or release record yet.
+
+- Merged into `release/0060` (`89b67323`): #475 to #479. Merged into `main`: BBC#36 and BBC#37 (`8fdf3bb`), XAX-MCP#16
+  (`d308e79`), .github#1 (`719f40c`). XAX's Linux and Windows gates and XAX-MCP's jobs passed; BBC and .github have no
+  pull request checks. The full suite is NOT RUN.
+- Owner instruction: pull requests of this work are merged by the agent once their checks pass, in dependency order.
+- Open work. Nothing here is reviewed, and no driver batch is in the ledger:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #333, #338 | `memory-tables` (no commits) | A generator packs the byte-per-word buffer of state slot 222 eight bytes to a word; `a333/b1/pack.batch` exists and was never applied. NOT RUN: any memory or time measurement | Apply it to a driver copy, verify, self-build, measure; then the other sub-batches; ADR-496 and ADR-497 |
+  | #349 | `checked-arithmetic` | ADR-498, specification text and the native oracle's operations 79 to 95 are committed. EXECUTED: the oracle passes its own edge checks at widths 1, 8, 16, 32 and 64. Fixtures are committed without a README entry | Finish the driver typing batches (`a349/apply.py`, 7 generated so far), then lowering |
+  | #352, #460 | `resource-bounds` (no commits) | Hook point found; fixtures made in scratch | The stack rejection batch, then ADR-499 and ADR-500 |
+  | #298 | `chain-walk` | The benchmark declaration is committed. Diagnostic under Wine, C-hosted copies, 34 runs in each of 4 placements, not evidence for a claim: median 155 ms as built, 146 ms with 4 links and rotation, 148 ms for the C twin | The native prefetch batch, then the rotation batch; ADR-501 |
+  | #354 | `checker-kinds` | The checker reads object kinds 5 and 9. In random mutations it accepted nothing that `xaxc verify` rejects, but a directed case shows it accepts an operand from a block that does not dominate its use | Fix that case; ADR-502 with the exact claim |
+  | - | `contract-owned-resources` (no commits) | Owner-approved verifier rule: a target contract can own a resource kind | ADR-503, then the native rule |
+
+- The scratch generators, batches and notes named above are on branch `wip-0060-scratch`, folder `wip-0060`. That branch
+  is never merged.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479), #468
+  (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, `confirm x86_64-windows-pe-v1`.
+- Next: #333, since every other driver batch applies after it; then #349, #352/#460, the contract-owned rule, #298 and
+  #354, then the rest of the table in the 2026-12-19 section.
