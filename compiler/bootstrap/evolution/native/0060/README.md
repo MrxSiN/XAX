@@ -370,34 +370,53 @@ build, the `entry` of a class with linear memory holds the class monitor around 
 In the module's APK, the run's class has `public static entry` with one catch-all handler and three monitor
 instructions, and the private `xax$entry` with the function's code.
 
+A JVM interface callback takes no lock, because it does not reach the linear memory
+(`JVM-CALLBACK-LINEAR-MEMORY`, `XAX_SPEC.md` §21.9c). Both stores are build snapshots of a `JVM_LIBRARY_JAR` with the
+class `xax/fixture/Operator`, the exports `sum` (as above) and `operator`, which returns an `IntUnaryOperator` whose
+function calls a helper. `xaxc verify` accepts both.
+
+| Store | Helper | `xaxc build` |
+|---|---|---|
+| `jvm-callback-pure.xax` | Squares its argument, so `applyAsInt(n)` is `n * n + 1`. | builds |
+| `jvm-callback-memory.xax` | The same, with the argument kept in a block of the linear memory in between. | rejects with `XAX.JVM.ENTRY`, `JVM-CALLBACK-LINEAR-MEMORY` |
+
 ### Run
 
 `xaxc build jvm-library-lock.xax sum.jar provenance` with the changed driver, then `javap -p -v -cp sum.jar xax.fixture.Sum`.
 `xaxc build jvm-entry-lock-module.xax module.apk provenance`, then `dexdump -d` on the APK's `classes2.dex`.
+`xaxc build jvm-callback-pure.xax operator.jar provenance`, and the same with `jvm-callback-memory.xax`.
 
 ### Evidence
 
-EXECUTED 2026-12-23, Linux x86-64, OpenJDK 21, with the 0059 Linux seed's build of the changed driver (C1, 24,792,570
+EXECUTED 2026-12-23, Linux x86-64, OpenJDK 21, with the 0059 Linux seed's build of the changed driver (C1, 24,807,434
 bytes; C1 builds the same bytes again), on `release/0060` at `aa3d4af4`:
 
 - `xaxc verify` accepts the changed driver.
+- `jvm-callback-pure.xax` builds the same JAR as the driver before the change. Under `java -Xverify:all`, 16 threads
+  call `sum` and the callback and every result is right. `jvm-callback-memory.xax` is rejected.
+- Programs from a scratch script (not committed) are rejected by the same rule where a callback reaches the memory
+  through two direct calls, through a recursion group, through an indirect call, with a memory effect that another
+  class's member gives, in an executable JAR and in the hooker of a libxposed module. Callbacks that only compute, call
+  helpers directly and indirectly, or take a function's address without calling it give the same bytes as before.
 - The library fixture's JAR has the access flags of the table. Under `java -Xverify:all`, 1, 4 and 16 threads call both
   exports and every call returns the sum, in each of three runs.
 - A library with linear memory, a callback object and an indirect call passes `java -Xverify:all` with 16 threads.
-- The `entry` of the APK form, built into a JAR by a test variant of the driver that applies it outside APK builds,
-  passes `java -Xverify:all` for integer, long, reference, array and `void` signatures, also with `-Xint`. A trap in it
+- The `entry` of the APK form, built into a JAR by a test variant of the driver that applies it outside APK builds
+  (without the callback check), passes `java -Xverify:all` for integer, long, reference, array and `void` signatures, also with `-Xint`. A trap in it
   releases the class monitor.
 - The module fixture's APK builds; its DEX was read with a small lister, not with `dexdump`.
 - 383 stores of the repository (all below 2 MB): `resolve`, `build` and `verify` give the same bytes, records and exit
   codes as the driver before the change.
 - JVM programs of the tests: libraries without linear memory and the executable JARs have the same bytes as before. The
   libraries with linear memory differ in the method access flags.
-- `tests/test_xax_jvm*.py` and `tests/test_xax_selfhost_jvm.py`: 80 tests pass.
-- `tests/test_xax_selfhost_general_build.py`, `tests/test_xax_selfhost_android_jvm.py`,
-  `tests/test_libxposed_lifecycle.py` and `tests/test_xax_jvm_libxposed_hooker.py`: `test_jvm_jars` fails in four cases
-  (`memory`, `stack frames`, `atomics`, `links`). Each is a library with linear memory: the JAR differs from the Python
-  reference's in method access flags and ZIP checksums only, and the provenance with it (ADR-516, Implementation).
-  `test_spirv_modules` fails in the same run; it also fails with the driver before this change. The other tests pass.
+- One run of `tests/test_xax_jvm*.py`, `tests/test_xax_selfhost_jvm.py`, `tests/test_jvm_catch_*.py`,
+  `tests/test_xax_selfhost_android_jvm.py`, `tests/test_xax_selfhost_dex_jvm.py`, `tests/test_libxposed_lifecycle.py`,
+  `tests/test_xax_libxposed.py`, `tests/test_xax_android_libxposed_jvm.py` and
+  `tests/test_xax_selfhost_general_build.py`: `test_jvm_jars` fails in four cases (`memory`, `stack frames`, `atomics`,
+  `links`). Each is a library with linear memory: the JAR differs from the Python reference's in method access flags and
+  ZIP checksums only, and the provenance with it (ADR-516, Implementation). `test_spirv_modules` and `test_stack_bound`
+  fail too; both also fail in the same run with the driver before this change, and `test_stack_bound` (out of memory
+  when it starts its program) passes when its file runs alone. The other tests pass.
 
 Diagnostic timing, not evidence for a performance claim: one thread calls the fixture's `sum` on a shared Linux machine,
 three runs, the best of eight rounds in each, before and after the lock. It was measured on `release/0060` at
