@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-513 — Two safety-scope pieces: a two-party channel library and GPU kernel fixtures (issue #462, release 0060, 2026-12-23)](#adr-513--two-safety-scope-pieces-a-two-party-channel-library-and-gpu-kernel-fixtures-issue-462-release-0060-2026-12-23)
   - [ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)](#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23)
   - [ADR-505 — Secrets: a constant-time library now; the `secret` qualifier and its rules are designed, not implemented (issue #351, release 0060, 2026-12-23)](#adr-505--secrets-a-constant-time-library-now-the-secret-qualifier-and-its-rules-are-designed-not-implemented-issue-351-release-0060-2026-12-23)
   - [ADR-495 — A struct that names program storage uses the exposed address: `WNDCLASSEXA.lpszClassName` (issue #468, release 0060, 2026-12-23)](#adr-495--a-struct-that-names-program-storage-uses-the-exposed-address-wndclassexalpszclassname-issue-468-release-0060-2026-12-23)
@@ -4963,6 +4964,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-513 — Two safety-scope pieces: a two-party channel library and GPU kernel fixtures (issue #462, release 0060, 2026-12-23)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). The owner may amend it. It adds pieces of two ADR-493 subsets and covers no row. |
+| Decision | (1) **GPU.** `compiler/tests/fixtures/gpu_kernel/` holds native batches for one kernel the build accepts, one racing kernel and one wrong entry contract that the build rejects. (2) **Distributed.** `xax.ipc.request_reply` (`compiler/stdlib/`) is a platform library for one request and one reply between two processes over a Linux x86-64 socket pair. The protocol step is the state of a linear resource, one kind for each end; received bytes are checked for length; a gone peer is a status value. (3) **Not done.** The XAX GPU launch library and a physical-device run; the thermal library; the actuator package, which waits for the resource change of release 0060 (ADR-503). |
+| Rationale | ADR-493 names the fixtures each subset needs. These are the ones that can be built and run on the release host with no device, no new specification text and no verifier change. |
+| Limits | The distributed row also needs one protocol declaration that builds both ends and typestate checked through callbacks (#458). The GPU row needs the launch library and the device run. No row changes state. |
+| Evidence | EXECUTED on Linux x86-64 with the pinned seed: `tests/test_xax_gpu_kernel_fixtures.py`, `tests/test_xax_request_reply.py`. No GPU ran a module. |
 
 ## ADR-507 — Capabilities: the build records what each import declares; grant-derived capability values are designed, not implemented (issue #457, release 0060, 2026-12-23)
 

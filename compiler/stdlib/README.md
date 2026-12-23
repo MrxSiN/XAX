@@ -65,3 +65,41 @@ The qemu trace holds instruction addresses only. Data addresses on AArch64 are c
   compiler version or an inlining change needs the checks again. Windows and Android: NOT RUN.
 - The processor's data-independent timing modes (Intel DOITM, Arm DIT) are not set. Real hardware timing is NOT RUN.
 - The harness itself is a test program. It does not erase its buffers (`xax.platform.random` has `zeroize`).
+
+## `xax.ipc.request_reply`
+
+A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86-64 `AF_UNIX` stream socket pair
+(the distributed subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+described in [ADR-513](../../XAX_DECISIONS.md#adr-513--two-safety-scope-pieces-a-two-party-channel-library-and-gpu-kernel-fixtures-issue-462-release-0060-2026-12-23)).
+
+Each end is a linear resource whose state is the protocol step: the client end has kind 3001 and the server end kind
+3002, each with states 1, 2 and 3. A call with an end in another state is a type error that `xaxc verify` rejects.
+
+| Export | Takes end | Gives end | Result |
+|---|---|---|---|
+| `pair` | none | client 1, server 1 | 0, or a negative errno; the two descriptors are written to the view |
+| `send_request`, `send_reply` | client 1, server 2 | client 2, server 3 | 0, or 2 when the peer is gone (no `SIGPIPE`) |
+| `recv_request`, `recv_reply` | server 1, client 2 | server 2, client 3 | 0, 1 for a short message, 2 when the peer is gone |
+| `close_client`, `close_server` | state 3 | none | the `close` result |
+| `drop_client`, `drop_server` | state 1 | none | the `close` result (the other process's end after `fork`) |
+
+A step that fails still advances the state, so every path reaches the close. The message is the whole view (8 bytes);
+the family parameter is the view extent.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `ada0d643…`; two processes, exit 0 |
+| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `e4a4bd1f…`; verify accepts |
+| (not committed) | `…out_of_order.batch` on the harness | `ada0d643…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
+| (not committed) | `…short.batch` on the harness | `ada0d643…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
+| (not committed) | `…closed.batch` on the harness | `ada0d643…` | exit 34: send and receive both report the gone peer (2) |
+
+`tests/test_xax_request_reply.py` runs the five rows with the pinned Linux seed.
+
+Limits: the operating system's transport is trusted, the peer is not trusted for shape, and the two descriptors are
+assumed below 65,536. As for every ADR-493 subset, a program that does not go through these exports gets no guarantee.
+No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
+row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
+built from one protocol declaration, and typestate through callbacks
+([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
