@@ -1,4 +1,5 @@
-// OI-27 release-only independent checker for the bounded M11/M14 bootstrap subset.
+// OI-27 release-only independent checker for the bounded M11/M14 bootstrap subset, with constant and package objects
+// (ADR-502). Semantic mode rejects everything outside that subset.
 // It deliberately shares no Python implementation code with the primary seed.
 package main
 
@@ -159,7 +160,7 @@ type cursor struct {
 }
 
 func (c *cursor) take(n int) ([]byte, error) {
-	if n < 0 || c.p+n > len(c.b) {
+	if n < 0 || n > len(c.b)-c.p {
 		return nil, errors.New("truncated")
 	}
 	out := c.b[c.p : c.p+n]
@@ -301,6 +302,9 @@ func parseStore(data []byte) (*store, error) {
 		rn, e := pc.uleb()
 		if e != nil {
 			return nil, e
+		}
+		if rn > uint64(len(payload))/cidSize {
+			return nil, errors.New("reference count past the record")
 		}
 		refs := make([][32]byte, rn)
 		for j := range refs {
@@ -523,7 +527,7 @@ func readValue(c *cursor) (value, error) {
 func parseGraph(o *object) (parsedGraph, error) {
 	c := cursor{b: o.body}
 	bc, e := c.uleb()
-	if e != nil || bc == 0 {
+	if e != nil || bc == 0 || bc > uint64(len(o.body)) {
 		return parsedGraph{}, errors.New("bad block count")
 	}
 	entry, e := c.uleb()
@@ -558,11 +562,11 @@ func parseGraph(o *object) (parsedGraph, error) {
 			if e != nil {
 				return g, e
 			}
-			if op != 1 && op != 3 && op != 5 && op != 35 && op != 36 && op != 37 {
+			if op != 1 && op != 3 && op != 5 && op != 6 && op != 35 && op != 36 && op != 37 {
 				return g, fmt.Errorf("unsupported op %d", op)
 			}
 			n := parsedNode{op: op}
-			if op == 5 {
+			if op == 5 || op == 6 {
 				ri, e := c.uleb()
 				if e != nil {
 					return g, e
@@ -684,6 +688,15 @@ func verifyType(o *object) error {
 		if e != nil || (k != 3 && k != 6 && k != 7) || len(o.refs) != 0 {
 			return errors.New("bad opaque type")
 		}
+	case 7:
+		f, e := c.uleb()
+		if e != nil || (f != 1 && f != 2) || len(o.refs) != 0 {
+			return errors.New("bad float type")
+		}
+	case 11:
+		if len(o.refs) != 0 {
+			return errors.New("bad link type")
+		}
 	default:
 		return fmt.Errorf("unsupported type form %d", form)
 	}
@@ -712,6 +725,242 @@ func refList(o *object, allowed map[uint64]bool, s *store) error {
 	}
 	return nil
 }
+
+// lengthPrefixed reads a `bytes` field: length || raw bytes (XAX_PROTOTYPE_SCHEMA_V1 section 1).
+func (c *cursor) lengthPrefixed() ([]byte, error) {
+	n, e := c.uleb()
+	if e != nil {
+		return nil, e
+	}
+	if n > uint64(len(c.b)-c.p) {
+		return nil, errors.New("byte field past the body")
+	}
+	return c.take(int(n))
+}
+
+// listCount reads a list's element count; every element takes at least one byte.
+func (c *cursor) listCount() (uint64, error) {
+	n, e := c.uleb()
+	if e != nil {
+		return 0, e
+	}
+	if n > uint64(len(c.b)-c.p) {
+		return 0, errors.New("list count past the body")
+	}
+	return n, nil
+}
+
+// verifyConstant checks a kind-5 object (XAX_PROTOTYPE_SCHEMA_V1 kind 5; XAX_SPEC 4.6 and, for links, 5.6): a type
+// reference and the value's exact bytes. It returns the type.
+func verifyConstant(o *object, s *store) ([32]byte, error) {
+	var z [32]byte
+	c := cursor{b: o.body}
+	i, e := c.uleb()
+	if e != nil {
+		return z, e
+	}
+	if i != 0 || len(o.refs) != 1 {
+		return z, errors.New("constant must reference exactly its type")
+	}
+	t := s.byCID[o.refs[0]]
+	if e := verifyType(t); e != nil {
+		return z, fmt.Errorf("constant type: %w", e)
+	}
+	v, e := c.lengthPrefixed()
+	if e != nil {
+		return z, fmt.Errorf("constant value: %w", e)
+	}
+	if c.p != len(c.b) {
+		return z, errors.New("constant trailing bytes")
+	}
+	tc := cursor{b: t.body}
+	form, e := tc.uleb()
+	if e != nil {
+		return z, e
+	}
+	switch form {
+	case 1:
+		w, e := tc.uleb()
+		if e != nil {
+			return z, e
+		}
+		n := w / 8
+		if w%8 != 0 {
+			n++
+		}
+		if uint64(len(v)) != n {
+			return z, errors.New("bits constant: value is not ceil(N/8) bytes")
+		}
+		if w%8 != 0 && v[len(v)-1]>>(w%8) != 0 {
+			return z, errors.New("bits constant: unused high bits are set")
+		}
+	case 7:
+		f, e := tc.uleb()
+		if e != nil {
+			return z, e
+		}
+		if f == 1 {
+			if len(v) != 4 {
+				return z, errors.New("binary32 constant: value is not 4 bytes")
+			}
+			x := binary.LittleEndian.Uint32(v)
+			if x&0x7f800000 == 0x7f800000 && x&0x007fffff != 0 && x != 0x7fc00000 {
+				return z, errors.New("binary32 constant: NaN other than the canonical quiet NaN")
+			}
+		} else {
+			if len(v) != 8 {
+				return z, errors.New("binary64 constant: value is not 8 bytes")
+			}
+			x := binary.LittleEndian.Uint64(v)
+			if x&0x7ff0000000000000 == 0x7ff0000000000000 && x&0x000fffffffffffff != 0 && x != 0x7ff8000000000000 {
+				return z, errors.New("binary64 constant: NaN other than the canonical quiet NaN")
+			}
+		}
+	case 11:
+		if len(v) != 8 || binary.LittleEndian.Uint64(v) != 0 {
+			return z, errors.New("link constant: only null (8 zero bytes) exists")
+		}
+	default:
+		return z, fmt.Errorf("constant of type form %d: only bits, float and link types have constants", form)
+	}
+	return o.refs[0], nil
+}
+
+// verifyPackage checks a kind-9 object (XAX_PROTOTYPE_SCHEMA_V1 kind 9). Build entry, feature and configuration names
+// are the schema's named schemas, sorted by name. Where the schema requires a sorted list without saying by what key
+// (dependencies, capabilities), a list of two or more is rejected as not checkable.
+func verifyPackage(o *object, s *store) error {
+	c := cursor{b: o.body}
+	used := map[[32]byte]bool{}
+	ref := func(kind uint64, what string) ([32]byte, error) {
+		var z [32]byte
+		i, e := c.uleb()
+		if e != nil {
+			return z, e
+		}
+		r, e := refAt(o, i)
+		if e != nil {
+			return z, e
+		}
+		if s.byCID[r].kind != kind {
+			return z, fmt.Errorf("package %s references kind %d, not %d", what, s.byCID[r].kind, kind)
+		}
+		used[r] = true
+		return r, nil
+	}
+	if _, e := c.lengthPrefixed(); e != nil {
+		return fmt.Errorf("package logical identity: %w", e)
+	}
+	n, e := c.listCount()
+	if e != nil {
+		return e
+	}
+	var last [32]byte
+	for i := uint64(0); i < n; i++ {
+		r, e := ref(2, "module")
+		if e != nil {
+			return e
+		}
+		if i > 0 && !lessCID(last, r) {
+			return errors.New("package modules not strictly sorted")
+		}
+		last = r
+	}
+	n, e = c.listCount()
+	if e != nil {
+		return e
+	}
+	if n > 1 {
+		return errors.New("unsupported: two or more dependencies (the schema gives no sort key)")
+	}
+	for i := uint64(0); i < n; i++ {
+		tag, e := c.uleb()
+		if e != nil {
+			return e
+		}
+		switch tag {
+		case 1:
+			if _, e := ref(9, "dependency"); e != nil {
+				return e
+			}
+		case 2:
+			if _, e := c.lengthPrefixed(); e != nil {
+				return e
+			}
+		default:
+			return fmt.Errorf("package dependency tag %d", tag)
+		}
+	}
+	n, e = c.listCount()
+	if e != nil {
+		return e
+	}
+	var previous []byte
+	for i := uint64(0); i < n; i++ {
+		name, e := c.lengthPrefixed()
+		if e != nil {
+			return e
+		}
+		if i > 0 && bytes.Compare(previous, name) >= 0 {
+			return errors.New("package build entry names not strictly sorted")
+		}
+		previous = name
+		if _, e := ref(3, "build entry"); e != nil {
+			return e
+		}
+	}
+	for _, what := range []string{"feature", "configuration"} {
+		n, e = c.listCount()
+		if e != nil {
+			return e
+		}
+		previous = nil
+		for i := uint64(0); i < n; i++ {
+			name, e := c.lengthPrefixed()
+			if e != nil {
+				return e
+			}
+			if i > 0 && bytes.Compare(previous, name) >= 0 {
+				return fmt.Errorf("package %s names not strictly sorted", what)
+			}
+			previous = name
+			t, e := ref(4, what)
+			if e != nil {
+				return e
+			}
+			if e := verifyType(s.byCID[t]); e != nil {
+				return fmt.Errorf("package %s type: %w", what, e)
+			}
+		}
+	}
+	n, e = c.listCount()
+	if e != nil {
+		return e
+	}
+	if n > 1 {
+		return errors.New("unsupported: two or more capabilities (the schema gives no sort key)")
+	}
+	for i := uint64(0); i < n; i++ {
+		kind, e := c.uleb()
+		if e != nil {
+			return e
+		}
+		if kind < 1 || kind > 9 {
+			return fmt.Errorf("package capability kind %d", kind)
+		}
+		if _, e := c.lengthPrefixed(); e != nil {
+			return e
+		}
+	}
+	if c.p != len(c.b) {
+		return errors.New("package trailing bytes")
+	}
+	if len(used) != len(o.refs) {
+		return errors.New("unused package reference")
+	}
+	return nil
+}
+
 func functionParts(o *object) ([32]byte, [][32]byte, [][32]byte, error) {
 	var z [32]byte
 	c := cursor{b: o.body}
@@ -788,8 +1037,78 @@ func typeOf(v value, g parsedGraph) ([32]byte, error) {
 	}
 	return n.results[v.result], nil
 }
+
+// dominators: d[b][a] is true when every path from the entry to block b passes through block a (XAX_SPEC 3.4; a block
+// no path reaches is vacuously dominated by every block).
+func dominators(g parsedGraph) ([][]bool, error) {
+	n := len(g.blocks)
+	if n > 4096 {
+		return nil, errors.New("unsupported: more than 4096 blocks")
+	}
+	preds := make([][]int, n)
+	for bi, b := range g.blocks {
+		for _, ed := range b.edges {
+			if ed.target >= uint64(n) {
+				return nil, errors.New("edge target")
+			}
+			preds[ed.target] = append(preds[ed.target], bi)
+		}
+	}
+	d := make([][]bool, n)
+	for i := range d {
+		d[i] = make([]bool, n)
+		for j := range d[i] {
+			d[i][j] = uint64(i) != g.entry || j == i
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for i := range d {
+			if uint64(i) == g.entry || len(preds[i]) == 0 {
+				continue
+			}
+			for j := range d[i] {
+				v := i == j
+				if !v {
+					v = true
+					for _, p := range preds[i] {
+						v = v && d[p][j]
+					}
+				}
+				if v != d[i][j] {
+					d[i][j] = v
+					changed = true
+				}
+			}
+		}
+	}
+	return d, nil
+}
+
+// available: v names a parameter or node result that dominates its use in block bi before node ni (ni is the block's
+// node count for the terminator).
+func available(v value, bi, ni int, g parsedGraph, d [][]bool) error {
+	if _, e := typeOf(v, g); e != nil {
+		return e
+	}
+	if v.block == uint64(bi) {
+		if v.tag == 1 && v.index >= uint64(ni) {
+			return errors.New("dominance")
+		}
+		return nil
+	}
+	if !d[bi][v.block] {
+		return errors.New("dominance")
+	}
+	return nil
+}
+
 func verifyGraph(o *object, s *store) error {
 	g, e := parseGraph(o)
+	if e != nil {
+		return e
+	}
+	d, e := dominators(g)
 	if e != nil {
 		return e
 	}
@@ -801,10 +1120,7 @@ func verifyGraph(o *object, s *store) error {
 		}
 		for ni, n := range b.nodes {
 			for _, v := range n.operands {
-				if v.block > uint64(bi) || (v.block == uint64(bi) && v.tag == 1 && v.index >= uint64(ni)) {
-					return errors.New("dominance")
-				}
-				if _, e := typeOf(v, g); e != nil {
+				if e := available(v, bi, ni, g, d); e != nil {
 					return e
 				}
 			}
@@ -820,8 +1136,19 @@ func verifyGraph(o *object, s *store) error {
 				}
 				a, _ := typeOf(n.operands[0], g)
 				b2, _ := typeOf(n.operands[1], g)
-				if a != b2 || a != n.results[0] {
+				if a != b2 || a != n.results[0] || !isForm(s.byCID[a], 1) {
 					return errors.New("arithmetic type")
+				}
+			case 6:
+				if n.entity == nil || s.byCID[*n.entity].kind != 5 {
+					return errors.New("constant entity")
+				}
+				t, e := verifyConstant(s.byCID[*n.entity], s)
+				if e != nil {
+					return e
+				}
+				if len(n.operands) != 0 || len(n.results) != 1 || n.results[0] != t {
+					return errors.New("constant node: no operand and one result of the constant's type")
 				}
 			case 5:
 				if n.entity == nil || s.byCID[*n.entity].kind != 3 {
@@ -870,15 +1197,15 @@ func verifyGraph(o *object, s *store) error {
 		}
 		if b.term == 3 {
 			for _, v := range b.returns {
-				if v.block != uint64(bi) {
-					return errors.New("return value not block-local")
-				}
-				if _, e := typeOf(v, g); e != nil {
+				if e := available(v, bi, len(b.nodes), g, d); e != nil {
 					return e
 				}
 			}
 		}
 		if b.term == 2 {
+			if e := available(*b.cond, bi, len(b.nodes), g, d); e != nil {
+				return e
+			}
 			ct, e := typeOf(*b.cond, g)
 			if e != nil || !isBits(s.byCID[ct], 1) {
 				return errors.New("condition type")
@@ -888,6 +1215,9 @@ func verifyGraph(o *object, s *store) error {
 					return errors.New("edge arity")
 				}
 				for i, v := range ed.args {
+					if e := available(v, bi, len(b.nodes), g, d); e != nil {
+						return e
+					}
 					t, _ := typeOf(v, g)
 					if t != g.blocks[ed.target].params[i] {
 						return errors.New("edge type")
@@ -897,6 +1227,14 @@ func verifyGraph(o *object, s *store) error {
 		}
 	}
 	return nil
+}
+func isForm(o *object, f uint64) bool {
+	if o == nil || o.kind != 4 {
+		return false
+	}
+	c := cursor{b: o.body}
+	x, e := c.uleb()
+	return e == nil && x == f
 }
 func isBits(o *object, w uint64) bool {
 	if o == nil || o.kind != 4 {
@@ -930,7 +1268,8 @@ func verifySemantics(s *store) error {
 				return e
 			}
 		case 2:
-			if e := refList(o, map[uint64]bool{3: true, 4: true}, s); e != nil {
+			// Every member kind the schema lists; a kind semantic mode does not check is rejected at that object.
+			if e := refList(o, map[uint64]bool{3: true, 4: true, 5: true, 6: true, 8: true, 11: true}, s); e != nil {
 				return e
 			}
 		case 3:
@@ -978,8 +1317,16 @@ func verifySemantics(s *store) error {
 			if e := verifyType(o); e != nil {
 				return e
 			}
+		case 5:
+			if _, e := verifyConstant(o, s); e != nil {
+				return e
+			}
 		case 7:
 			if e := verifyGraph(o, s); e != nil {
+				return e
+			}
+		case 9:
+			if e := verifyPackage(o, s); e != nil {
 				return e
 			}
 		default:
