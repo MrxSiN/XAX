@@ -5656,8 +5656,8 @@ phone steps.
 ## Release 0060 validated: the release pull request is open — 2026-12-25
 
 This section supersedes the previous one's work table and next step. Release 0060 is validated: B0 to B6 hold in
-`compiler/bootstrap/evidence/records/0060-2.record`. The owner merges the release pull request to `main` and signs the
-records afterwards (ADR-491).
+`compiler/bootstrap/evidence/records/0060-2.record`. By the owner's order of 2026-12-25 the release
+pull request merges to `main` when its checks pass; the owner signs the records afterwards (ADR-491).
 
 - Landed in `release/0060` since the previous section:
 
@@ -5688,7 +5688,8 @@ records afterwards (ADR-491).
   |---|---|---|
   | Ledger replay, Linux | EXECUTED | 470 of 470 from genesis, in the recorded run (ADR-433 (2)) |
   | Ledger replay, Windows | EXECUTED | With rotation 1's compiler, 468 of 469 in the full run: `0059-pe-subsystem.batch` ended with an access violation while Windows reported low virtual memory. That transaction then gave its recorded result in 6 of 6 runs, and a second run replayed the 67 transactions since release 0058 without a failure. The run with rotation 2's compiler is in the release pull request |
-  | Full Linux suite on the candidate | EXECUTED | 1743 passed, 490 skipped, 13 failed. All 13 needed the rotation's records and pass with them. The run on the final head is in the release pull request |
+  | Full Linux suite on the candidate | EXECUTED | 1743 passed, 490 skipped, 13 failed. All 13 needed the rotation's records and pass with them. On the final head: 1756 passed, 490 skipped, none failed |
+  | RISC-V closure | EXECUTED | Emulated: 29 stores give the native verdicts and hashes, and generation 2 compiles the verifier |
   | Per-function validation (#461), `records/0060-2.validate` | EXECUTED | 188 of 188 functions on x86-64, and on AArch64 under qemu |
   | Fuzzing, `records/0060-2.fuzz` | EXECUTED | 5,000 stores and 2,000 batches, nothing open |
   | Independent Go checker, `records/0060-2.checker` | EXECUTED | Container pass for the driver, the request, BBC's driver and 13 of 13 library stores; semantic pass not qualified |
@@ -5702,7 +5703,7 @@ records afterwards (ADR-491).
   Radeon (3.5x) and on the RTX 3060 (1.00x, limited by the timestamps), Windows `chains` (0.99x, one of two runs passed).
 - NOT RUN: real AArch64 or RISC-V hardware; the full test suite on Windows; BBC's int32 `jio` and `jni` forms on a phone.
 - Next, in order:
-  1. After the owner's merge: BBC's pin pull request in the form of BBC#35, a check of XAX-MCP (pinned to 0057) and of
+  1. After the merge: BBC's pin pull request in the form of BBC#35, a check of XAX-MCP (pinned to 0057) and of
      `.github`.
   2. The five workloads above.
   3. #502 (two optimizer steps repeat whole-function work) and the other open issues.
