@@ -428,14 +428,15 @@ code only (a JNI function-table entry): `call.indirect` trusts its contract, so 
 foreign trust boundary like `call.foreign`'s declaration. No operation turns an integer into a pointer, and
 `pointer.cast` keeps the element, so a call-interface pointer cannot be retyped.
 
-A `call.foreign` MUST NOT take or return a value whose type reaches a call-interface pointer whose interface holds a
-proof type, meaning a type with no machine value: an effect or a resource, which includes a heap view
-(`XAX.FOREIGN.CALL`, `FOREIGN-CALL-CODE-POINTER`, ADR-514). A foreign callback is a foreign entry type instead. A type
-reaches such a pointer when it is one, or when it is a pointer, tuple, array or sum with an element type that reaches
-one; the input and output types of an interface are followed the same way, so a proof type behind a further
-call-interface pointer counts. An interface that lists a type the store does not hold is refused too, because that
-type cannot be classified. A call-interface pointer whose interface reaches no proof type and a foreign entry type,
-whose interface has no proof values, stay valid.
+A `call.foreign`, and a `call.indirect` through the generic `ptr<opaque<function>>`, MUST NOT take or return a value
+whose type reaches a call-interface pointer whose interface holds a proof type, meaning a type with no machine value: an
+effect or a resource, which includes a heap view. `function.address` MUST NOT give a foreign entry type to a function
+with a parameter or result type that reaches such a pointer (`XAX.FOREIGN.CALL`, `FOREIGN-CALL-CODE-POINTER`, ADR-514).
+A foreign callback is a foreign entry type, not a call-interface pointer. A type reaches such a pointer when it is one,
+or when it is a pointer, tuple, array or sum with an element type that reaches one; the input and output types of an
+interface are followed the same way, so a proof type behind a further call-interface pointer counts. An interface that
+lists a type the store does not hold is refused too, because that type cannot be classified. A call-interface pointer
+whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid.
 
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 

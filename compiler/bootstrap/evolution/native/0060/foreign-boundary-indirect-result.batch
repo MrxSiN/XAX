@@ -1,0 +1,49 @@
+R 3a4cc23ba13c1ff2cecf18a4f56e3c6fe16a8c340ed5960b1e2310a7ccfdf0e1
+F0
+define @item
+object 4 0x04cc0301000000
+end
+define @element
+object 4 0x065063616c6c2d696e746572666163653a0103379f99e5277ef2648a35e62b6e715382d18cfc402fde79b4b6af1336a8326b03379f99e5277ef2648a35e62b6e715382d18cfc402fde79b4b6af1336a8326b
+end
+define @pointer
+object 4 0x0201000108 f036109d11c9a92baf9fc8c74a69723e00efa8c309a7f7418709d42b9f40b69c
+end
+define @outer
+object 4 0x0201000108 fa597c4d436e8940f6e2d1a7c755b0836dbdd958c3faa2660852c51fd5d0fece
+end
+define @function
+object 4 0x0503
+end
+define @target
+object 4 0x0201000108 203bb1e008cfccf83db3c475dda0aab84ed3b35b4c3c0b56740cca50be3ab166
+end
+define @contract
+object 11 0x0001000101 fa597c4d436e8940f6e2d1a7c755b0836dbdd958c3faa2660852c51fd5d0fece
+end
+define @relay_element
+object 4 0x065063616c6c2d696e746572666163653a01fff9644b406575521b437131fd317f2ee30360aa5a484a25e524892a121907acfa597c4d436e8940f6e2d1a7c755b0836dbdd958c3faa2660852c51fd5d0fece
+end
+define @relay_pointer
+object 4 0x0201000108 37071e46f9239f53d880c7042e3fee128341eea56893f50a8d16a4b81f4142cf
+end
+define @relay
+(T0)->(T1)
+B0(P0:T0)
+N0 call.indirect entity=@contract P0 -> T1
+ret N0
+T0 form2 fff9644b406575521b437131fd317f2ee30360aa5a484a25e524892a121907ac
+T1 form2 fa597c4d436e8940f6e2d1a7c755b0836dbdd958c3faa2660852c51fd5d0fece
+end
+define @main
+(T0)->(T1,T0)
+B0(P0:T0)
+N0 function.address entity=@relay -> T2
+N1 constant 42 -> T1
+N2 call.foreign entity=8718568ef087172920355a78db42489d2d7c3391463aebb73164f523cb03e5e4 N1 P0 -> T0
+ret N1 N2
+T0 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T1 bits32
+T2 form2 d03fe4394ba70607768bcc5803ac4e7180c425fb30566705e79fc9fdcc6eaaa0
+end
+replace F0 @main

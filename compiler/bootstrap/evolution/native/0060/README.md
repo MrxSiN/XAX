@@ -348,6 +348,46 @@ programs build (1,536 bytes each, SHA-256 `8f6fa6de…` and `79878597…`) and e
 rejections read `FOREIGN-CALL-CONTRACT`. The reference itself is frozen and does not have the rule (ADR-405). NOT RUN:
 Windows. No automated test runs these stores.
 
+## `foreign-boundary`: the same rule at foreign callbacks and at calls of foreign code (ADR-514, issue #458)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-foreign-boundaries` | the driver | `FOREIGN-CALL-CODE-POINTER` at a foreign entry type and at a `call.indirect` of foreign code |
+| `0060-foreign-boundaries-typing` | `xax_op_typing.xax` | the same checks |
+
+Program stores on `../0056/pe-icon-none.xax`, made as the `foreign-pointer` stores above. In the `callback` stores `main`
+takes the address of a function at the `win64-c` entry type and passes it to a declaration. In the `indirect` stores a
+member calls the generic code address `ptr<opaque<function>>`; `main` takes the member's address and does not call it.
+
+| Store | What the program does | `xaxc verify` |
+|---|---|---|
+| `foreign-boundary-callback-machine-only` | the callback takes a pointer to a `(bits32) -> (bits32)` function | accepts |
+| `foreign-boundary-callback-parameter` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-boundary-callback-result` | the callback returns a pointer to a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-boundary-callback-through-pointer` | the callback takes a pointer to a pointer to such a function | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-boundary-indirect-machine-only` | the member passes a pointer to a `(bits32) -> (bits32)` function | accepts |
+| `foreign-boundary-indirect-argument` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-boundary-indirect-result` | the member receives a pointer to a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+
+`build` runs the same verifier on each graph, so it refuses the five rejected stores with the same rule.
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, on the driver of `release/0060` after #495:
+
+- The changed driver, built by the pinned seed, rebuilds itself byte for byte (25,139,274 bytes).
+- The batches' seven stores give the table's results with that compiler. The two accepted programs build (1,536 bytes
+  each, SHA-256 `8f20657c…` and `8d949c32…`) and exit 42 under Wine 9.0.
+- The `foreign-pointer` stores give the same results, with the same rejection records, as with the unchanged driver.
+- The 107 `declared_rejections` stores give the same records as the unchanged driver.
+- `winrt-delegate.xax`, `winrt-delegate-retained.xax` and `winui-start.xax` verify and
+  build the same artifacts as with the unchanged driver; `winrt-delegate` exits 74 under Wine 9.0.
+- The repository's stores below 2 MB (437) resolve, build and verify with the same exit codes, records and artifacts as
+  with the unchanged driver.
+- `tests/test_xax_selfhost_typing.py` passes (7 tests) with the changed `xax_op_typing.xax`.
+
+NOT RUN: Windows. No automated test runs these stores.
+
 ## `contract-owned`: a resource type that its contract owns (ADR-503)
 
 | Batch | Store | Change |
