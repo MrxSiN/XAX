@@ -571,6 +571,32 @@ EXECUTED 2026-12-24, Linux x86-64, with the pinned seed and with the release 006
 
 NOT RUN: Windows. No automated test runs these stores.
 
+### Kept by a foreign holder
+
+`winrt-delegate-retained.xax` (made by `winrt-delegate-retained.batch` on `../0059/wndproc-static.xax`; `verify`
+accepts) hands the object to the COM Global Interface Table in a single-threaded apartment, releases its own reference,
+gets the object back, calls it and revokes the registration. It registers it as `IUnknown`: no proxy is registered for
+the delegate's IID, so Wine refuses to register it under that IID with `E_NOINTERFACE`. The checks compare counts with
+the count seen after registration, because how many references the table takes is its own choice (two under Wine 9.0).
+
+| Exit | Failed check |
+|---:|---|
+| 1, 2, 3 | the allocations, `CoInitializeEx`, `CoCreateInstance` of the table |
+| 4 | `RegisterInterfaceInGlobal` returns `S_OK` and the table holds at least one reference |
+| 5 | the creator's `Release` leaves the object allocated |
+| 6 | `GetInterfaceFromGlobal` returns the same pointer and one more reference |
+| 7 | `QueryInterface` of the delegate IID and `Invoke` through that pointer |
+| 8 | `Release` of the pointer got back leaves the object allocated |
+| 9 | `RevokeInterfaceFromGlobal` releases the last reference: freed exactly once |
+| 10 | the cookie no longer works, and nothing is freed again |
+| 11 | still freed exactly once after `CoUninitialize` |
+| 12 | the witness is freed |
+
+It is built and run like `winrt-delegate.xax`. EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice
+(5,632 bytes, SHA-256 `3baaaf6c16a66cea419717a8301943467e9d012b8f05980c5495e09512895e16`), equal to the reference's;
+it exits 74 under Wine 9.0 (five runs). Two scratch mutants end at their checks: without the revoke, exit 9; with
+`Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows.
+
 ### Metadata
 
 The IIDs, method order and signatures come from `metadata/Microsoft.UI.Xaml.winmd` of the NuGet package
