@@ -47,7 +47,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 ROW = 12  # report words per function (ADR-462)
 B32 = X.bits_type(32)
-CONTROL_FLOW = Path(__file__).resolve().parents[1] / "bootstrap/evolution/native/0061/wasm-control-flow.xax"
+FIXTURES_0061 = Path(__file__).resolve().parents[1] / "bootstrap/evolution/native/0061"
+CONTROL_FLOW, WINDOW_LOOP = FIXTURES_0061 / "wasm-control-flow.xax", FIXTURES_0061 / "spirv-window.xax"
 
 
 def _request_root(reader) -> bytes:
@@ -750,9 +751,11 @@ class GeneralBuildTests(unittest.TestCase):
 
     @unittest.skipUnless(vulkan_device(), "requires a Vulkan device (e.g. Mesa llvmpipe) and the vulkan Python bindings")
     def test_spirv_modules_execute(self):
-        """ADR-515: each module of the driver gives, on the device, the reference executor's buffers and status word
-        (all, one less and none of the elements launched)."""
-        for trial, name, reader, kernel, target, program in _spirv_trials():
+        """ADR-515, ADR-526: each module of the driver gives, on the device, the reference executor's buffers and status
+        word (all, one less and none of the elements launched)."""
+        window = X.StoreReader(WINDOW_LOOP.read_bytes())  # a loop over a part of a view: the driver writes it twice
+        kernel, target = (next(item for item in window.objects() if item.kind == kind) for kind in (X.Kind.FUNCTION, X.Kind.TARGET))
+        for trial, name, reader, kernel, target, program in (*_spirv_trials(), (-1, "window", window, kernel, target, window)):
             if _spirv_expected(program)[0] != "image":
                 continue  # a rejection: ``test_spirv_modules`` compares it
             with self.subTest(trial=trial, kernel=name):

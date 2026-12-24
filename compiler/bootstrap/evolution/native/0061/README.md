@@ -34,3 +34,33 @@ compiler that it builds from the changed driver (C1, 25,271,754 bytes, SHA-256 `
 - Diagnostic timing on the same PC, not a benchmark result: `start()` takes 23.1 ms (old 122.6, clang 20.2); the
   browser page 32.1 ms (old 121.7, Emscripten 30.0).
 - NOT RUN: engines other than V8, wabt.
+
+## `spirv-window`: a loop written twice (ADR-526, issue #301)
+
+`spirv-window.xax` is a program store (a build snapshot for `spirv-vulkan-compute-v1`), not a ledger transaction. Its
+kernel runs over 32 elements with a loop that walks a window of a view. The window of late invocations reaches past the
+view, so they take the checked copy of the loop and invocation 31 traps (status 0x20000). It was picked by a scratch
+script from random kernels (below). The release 0060 seed's module is 5,300 bytes, the one with the change 7,832 bytes.
+`GeneralBuildTests.test_spirv_modules_execute` runs it on a Vulkan device against the reference executor.
+
+The ledger entry is `0061-spirv-versioned-loops`.
+
+### Evidence
+
+EXECUTED 2026-12-25. "New" is the compiler that the pinned 0060 seed builds from the changed driver (C1, 25,437,242
+bytes, SHA-256 `f0648c60…`); "old" is the pinned seed.
+
+- C1 builds the same bytes and the same resolved request again (C1 = C2). `verify` accepts the driver.
+- Linux, llvmpipe (Mesa 25.2.8): 2,400 random loop kernels, 806 of them written twice and 441 of those with a trap.
+  Every new module passes `spirv-val --target-env vulkan1.1` and gives the old module's buffers and status word. The
+  loops vary the start, step, bound, comparison, window, nesting and branches in the body; the generator is scratch code.
+- Of the same kernels 2,005 also match the reference executor. The others mostly have odd starts or steps, where the
+  lowering traps a misaligned index and the reference executor reads it. One aligned kernel of an earlier run differed
+  under both compilers: its loop ends with `!=`, and changing only that instruction of the module to the equivalent `<`
+  gives the right result, so this is a fault of llvmpipe.
+- 464 repository stores of up to 3 MB verify and build the same with and without the change.
+- `test_spirv_modules`, `test_spirv_modules_execute`, `test_xax_spirv.py` and `test_xax_gpu_kernel_fixtures.py` pass
+  with the new compiler in place of the seed.
+- Diagnostic timing on Windows 11, 256 dispatches of the hash-records kernel per sample, not a benchmark result: Radeon
+  6.29 to 6.35 ms (old 21.2 to 21.4, GLSL without checks 6.25 to 6.30); RTX 3060 907 us (old 906, GLSL 871).
+- NOT RUN: the random kernels on the Radeon and RTX GPUs.

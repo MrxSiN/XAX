@@ -940,6 +940,12 @@ Control flow ([ADR-515](../XAX_DECISIONS.md)). A graph in the structured class i
 Each loop is entered through a selection that every live invocation takes, so no value computed in the loop dominates
 the code after it. Both lowerings keep values in Function variables and have the same bindings, traps and race rule.
 
+Checked accesses in loops ([ADR-526](../XAX_DECISIONS.md)). A structured loop with no loop inside it, a header test
+`counter < bound`, a counter that moves by multiples of 4 and a bound that is fixed in the loop is written twice when
+its body has 4-byte accesses at the counter. A test before the loop picks the copy without those checks when the
+counter is a multiple of 4 and the bound lies within every view they read or write. Otherwise the checked loop runs.
+Buffers, status word and the access that traps are the same either way.
+
 ## 24. Concurrent and reentrant entry (ADR-504)
 
 No kernel operation names mutable global storage: a function reaches bytes only in its own stack allocations, in
