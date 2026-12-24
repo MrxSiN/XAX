@@ -8,17 +8,52 @@ builds the host's store with that host's pinned seed and runs it.
 
 ```text
 xax_oracle run <store> <function CID> <argument>...
+xax_oracle check <store> <subject CID> <post CID> [<pre CID>]
 ```
+
+`check` is described in [Check mode](#check-mode-adr-523); the rest of this list is `run`.
 
 - Arguments and results are unsigned decimals, one per `bits<N>` parameter or result.
 - Exit 0 prints the results, one per line.
 - Exit 1 prints `trap <payload hex>`: the trap terminator's payload, `02` for a division by zero, or `03` for an
   integer overflow (operations 79-84 and 91).
 - Exit 2 prints `decline <operation>`. An operation outside the slices, or `decline 0` for a type that is not
-  `bits<1..64>` or a callee that is not a function.
+  `bits<1..64>` or a callee that is not a function. `decline 512` and `decline 16384` are the [limits](#limits) on
+  values and trap payloads.
 - Exit 3 prints `fuel` (100,000 block entries and nodes) or `error`.
 
 The store is not verified here; run `xaxc verify` on it first, as `execute` verifies first.
+
+## Check mode (ADR-523)
+
+`check` decides one behavioural obligation by enumeration
+([ADR-523](../../../XAX_DECISIONS.md#adr-523--the-oracle-checks-behavioural-obligations-by-enumeration-issue-356-release-0060-2026-12-24);
+[ADR-452](../../../XAX_DECISIONS.md#adr-452--behavioural-obligations-outside-program-identity-proposal-2026-12-10)).
+It runs the whole domain in one process: for every input, `pre(inputs)` (if given), then `subject(inputs)`, then
+`post(inputs, results)`. Run `xaxc verify` on the store first; `check` does not verify it.
+
+- **Signatures.** Every parameter and result is `bits<1..64>`. The subject is a function that is not a recursion-group
+  member, with at most 16 parameters and 16 results. `post` takes the subject's parameter types followed by its result
+  types and returns one `bits<1>`; `pre` takes the parameter types and returns one `bits<1>`.
+- **Domain.** All values of the parameter types: at most 16 bits in all (65,536 inputs).
+- **Order.** Inputs are unsigned and the first parameter is the most significant.
+- **Fuel.** Each of the three calls gets its own 100,000 block entries and nodes, as `run` does. All calls of one
+  check share 268,435,456 (about half a minute); past that the report is `unknown ... fuel` at the input it stopped on.
+- **Report.** One line; `<in>` and `<out>` are unsigned decimals in parameter and result order.
+
+| Exit | Report | Meaning |
+|---|---|---|
+| 0 | `proven-exhaustive <inputs> <inputs where pre is 1>` | every input where `pre` is 1 returns and satisfies `post` |
+| 1 | `refuted in <in>... out <out>...` | the first input where `post` is 0 |
+| 1 | `refuted in <in>... <pre\|subject\|post> trap <payload>` | the first input where that call traps |
+| 2 | `unknown in <in>... <pre\|subject\|post> <decline N\|fuel\|error>` | the oracle could not evaluate that call |
+| 2 | `unknown vacuous <inputs>` | `pre` is 0 everywhere, so nothing was checked |
+| 2 | `unknown domain` | more than 16 parameter bits |
+| 2 | `unknown signature` | a CID is missing or is not a function, or a signature does not fit |
+| 3 | `error` | not two or three 64-character CIDs |
+
+Only exit 0 is a proof. It is partial correctness (termination within the fuel on each checked input, nothing about
+larger inputs or types), over a finite domain, and relative to this oracle: an oracle fault is not detected by it.
 
 **Slice 1** covers:
 
@@ -77,12 +112,24 @@ How it was made: `oracle.batch` is a native batch (docs/09_AI_PROTOCOL.md §16) 
 `../evolution/ledger-tool/seed.xax`, written by hand without a generator of its logic. Its result is `xax_oracle.xax`,
 and `xaxc verify` accepts it. Change it by a further batch on `xax_oracle.xax`, then `xaxc verify`.
 
-Limits:
+### Limits
 
-- a store under 256 MiB;
-- frames and stack allocations under 896 KiB in all (more exits 3, `error`);
-- at most 512 values on one edge, call or return;
-- a 32-byte CID argument in hexadecimal.
+Each is enforced by the oracle itself, so a run or a check past one is never a pass.
+
+| Limit | Past it | Enforced in |
+|---|---|---|
+| 512 values on one edge, call or return | `decline 512` | `@evals` (writes the value buffer), `@tstore` and `@prints` (read it), `@run` (its one exit) |
+| a trap payload of 16,384 bytes | `decline 16384` | `@run` |
+| 896 KiB of frames and stack allocations in all | `error` | `@enterx` (frames), `@mem` (`stack.alloc`, also an extent over 896 KiB) |
+| 57,344 bytes of aggregates and sums in one run | `decline 0` | `@op4` |
+| 100,000 block entries and nodes in one call | `fuel` | `@run` |
+| 268,435,456 block entries and nodes in one check | `fuel` | `@chk_eval` |
+| `check`: 16 parameters, 16 results, 16 parameter bits | `unknown signature` or `unknown domain` | `@chk_subj` |
+| a store of at most 268,434,430 bytes (256 MiB less `check`'s 1 KiB) | exit 3 | `@main` |
+| 1,024 command-line arguments, each under 4 KiB, 48 KiB in all | exit 3 | `@main` |
+
+A CID argument is 32 bytes in hexadecimal. The oracle does not check what `xaxc verify` checks, among it the number of
+operands of an operation and that every value and block reference exists: verify a store first.
 
 **Checked (EXECUTED, WSL 2, the pinned seed `36e2b756…`, 2026-11-16):**
 
@@ -128,7 +175,8 @@ request tool's `driver.batch` did for that tool. The rest of the program is unch
   on `../evolution/ledger-tool/seed.xax`, then slice 5's `slice5-atomics.batch` (`@op6`; `@snode` and `@opx` know
   operations 20-24 and 56), then slice 6's `slice6-snode.batch` and `slice6-indirect.batch`
   (`function.address` and `call.indirect`), then slice 7's `slice7-checked.batch`, `slice7-kind.batch`,
-  `slice7-known.batch` and `slice7-trap.batch` (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
+  `slice7-known.batch` and `slice7-trap.batch`, then `slice8-check.batch` (check mode),
+  `slice9-limits.batch` and `slice9-exit.batch` (the limits) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
   (`tests/test_windows_generator.py`). Change the program by a further batch on `xax_oracle.xax`, then regenerate the
   Windows store.
 
@@ -261,3 +309,20 @@ here (see slice 6).
 
 The differential harness is scratch code and is not committed, so no automated test repeats these two runs.
 `tests/test_native_oracle.py` with the Windows generator's tests: 24 passed, 11,394 subtests (Windows x86-64 NOT RUN).
+
+**Slice 8, check mode (EXECUTED, 2026-12-24):** `slice8-check.batch` adds the `@chk_*` functions and one branch in
+`@main`: argument 1 equal to `check` selects it, and any other word runs as before. The check's state is in the store
+view, which no interpreted program writes; before each call it resets the fuel, the status, the frame stack and the
+aggregate arena. A scratch script (not committed) numbered the nodes and block parameters of the batch; the logic was
+written by hand and copies nothing from the compiler. Results, Windows 11 and Linux x86-64 (WSL 2), are in
+[the fixtures](../../tests/fixtures/obligations/README.md).
+
+**Slice 9, limits (EXECUTED, 2026-12-24):** `slice9-limits.batch` (`@evals`, `@tstore`, `@prints`, `@mem`) and then
+`slice9-exit.batch` (`@run`, `@chk_eval`, `@main`) enforce the [limits](#limits). Before them the oracle did not check
+the 512-value bound (values past it reach its control slots from the 869th), wrote a trap payload of any length into its
+64 KiB output buffer, let a `stack.alloc` extent near 2^64 wrap past the frame bound, and cut a longer store short
+without saying so. A call or return over 512 values now stops before another node runs and declines. Two batches,
+because `xaxc edit` given all seven replacements at once produced a store with a missing object, which `xaxc verify`
+rejected (`ID-REFERENCE-RESOLVED`). `run.sh` of [the fixtures](../../tests/fixtures/obligations/README.md) checks each
+limit on Windows 11 and Linux x86-64 (WSL 2). The store bound was run by hand on Windows 11: a store padded to
+268,434,430 bytes is read, and one of 268,434,431 bytes exits 3 in `run` and in `check`.
