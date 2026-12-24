@@ -1,0 +1,30 @@
+R be18deebd5ac0a9bbb4620371660be747d79a41335ce8fc37a69cc9c00f2717c
+F0
+define @b2
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 22 -> T0
+N1 add.wrap P0 N0 -> T0
+ret N1
+T0 bits32
+end
+define @a2
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 21 -> T0
+N1 add.wrap P0 N0 -> T0
+ret N1
+T0 bits32
+end
+define @t
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 30 -> T0
+N1 add.wrap P0 N0 -> T0
+N2 call.direct entity=F1 N1 -> T0
+ret N2
+T0 bits32
+end
+member @t
+replace F3 @b2
+replace F0 @a2
