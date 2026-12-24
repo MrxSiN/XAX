@@ -41,7 +41,8 @@ class NativeHashTests(unittest.TestCase):
         rng = random.Random(11)
         sizes = [*BOUNDARIES, *(rng.randrange(0, 200_000) for _ in range(20)), INPUT_EXTENT]
         for size in sizes:
-            data = rng.randbytes(size)
+            # in parts: before Python 3.13, randbytes takes less than 256 MiB in one call
+            data = b"".join(rng.randbytes(min(size - at, 1 << 26)) for at in range(0, size, 1 << 26))
             with self.subTest(size=size):
                 self.assertEqual(self.hasher.digest(data), blake3._Blake3(data).digest())
 
