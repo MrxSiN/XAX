@@ -1,0 +1,36 @@
+R ecfb41588460f06a38a6c0b1df376e581e0ab2ed10c3b073491124c6c28d2eb7
+F0
+define @run
+()->(T0)
+B0()
+N0 constant 6 -> T1
+N1 constant 7 -> T1
+N2 call.direct entity=053a53cd16c01a63c80a88bb5d7d5d205c87025efabea8f1334a662829f755d1 N0 N1 -> T1
+N3 int.truncate N2 -> T0
+ret N3
+T0 bits32
+T1 bits64
+end
+define @dllmain
+(T0,T1,T0)->(T1)
+B0(P0:T0,P1:T1,P2:T0)
+N0 constant 1 -> T1
+ret N0
+T0 bits64
+T1 bits32
+end
+define @export_run
+object 6 0x3877696e646f77732d70652d6578706f72742d76310352756e0393e6ad4dfdd353b4c4d0feb3566c28d67ef49bac40e093fe997d298f6e15a2
+end
+define @export_mix
+object 6 0x3877696e646f77732d70652d6578706f72742d7631034d6978053a53cd16c01a63c80a88bb5d7d5d205c87025efabea8f1334a662829f755d1
+end
+define @dllmain_carrier
+object 6 0x3577696e646f77732d70652d646c6c6d61696e2d763197e8f945534834912d0b2fd87b4654638603a4e2f73feb42d1c5996d92a1c9f4
+end
+member @dllmain
+member @export_run
+member @export_mix
+member @dllmain_carrier
+replace F1 @run
+artifact WINDOWS_DLL
