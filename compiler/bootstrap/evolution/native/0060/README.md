@@ -1,5 +1,33 @@
 # Release 0060 fixtures
 
+## Windows, phone and GPU runs (2026-12-24)
+
+These runs supersede the "NOT RUN" labels of the sections that point here.
+
+- **Compiler under test.** The pinned 0059 Windows seed (SHA-256 `6c569cfc…`) builds the driver of `release/0060` at
+  `06b180c6` (store `5e1fef1e…`) into C1, and C1 builds the same bytes again: 25,140,224 bytes, SHA-256 `e0b092585bc4f4526563888e923c847d63ad2c934768f40ac9d740be93418c73`.
+- **Hosts.** Windows 11 Pro 10.0.26300 on an AMD Ryzen 9 5900HS; NVIDIA GeForce RTX 3060 Laptop GPU (driver 621.01)
+  and AMD Radeon integrated GPU; a Pixel 8 Pro with Android 17.
+- **Harnesses.** The loader, the thread test, the Vulkan host and the scripts are scratch files, not committed.
+
+| Section | EXECUTED | Result |
+|---|---|---|
+| [`wndclass-name`](#wndclass-name-a-window-class-named-by-a-program-string-adr-495-issue-468) | seed's build, five runs; `verify` of the six stores | exit 54; the PE has the Linux build's hash; verdicts as in the table |
+| [`winrt-delegate`](#winrt-delegate-a-winrt-delegate-object-written-in-xax-adr-518-issue-474), and the retained form | seed's build, five runs each; `verify` of the stores | exit 74 each; hashes as on Linux; verdicts as in the table |
+| `winui-start` | seed's build, three runs with the installed Windows App Runtime 2.7.2 (x64), the pinned bootstrap DLL and the manifest of that section | exit 74 each: the window opens, the `Loaded` handler runs once, and both objects are freed exactly once |
+| [`artifact`](#artifact-one-batch-turns-an-executable-into-a-windows-dll-adr-517-issue-472) | C1: both batches, `verify`, `build`, a loader | the committed stores; `fix.dll` has the Linux hash and gives `Run() = 6007`, `Mix(2,3) = 2003`; the refusing DLL fails to load with 1114; `artifact-two` rejects `EDIT-ARTIFACT-COUNT` |
+| `protocol`, `failure`, `foreign-pointer`, `foreign-boundary` | C1: the 27 batches, `verify` of every store of the tables, eight builds, three runs each | the committed stores; verdicts as in the tables; hashes as on Linux; exit 42 |
+| `stack` | C1: `verify` of the stores | verdicts as in the table; `build` rejects `compile-time-operation` |
+| `entry-loop` | C1: batch, `verify`, `build`, three runs | the committed store; the Linux hash; exit 42 |
+| `checked` | Pixel 8 Pro: `checked-edges-aarch64-linux`, three runs. Windows: a scratch executable that calls the five `edges` functions, three runs, and one executable for each of the 44 trapping rows of `checked-traps.tsv` | exit 0; exit 0; each trap ends the process with `0xC000001D`. With a wrong expectation put in, the edge programs exit nonzero |
+| `jvm-library-lock` | C1: the four fixtures. OpenJDK 25.0.3 on Windows with `-Xverify:all`, 1, 4 and 16 threads, with and without `-Xint`; D8 9.4.14 and ART on the phone, the same thread counts | flags as in the table; no wrong sum; `jvm-callback-memory` rejects. `dexdump` shows the module's `entry` with one catch-all handler and three monitor instructions |
+| `spirv` | C1 and the seed: the seven kernels, `spirv-val --target-env vulkan1.1`, both GPUs, 80 cases for each kernel, build and GPU (launch counts 64, 37, 1 and 0) | hashes as in the table; all valid; 2,240 of 2,240 results equal the reference executor's buffers and status word |
+
+The 107 `declared_rejections` stores give the same records from C1 and from the seed on Windows.
+
+NOT RUN: `failure`'s failure path (`SetEvent` succeeds), the module APK under libxposed, a device with DMA, and any
+timing.
+
 ## `wndclass-name`: a window class named by a program string (ADR-495, issue #468)
 
 These are program stores, not ledger transactions: no compiler store changes.
@@ -47,7 +75,7 @@ $t/wndclass.exe; echo $?
 EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the six batches apply, `verify` gives the table's results, and
 the reference gives the same verdicts and rules. The seed's PE is 2,560 bytes, SHA-256
 `ebad8e85d0396b55e7dab93493961c0b2a1649266fa2a19ed13ae0549cbb7b75`, equal to the reference's; it exits 54 under Wine
-9.0 with Xvfb. NOT RUN: Windows. No automated test runs these stores.
+9.0 with Xvfb. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ## Ledger 0060-packed-container: the container buffer packed eight bytes to a word (ADR-496, issue #333)
 
@@ -104,7 +132,7 @@ itself does not know the flag and rejects these stores with `TYPE-RESOURCE-CANON
 stores committed here and `verify` gives the table's results. `protocol-ok` builds (1,536 bytes, SHA-256 `172d4550…`)
 and `protocol-both-paths` builds (1,536 bytes, SHA-256 `4a67ef7f…`); both exit 42 under Wine 9.0. The first version of
 these stores, without the flag, gave the same results with the seed and the reference.
-NOT RUN: Windows. No automated test runs these stores.
+NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ## `failure`: status paths, traps and an unwinding ABI (ADR-509, issue #459)
 
@@ -125,7 +153,7 @@ status.
 EXECUTED 2026-12-23, Linux x86-64, with the same compiler as the `protocol` stores: the five batches apply to the
 stores committed here and `verify` gives the table's results. The two accepted programs build
 (1,536 bytes each, SHA-256 `178a4b5d…` and `e3a9f750…`) and exit 42 under Wine 9.0; `SetEvent` succeeds there, so
-neither run takes the failure path. NOT RUN: Windows. No automated test runs these stores.
+neither run takes the failure path. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ## `spirv`: structured control flow in SPIR-V kernels (ADR-515, issue #301)
 
@@ -164,7 +192,7 @@ $x build $f/spirv-if-else.xax $t/m.spv $t/prov && spirv-val --target-env vulkan1
 EXECUTED 2026-12-23, Linux x86-64. The committed seed (SHA-256 `e7469401…`) accepts the seven stores (`verify`) and
 builds them; its modules equal the Python reference's. The changed driver (ADR-515, "Evidence") builds them too. All
 modules of both pass `spirv-val --target-env vulkan1.1`. The changed driver's modules give the reference executor's
-buffers and status word on llvmpipe (Mesa 25.2.8, a CPU) for launch counts 64, 37, 1 and 0. NOT RUN: a physical GPU.
+buffers and status word on llvmpipe (Mesa 25.2.8, a CPU) for launch counts 64, 37, 1 and 0. NOT RUN: a physical GPU ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)).
 No automated test runs these stores.
 
 ## Ledgers 0060-checked: typing of the checked and saturating operations (ADR-498, issue #349)
@@ -232,7 +260,7 @@ programs under Wine; neither is device or Windows evidence.
   names (JVM). On the Android shared object, 2,886 results of 93 to 95 are correct under `qemu-aarch64` through a test
   loader.
 
-NOT RUN: Windows, physical Android or AArch64 hardware, and DEX.
+NOT RUN: Windows, physical Android or AArch64 hardware (both: [run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)), and DEX.
 
 EXECUTED 2026-12-23 for the x86-64 frame path, Linux x86-64 (C1 25,030,442 bytes, 3,184 more than the driver
 without it; C1 builds the same bytes again):
@@ -313,7 +341,7 @@ builds the same bytes again):
 - 25,556 mutated stores, edit records and batches: every command ends within the 5-second limit with an exit status of
   0 to 2.
 
-NOT RUN: Windows.
+NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)).
 
 ## `foreign-pointer`: code pointers with proof interfaces at a foreign call (ADR-514, issue #458)
 
@@ -346,7 +374,7 @@ again): the five batches apply to the stores committed here and `verify` gives t
 programs build (1,536 bytes each, SHA-256 `8f6fa6de…` and `79878597…`) and exit 42 under Wine 9.0. The changed
 `xax_op_typing.xax` gives the same verdicts; run through the Python reference, which renders its records, the three
 rejections read `FOREIGN-CALL-CONTRACT`. The reference itself is frozen and does not have the rule (ADR-405). NOT RUN:
-Windows. No automated test runs these stores.
+Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ## `foreign-boundary`: the same rule at foreign callbacks and at calls of foreign code (ADR-514, issue #458)
 
@@ -386,7 +414,7 @@ EXECUTED 2026-12-24, Linux x86-64, on the driver of `release/0060` after #495:
   with the unchanged driver.
 - `tests/test_xax_selfhost_typing.py` passes (7 tests) with the changed `xax_op_typing.xax`.
 
-NOT RUN: Windows. No automated test runs these stores.
+NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ## `contract-owned`: a resource type that its contract owns (ADR-503)
 
@@ -530,7 +558,7 @@ three runs, the best of eight rounds in each, before and after the lock. It was 
 after. `sum(10)`, eleven nested entries: 67 to 80 ns before, 125 ns after. `sum(1000)`: 16.5 to 23.7 µs before, 18.4 to
 18.6 µs after. The APK form was not timed.
 
-NOT RUN: Windows, D8, ART, `dexdump`.
+NOT RUN: Windows, D8, ART, `dexdump` ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)).
 
 ## `winrt-delegate`: a WinRT delegate object written in XAX (ADR-518, issue #474)
 
@@ -609,7 +637,7 @@ EXECUTED 2026-12-24, Linux x86-64, with the pinned seed and with the release 006
 - eight scratch mutants of the methods (not committed) each end at the check that covers the change: exits 4, 3, 12,
   10, 9, 11, 5 and 5.
 
-NOT RUN: Windows. No automated test runs these stores.
+NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
 ### Kept by a foreign holder
 
@@ -635,9 +663,9 @@ the count seen after registration, because how many references the table takes i
 It is built and run like `winrt-delegate.xax`. EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice
 (5,632 bytes, SHA-256 `6519c07c7b24d738931f9a73c76f47279d180e8ca9e3a22fd99328b2b95bf195`), equal to the reference's;
 it exits 74 under Wine 9.0 (five runs). Two scratch mutants end at their checks: without the revoke, exit 9; with
-`Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows.
+`Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)).
 
-### `winui-start`: `Application.Start` with the delegate (NOT RUN on Windows)
+### `winui-start`: `Application.Start` with the delegate
 
 `winui-start.xax` (made by `winui-start.batch` on `../0059/wndproc-static.xax`; `verify` accepts) is the WinUI 3
 program of issue #474. It has two delegates made as above: the `ApplicationInitializationCallback` given to
@@ -709,7 +737,7 @@ variants without the bootstrap call (not committed) ran under Wine: as built oth
 registered and the program exits 5; with the callback called in place of `Start`, it records step 11, frees the callback
 object exactly once and exits 11.
 
-NOT RUN: Windows. Nothing past the first `Application` factory call has executed: not the window, not the `Loaded`
+NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24), exit 74, which answers the questions below). Before that run, nothing past the first `Application` factory call had executed: not the window, not the `Loaded`
 handler, not their cleanup. Not known until it runs on Windows: whether XAML accepts delegates that are not agile,
 whether it releases the handler at `remove_Loaded`, and whether the manifest above is enough.
 
@@ -784,7 +812,17 @@ The ledger steps `0060-artifact-view` and `0060-artifact` are the two batches ma
 lock (blob `dd661642`). EXECUTED 2026-12-23 on that driver: `verify` accepts it, C1 (25,134,698 bytes) builds the same
 bytes again, the two batches give the table's stores and the DLL above, both DLLs behave as above under Wine, the
 batch rejections give their rules, the record form gives the batch's store, and 3,900 altered batches and records end
-within 10 seconds with exit status 0 or 1. NOT RUN: Windows. No automated test runs these stores.
+within 10 seconds with exit status 0 or 1. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
+
+## `entry-loop`: a loop whose header is the entry block (ADR-521)
+
+`entry-loop.xax` is made by `entry-loop.batch` on `../0056/pe-icon-none.xax`; `verify` accepts it. The function `sum`
+adds the numbers from 8 down to 1 to 6. Its `cbr` goes back to its own entry block eight times, with new values for both
+parameters.
+
+EXECUTED 2026-12-24, Linux x86-64: the pinned seed and the release 0060 compiler (25,139,274 bytes) make the same store
+and the same program (1,536 bytes, SHA-256 `970109c4f6970dbb…`), which exits 42 under Wine 9.0 (three runs). NOT RUN:
+Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs this store.
 
 ## `wasm-rotate`: `rotate.right` and 64-bit division on WASI (ADR-519, issue #299)
 
@@ -1010,7 +1048,8 @@ process. The `xax` numbers were the same in three repeats; each baseline passes 
 
 EXECUTED 2026-12-24, Windows 11 x86-64, Chrome 159.0.8154.113, headless, default flags. The compiler is the
 repository's driver store (SHA-256 `5e1fef1e…`) with the six candidate batches of ADR-519 (`81045525…`), built with the
-pinned Windows seed into an executable (`b08612fa…`).
+pinned Windows seed into an executable (`b08612fa…`). The committed driver with all seven `0060-wasm-*` transactions
+(`a12d9f46…`, Linux x86-64, WSL 2) builds the same page.
 
 - `xaxc edit` reproduces `web-jsonmin.xax` (`4454e599…`), `verify` accepts it, and the page is `e1bbe3fc…`.
 - On all three pages the body's text equals `reference_jsonmin` of the text the page read for: the cases of
@@ -1021,3 +1060,45 @@ pinned Windows seed into an executable (`b08612fa…`).
 - Three of the inputs are not valid UTF-8, so the page reads them with U+FFFD in place of the bad bytes.
 - Over the 8 MiB document all three pages give the reference output (4,308,036 bytes, SHA-256 `7705cd8a…`).
 - NOT RUN: a benchmark, Firefox, Safari, a mobile browser, a host other than this one.
+
+## `wasm-foreign-results`: one machine result from a foreign declaration (ADR-519, issue #299)
+
+Both stores are program stores (build snapshots for `wasm32-wasi-v1`), not ledger transactions. Each entry calls a host
+import with 3 and passes its first result to `proc_exit`. They were made by a scratch script over the reference's graph
+builder (not committed).
+
+| Store | Import | A driver with the rule |
+|---|---|---|
+| `wasm-foreign-one-result.xax` | `env.one`, one machine result and a proof result | builds 141 bytes; exit 7 when the host gives `x + 4` |
+| `wasm-foreign-two-results.xax` | `env.two`, two machine results and a proof result | rejects, `XAX.WASM.ABI` / `WASM-ABI-VALUE`, naming the declaration and the count 2 |
+
+The release 0059 seed accepts and builds both. From the repository root, with `$xaxc` a compiler that has the rule:
+
+```sh
+t=$(mktemp -d)
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-one-result.xax $t/one.wasm $t/prov
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
+imports.env={one:x=>x+4};
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(process.argv[1])),imports))' $t/one.wasm
+echo $?
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-two-results.xax $t/two.wasm $t/prov; echo $?  # 1
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64 (WSL 2), Node 22.12, the driver with all seven `0060-wasm-*` transactions (C1 = C2;
+C1 is 25217194 bytes, SHA-256 `49b2b318...`).
+
+- `verify` accepts the driver and both fixtures. The control exits 7 under Node; the other store rejects with the record
+  above.
+- Scratch probes (not committed): declarations with 2, 3 and 9 machine results, mixed widths, a proof result before or
+  between them, a call in a called function, the `wasm32-core-module-v2`, browser and legacy targets all reject, the
+  legacy one with `WASM-ABI-BITS`. Controls with no or one machine result build or reject alike with the unchanged driver,
+  after six batches and after seven.
+- A scan of the earlier committed stores and the WASI and web platform packages, and a search of the test sources,
+  found no `wasm32-import` declaration with more than one machine result.
+- The repository's 456 `.xax` stores under 2,000,000 bytes resolve, build and verify identically with the compiler of
+  the unchanged driver and the new one, except the five other `wasm-*` fixtures, which now build, and
+  `wasm-foreign-two-results.xax`, which now rejects.
+- NOT RUN: Windows, a browser, stores of 2,000,000 bytes and more in that comparison.
