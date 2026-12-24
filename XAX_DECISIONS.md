@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-519 — The Wasm family lowers `rotate.right`; jsonmin on WASI still needs memory and ABI work (issue #299, release 0060, 2026-12-24)](#adr-519--the-wasm-family-lowers-rotateright-jsonmin-on-wasi-still-needs-memory-and-abi-work-issue-299-release-0060-2026-12-24)
   - [ADR-517 — One batch turns an executable store into a Windows DLL: `artifact <KIND>` (issue #472, release 0060, 2026-12-23)](#adr-517--one-batch-turns-an-executable-store-into-a-windows-dll-artifact-kind-issue-472-release-0060-2026-12-23)
   - [ADR-516 — JVM library exports and Android entries of a class with linear memory hold the class lock (release 0060, 2026-12-23)](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23)
   - [ADR-515 — SPIR-V kernels get structured control flow; the dispatch loop stays as the fallback (issue #301, release 0060, 2026-12-23)](#adr-515--spir-v-kernels-get-structured-control-flow-the-dispatch-loop-stays-as-the-fallback-issue-301-release-0060-2026-12-23)
@@ -4983,6 +4984,20 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-519 — The Wasm family lowers `rotate.right`; jsonmin on WASI still needs memory and ABI work (issue #299, release 0060, 2026-12-24)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-24). The owner may amend it. |
+| Problem | Issue #299 asks for a jsonmin-class program on `wasm32-wasi`. An audit found that the native Wasm family already lowers `bit.xor`, `bit.and`, `bit.or`, `udiv`, `urem`, `int.truncate` and `int.zero.extend` for a target that lists them, and declined `rotate.right`, which jsonmin uses to pack its two 32-bit state halves. |
+| Decision | (1) The family lowers `rotate.right` at every width from 1 to 64 ([docs/11 §18](docs/11_ABI_PLATFORM.md#18-wasm32-wasi-slice-2026-10-02)). (2) No data section: XAX constants are bits, float and null-link values, so no program has constant bytes to place in one. (3) The other listed operations need no compiler change: a program's `wasm32` target package lists them. |
+| Rationale | The rule rejects no width inside the family, so it keeps one failure model: a target that does not list the operation is rejected by name (`WASM-OP-TARGET-SUPPORTED`), and widths above 64 bits decline as every other operation of the family does. |
+| Alternatives rejected | A rotate composed by each program from shifts: the Wasm targets have no shift operation. Rejecting widths other than 32 and 64: the two-shift form is exact and short. |
+| Runtime cost expectation | One instruction at widths 32 and 64; six instructions and a mask at other widths. |
+| Falsification condition | A rotate result under a Wasm engine that differs from the native oracle's. |
+| Evidence | EXECUTED on Linux x86-64 under Node 22; see [the fixture notes](compiler/bootstrap/evolution/native/0060/README.md#wasm-rotate-rotateright-and-64-bit-division-on-wasi-adr-519-issue-299). NOT RUN on Windows. |
+| Limits | jsonmin does not build for `wasm32-wasi` yet. Missing: more than one machine result per function (`WASM-ABI-VALUE`, the first rejection), `heap.view` with pointer extents from views, and memory beyond the 64 KiB static page with an allocation declaration (`memory.grow`). Stack slots in recursive functions (`WASM-REENTRANT-FRAME`) stay rejected; jsonmin's recursive functions have none. The repository driver gains this lowering only when the ledger transaction is applied. |
 
 ## ADR-517 — One batch turns an executable store into a Windows DLL: `artifact <KIND>` (issue #472, release 0060, 2026-12-23)
 

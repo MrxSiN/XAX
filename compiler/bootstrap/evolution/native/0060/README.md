@@ -544,3 +544,33 @@ lock (blob `dd661642`). EXECUTED 2026-12-23 on that driver: `verify` accepts it,
 bytes again, the two batches give the table's stores and the DLL above, both DLLs behave as above under Wine, the
 batch rejections give their rules, the record form gives the batch's store, and 3,900 altered batches and records end
 within 10 seconds with exit status 0 or 1. NOT RUN: Windows. No automated test runs these stores.
+
+## `wasm-rotate`: `rotate.right` and 64-bit division on WASI (ADR-519, issue #299)
+
+`wasm-rotate.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. Its target
+lists `call.foreign`, `bit.xor`, `udiv`, `urem`, `int.truncate`, `int.zero.extend` and `rotate.right`. A pure function
+runs 1,000 rounds of a 64-bit rotate, xor, divide, remainder and a 17-bit rotate; the entry passes its result modulo
+251 to `proc_exit`. It was made by a scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowering builds a module that exits 14; the release 0059 seed declines it (exit 2). From the
+repository root, with `$xaxc` a compiler that has the lowering:
+
+```sh
+t=$(mktemp -d)
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-rotate.xax $t/rotate.wasm $t/prov
+node --no-warnings -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));console.log(w.start(new WebAssembly.Instance(m,w.getImportObject())))" $t/rotate.wasm
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the release branch's driver by one batch
+(C1 = C2). The repository driver is unchanged until that transaction is recorded.
+
+- `verify` accepts the candidate driver and the fixture. The module is 456 bytes, passes `WebAssembly.validate` and
+  exits 14; the native oracle gives 14 for the hash function.
+- Differential against the native oracle under Node, no mismatch: every rotate amount at every width 1 to 64 (29,120
+  calls); and at every width 1 to 64, sampled rotate amounts, `bit.xor`, `bit.and`, `bit.or`, `udiv`, `urem`,
+  `int.truncate` and `int.zero.extend`, zero divisors included (a trap in both). The harness is scratch code.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_raw_images` and `test_browser_pages` (740 subtests) pass with the candidate compiler in place of the seed.
+- NOT RUN: Windows, wabt, a browser. No automated test runs this store.
