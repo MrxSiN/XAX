@@ -3,5 +3,7 @@ import XaxModel.Semantics
 import XaxModel.Check
 import XaxModel.Rel
 import XaxModel.Nodes
+import XaxModel.Soundness
 import XaxModel.Examples
 import XaxModel.Fixtures
+import XaxModel.Audit
