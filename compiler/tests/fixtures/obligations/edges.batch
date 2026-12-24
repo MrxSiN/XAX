@@ -1,0 +1,293 @@
+R 1eb80498556828e265319520c54d3bbde680aa67d9646bbfada31ea7045d69cf
+F0
+define @t_b8
+object 4 0x0108
+end
+define @t_ptr
+object 4 0x0201000301 bde1d3a507d1213c65b51c2a97f8f3259142fa8be649ad26b9ced2d18c5c410d
+end
+define @t_own
+object 4 0x040101
+end
+define @t_mem
+object 4 0x0301
+end
+define @t_b16
+object 4 0x0110
+end
+define @t_tup
+object 4 0x08020000 0304cab3a2a23cfb0580405d30a21c2f17bbc3fd9bd0e2e8aaadfaadd425934e
+end
+define @id8
+(T0)->(T0)
+B0(P0:T0)
+ret P0
+T0 bits8
+end
+define @post_eq
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 int.compare P1 P0 -> T1 [1]
+ret N0
+T0 bits8
+T1 bits1
+end
+define @pre_trap
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 1 -> T0
+N1 udiv N0 P0 -> T0
+N2 int.compare N1 N1 -> T1 [1]
+ret N2
+T0 bits8
+T1 bits1
+end
+define @post_trap
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 constant 1 -> T0
+N1 udiv N0 P1 -> T0
+N2 int.compare N1 N1 -> T1 [1]
+ret N2
+T0 bits8
+T1 bits1
+end
+define @trap5
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 5 -> T0
+N1 int.compare P0 N0 -> T1 [1]
+cbr N1 B1() B2()
+B1()
+trap 0x07
+B2()
+ret P0
+T0 bits8
+T1 bits1
+end
+define @spin3
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 3 -> T0
+N1 int.compare P0 N0 -> T1 [1]
+cbr N1 B1() B2()
+B1()
+br B1()
+B2()
+ret P0
+T0 bits8
+T1 bits1
+end
+define @pre_false
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 0 -> T1
+ret N0
+T0 bits8
+T1 bits1
+end
+define @pre_even
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 2 -> T0
+N1 urem P0 N0 -> T0
+N2 constant 0 -> T0
+N3 int.compare N1 N2 -> T1 [1]
+ret N3
+T0 bits8
+T1 bits1
+end
+define @not1
+(T0)->(T0)
+B0(P0:T0)
+N0 constant 1 -> T0
+N1 bit.xor P0 N0 -> T0
+ret N1
+T0 bits1
+end
+define @post_not
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+N0 int.compare P1 P0 -> T0 [2]
+ret N0
+T0 bits1
+end
+define @five
+()->(T0)
+B0()
+N0 constant 5 -> T0
+ret N0
+T0 bits8
+end
+define @post_five
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 5 -> T0
+N1 int.compare P0 N0 -> T1 [1]
+ret N1
+T0 bits8
+T1 bits1
+end
+define @left17
+(T0,T1)->(T0)
+B0(P0:T0,P1:T1)
+ret P0
+T0 bits8
+T1 bits9
+end
+define @post_left17
+(T0,T1,T0)->(T2)
+B0(P0:T0,P1:T1,P2:T0)
+N0 int.compare P2 P0 -> T2 [1]
+ret N0
+T0 bits8
+T1 bits9
+T2 bits1
+end
+define @id32
+(T0)->(T0)
+B0(P0:T0)
+ret P0
+T0 bits32
+end
+define @post_eq32
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 int.compare P1 P0 -> T1 [1]
+ret N0
+T0 bits32
+T1 bits1
+end
+define @post_bits8
+(T0,T0)->(T0)
+B0(P0:T0,P1:T0)
+ret P1
+T0 bits8
+end
+define @pre_bits16
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 1 -> T1
+ret N0
+T0 bits16
+T1 bits1
+end
+define @post_eq16
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 int.compare P1 P0 -> T1 [1]
+ret N0
+T0 bits16
+T1 bits1
+end
+define @two
+(T0)->(T0,T0)
+B0(P0:T0)
+N0 constant 1 -> T0
+N1 add.wrap P0 N0 -> T0
+ret P0 N1
+T0 bits8
+end
+define @post_two
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 constant 1 -> T0
+N1 add.wrap P0 N0 -> T0
+N2 int.compare P1 P0 -> T1 [1]
+N3 int.compare P2 N1 -> T1 [1]
+N4 bit.and N2 N3 -> T1
+ret N4
+T0 bits8
+T1 bits1
+end
+define @post_two_bad
+(T0,T0,T0)->(T1)
+B0(P0:T0,P1:T0,P2:T0)
+N0 int.compare P2 P1 -> T1 [1]
+ret N0
+T0 bits8
+T1 bits1
+end
+define @addr8
+(T0)->(T0)
+B0(P0:T0)
+N0 stack.alloc -> T1,T2,T3 [1,1]
+N1 pointer.address N0 -> T4 [1]
+N2 stack.end N0.R1 N0.R2
+ret P0
+T0 bits8
+T1 form2 680099440be6815ed82e69d5f8a0de9334f6c917bd095dcd51f964e737ed5457
+T2 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T4 bits64
+end
+define @keep8
+(T0)->(T0)
+B0(P0:T0)
+N0 stack.alloc -> T1,T2,T3 [1,1]
+N1 store.bits.le N0 P0 N0.R2 -> T3 [1,1]
+N2 load.bits.le N0 N1 -> T0,T3 [1,1]
+N3 stack.end N0.R1 N2.R1
+ret N2
+T0 bits8
+T1 form2 680099440be6815ed82e69d5f8a0de9334f6c917bd095dcd51f964e737ed5457
+T2 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @tup16
+(T0)->(T0)
+B0(P0:T0)
+N0 aggregate.make P0 P0 -> T1
+N1 aggregate.get N0 -> T0 [1]
+ret N1
+T0 bits16
+T1 form8 4768ff6fe243d87979e51515ea67e2253835250f848c45499eea80171784aa0c
+end
+define @entry1
+(T0)->(T0)
+entry B1
+B0(P0:T0)
+ret P0
+B1(P1:T0)
+N0 constant 1 -> T0
+N1 add.wrap P1 N0 -> T0
+br B0(N1)
+T0 bits8
+end
+define @post_inc
+(T0,T0)->(T1)
+B0(P0:T0,P1:T0)
+N0 constant 1 -> T0
+N1 add.wrap P0 N0 -> T0
+N2 int.compare P1 N1 -> T1 [1]
+ret N2
+T0 bits8
+T1 bits1
+end
+member @id8
+member @post_eq
+member @pre_trap
+member @post_trap
+member @trap5
+member @spin3
+member @pre_false
+member @pre_even
+member @not1
+member @post_not
+member @five
+member @post_five
+member @left17
+member @post_left17
+member @id32
+member @post_eq32
+member @post_bits8
+member @pre_bits16
+member @post_eq16
+member @two
+member @post_two
+member @post_two_bad
+member @addr8
+member @keep8
+member @tup16
+member @entry1
+member @post_inc
