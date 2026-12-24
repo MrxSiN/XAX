@@ -765,6 +765,10 @@ An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member li
 
 The Wasm family lowers `rotate.right` for a target that lists it (ADR-519). Widths 32 and 64 use `i32.rotr` and `i64.rotr`. Another width `N` with a zero amount copies the value; otherwise it ORs the right shift by `k` with the left shift by `N - k` and truncates to `N` bits. The result equals `XAX_SPEC.md` §4.2's for every width from 1 to 64.
 
+The family lowers `call.group_member` (`XAX_SPEC.md`, recursion groups) as a direct call of the member, for a target that lists `call.direct`, so recursion groups build. `WASM-REENTRANT-FRAME` still rejects stack storage and aggregate results in a recursive function.
+
+A function other than the module entry MAY have more than one machine result (ADR-519). The function type then lists the results in declaration order (WebAssembly multi-value), and proof results have no wasm value. None of them may be an aggregate or a sum (`WASM-ABI-VALUE`). The module entry keeps at most one machine result, and the legacy core-module targets are unchanged (`WASM-ABI-BITS`). The rule covers calls between the program's own functions; foreign declarations are unchanged. A function type whose parameters and machine results number more than 61 together declines (exit 2).
+
 Target `wasm32-wasi-v1` adds `call_foreign` under the `wasm32-import` ABI: a declaration's `library` is the wasm import module and its `name` the field. Value types follow the wasm32 general profile (pointers are i32 linear-memory addresses). The module exports `_start` and `memory`; the entry takes and returns no machine values; termination is the program's explicit `proc_exit`. The WASI host is a platform-required runtime (UR-002); no JavaScript glue is generated or required.
 
 Bounded package: `xax_platform.wasi_preview1_api` (`args_sizes_get`, `fd_write`, `proc_exit`). `fd_write` iovec buffer words are exposed addresses (`pointer_address`, ADR-081); its declaration takes the buffer storage's memory effect as a second memory input/output so the buffer cannot end before the call. APIs that need provenance-carrying pointers reloaded from memory wait on OI-37.

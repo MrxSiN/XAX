@@ -563,8 +563,8 @@ node --no-warnings -e "const{WASI}=require('node:wasi'),fs=require('fs');const w
 
 ### Evidence
 
-EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the release branch's driver by one batch
-(C1 = C2). The repository driver is unchanged until that transaction is recorded.
+EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built by one batch from the driver with SHA-256
+`5e1fef1e...` (C1 = C2).
 
 - `verify` accepts the candidate driver and the fixture. The module is 456 bytes, passes `WebAssembly.validate` and
   exits 14; the native oracle gives 14 for the hash function.
@@ -574,3 +574,36 @@ EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the
 - The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
 - `test_raw_images` and `test_browser_pages` (740 subtests) pass with the candidate compiler in place of the seed.
 - NOT RUN: Windows, wabt, a browser. No automated test runs this store.
+
+## `wasm-multivalue`: recursion groups and several results on WASI (ADR-519, issue #299)
+
+`wasm-multivalue.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. Two members
+of a recursion group call each other 100 times and return three results (64, 32 and 64 bits). The entry calls the
+first member, folds the three results and passes the fold modulo 251 to `proc_exit`. It was made by a scratch script
+over the reference's graph builder (not committed).
+
+A compiler with the lowerings builds a module of 726 bytes that exits 17, the value of the same recursion computed
+outside XAX. The release 0059 seed and the driver with SHA-256 `5e1fef1e...` reject it (exit 1). The commands are
+those of `wasm-rotate` with this store.
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+three batches: `rotate.right`, then `call.group_member`, then several results (C1 = C2 after the second and the third).
+
+- `verify` accepts each candidate driver and the fixture.
+- Recursion groups: the factorial and the two even/odd programs of `test_xax_recursion` give modules byte for byte
+  equal to the reference's (181, 277 and 277 bytes). A recursive function with a stack allocation is rejected with
+  `WASM-REENTRANT-FRAME`, as by the reference.
+- Several results, against the native oracle under Node, no mismatch in 448 calls: two, five and three results of mixed
+  widths, a proof result between two machine results, unused results, results carried round a loop, and a recursion
+  group entered from outside.
+- An entry with two results and a callee with an aggregate among its results are rejected with `WASM-ABI-VALUE`; a
+  legacy target rejects two results with `WASM-ABI-BITS`, as before. A foreign declaration's module is unchanged.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_wasm_links`, `test_xax_wasm_rebase`, `test_xax_wasi` and `test_xax_recursion` pass (23 tests).
+  `test_xax_selfhost_general_build` has the same failures with both compilers at 24 wasm trials. At 200 wasm and 60
+  raw trials, `test_browser_pages` and `test_raw_images` also fail on the fault `two_returns` (12 subtests): the new
+  compiler builds what the reference rejects.
+- NOT RUN: Windows, a browser, a benchmark.
+
