@@ -862,7 +862,7 @@ T1 form3 ea03b9...
 
 `N<i>` are the function's nodes in block order, `P<i>` its block parameters in block order, and `T<i>` its types in
 order of first appearance (signature, then block parameters and node results). `N<i>.R<k>` is a node's result `k`.
-A node line gives the operation, a constant's value or the entity (`F<n>`, or a CID), the operands, `-> ` the result
+A line `entry B<n>` after the signature names the entry block when it is not `B0`. A node line gives the operation, a constant's value or the entity (`F<n>`, or a CID), the operands, `-> ` the result
 types, and `[..]` the attributes; terminators are `br`, `cbr`, `ret` and `trap`. The view is tooling output, not
 source; the handles are only valid with the root CID they came with.
 

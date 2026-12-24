@@ -785,3 +785,13 @@ lock (blob `dd661642`). EXECUTED 2026-12-23 on that driver: `verify` accepts it,
 bytes again, the two batches give the table's stores and the DLL above, both DLLs behave as above under Wine, the
 batch rejections give their rules, the record form gives the batch's store, and 3,900 altered batches and records end
 within 10 seconds with exit status 0 or 1. NOT RUN: Windows. No automated test runs these stores.
+
+## `entry-loop`: a loop whose header is the entry block (ADR-521)
+
+`entry-loop.xax` is made by `entry-loop.batch` on `../0056/pe-icon-none.xax`; `verify` accepts it. The function `sum`
+adds the numbers from 8 down to 1 to 6. Its `cbr` goes back to its own entry block eight times, with new values for both
+parameters.
+
+EXECUTED 2026-12-24, Linux x86-64: the pinned seed and the release 0060 compiler (25,139,274 bytes) make the same store
+and the same program (1,536 bytes, SHA-256 `970109c4f6970dbb…`), which exits 42 under Wine 9.0 (three runs). NOT RUN:
+Windows. No automated test runs this store.
