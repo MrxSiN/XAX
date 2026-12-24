@@ -743,18 +743,20 @@ this section. Why the program has this form:
 - **Verdict.** ADR-430 by `compiler/bootstrap/verdict-tool`: `results.<arm>.wall_seconds_samples`, the `null` arm,
   `role`, `r4_device` (the PC's name) and `host` (Windows build, CPU, Chrome version). The verdict holds for this PC and
   browser only. Memory and size gaps are stated in the row's blockers.
-- **Evidence file.** `compiler/benchmarks/web_jsonmin_evidence.json`, with the SHA-256 of every served file and the
-  tool versions.
+- **Evidence files.** `compiler/benchmarks/web_jsonmin_evidence.json` and `web_jsonmin_evidence_run2.json`, with the SHA-256 of every served file; the
+  tool versions are recorded with the result.
 - **Differences between arms, not removed.** `xax` is one HTML file with the module in base64 and compiles it from
   bytes; the others fetch separate files and use streaming compilation, so `instantiate_seconds_samples` and
   `page_seconds_samples` are not like for like. The wasm-bindgen glue decodes the result with `ignoreBOM` and `fatal`,
   the other three arms' glue with `TextDecoder`'s defaults. `xax` and the C arm reserve both 16 MiB buffers before they
   read; the Rust arm copies the text first and reserves its output while parsing. All of this lies inside the cited
   interval except where stated.
-- **Harness.** Not in the repository. A page can be instrumented only by JavaScript and an XAX host program cannot start
-  a browser (§15.0b "Host logic"), so the harness is one JavaScript file for Node with no packages: the server, the
-  DevTools-protocol client that starts and closes Chrome, the injected script above, the arm rotation and the evidence
-  writer. Committing it is the owner's decision under the language rule.
+- **Harness.** `compiler/benchmarks/web_jsonmin.js`, one file for Node with no packages: the server, the
+  DevTools-protocol client that starts and closes Chrome, the injected script above, the arm rotation, the output check
+  and the evidence writer. It is JavaScript because only a script can instrument a page, and an XAX host program cannot
+  start a browser (§15.0b "Host logic"). A wrong output, an exception or a page without cross-origin isolation ends the
+  run without evidence. EXECUTED 2026-12-24 on a 64 KiB document, one round, not timing evidence: all arms pass, and a
+  wrong reference output ends the run.
 - **Build commands** (`cmd`, from the repository root; `xaxc` is a driver with ADR-519's lowerings; `emsdk_env.bat`
   puts `emcc` on the path, and `wasm-opt` is in `emsdk\upstream\bin`):
 
@@ -770,6 +772,15 @@ cargo build --release --locked --target wasm32-unknown-unknown --manifest-path c
 wasm-bindgen --target web --no-typescript --out-dir %OUT%\rs %OUT%\target\wasm32-unknown-unknown\release\jsonmin_page.wasm
 wasm-opt -O --strip-debug --strip-producers %OUT%\rs\jsonmin_page_bg.wasm -o %OUT%\rs\jsonmin_page_bg.wasm
 copy compiler\benchmarks\jsonmin_rs\page.html %OUT%\rs\page.html
+```
+
+- **Run command**, twice into two evidence files, each its own verdict; the row claims only what both give. `doc.json`
+  is `benchmark_document(8 << 20)` and `doc.out` its `reference_jsonmin` output:
+
+```bat
+set CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence.json
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence_run2.json
 ```
 
 - **NOT RUN.** Every timed run; Firefox, Safari and mobile browsers; hosts other than the PC above.
