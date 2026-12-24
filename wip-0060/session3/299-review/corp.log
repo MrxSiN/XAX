@@ -1,0 +1,6 @@
+DIFF compiler/bootstrap/evolution/native/0060/wasm-heap-view.xax [(2, None), (1, 'a1582702907d', None), (0, 'da39a3ee5e6b')] [(2, None), (0, 'e99d35484714', '77ba041498ad'), (0, 'da39a3ee5e6b')]
+DIFF compiler/bootstrap/evolution/native/0060/wasm-host-memory.xax [(2, None), (1, '21afa2975a10', None), (0, 'da39a3ee5e6b')] [(2, None), (0, 'ebba4af91602', 'bac7688b2460'), (0, 'da39a3ee5e6b')]
+DIFF compiler/bootstrap/evolution/native/0060/wasm-jsonmin.xax [(2, None), (1, '32839924b819', None), (0, 'da39a3ee5e6b')] [(2, None), (0, '0341c524aa81', '5cebdf16529a'), (0, 'da39a3ee5e6b')]
+DIFF compiler/bootstrap/evolution/native/0060/wasm-multivalue.xax [(2, None), (1, '0f8f72127e30', None), (0, 'da39a3ee5e6b')] [(2, None), (0, '4a488a2d9ed9', 'd41f3c35aa67'), (0, 'da39a3ee5e6b')]
+DIFF compiler/bootstrap/evolution/native/0060/wasm-rotate.xax [(2, None), (2, None, None), (0, 'da39a3ee5e6b')] [(2, None), (0, 'a11a3770cd48', '53ffe94d36fe'), (0, 'da39a3ee5e6b')]
+454 stores; built 180 verified 291 different 5

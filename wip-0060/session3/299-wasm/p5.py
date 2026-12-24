@@ -1,0 +1,12 @@
+import sys; sys.path.insert(0, "/tmp/claude-0/s/814335570761/scratchpad/k-wasm"); from h import *
+O = X.Operation; B32, B64 = X.bits_type(32), X.bits_type(64)
+g = GraphBuilder(); b = g.block(B32)
+decl = X.foreign_function_symbol(b"env", b"two", (B32,), (B32, B32), abi=b"wasm32-import")
+r = b.op(O.CALL_FOREIGN, (b.params[0],), (B32, B32), entity=decl)
+b.ret(r[0])
+e = g.function((B32,), (B32,))
+t = plain_target()
+reader = program_store(e, t, tuple(g.objects.values()) + (decl,))
+snapshot(reader, e, t, "t/p5.xax")
+st, out = native(sys.argv[1], "t/p5.xax"); print(st, out if st else len(out))
+if st == 0: print(subprocess.run(["node","-e",'console.log(WebAssembly.validate(require("fs").readFileSync(process.argv[1])))', "t/p5.xax.wasm"], capture_output=True).stdout)

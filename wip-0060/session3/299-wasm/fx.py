@@ -1,0 +1,31 @@
+import sys; sys.path.insert(0, "/tmp/claude-0/s/814335570761/scratchpad/k-wasm"); from h import *
+from xax_structured import Proc
+O = X.Operation; EQ, NE = X.IntCompare.EQ, X.IntCompare.NE
+B17, B32, B64 = X.bits_type(17), X.bits_type(32), X.bits_type(64)
+api = wasi_preview1_api()
+target = X.wasm32_general_target(X.WASM32_WASI_IDENTITY, (O.CALL_FOREIGN, O.BIT_XOR, O.UDIV, O.UREM, O.INT_TRUNCATE, O.INT_ZERO_EXTEND, O.ROTATE_RIGHT))
+# the pure hash: 1000 rounds of rotate, xor, divide, remainder and a 17-bit rotate
+p = Proc(())
+p.let("i", B32, p.const(0)); p.let("h", B64, p.const(0x9E3779B97F4A7C15, B64))
+def round_(p):
+    h = p.op1(O.ROTATE_RIGHT, (p["h"],), B64, attributes=(51,))
+    h = p.bin(O.BIT_XOR, h, p.widen(p["i"], B64), B64)
+    q = p.bin(O.UDIV, h, p.const(7, B64), B64)
+    r = p.bin(O.UREM, h, p.const(1000003, B64), B64)
+    h = p.bin(O.ADD_WRAP, h, p.bin(O.ADD_WRAP, q, r, B64), B64)
+    narrow = p.op1(O.ROTATE_RIGHT, (p.op1(O.INT_TRUNCATE, (h,), B17),), B17, attributes=(5,))
+    p["h"] = p.bin(O.BIT_XOR, h, p.op1(O.INT_ZERO_EXTEND, (narrow,), B64), B64)
+    p["i"] = p.bin(O.ADD_WRAP, p["i"], 1)
+p.while_(lambda p: p.cmp(NE, p["i"], 1000), round_)
+p.ret(p.op1(O.INT_TRUNCATE, (p.bin(O.UREM, p["h"], p.const(251, B64), B64),), B32))
+hashf = p.function((B32,))
+e = Proc((("proc", api.process_effect),))
+status = e.op1(O.CALL_DIRECT, (), B32, entity=hashf)
+e["proc"] = e.op1(O.CALL_FOREIGN, (status, e["proc"]), api.process_effect, entity=api.proc_exit)
+e.ret(e["proc"])
+entry = e.function((api.process_effect,))
+objects = tuple({o.cid: o for o in (*p.graph.objects.values(), hashf, *e.graph.objects.values())}.values())
+reader = program_store(entry, target, objects)
+snapshot(reader, entry, target, "t/wasm-rotate.xax")
+open("t/wasm-rotate-program.xax", "wb").write(reader.data)
+print(hashf.cid.hex(), entry.cid.hex())

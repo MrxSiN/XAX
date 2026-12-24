@@ -1,0 +1,15 @@
+step0 audit: done (audit.md)
+step1 rotate.right: gen.py -> batches/01-rotate.batch; verify 0; C1=C2 (b1/); corpus 390 stores 0 different; diff vs oracle 0 mismatches
+step2 data section: nothing to emit (no constant-data objects in XAX)
+step5 benchmark declaration + docs + fixture: committed
+03:15 step1 multi-value: batches verify, C1=C2 (n/b14 = d13+02-group, n/b15 = +03-multivalue), group/recursion bytes equal reference, mv.py 0 mismatches. Left: foreign/legacy/long-signature negatives, corpus, existing wasm tests, fixture, docs, commit. Then steps 2-5.
+03:24 step1 done and committed; batches/01-03 on d12 (driver sha d15 9baddcee...). Next step2 heap.view.
+04:11 step2 heap.view: batches 04+05 (n/d17.xax, gen4.py), verify ok, C1=C2, corpus 0 different, 100+58 runtime cases ok. Left: existing tests, fixture, docs, commit. Then steps 3-5.
+04:24 step2 committed (batches 04, 05; n/d17.xax sha 3306246d). Next step3: memory.grow allocator.
+04:32 step3 in progress: gen5.py (batch 06: wasm32-memory-v1 grow/release declarations in F20 + dispatcher).
+04:51 step3 code done (batch 06, gen5.py -> n/d18, C1=C2 n/b18; hm.py memory tests pass). Now corpus, tests, fixture, docs, commit.
+04:55 step3 committed (batch 06; n/d18.xax, n/b18/c1; fixture wasm-host-memory.xax). Next step4: jsonmin on WASI (jm.py with xax-host-v1).
+04:58 step4 passes: jsonmin builds (38697 B) and all reference cases match with node --no-turbo-fast-api-calls --stack-size=2000 (Node 22 WASI fast-call segfault; default stack traps past ~250 nesting). Next: fixture docs, XAX_BENCHMARKS, step5 Rust twin.
+05:00 step4 and step5 committed (fixture wasm-jsonmin.xax, jsonmin_rs/jsonmin.rs). Next: merge origin/release/0060, recheck batches on its driver, final report.
+05:03 merged release/0060 (4d91220c); repo driver unchanged by it (sha 5e1fef1e = d12); batches 01-06 reapply to n/d18 exactly. Done; final report sent next.
+05:04 final head 578bcb4d
