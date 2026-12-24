@@ -1,0 +1,20 @@
+#version 450
+// Baseline arm (XAX_BENCHMARKS.md 15.0g): the GLSL twin of hash_records.batch, with the XAX module's bindings.
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+layout(std430, set = 0, binding = 0) readonly buffer In { uint src[]; };
+layout(std430, set = 0, binding = 1) writeonly buffer Out { uint dst[]; };
+layout(std430, set = 0, binding = 2) buffer Status { uint status; };
+layout(push_constant) uniform Launch { uint count; };
+
+uint rotr(uint x, uint k) { return (x >> k) | (x << (32u - k)); }
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) return;
+    uint h = 0x811C9DC5u;
+    for (uint j = 0u; j < 16u; ++j) h = rotr(h ^ src[i * 16u + j], 13u) * 0x85EBCA6Bu + 0xC2B2AE35u;
+    h ^= rotr(h, 16u);
+    h *= 0x27D4EB2Fu;
+    h ^= rotr(h, 15u);
+    dst[i] = h;
+}
