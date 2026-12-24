@@ -202,16 +202,16 @@ def corpus(directory: Path):
     # S15b.3d (ADR-313): rejections that quote a decoded declaration or a stack-owner entry's block, one case per rule
     # (``tests/fixtures/declared_rejections``).
     for path in sorted((Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "declared_rejections").glob("*.xax")):
-        reader = X.StoreReader(path.read_bytes())
+        data = path.read_bytes()
         try:
             X._PARSED_GRAPHS.clear()
-            X.verify_store(reader)
+            X.verify_store(X.StoreReader(data))  # the reader itself rejects a damaged container (the G13 fixtures)
             continue
         except X.XaxError as error:
             diagnostic = error.diagnostic
         if diagnostic.rule not in seen:
             seen.add(diagnostic.rule)
-            cases.append((f"verify rejected: {diagnostic.rule}", "negative", "verify", {"store": reader.data}, ["out"], None))
+            cases.append((f"verify rejected: {diagnostic.rule}", "negative", "verify", {"store": data}, ["out"], None))
             BOOTSTRAP_DIAGNOSTICS[cases[-1][0]] = _diagnostic_key(diagnostic)
 
     # S15b.3e (ADR-318): graphs calling several different resource callees before their own decision
@@ -347,6 +347,9 @@ def corpus(directory: Path):
                 break
         spirv_objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != spirv_target.cid)
         build(f"build: a SPIR-V {kernel_name} kernel", _program(spirv_objects, {b"image": kernel}, spirv_target), "positive")
+        # ADR-515: the driver's modules are structured, the reference's are not, so there are no reference bytes; the V2
+        # corpus pins these modules and ``test_spirv_modules_execute`` runs the kernels.
+        cases[-1] = (*cases[-1][:5], None, *cases[-1][6:])
     # S15e.4 (ADR-322): browser pages, lowered by the general x86-64 program in the driver.
     from wasm_corpus import wasm_case
 
