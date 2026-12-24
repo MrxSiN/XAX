@@ -3,8 +3,7 @@
 # Applies obligations.batch, edges.batch and limits.batch to the ledger tool's seed store and verifies the results. Then:
 # every harness row on the native oracle, compared with expected.txt, every obligation in the oracle's check mode (one
 # process per obligation), compared with check-expected.txt, and the oracle's own limits, at and past each one, compared
-# with limits-expected.txt; all byte for byte. The logic is XAX (the batches and the
-# oracle); this script only starts processes, which no XAX host function can do.
+# with limits-expected.txt; all byte for byte. The logic is XAX (the batches and the oracle); this script only starts processes, which no XAX host function can do.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 bootstrap=$(cd "$here/../../../bootstrap" && pwd)
@@ -30,37 +29,48 @@ trap 'rm -rf "$work"' EXIT
 chmod 755 "$work/xax_oracle$exe"
 
 # One line per row: <tag> <a> <exit> <results...>, as expected.txt holds them.
-while read -r tag cid; do
+harness() {  # <tag> <cid> <out>
     a=0
     while [ "$a" -lt 256 ]; do
-        st=0; "$work/xax_oracle$exe" run "$work/fx.xax" "$cid" "$a" > "$work/row" 2>&1 || st=$?
-        echo "$tag $a $st $(tr -d '\r' < "$work/row" | tr '\n' ' ')" >> "$work/transcript"
+        st=0; "$work/xax_oracle$exe" run "$work/fx.xax" "$2" "$a" > "$3.row" 2>&1 || st=$?
+        echo "$1 $a $st $(tr -d '\r' < "$3.row" | tr '\n' ' ')" >> "$3"
         a=$((a + 1))
     done
-done < "$here/harnesses.txt"
+}
 
-# One line per obligation: <tag> <exit> <report>, as check-expected.txt holds them. A list line is
-# <tag> <subject CID> <post CID> [<pre CID>].
-for list in fx:checks edges:edges; do
+# One line per obligation: <tag> <exit> <report>, as check-expected.txt and limits-expected.txt hold them (a trap
+# payload is long, so lines are cut). A list line is <tag> <subject CID> <post CID> [<pre CID>].
+checks() {  # <store> <list> <out>
     while read -r tag subject post pre; do
-        st=0; "$work/xax_oracle$exe" check "$work/${list%:*}.xax" "$subject" "$post" $pre > "$work/row" 2>&1 || st=$?
-        echo "$tag $st $(tr -d '\r' < "$work/row")" >> "$work/checks"
-    done < "$here/${list#*:}.txt"
-done
+        st=0; "$work/xax_oracle$exe" check "$work/$1.xax" "$subject" "$post" $pre > "$3.row" 2>&1 || st=$?
+        echo "$tag $st $(tr -d '\r' < "$3.row" | cut -c1-100)" >> "$3"
+    done < "$here/$2.txt"
+}
 
-# The limits: check mode first, then direct runs (<tag> <store> <function> <argument> in limits-run.txt), a run's line
-# being <tag> <exit> <output bytes> <start of the output>. A trap payload is long, so lines are cut.
-for list in limits limits-unverified; do
-    while read -r tag subject post; do
-        st=0; "$work/xax_oracle$exe" check "$work/$list.xax" "$subject" "$post" > "$work/row" 2>&1 || st=$?
-        echo "$tag $st $(tr -d '\r' < "$work/row" | cut -c1-100)" >> "$work/limits"
-    done < "$here/$list.txt"
-done
-while read -r tag store cid a; do
-    st=0; "$work/xax_oracle$exe" run "$work/$store.xax" "$cid" "$a" > "$work/row" 2>&1 || st=$?
-    tr -d '\r' < "$work/row" > "$work/text"
-    echo "$tag $st $(($(wc -c < "$work/text"))) $(tr '\n' ' ' < "$work/text" | cut -c1-60)" >> "$work/limits"
-done < "$here/limits-run.txt"
+# The limits, direct runs (<tag> <store> <function> <argument>): a line is <tag> <exit> <output bytes> <start of it>.
+runs() {  # <list> <out>
+    while read -r tag store cid a; do
+        st=0; "$work/xax_oracle$exe" run "$work/$store.xax" "$cid" "$a" > "$2.row" 2>&1 || st=$?
+        tr -d '\r' < "$2.row" > "$2.text"
+        echo "$tag $st $(($(wc -c < "$2.text"))) $(tr '\n' ' ' < "$2.text" | cut -c1-60)" >> "$2"
+    done < "$here/$1.txt"
+}
+
+# Every part writes its own file, so the parts run side by side, at most one harness per processor at a time. A part
+# that fails leaves lines out, which the comparison reports.
+checks fx checks "$work/c1" & checks edges edges "$work/c2" &
+checks limits limits "$work/l1" & checks limits-unverified limits-unverified "$work/l2" & runs limits-run "$work/l3" &
+jobs=${NUMBER_OF_PROCESSORS:-$(nproc)} n=0 parts=
+while read -r tag cid; do
+    n=$((n + 1)); parts="$parts $work/h$n"
+    harness "$tag" "$cid" "$work/h$n" &
+    pids="${pids:-} $!"
+    if [ "$n" -ge "$jobs" ]; then set -- $pids; wait "$1" || :; shift; pids=$*; fi
+done < "$here/harnesses.txt"
+wait
+cat $parts > "$work/transcript"
+cat "$work/c1" "$work/c2" > "$work/checks"
+cat "$work/l1" "$work/l2" "$work/l3" > "$work/limits"
 
 failed=0
 compare() {  # <transcript> <expected file>
