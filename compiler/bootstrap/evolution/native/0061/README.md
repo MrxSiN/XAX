@@ -20,7 +20,7 @@ EXECUTED 2026-12-25. Linux runs are WSL 2 (Ubuntu 24.04) with Node 22; "old" is 
 compiler that it builds from the changed driver (C1, 25,271,754 bytes, SHA-256 `7bd9b45e9e936c3a…`).
 
 - C1 builds the same bytes and the same resolved request again (C1 = C2). `verify` accepts the driver.
-- Old and new modules of 762 random programs (16 functions each, 288 calls each) give the same result or trap for every
+- Old and new modules of 762 random programs (12 or 16 functions, 24 calls of each) give the same result or trap for every
   call, in Node. The generator makes loops, nested joins, irreducible graphs and traps; it is scratch code.
 - 464 repository stores of up to 3 MB verify and build the same with both compilers, except eleven Wasm programs, whose
   modules differ by design.
