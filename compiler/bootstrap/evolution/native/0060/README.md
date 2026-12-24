@@ -491,3 +491,100 @@ after. `sum(10)`, eleven nested entries: 67 to 80 ns before, 125 ns after. `sum(
 18.6 µs after. The APK form was not timed.
 
 NOT RUN: Windows, D8, ART, `dexdump`.
+
+## `winrt-delegate`: a WinRT delegate object written in XAX (ADR-518, issue #474)
+
+These are program stores, not ledger transactions: no compiler store changes.
+
+| Store | Made by | On | `xaxc verify` |
+|---|---|---|---|
+| `winrt-delegate.xax` | `winrt-delegate.batch` | `../0059/wndproc-static.xax` | accepts |
+| `winrt-delegate-pointer-stored.xax` | the batch of the same name | `winrt-delegate.xax` | `MEMORY-POINTER-STORE-LOCAL-PROVENANCE` |
+| `winrt-delegate-memory-effect.xax` | the batch of the same name | `winrt-delegate.xax` | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+
+The object is a `HeapAlloc` block that XAX holds as a `bits<64>` integer (ten 8-byte words):
+
+| Words | Content |
+|---|---|
+| 0 | address of the vtable, which is word 1 of the same block |
+| 1 to 4 | the vtable: `QueryInterface`, `AddRef`, `Release`, `Invoke`, each the exposed address of a `win64-c-effect` function |
+| 5 | reference count |
+| 6 | address of the witness block |
+| 7 and 8 | the delegate's IID |
+| 9 | 0 |
+
+The witness is a second `HeapAlloc` block that outlives the object. It counts the successful `HeapFree` of the object and
+the `Invoke` calls, and keeps the last argument. The delegate IID is that of
+`Microsoft.UI.Xaml.ApplicationInitializationCallback` (see "Metadata" below).
+
+`winrt-delegate.xax` makes the object and calls it through `com:XaxDelegate` declarations (ADR-260). Exit code 74 means
+that every check held. A failed check ends the process at once with its number:
+
+| Exit | Failed check |
+|---:|---|
+| 1 | one of the two allocations |
+| 2 | the reference count of a new object is 1 |
+| 3 | `QueryInterface(IUnknown)`: `S_OK`, the same pointer, count 2 |
+| 4 | `QueryInterface` of the delegate's IID: `S_OK`, the same pointer, count 3 |
+| 5 to 8 | `IAgileObject`, `IMarshal`, `IActivationFactory`, half of one IID and half of another: `E_NOINTERFACE`, a null out pointer, no reference |
+| 9 | `AddRef` returns 4 |
+| 10 | `Invoke` returns `S_OK`, once, with its argument |
+| 11 | three `Release` calls return 3, 2, 1 and the object is not freed |
+| 12 | the last `Release` returns 0 and the object is freed exactly once |
+| 13 | the witness is freed |
+
+The declarations' object bytes in the batches came from a scratch encoder over the reference's declaration builder, and
+the graphs from a scratch emitter of the view text; neither is committed.
+
+### Run
+
+Linux x86-64, from the repository root (Wine is not Windows evidence). `request.sh` and the commands below use the
+pinned Linux seed; set `XAXC` and `x` to use another compiler.
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/seed/xaxc-linux-x86_64; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winrt-delegate.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winrt-delegate.exe $t/prov
+wine $t/winrt-delegate.exe; echo $?
+```
+
+Windows x86-64, in Git for Windows' `sh`, from the repository root:
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/windows/xaxc-windows-x86_64.exe; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winrt-delegate.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winrt-delegate.exe $t/prov
+$t/winrt-delegate.exe; echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, with the pinned seed and with the release 0060 driver's build (driver store SHA-256
+`993836682be9ccb3…`, compiler `a171bb9f7f262824…`):
+
+- the three batches apply and both compilers give the table's verdicts; the reference gives the same ones;
+- both compilers build the same PE twice (5,120 bytes, SHA-256
+  `6905ce56dc291c626a20cbe52ed5e67b7bece62928853a74796e2d3e1d9c5bff`), equal to the reference's;
+- it exits 74 under Wine 9.0 (five runs);
+- eight scratch mutants of the methods (not committed) each end at the check that covers the change: exits 4, 3, 12,
+  10, 9, 11, 5 and 5.
+
+NOT RUN: Windows. No automated test runs these stores.
+
+### Metadata
+
+The IIDs, method order and signatures come from `metadata/Microsoft.UI.Xaml.winmd` of the NuGet package
+`Microsoft.WindowsAppSDK.WinUI` 2.7.2, the version that the package `Microsoft.WindowsAppSDK` 2.7.2 depends on. The
+file is Microsoft's and is not committed.
+
+| File | SHA-256 |
+|---|---|
+| `microsoft.windowsappsdk.winui.2.7.2.nupkg` (api.nuget.org) | `59eda5a550a80c0613d4ad8529b51241fbbbcec20da8a029fd9931e71f2b6435` |
+| `metadata/Microsoft.UI.Xaml.winmd` inside it | `3f7dfa198dca0f7c94a826e4f73b228f9b2e500ad460df7c8e67bd6c0638d466` |
+
+The hashes above are of the downloaded files. A delegate has `IUnknown`'s three methods and then `Invoke` (slot 3).
+
+| Type | IID | `Invoke` |
+|---|---|---|
+| `Microsoft.UI.Xaml.ApplicationInitializationCallback` | `d8eef1c9-1234-56f1-9963-45dd9c80a661` | `(ApplicationInitializationCallbackParams)` |
+| `Microsoft.UI.Xaml.RoutedEventHandler` | `dae23d85-69ca-5bdf-805b-6161a3a215cc` | `(object sender, RoutedEventArgs e)` |
