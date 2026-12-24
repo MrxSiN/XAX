@@ -563,7 +563,7 @@ node --no-warnings -e "const{WASI}=require('node:wasi'),fs=require('fs');const w
 
 ### Evidence
 
-EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built by one batch from the driver with SHA-256
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built by one batch from the driver with SHA-256
 `5e1fef1e...` (C1 = C2).
 
 - `verify` accepts the candidate driver and the fixture. The module is 456 bytes, passes `WebAssembly.validate` and
@@ -588,7 +588,7 @@ those of `wasm-rotate` with this store.
 
 ### Evidence
 
-EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
 three batches: `rotate.right`, then `call.group_member`, then several results (C1 = C2 after the second and the third).
 
 - `verify` accepts each candidate driver and the fixture.
@@ -628,7 +628,7 @@ process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.read
 
 ### Evidence
 
-EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
 five batches: the three above, then the pointer extents, then `heap.view` and `pointer.rebase` (C1 = C2).
 
 - `verify` accepts the candidate driver and the fixture.
@@ -666,7 +666,7 @@ echo $?
 
 ### Evidence
 
-EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
 six batches: the five above, then the memory members (C1 = C2).
 
 - `verify` accepts the candidate driver and the fixture.
@@ -683,3 +683,41 @@ six batches: the five above, then the memory members (C1 = C2).
   and 60 raw trials only the `two_returns` checks fail, as with the multiple-results batch.
 - The Wasm link, rebase, WASI and web tests pass (23 tests).
 - NOT RUN: Windows, a browser, a benchmark.
+
+## `wasm-jsonmin`: jsonmin on WASI (ADR-519, issue #299)
+
+`wasm-jsonmin.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It holds the
+parser functions of `benchmarks/jsonmin.py` unchanged and a WASI process entry: two buffers from `xax-host-v1`
+`commit`, input from `fd_read`, output through `fd_write`, the exit status through `proc_exit`. It was made by a
+scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowerings builds a module of 38697 bytes. The release 0059 seed rejects the store (exit 1).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-jsonmin.xax jsonmin.wasm jsonmin.provenance
+printf '{ "a" : [1, 2] }' >in.json
+node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("jsonmin.wasm")),w.getImportObject()))' <in.json
+# {"a":[1,2]}
+```
+
+Two Node flags are part of the evidence below. They are host settings, not properties of the module:
+
+- `--no-turbo-fast-api-calls`: with Node 22.24's default flags, 7 of 100 runs of a four-byte input ended in a
+  segmentation fault of `node` (a garbage collection inside the fast call of `node:wasi` `fd_write`); 0 of 100 with the
+  flag.
+- `--stack-size=2000`: with the default stack, documents nested 200 deep pass and 300 deep end in
+  `RangeError: Maximum call stack size exceeded` (exit 1). Linear memory is not touched by the overflow.
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, the candidate driver of `wasm-host-memory`.
+
+- With standard input and output as files and again as pipes, exit status, standard output and standard error equal
+  `reference_jsonmin` for: the 30 cases of `tests/test_jsonmin.py`; 156 generated documents and mutations of them; a
+  document of 8390986 bytes, the same cut short and with a byte appended; and 7 inputs at the capacity and depth limits
+  (16 MiB, 16 MiB + 1, nesting 512, 513 and 100000, a 3 MiB string).
+- The Rust twin `benchmarks/jsonmin_rs/jsonmin.rs` (`rustc` 1.97.0, `wasm32-wasip1`, `-C opt-level=3`) matches the
+  reference on the same inputs.
+- NOT RUN: the wasi-sdk clang arm, Windows, a benchmark.

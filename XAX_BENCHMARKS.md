@@ -667,33 +667,35 @@ writes a new file, named here.
 
 #### 15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)
 
-Declared before any cited run (ADR-430 (5)). The XAX arm cannot be built yet
-([ADR-519](XAX_DECISIONS.md) lists what is missing), so no arm has been run and the `wasm32-wasi` row claims nothing
-from this section.
+Declared before any cited run (ADR-430 (5)). No benchmark run has been made, and the `wasm32-wasi` row claims
+nothing from this section. The XAX arm builds with a driver that has [ADR-519](XAX_DECISIONS.md)'s lowerings.
 
 - **Workload.** `benchmarks/jsonmin.py`'s contract over `benchmark_document(8 MiB, seed=125)` on standard input, the
   Linux x86-64 row's leadership workload (§15.12). Every arm's output must equal `reference_jsonmin`.
 - **Arms.** Each is one `wasm32` WASI preview 1 command module:
-  - `xax`: the `jsonmin` graph for `wasm32-wasi-v1`;
+  - `xax`: the `jsonmin` graph for `wasm32-wasi-v1`, from
+    [`wasm-jsonmin.xax`](compiler/bootstrap/evolution/native/0060/README.md#wasm-jsonmin-jsonmin-on-wasi-adr-519-issue-299);
   - `clang_wasi`: `benchmarks/jsonmin_c/jsonmin.c`, wasi-sdk `clang --target=wasm32-wasip1 -O2`;
-  - `rustc_wasi`: a Rust twin of `jsonmin.c`, `rustc -C opt-level=3 --target wasm32-wasip1`. The twin is not written
-    yet; it is added as `benchmarks/jsonmin_rs/jsonmin.rs` before any cited run (a baseline arm must be in Rust);
+  - `rustc_wasi`: a Rust twin of `jsonmin.c`, `rustc -C opt-level=3 --target wasm32-wasip1`, in
+    `benchmarks/jsonmin_rs/jsonmin.rs` (a baseline arm that must be in Rust);
   - `null`: `benchmarks/null_c/null.c` built as `clang_wasi` (ADR-430 (1)).
 - **Host and runtime.** The owner's Windows x86-64 PC, one stated Node version and its `node:wasi`. Every arm starts
   a fresh `node` process with the same runner, input file and flags. The versions of Node, wasi-sdk and `rustc` are
-  recorded.
+  recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash in `fd_write` after the
+  memory has grown) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
 - **Metrics.** Wall time of the process (raw `wall_seconds_samples`), peak working set of the `node` process, and
   module size in bytes.
 - **Protocol and verdict.** As the Linux row (§15.0d): 2 warm-up and 31 timed rounds, arms interleaved, role
   `leadership`, `r4_device` the PC's name, the ADR-430 verdict of `compiler/bootstrap/verdict-tool`. Memory and size
   gaps are stated in the row's blockers.
-- **Owner commands for the baselines** (from the repository root; NOT RUN here; the third line needs the Rust twin):
+- **Owner commands** (from the repository root; NOT RUN on Windows; `xaxc` is a driver with ADR-519's lowerings):
 
 ```bat
-wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -o jsonmin_clang.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
-wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -o null.wasm compiler\benchmarks\null_c\null.c
-rustc -C opt-level=3 --target wasm32-wasip1 -o jsonmin_rs.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
-node --no-warnings -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',args:['jsonmin'],returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));process.exitCode=w.start(new WebAssembly.Instance(m,w.getImportObject()))" jsonmin_clang.wasm < input.json > out.json
+xaxc build compiler\bootstrap\evolution\native\0060\wasm-jsonmin.xax jsonmin_xax.wasm jsonmin_xax.provenance
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o jsonmin_clang.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o null.wasm compiler\benchmarks\null_c\null.c
+rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o jsonmin_rs.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
+node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',args:['jsonmin'],returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));process.exitCode=w.start(new WebAssembly.Instance(m,w.getImportObject()))" jsonmin_clang.wasm < input.json > out.json
 ```
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
