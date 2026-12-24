@@ -318,3 +318,56 @@ EXECUTED, Windows 11: that seed (`0059`, `6c569cfc…`) builds `bbc.exe` `5865ff
 request. Against the 0058 `bbc.exe` `5bae4de7…`, all 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six
 targets, `-O0` and `-O1`). BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte, with the
 same output and exit status.
+
+## Release 0060: forty-three driver transactions, three of them in the entry (2026-12-25)
+
+Release 0060's 43 driver transactions, the `LEDGER` lines after release 0059's ledger (blob `f90034d4`), follow in
+ledger order, from `0060-packed-container` to `0060-edit-member-target`, on top of the
+[`int32` batches](../../int32/README.md) of #455. Their typing and target twins change stores BBC does not hold. They
+apply to `bbc.xax` and to its request with release 0060's first Linux seed (`c16dc49c…`) as `XAXC`. A production
+store that is not in git is the store before it with that transaction's batch applied, and has exactly the ledger's
+blob.
+
+Forty follow with `rebuild.sh`. Three change the production entry, so each got BBC's own form for all five entry
+variants, one batch per variant:
+
+- `0060-checked-01-node-range` raises one constant (78 to 95): one `const` batch per variant.
+- `0060-bounded-stack` adds two calls to the entry (`@bsc_store` in `B523`, `@bsc_unit` in `B707`).
+- `0060-checked-wrap-intended` adds one call (`@xax_wrap_intended` in `B1678`).
+
+For the last two, each batch holds the production batch's helper definitions and the variant's view with the same calls
+at the same blocks and the same operands moved to their results. The generator, applied to the production entry itself,
+gives the production batch's entry line for line. It is a scratch tool (not committed). The size report stays out, as
+before.
+
+At the end both stores hold the same 1,227 functions: by CID, the release driver's 1,179 except seven (the entry, the
+size report and its five host wrappers), and 55 of their own. EXECUTED, Linux x86-64: both pass `xaxc verify`
+(`bbc.xax` `bf03ecc0…`, 79,148,351 bytes; `bbc_request.xax` `50ad2165…`, 79,148,660 bytes).
+
+EXECUTED, Windows 11: the Windows seed of candidate `0060-2` (`e782bfcd…`), whose driver has all 43 transactions,
+verifies both stores and builds `bbc.exe` `2f97897d…` (28,807,168 bytes) from the request. Against the 0059 `bbc.exe`
+`5865ff54…`, built again from 0059's request with 0059's seed:
+
+- All 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six targets, `-O0` and `-O1`), and BBC's four
+  `tests/*.bf` at `-O1` compile to the same executables byte for byte. In the byte profile, `tests/loops.bf` also gives
+  the same artifacts for the five other targets at both levels. So 0060's code generation changes none of these.
+- The differences are in `--cells int32`, which the [`int32` batches](../../int32/README.md) of #455 changed. On 41
+  programs, all `-O0` `bind` outputs are equal; at `-O1` 3 are equal and 38 differ, because the record is folded now.
+  The `windows-x86_64` programs of the 0059 `bbc.exe` at `-O1` and of the new one at `-O0` and `-O1` give the same
+  output and exit status as the 0059 `-O0` programs (171 runs). The `windows-x86_64-io` DLL, which 0059 declines
+  (exit 4), gives the same status (4 and 5 as 7 and 8) and, on status 0, the same output (114 runs).
+  `android-arm64-io` and `android-arm64-jio`, declined by 0059 too, now build.
+
+BBC's checks with the new `bbc.exe`, on a copy of BBC at `8fdf3bb`, all pass: the program fixtures (12), `fold.bf` built
+natively on `fold-cases.json` (74), `emit-bfx -O1` on the same cases (37), `compiler.bf` on the `tests/bfx` requests
+(24), the `stream_chunks` cases (20), `frame_source.bf` (6), the `tests/compile` cases through `check` and `emit-bfx`
+(16), the depth-512 programs (4), the byte-profile callback DLL on `basic` and `loops`, and the error paths (6). The
+harness is scratch code (not committed).
+
+BBC's check tool, `tools/xax_bbc_check.xax` built by the same seed, gives for `windows-x86_64` 186 of 186 compiles (93
+programs at `-O0` and `-O1`), every run with the expected output and exit status, and 5 of 5 error paths. It had no
+phone: a program that does nothing stood in for `adb`, so its `android-arm64` compiles all exit 0 and its Android run
+results count for nothing.
+
+NOT RUN: Android artifacts on a device, the JNI forms from Java, and the ThreadsHideAds programs (their sources are not
+in BBC).
