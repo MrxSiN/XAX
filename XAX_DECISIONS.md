@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-520 — The BLAKE3 hash component takes stores of up to 256 MiB (release 0060, 2026-12-24)](#adr-520--the-blake3-hash-component-takes-stores-of-up-to-256-mib-release-0060-2026-12-24)
   - [ADR-518 — A WinRT delegate is a heap block held as an integer (issue #474, release 0060, 2026-12-24)](#adr-518--a-winrt-delegate-is-a-heap-block-held-as-an-integer-issue-474-release-0060-2026-12-24)
   - [ADR-517 — One batch turns an executable store into a Windows DLL: `artifact <KIND>` (issue #472, release 0060, 2026-12-23)](#adr-517--one-batch-turns-an-executable-store-into-a-windows-dll-artifact-kind-issue-472-release-0060-2026-12-23)
   - [ADR-516 — JVM library exports and Android entries of a class with linear memory hold the class lock (release 0060, 2026-12-23)](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23)
@@ -4984,6 +4985,18 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-520 — The BLAKE3 hash component takes stores of up to 256 MiB (release 0060, 2026-12-24)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-24). |
+| Problem | The general driver store passed 64 MiB during release 0060 (67,578,146 bytes). The production driver reads 256 MiB store files (ADR-370), but the standalone hash component `xax_blake3_hash.xax` still lent a 64 MiB input view (ADR-333), so that store no longer hashed in one call. |
+| Decision | The component's input view is 256 MiB, equal to the driver's store limit. One ledger transaction, `0060-hash-input-limit.batch`, replaces the view type; no operation changes. `INPUT_EXTENT` in `xax_selfhost_blake3.py`, which loads the component, states the same size. |
+| Rationale | Offsets inside the function are 64-bit and fit the 32-bit checked offsets up to 4 GiB, and its stack of 54 chaining values covers every input length, so the view type was the only limit. The host maps the view lazily, so a hash uses memory only for the bytes it reads. |
+| Alternatives | Hash larger stores block by block through the reference: correct but slow, and it would weaken the test that every committed store hashes in one call. |
+| Limits | The next limit is 256 MiB, for the driver and this component together. The views driver frozen before ADR-370 still reads at most 64 MiB; `test_xax_selfhost_driver.py` expects its `DRIVER-FILE-CAPACITY` rejection for a larger store. |
+| Evidence | EXECUTED 2026-12-24, Linux x86-64: `verify` accepts the store; the function's view differs only in that type; digests equal the reference for the official vectors, the boundary lengths, a 256 MiB input, every committed store over 1 MiB and, emulated, RISC-V. NOT RUN: Windows. |
 
 ## ADR-518 — A WinRT delegate is a heap block held as an integer (issue #474, release 0060, 2026-12-24)
 

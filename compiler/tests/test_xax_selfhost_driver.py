@@ -62,6 +62,11 @@ def _lists_growable_operations(data: bytes) -> bool:
     return False
 
 
+# The largest store file the frozen driver reads: its 64 MiB view (ADR-319) less 128 reserved bytes, as its own
+# diagnostic states. The production driver reads 256 MiB (ADR-370).
+FROZEN_DRIVER_FILE_LIMIT = (1 << 26) - 128
+
+
 def _bootstrap_store_outcome(data: bytes):
     """The bootstrap container parser and object decoder (the XAX decoder unloaded): None, or the first diagnostic in
     the order the driver decides (the container, then each object in store order)."""
@@ -130,6 +135,10 @@ class DriverTests(unittest.TestCase):
                     # reaches first; since ledger 0043 the general driver store's object order reaches the ABI first,
                     # and since ledger 0044 (64-bit workspace offsets) a checked access with a 64-bit offset may come first.
                     self.assertEqual(outcome[0], "rejected")
+                    if len(data) > FROZEN_DRIVER_FILE_LIMIT:  # checked before anything is decoded
+                        self.assertEqual(outcome[1].rule, "DRIVER-FILE-CAPACITY")
+                        self.assertEqual(outcome[1].expected, FROZEN_DRIVER_FILE_LIMIT)
+                        continue
                     self.assertIn(outcome[1].rule, ("TARGET-OPERATIONS-CANONICAL", "GRAPH-VALUE-TAG", "FOREIGN-CALL-ABI", "MEMORY-CHECKED-OFFSET-BITS"))
                     if outcome[1].rule == "FOREIGN-CALL-ABI":
                         self.assertEqual(outcome[1].actual, "xax-host-v1")
