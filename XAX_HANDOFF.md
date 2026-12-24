@@ -5606,3 +5606,49 @@ transaction, no rotation and no release record.
 - Next: one driver batch at a time, each with its request, ledger entry and pull request: #349, #352/#460, the
   contract-owned rule, #298. Then `validation-models` and the issues not started, the full suite, one rotation, the
   release pull request and BBC's pin pull request.
+
+## Release 0060 paused a third time: fifteen pull requests merged, work moves to the owner's PC — 2026-12-24
+
+This section supersedes the previous one's work table and next step. Release 0060 is not validated: it has no rotation
+and no release record. Development continues on the owner's Windows PC, which can also run the Windows, browser and
+phone steps.
+
+- Merged into `release/0060` (`033d22d8`), each after its Linux and Windows gates passed:
+
+  | Pull requests | Content |
+  |---|---|
+  | [#486](https://github.com/MrxSiN/XAX/pull/486), [#493](https://github.com/MrxSiN/XAX/pull/493) | #349: typing and lowering of the checked, saturating and signed-division operations (ADR-498) |
+  | [#487](https://github.com/MrxSiN/XAX/pull/487) | #461, #350, #456, #353, #356: `validate-tool` and the models (ADR-504, ADR-506, ADR-510, ADR-512) |
+  | [#488](https://github.com/MrxSiN/XAX/pull/488) | #352, #460: declared stack bounds, decoders bounded by input size (ADR-499, ADR-500) |
+  | [#489](https://github.com/MrxSiN/XAX/pull/489) | Contract-owned resource types (ADR-503) |
+  | [#490](https://github.com/MrxSiN/XAX/pull/490) | #298: a deeper prefetch on x86-64 (ADR-501) |
+  | [#491](https://github.com/MrxSiN/XAX/pull/491), [#497](https://github.com/MrxSiN/XAX/pull/497) | #458: code pointers at foreign calls, callbacks and indirect calls (ADR-514) |
+  | [#492](https://github.com/MrxSiN/XAX/pull/492) | #301: structured control flow in SPIR-V kernels (ADR-515) |
+  | [#494](https://github.com/MrxSiN/XAX/pull/494) | JVM libraries with linear memory hold the class lock (ADR-516) |
+  | [#495](https://github.com/MrxSiN/XAX/pull/495), [#496](https://github.com/MrxSiN/XAX/pull/496) | #472, #474, added by the owner: an executable store becomes a DLL (ADR-517); a WinRT delegate object (ADR-518) |
+  | [#498](https://github.com/MrxSiN/XAX/pull/498), [#499](https://github.com/MrxSiN/XAX/pull/499) | Hash input of 256 MiB (ADR-520); a loop may start at the entry block (ADR-521) |
+
+- Checks at #497: C1 = C2, and the ledger replay from the release 0059 record passes (459 of 459). The replay was not
+  repeated after #498.
+- The full Linux suite ran once, on `4bfe9f23`, before #498: 1707 passed, 10 failed, 520 skipped. Two failures were
+  the 64 MiB hash limit, which #498 fixes. The others wait for the rotation, except the ledger replay, which needs
+  the full git history and had a shallow clone. NOT RUN: the full suite on the current head.
+- Open branches. No batch below is in the ledger:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #299 | `wasm-workload` | ADR-519: `jsonmin` builds for WASI. Reviewed. EXECUTED on Linux x86-64: the six batches reproduce the reviewed driver, C1 = C2, 1,506 further inputs under Node equal `reference_jsonmin`, and of 454 stores only the five new fixtures differ. NOT RUN in the review: `verify` of the candidate driver and the repository's Wasm tests | A seventh batch: a foreign declaration with several machine results is rejected by name. Then `evolve.sh apply` for each batch, `check`, a replay, the pull request |
+  | #300 | `browser-workload` (on `wasm-workload`) | Baseline pages in Rust and C, never built. The XAX page program is in scratch; its author's log says that the reference cases match in Chromium. Unreviewed | Review, commit the page store, ADR-522, declare `XAX_BENCHMARKS.md` §15.0f before any cited run |
+  | #358 | - | Not started | Update the 36-row table and `docs/SAFETY_SCOPE.md`, last |
+
+- The scratch files are on branch `wip-0060-scratch`, folder `wip-0060/session3` (its README lists them). That branch
+  is never merged.
+- The rotation changes these tests' expectations; adapt them without weakening them: `test_spirv_modules`, four cases
+  of `test_jvm_jars` (class access flags and CRC), and the `two_returns` fault in `test_browser_pages` and
+  `test_raw_images` once #299 has landed.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479); #468, #472 and #474
+  (`compiler/bootstrap/evolution/native/0060/README.md`); the benchmarks of #298 (`XAX_BENCHMARKS.md` §15.47) and #299
+  (§15.0e on `wasm-workload`); the closure tool on Windows; `confirm x86_64-windows-pe-v1`.
+- Next: #299, #300, #358; then a check and update of all documentation; then an audit of every open issue against the
+  finished code; the full suite; one rotation; the release pull request; BBC's pin pull request; a check of XAX-MCP.
+  After the release, by the owner's order: the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX.
