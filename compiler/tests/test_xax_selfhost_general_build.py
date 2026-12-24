@@ -16,12 +16,16 @@ Android program's libxposed JVM profile, given its input files.
 
 from __future__ import annotations
 
+import base64
 import dataclasses
 import hashlib
+import json
 import os
 import platform
 import random
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -43,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 ROW = 12  # report words per function (ADR-462)
 B32 = X.bits_type(32)
+CONTROL_FLOW = Path(__file__).resolve().parents[1] / "bootstrap/evolution/native/0061/wasm-control-flow.xax"
 
 
 def _request_root(reader) -> bytes:
@@ -202,6 +207,53 @@ SPIRV_SHA256 = {
     22: "335be3a141db9bee153990e327085830ee5255c904b6d4ec6a5c838aef761fff",
     23: "e9e9df44b333a7f27e50ee61fe9e3eef5ad619a3942cac1d6d7d67b9931183df",
 }
+
+
+# ADR-525: the driver's Wasm modules hold structured blocks and loops, the Python reference's a dispatch loop, so they are
+# compared by what they do: per exported function and argument, the result or trap, every host call with its arguments,
+# and the SHA-256 of memory at each of them.  Strings convert to every Wasm number type.  JavaScript because only a
+# script can instantiate a module in Node, the host ``run_wasm_isolated`` already uses.
+_WASM_TRACE = """
+const crypto = require("crypto");
+const show = r => Object.is(r, -0) ? "-0" : String(r);
+const trace = text => {
+  const module = new WebAssembly.Module(Buffer.from(text, "base64")), out = [];
+  const shape = [WebAssembly.Module.imports(module), WebAssembly.Module.exports(module)];
+  const names = shape[1].filter(e => e.kind === "function").map(e => e.name);
+  const values = ["0", "1", "7", "255", "4294967295", "2147483648", "3"];
+  for (const name of names) for (let k = 0; k < 16; k++) {
+    let instance;
+    const log = [], memory = () => instance.exports.memory
+      ? crypto.createHash("sha256").update(new Uint8Array(instance.exports.memory.buffer)).digest("hex") : "";
+    const host = {};
+    for (const i of shape[0]) (host[i.module] ??= {})[i.name] = (...a) => { log.push([i.name, a.map(show), memory()]); return 3; };
+    instance = new WebAssembly.Instance(module, host);
+    const f = instance.exports[name];
+    const args = Array.from({length: f.length}, (_, i) => i ? values[k * (i + 1) % 7] : k < 9 ? String(k) : values[k - 9]);
+    let result;
+    try { result = show(f(...args)); } catch (e) { result = `${e.name}: ${e.message}`; }
+    out.push([name, args, result, log, memory()]);
+  }
+  return JSON.stringify([shape, out]);
+};
+console.log(JSON.stringify(JSON.parse(require("fs").readFileSync(0)).map(([a, b]) => [trace(a), trace(b)])));
+"""
+
+
+def _assert_same_wasm(test, pairs):
+    """Each ``(case, driver's module, reference's module)`` behaves the same in Node."""
+    data = json.dumps([[base64.b64encode(module).decode() for module in pair[1:]] for pair in pairs])
+    done = subprocess.run([shutil.which("node"), "-e", _WASM_TRACE], input=data, capture_output=True, text=True, timeout=120)
+    test.assertEqual(done.returncode, 0, done.stderr[-2000:])
+    for (case, *_), (ours, theirs) in zip(pairs, json.loads(done.stdout), strict=True):
+        with test.subTest(case=case):
+            test.assertEqual(ours, theirs)
+
+
+def _page_parts(page):
+    """A page's module and the page around it."""
+    text = max(re.findall(rb"[A-Za-z0-9+/=]{16,}", page), key=len)
+    return base64.b64decode(text, validate=True), page.replace(text, b"")
 
 
 @unittest.skipUnless(LINUX_X86_64, "UNAVAILABLE: the driver image runs on Linux x86-64 only")
@@ -718,9 +770,11 @@ class GeneralBuildTests(unittest.TestCase):
                     launch = run_spirv_kernel(compiled, buffers, count)
                     self.assertEqual((launch.buffers, launch.status), reference_dispatch(reader, kernel.cid, buffers, count), count)
 
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_browser_pages(self):
-        """S15e.4 (ADR-322): a browser page is the XAX general program's: the page and provenance are ``build``'s with
-        ``compile_wasm_bound_target`` and ``emit_browser_page``, and every rejection its diagnostic."""
+        """S15e.4 (ADR-322): a browser page is the XAX general program's: the page around the module is
+        ``emit_browser_page``'s, the module behaves as ``compile_wasm_bound_target``'s (ADR-525), the provenance is
+        ``build``'s for that page, and every rejection its diagnostic."""
         import random
         from unittest import mock
 
@@ -729,7 +783,7 @@ class GeneralBuildTests(unittest.TestCase):
 
         reference = WASM.browser_page
         rng = random.Random(322)
-        seen = set()
+        seen, pairs = set(), []
         for trial in range(int(os.environ.get("XAX_WASM_TRIALS", "24"))):
             reader, entry, target, name = wasm_case(rng)
             objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != target.cid)
@@ -741,15 +795,24 @@ class GeneralBuildTests(unittest.TestCase):
                 expected = _expected(program)
             with self.subTest(trial=trial, page=name):
                 outcome = self.run_build(program.data)
+                if expected[0] == "image":
+                    self.assertEqual(outcome[0], "image", outcome)
+                    (ours, around), (theirs, expected_around) = _page_parts(outcome[1]), _page_parts(expected[1])
+                    self.assertEqual(around, expected_around)
+                    pairs.append(((trial, name), ours, theirs))
+                    with mock.patch.object(WASM, "browser_page", lambda *_args, **_kwargs: outcome[1]):
+                        expected = _expected(program)
                 self.assertEqual(outcome, expected)
                 seen.add(outcome[0] if outcome[0] == "image" else outcome[1].rule)
+        _assert_same_wasm(self, pairs)
         self.assertIn("image", seen)
         self.assertGreater(len(seen), 2, seen)
 
+    @unittest.skipUnless(shutil.which("node"), "requires Node")
     def test_raw_images(self):
         """S15f (ADR-324, ADR-325): raw Wasm modules (WASI, plain and legacy core modules), Windows load images and
         bare-metal AArch64 images are the XAX programs': the artifact and provenance are ``build``'s with the bootstrap's
-        backends, and every rejection its diagnostic."""
+        backends (a Wasm module behaves as the bootstrap's, ADR-525), and every rejection its diagnostic."""
         import random
         from unittest import mock
 
@@ -762,24 +825,33 @@ class GeneralBuildTests(unittest.TestCase):
 
         module, raw, bare = WASM.wasm_module, GEN.x86_64_raw_image, A64.aarch64_raw_image
         rng = random.Random(324)
-        seen = set()
+        seen, pairs = set(), []
         cases = [wasm_case(rng, kind) for kind in ("wasi", "plain", "legacy") for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")))]
         cases += [x86_raw_case(rng) for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")) * 2)]
         cases += [aarch64_raw_case(rng, kind) for kind in ("legacy", "eligible", "general", "random") for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")))]
-        for trial, (reader, entry, target, name) in enumerate(cases):
+        programs = [("control-flow", X.StoreReader(CONTROL_FLOW.read_bytes()))]  # loops, traps and irreducible graphs
+        for reader, entry, target, name in cases:
             objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != target.cid)
             try:
-                program = _program(objects, {b"image": entry}, target)
+                programs.append((name, _program(objects, {b"image": entry}, target)))
             except (X.XaxError, ValueError):
                 continue
+        for trial, (name, program) in enumerate(programs):
             with mock.patch.object(WASM, "wasm_module", lambda r, f, t, frontend="auto": module(r, f, t, frontend="python")), \
                  mock.patch.object(GEN, "x86_64_raw_image", lambda r, f, t, frontend="auto": raw(r, f, t, frontend="python")), \
                  mock.patch.object(A64, "aarch64_raw_image", lambda r, f, t, frontend="auto": bare(r, f, t, frontend="python")):
                 expected = _expected(program)
             with self.subTest(trial=trial, case=name):
                 outcome = self.run_build(program.data)
+                if expected[0] == "image" and expected[1][:4] == b"\0asm":
+                    self.assertEqual(outcome[0], "image", outcome)
+                    pairs.append(((trial, name), outcome[1], expected[1]))
+                    with mock.patch.object(WASM, "wasm_module", lambda *_args, **_kwargs: outcome[1]):
+                        expected = _expected(program)
                 self.assertEqual(outcome, expected)
                 seen.add(outcome[0] if outcome[0] == "image" else outcome[1].rule)
+        self.assertTrue(pairs)
+        _assert_same_wasm(self, pairs)
         self.assertIn("image", seen)
 
     def test_jvm_jars(self):
