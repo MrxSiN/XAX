@@ -1159,3 +1159,58 @@ C1 is 25217194 bytes, SHA-256 `49b2b318...`).
   the unchanged driver and the new one, except the five other `wasm-*` fixtures, which now build, and
   `wasm-foreign-two-results.xax`, which now rejects.
 - NOT RUN: Windows, a browser, stores of 2,000,000 bytes and more in that comparison.
+
+## `edit-order`: definitions in any order (ADR-432 amendment 1, issue #512)
+
+The edit engine wrote supplied objects strictly in batch order. A definition that calls a store function the batch
+rebuilds, placed before the definition that replaces what that function calls, stopped the edit, and the engine still
+wrote the candidate with exit 0. `edit-order-base.xax` holds `a`, `b`, `g` (calls `a`) and `h` (calls `b`), all module
+members; it is `seed.xax` of the ledger tool with these four added.
+
+| Files | On | Unchanged driver | This driver |
+|---|---|---|---|
+| `edit-order-noop.batch`: `define @t` (calls `g`), `define @a2`, `member @t`, `replace a @a2` | `edit-order-base.xax` | exit 0, the input store byte for byte | exit 0, applied; `verify` accepts |
+| `edit-order-holes.batch`: the same with an independent `b2` defined first and `replace b @b2` | the same | exit 0, a store with missing objects (`ID-REFERENCE-RESOLVED`) | exit 0; `verify` accepts |
+| `edit-order-control.batch`: `edit-order-holes.batch` with `@a2` before `@t` | the same | exit 0; `verify` accepts | the same store, and the same store as `edit-order-holes.batch` |
+| `edit-order-cycle.batch`: `define @t` (calls `g`), `replace a @t` | the same | exit 0, the input store byte for byte | exit 1, `EDIT-DEPENDENCY-CYCLE` |
+| `edit-order-cycle.record`: an edit record whose `REPLACE_REFERENCE` makes `g` call `h`, which calls `g` | `edit-order-cycle-base.xax` (`a`, `g`, `h`) | exit 0, the input store byte for byte | exit 1, `EDIT-DEPENDENCY-CYCLE` |
+
+From the repository root, with `$xaxc` a compiler that has the rule:
+
+```sh
+d=compiler/bootstrap/evolution/native/0060
+t=$(mktemp -d)
+for c in noop holes control cycle; do
+    "$xaxc" edit $d/edit-order-base.xax $d/edit-order-$c.batch $t/$c.xax; echo "$c edit $?"       # 0 0 0 1
+    [ $c = cycle ] || { "$xaxc" verify $t/$c.xax $t/record; echo "$c verify $?"; }                 # 0 0 0
+done
+cmp $t/holes.xax $t/control.xax
+"$xaxc" edit $d/edit-order-cycle-base.xax $d/edit-order-cycle.record $t/record.xax; echo $?          # 1
+: > $t/text; "$xaxc" edit $d/edit-order-base.xax $t/cycle.xax $t/text; cat $t/text                   # the rejection
+```
+
+No test module runs these: the suite's native tests use the pinned seed, which keeps the old behaviour until the
+release rotates it.
+
+### Evidence
+
+EXECUTED, Linux x86-64 (WSL Ubuntu 24.04), 2026-12-24:
+
+- `evolve.sh apply` of `../../0060-edit-define-order.batch` with the pinned seed; `evolve.sh check` passes.
+- C1 = C2, sha256 `c16dc49c2114f3ccbc5b0e00c1ad3456662ac24a91e437900f7a121998ab8e36`, 25,244,762 bytes; C1's `verify`
+  accepts the driver (sha256 `661ce62b44eadbd36d3ad5764337600ad4516a36739fe9f00fd4eefc86b5bee5`).
+- The commands above with C1, and the "Unchanged driver" column with the pinned seed.
+
+EXECUTED, Windows 11, with a Windows compiler cross-built from this driver:
+
+- The commands above.
+- `evolve.sh replay --jobs 3`: 469 of 469 transactions give the committed stores.
+- 132 batch files outside the ledger (the oracle's slices among them) applied with the previous compiler and with this
+  one: the same exit status and bytes for each. 44 other batch files had no matching base store here: NOT RUN.
+- 240 generated call graphs (4 to 10 functions, a few replacements and definitions in random order) against the same
+  batch in dependency order: two batches rejected under the limit ADR-432 amendment 1 states, one batch the previous compiler
+  dropped in either order and this one applies, and otherwise equal bytes or a rejection of a cycle.
+
+MEASURED, Windows 11, three alternating runs, previous compiler against this one, on the driver store before the
+change: applying `0060-edit-define-order.batch` 19.4 s against 19.3 to 19.6 s; the function list 17.2 to 17.7 s against
+17.0 to 17.1 s.

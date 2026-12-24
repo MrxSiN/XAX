@@ -942,6 +942,13 @@ replaced reference). A signature change redefines the callers in the same batch.
 recursion group are not rebuilt yet (`WORKSPACE-RECURSION-REBUILD`). Any function's view given back this way makes the
 same store.
 
+`define` blocks may stand in any order, except that `entity=@name` names a definition earlier in the batch (ledger 0060,
+ADR-432 amendment 1). When a definition or a rebuild can never be written because each waits for another (a replacement
+that calls a function rebuilt to call it, or a record that makes two store objects name each other), the edit rejects
+`XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-DEPENDENCY-CYCLE`, and writes no candidate. One case rejects without a cycle in
+the finished store: a replaced function that calls another replaced one is still rebuilt, and a replacement that calls a
+caller of it waits for that rebuild. Replace the calling function in an earlier batch.
+
 A value is `P<i>`, `N<i>`, `N<i>.R<k>` or `@<id>` (`.R<k>`). Every old operation, value, operand, edge argument
 and type a mutation's preconditions need is read from the store, as `LocalMutationSession` does; the translated
 transaction is an edit record, applied by the same engine, so a stale root rejects
