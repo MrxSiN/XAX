@@ -13,7 +13,7 @@ with edge cases for that mode.
 sh compiler/tests/fixtures/obligations/run.sh
 ```
 
-The runner applies `obligations.batch` and `edges.batch` to `compiler/bootstrap/evolution/ledger-tool/seed.xax` with
+The runner applies `obligations.batch`, `edges.batch` and the two limits batches to `compiler/bootstrap/evolution/ledger-tool/seed.xax` with
 the host's pinned seed, requires `xaxc verify` to accept both results and builds the oracle. It runs every harness row
 and every obligation, and compares the two transcripts with `expected.txt` and `check-expected.txt` byte for byte (exit
 0 on a match, 1 with a diff otherwise).
@@ -67,6 +67,14 @@ none) and the tag. The subject without a precondition (7084) traps on the divisi
 | `decline_subject` | `pointer.address` is outside the oracle: `unknown` |
 | `stack_reset`, `aggregate_reset` | stack memory and aggregates over every input of one process |
 | `entry_block` | a subject whose entry block is not the first |
+
+## The oracle's limits
+
+`limits.batch` (verified) and `limits-unverified.batch` hold subjects at and past each
+[limit of the oracle](../../../bootstrap/oracle/README.md#limits); `limits.txt` and `limits-unverified.txt` list their
+checks, `limits-run.txt` four direct runs, and `limits-expected.txt` the lines. `xaxc verify` of the 0059 seed declines a
+call of 62 or more values and a `stack.alloc` of an extent near 2^64, so those subjects are not verified; the oracle
+reads a store without verifying it. `burn` needs about 30 seconds: it spends the budget of one check.
 
 ## Changing them
 

@@ -1,8 +1,9 @@
 #!/bin/sh
 # sh run.sh: the behavioural-obligation conformance fixtures (README.md; ADR-452).
-# Applies obligations.batch and edges.batch to the ledger tool's seed store and verifies both results. Then: every
-# harness row on the native oracle, compared with expected.txt, and every obligation in the oracle's check mode (one
-# process per obligation), compared with check-expected.txt; both byte for byte. The logic is XAX (the batches and the
+# Applies obligations.batch, edges.batch and limits.batch to the ledger tool's seed store and verifies the results. Then:
+# every harness row on the native oracle, compared with expected.txt, every obligation in the oracle's check mode (one
+# process per obligation), compared with check-expected.txt, and the oracle's own limits, at and past each one, compared
+# with limits-expected.txt; all byte for byte. The logic is XAX (the batches and the
 # oracle); this script only starts processes, which no XAX host function can do.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
@@ -19,6 +20,11 @@ trap 'rm -rf "$work"' EXIT
 "$xaxc" verify "$work/fx.xax" "$work/verify.record"
 "$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/edges.batch" "$work/edges.xax"
 "$xaxc" verify "$work/edges.xax" "$work/edges.record"
+"$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/limits.batch" "$work/limits.xax"
+"$xaxc" verify "$work/limits.xax" "$work/limits.record"
+# Not verified: xaxc verify declines a call of 62 or more values (exit 2) and a stack.alloc this large, and the oracle
+# reads a store without verifying it.
+"$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/limits-unverified.batch" "$work/limits-unverified.xax"
 "$xaxc" resolve "$bootstrap/oracle/$oracle" "$work/oracle.xax"
 "$xaxc" build "$work/oracle.xax" "$work/xax_oracle$exe" "$work/provenance"
 chmod 755 "$work/xax_oracle$exe"
@@ -42,6 +48,20 @@ for list in fx:checks edges:edges; do
     done < "$here/${list#*:}.txt"
 done
 
+# The limits: check mode first, then direct runs (<tag> <store> <function> <argument> in limits-run.txt), a run's line
+# being <tag> <exit> <output bytes> <start of the output>. A trap payload is long, so lines are cut.
+for list in limits limits-unverified; do
+    while read -r tag subject post; do
+        st=0; "$work/xax_oracle$exe" check "$work/$list.xax" "$subject" "$post" > "$work/row" 2>&1 || st=$?
+        echo "$tag $st $(tr -d '\r' < "$work/row" | cut -c1-100)" >> "$work/limits"
+    done < "$here/$list.txt"
+done
+while read -r tag store cid a; do
+    st=0; "$work/xax_oracle$exe" run "$work/$store.xax" "$cid" "$a" > "$work/row" 2>&1 || st=$?
+    tr -d '\r' < "$work/row" > "$work/text"
+    echo "$tag $st $(($(wc -c < "$work/text"))) $(tr '\n' ' ' < "$work/text" | cut -c1-60)" >> "$work/limits"
+done < "$here/limits-run.txt"
+
 failed=0
 compare() {  # <transcript> <expected file>
     if cmp -s "$1" "$here/$2"; then
@@ -54,4 +74,5 @@ compare() {  # <transcript> <expected file>
 }
 compare "$work/transcript" expected.txt
 compare "$work/checks" check-expected.txt
+compare "$work/limits" limits-expected.txt
 exit "$failed"
