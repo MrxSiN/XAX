@@ -863,7 +863,7 @@ that gives `alloc` an address in the module's memory. The release 0059 seed reje
 xaxc build compiler/bootstrap/evolution/native/0060/wasm-heap-view.xax m.wasm m.provenance
 node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
 const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
-imports["xax-wasm-memory-v1"]={alloc:()=>32768};
+imports["xax-wasm-memory-v1"]={alloc:()=>32768,free:()=>{}};
 process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("m.wasm")),imports))' ; echo $?
 ```
 
