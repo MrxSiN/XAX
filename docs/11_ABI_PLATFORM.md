@@ -765,6 +765,16 @@ An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member li
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
+The Wasm family lowers `rotate.right` for a target that lists it (ADR-519). Widths 32 and 64 use `i32.rotr` and `i64.rotr`. Another width `N` with a zero amount copies the value; otherwise it ORs the right shift by `k` with the left shift by `N - k` and truncates to `N` bits. The result equals `XAX_SPEC.md` §4.2's for every width from 1 to 64.
+
+The family lowers `call.group_member` (`XAX_SPEC.md`, recursion groups) as a direct call of the member, for a target that lists `call.direct`, so recursion groups build. `WASM-REENTRANT-FRAME` still rejects stack storage and aggregate results in a recursive function.
+
+A function other than the module entry MAY have more than one machine result (ADR-519). The function type then lists the results in declaration order (WebAssembly multi-value), and proof results have no wasm value. None of them may be an aggregate or a sum (`WASM-ABI-VALUE`). The module entry keeps at most one machine result, and the legacy core-module targets are unchanged (`WASM-ABI-BITS`). The rule covers calls between the program's own functions. A foreign declaration has at most one machine result on every Wasm target: a call of a declaration with two or more rejects with `WASM-ABI-VALUE` (`WASM-ABI-BITS` on the legacy core-module targets), and the record names the declaration and its number of machine results. A function type whose parameters and machine results number more than 61 together declines (exit 2).
+
+`heap_view` lowers to a null test with `unreachable`, then the base pointer (ADR-519). The extent of a pointer is the one the verifier proves. A borrowed view triple among a function's parameters or a node's results gives its pointer the token type's extent. `address.offset` and `pointer.cast` derive an extent as they do for stack storage, and `pointer.rebase` states one. A view pointer passed over block edges keeps the extent that all its edges agree on, and has none when they differ. A checked access traps outside that extent. `pointer.rebase` traps unless the address lies in the view at a multiple of the result's alignment (ADR-092); a 64-bit address rejects (`WASM-ADDRESS-POINTER-WIDTH`). A stack pointer passed over a block edge still has no extent (`WASM-CHECKED-POINTER-EXTENT`).
+
+The family lowers the `xax-host-v1` memory members (§19.2b) with `memory.grow` (ADR-519). `commit` and `reserve` take `(bits<64>, memory) -> (ptr, heap owner, memory)` with an allocator contract whose size input is the operand and whose alignment is at most 65536. `free` takes `(ptr, view or heap owner, memory) -> (bits<64>, memory)` with a deallocator contract. An allocation takes `ceil(size / 65536)` new pages and returns their address. It returns null when the size is 0 or above `2^32 - 1`, or when the host refuses to grow the memory; `heap_view` then traps. `free` returns 0 and keeps the memory. Static storage stays below 65536 in the initial page, allocations start at 65536, and no memory is reused, so blocks never overlap. Any other `xax-host-v1` declaration rejects with `WASM-FOREIGN-ABI`. A host that holds a `Uint8Array` over `memory.buffer` must make a new one after a call, because growing the memory detaches it.
+
 Target `wasm32-wasi-v1` adds `call_foreign` under the `wasm32-import` ABI: a declaration's `library` is the wasm import module and its `name` the field. Value types follow the wasm32 general profile (pointers are i32 linear-memory addresses). The module exports `_start` and `memory`; the entry takes and returns no machine values; termination is the program's explicit `proc_exit`. The WASI host is a platform-required runtime (UR-002); no JavaScript glue is generated or required.
 
 Bounded package: `xax_platform.wasi_preview1_api` (`args_sizes_get`, `fd_write`, `proc_exit`). `fd_write` iovec buffer words are exposed addresses (`pointer_address`, ADR-081); its declaration takes the buffer storage's memory effect as a second memory input/output so the buffer cannot end before the call. APIs that need provenance-carrying pointers reloaded from memory wait on OI-37.
@@ -822,7 +832,7 @@ Each read is treated like a call for allocation.
 ### 19.2b `xax-host-v1` host families
 
 A foreign declaration with ABI `xax-host-v1` names one host member; its lowering belongs to the target, so one store
-builds for Linux and Windows (ADR-400, ADR-471, ADR-473). ADR-400's memory members have library `xax` (`commit`,
+builds for Linux and Windows (ADR-400, ADR-471, ADR-473). The Wasm family lowers the memory members only (§18). ADR-400's memory members have library `xax` (`commit`,
 `reserve`, `free`). The H1 members have the family as library and the member as name, and are recognized by name and
 machine-operand count:
 

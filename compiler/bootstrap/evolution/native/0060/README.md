@@ -823,3 +823,222 @@ parameters.
 EXECUTED 2026-12-24, Linux x86-64: the pinned seed and the release 0060 compiler (25,139,274 bytes) make the same store
 and the same program (1,536 bytes, SHA-256 `970109c4f6970dbb…`), which exits 42 under Wine 9.0 (three runs). NOT RUN:
 Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs this store.
+
+## `wasm-rotate`: `rotate.right` and 64-bit division on WASI (ADR-519, issue #299)
+
+`wasm-rotate.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. Its target
+lists `call.foreign`, `bit.xor`, `udiv`, `urem`, `int.truncate`, `int.zero.extend` and `rotate.right`. A pure function
+runs 1,000 rounds of a 64-bit rotate, xor, divide, remainder and a 17-bit rotate; the entry passes its result modulo
+251 to `proc_exit`. It was made by a scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowering builds a module that exits 14; the release 0059 seed declines it (exit 2). From the
+repository root, with `$xaxc` a compiler that has the lowering:
+
+```sh
+t=$(mktemp -d)
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-rotate.xax $t/rotate.wasm $t/prov
+node --no-warnings -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));console.log(w.start(new WebAssembly.Instance(m,w.getImportObject())))" $t/rotate.wasm
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built by one batch from the driver with SHA-256
+`5e1fef1e...` (C1 = C2).
+
+- `verify` accepts the candidate driver and the fixture. The module is 456 bytes, passes `WebAssembly.validate` and
+  exits 14; the native oracle gives 14 for the hash function.
+- Differential against the native oracle under Node, no mismatch: every rotate amount at every width 1 to 64 (29,120
+  calls); and at every width 1 to 64, sampled rotate amounts, `bit.xor`, `bit.and`, `bit.or`, `udiv`, `urem`,
+  `int.truncate` and `int.zero.extend`, zero divisors included (a trap in both). The harness is scratch code.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_raw_images` and `test_browser_pages` (740 subtests) pass with the candidate compiler in place of the seed.
+- NOT RUN: Windows, wabt, a browser. No automated test runs this store.
+
+## `wasm-multivalue`: recursion groups and several results on WASI (ADR-519, issue #299)
+
+`wasm-multivalue.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. Two members
+of a recursion group call each other 100 times and return three results (64, 32 and 64 bits). The entry calls the
+first member, folds the three results and passes the fold modulo 251 to `proc_exit`. It was made by a scratch script
+over the reference's graph builder (not committed).
+
+A compiler with the lowerings builds a module of 726 bytes that exits 17, the value of the same recursion computed
+outside XAX. The release 0059 seed and the driver with SHA-256 `5e1fef1e...` reject it (exit 1). The commands are
+those of `wasm-rotate` with this store.
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+three batches: `rotate.right`, then `call.group_member`, then several results (C1 = C2 after the second and the third).
+
+- `verify` accepts each candidate driver and the fixture.
+- Recursion groups: the factorial and the two even/odd programs of `test_xax_recursion` give modules byte for byte
+  equal to the reference's (181, 277 and 277 bytes). A recursive function with a stack allocation is rejected with
+  `WASM-REENTRANT-FRAME`, as by the reference.
+- Several results, against the native oracle under Node, no mismatch in 448 calls: two, five and three results of mixed
+  widths, a proof result between two machine results, unused results, results carried round a loop, and a recursion
+  group entered from outside.
+- An entry with two results and a callee with an aggregate among its results are rejected with `WASM-ABI-VALUE`; a
+  legacy target rejects two results with `WASM-ABI-BITS`, as before. A foreign declaration's module is unchanged.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_wasm_links`, `test_xax_wasm_rebase`, `test_xax_wasi` and `test_xax_recursion` pass (23 tests).
+  `test_xax_selfhost_general_build` has the same failures with both compilers at 24 wasm trials. At 200 wasm and 60
+  raw trials, `test_browser_pages` and `test_raw_images` also fail on the fault `two_returns` (12 subtests): the new
+  compiler builds what the reference rejects.
+- NOT RUN: Windows, a browser, a benchmark.
+
+## `wasm-heap-view`: heap views and pointer extents on WASI (ADR-519, issue #299)
+
+`wasm-heap-view.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It takes a
+16-byte view from the host import `xax-wasm-memory-v1` / `alloc`, fills it, reads it through a callee's view
+parameters, through a returned view, through an offset pointer in a later block and through a `pointer.rebase` window,
+and passes the sum modulo 101 to `proc_exit`. It was made by a scratch script over the reference's graph builder (not
+committed).
+
+A compiler with the lowering builds a module of 857 bytes. It exits 55, the value computed outside XAX, under a host
+that gives `alloc` an address in the module's memory. The release 0059 seed rejects the store (exit 1).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-heap-view.xax m.wasm m.provenance
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
+imports["xax-wasm-memory-v1"]={alloc:()=>32768,free:()=>{}};
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("m.wasm")),imports))' ; echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+five batches: the three above, then the pointer extents, then `heap.view` and `pointer.rebase` (C1 = C2).
+
+- `verify` accepts the candidate driver and the fixture.
+- A test module with host-chosen offsets, 100 runs: checked loads of 1 and 4 bytes through a parameter view, an offset
+  pointer in a later block, a returned view and a rebase window give the expected byte or trap exactly outside the
+  view's extent. A null allocation traps.
+- `pointer.rebase` over stack storage: 58 modules (alignments 1 and 4, extents 4 to 64, addresses inside, outside and
+  misaligned) are byte for byte the reference's and trap as ADR-092 states. A 64-bit address gives the reference's
+  `WASM-ADDRESS-POINTER-WIDTH` diagnostic.
+- A block that receives two different extents, and a `heap.view` larger than its allocation, are rejected by the build
+  with the verifier's rules (`MEMORY-PROVENANCE-PROVEN`, `HEAP-VIEW-BOUNDS`).
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_selfhost_general_build` has the same failures with the old and new compiler at 24 wasm trials, and the
+  several-results checks above still pass.
+- NOT RUN: Windows, a browser, a benchmark.
+
+
+## `wasm-host-memory`: `xax-host-v1` allocation on WASI (ADR-519, issue #299)
+
+`wasm-host-memory.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It
+allocates 200000, 65536 and 3 bytes with `xax-host-v1` `commit`, views each block whole, writes a mark at both ends of
+each, reads them back after all are written, frees the blocks and passes the sum modulo 101 to `proc_exit`. It was made
+by a scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowering builds a module of 864 bytes. It exits 7, the value computed outside XAX, with 7 pages of
+memory at the end. The release 0059 seed rejects the store (exit 1, `WASM-FOREIGN-ABI`).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-host-memory.xax m.wasm m.provenance
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("m.wasm")),w.getImportObject()))'
+echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+six batches: the five above, then the memory members (C1 = C2).
+
+- `verify` accepts the candidate driver and the fixture.
+- 192 allocations with sizes given by the host at run time (0, page boundaries, about `2^32`, up to `2^64 - 1`, and
+  random values): after each one the memory has the number of pages that the rule gives.
+- Blocks viewed whole keep their marks. A refused allocation (`2^32`, `0xffff0001` and `0xfffffffe` bytes) is null, and
+  its `heap.view` traps.
+- A 32-bit size, an alignment above 65536, another member name, a `free` without a 64-bit result and a `commit` with two
+  size operands reject with `WASM-FOREIGN-ABI`.
+- A constant size of `2^63` makes the build decline (exit 2). The release 0059 seed declines the same store, so the
+  decline is not from this lowering.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_selfhost_general_build` has the same failures with the old and new compiler at 24 wasm trials; at 200 wasm
+  and 60 raw trials only the `two_returns` checks fail, as with the multiple-results batch.
+- The Wasm link, rebase, WASI and web tests pass (23 tests).
+- NOT RUN: Windows, a browser, a benchmark.
+
+## `wasm-jsonmin`: jsonmin on WASI (ADR-519, issue #299)
+
+`wasm-jsonmin.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It holds the
+parser functions of `benchmarks/jsonmin.py` unchanged and a WASI process entry: two buffers from `xax-host-v1`
+`commit`, input from `fd_read`, output through `fd_write`, the exit status through `proc_exit`. It was made by a
+scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowerings builds a module of 38697 bytes. The release 0059 seed rejects the store (exit 1).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-jsonmin.xax jsonmin.wasm jsonmin.provenance
+printf '{ "a" : [1, 2] }' >in.json
+node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("jsonmin.wasm")),w.getImportObject()))' <in.json
+# {"a":[1,2]}
+```
+
+Two Node flags are part of the evidence below. They are host settings, not properties of the module:
+
+- `--no-turbo-fast-api-calls`: with Node 22.24's default flags, 7 of 100 runs of a four-byte input ended in a
+  segmentation fault of `node` (a garbage collection inside the fast call of `node:wasi` `fd_write`); 0 of 100 with the
+  flag.
+- `--stack-size=2000`: with the default stack, documents nested 200 deep pass and 300 deep end in
+  `RangeError: Maximum call stack size exceeded` (exit 1). Linear memory is not touched by the overflow.
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.24, the candidate driver of `wasm-host-memory`.
+
+- With standard input and output as files and again as pipes, exit status, standard output and standard error equal
+  `reference_jsonmin` for: the 30 cases of `tests/test_jsonmin.py`; 156 generated documents and mutations of them; a
+  document of 8390986 bytes, the same cut short and with a byte appended; and 7 inputs at the capacity and depth limits
+  (16 MiB, 16 MiB + 1, nesting 512, 513 and 100000, a 3 MiB string).
+- The Rust twin `benchmarks/jsonmin_rs/jsonmin.rs` (`rustc` 1.97.0, `wasm32-wasip1`, `-C opt-level=3`) matches the
+  reference on the same inputs.
+- NOT RUN: the wasi-sdk clang arm, Windows, a benchmark.
+
+## `wasm-foreign-results`: one machine result from a foreign declaration (ADR-519, issue #299)
+
+Both stores are program stores (build snapshots for `wasm32-wasi-v1`), not ledger transactions. Each entry calls a host
+import with 3 and passes its first result to `proc_exit`. They were made by a scratch script over the reference's graph
+builder (not committed).
+
+| Store | Import | A driver with the rule |
+|---|---|---|
+| `wasm-foreign-one-result.xax` | `env.one`, one machine result and a proof result | builds 141 bytes; exit 7 when the host gives `x + 4` |
+| `wasm-foreign-two-results.xax` | `env.two`, two machine results and a proof result | rejects, `XAX.WASM.ABI` / `WASM-ABI-VALUE`, naming the declaration and the count 2 |
+
+The release 0059 seed accepts and builds both. From the repository root, with `$xaxc` a compiler that has the rule:
+
+```sh
+t=$(mktemp -d)
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-one-result.xax $t/one.wasm $t/prov
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
+imports.env={one:x=>x+4};
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(process.argv[1])),imports))' $t/one.wasm
+echo $?
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-two-results.xax $t/two.wasm $t/prov; echo $?  # 1
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64 (WSL 2), Node 22.12, the driver with all seven `0060-wasm-*` transactions (C1 = C2;
+C1 is 25217194 bytes, SHA-256 `49b2b318...`).
+
+- `verify` accepts the driver and both fixtures. The control exits 7 under Node; the other store rejects with the record
+  above.
+- Scratch probes (not committed): declarations with 2, 3 and 9 machine results, mixed widths, a proof result before or
+  between them, a call in a called function, the `wasm32-core-module-v2`, browser and legacy targets all reject, the
+  legacy one with `WASM-ABI-BITS`. Controls with no or one machine result build or reject alike with the unchanged driver,
+  after six batches and after seven.
+- A scan of the earlier committed stores and the WASI and web platform packages, and a search of the test sources,
+  found no `wasm32-import` declaration with more than one machine result.
+- The repository's 456 `.xax` stores under 2,000,000 bytes resolve, build and verify identically with the compiler of
+  the unchanged driver and the new one, except the five other `wasm-*` fixtures, which now build, and
+  `wasm-foreign-two-results.xax`, which now rejects.
+- NOT RUN: Windows, a browser, stores of 2,000,000 bytes and more in that comparison.

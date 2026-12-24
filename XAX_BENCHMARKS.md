@@ -54,6 +54,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.0b Android application leadership workload: `jsonmin` in an APK (declared 2026-11-27, ADR-430, ADR-431)](#150b-android-application-leadership-workload-jsonmin-in-an-apk-declared-2026-11-27-adr-430-adr-431)
     - [15.0c Android parity workload: counter cold start with a null arm (declared 2026-11-27, ADR-430)](#150c-android-parity-workload-counter-cold-start-with-a-null-arm-declared-2026-11-27-adr-430)
     - [15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)](#150d-null-arm-re-measurement-of-the-r4-evidence-the-r6-rows-cite-declared-2026-12-16-adr-430-oi-70-n6)
+    - [15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)](#150e-webassemblywasi-application-leadership-workload-jsonmin-declared-2026-12-24-issue-299-not-run)
     - [15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)](#151-u13-linux-filestat-measured-2026-10-02)
     - [15.2 OI-37 `chains`: arena + index versus pointer links (MEASURED, 2026-10-02)](#152-oi-37-chains-arena--index-versus-pointer-links-measured-2026-10-02)
     - [15.3 After ADR-091 (OI-38 step 1): `filestat` and `chains` re-measured (MEASURED, 2026-10-02)](#153-after-adr-091-oi-38-step-1-filestat-and-chains-re-measured-measured-2026-10-02)
@@ -663,6 +664,39 @@ writes a new file, named here.
 - **Harness logic.** `linux_harness.py`, `android_jsonmin.py` and the JVM harness stay in Python: they start and time
   processes, which an XAX host program cannot do (§15.0b "Host logic"). The JVM harness was deleted from the
   repository (`591da7a`) and runs from that history.
+
+#### 15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)
+
+Declared before any cited run (ADR-430 (5)). No benchmark run has been made, and the `wasm32-wasi` row claims
+nothing from this section. The XAX arm builds with a driver that has [ADR-519](XAX_DECISIONS.md)'s lowerings.
+
+- **Workload.** `benchmarks/jsonmin.py`'s contract over `benchmark_document(8 MiB, seed=125)` on standard input, the
+  Linux x86-64 row's leadership workload (§15.12). Every arm's output must equal `reference_jsonmin`.
+- **Arms.** Each is one `wasm32` WASI preview 1 command module:
+  - `xax`: the `jsonmin` graph for `wasm32-wasi-v1`, from
+    [`wasm-jsonmin.xax`](compiler/bootstrap/evolution/native/0060/README.md#wasm-jsonmin-jsonmin-on-wasi-adr-519-issue-299);
+  - `clang_wasi`: `benchmarks/jsonmin_c/jsonmin.c`, wasi-sdk `clang --target=wasm32-wasip1 -O2`;
+  - `rustc_wasi`: a Rust twin of `jsonmin.c`, `rustc -C opt-level=3 --target wasm32-wasip1`, in
+    `benchmarks/jsonmin_rs/jsonmin.rs` (a baseline arm that must be in Rust);
+  - `null`: `benchmarks/null_c/null.c` built as `clang_wasi` (ADR-430 (1)).
+- **Host and runtime.** The owner's Windows x86-64 PC, one stated Node version and its `node:wasi`. Every arm starts
+  a fresh `node` process with the same runner, input file and flags. The versions of Node, wasi-sdk and `rustc` are
+  recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash when a garbage
+  collection starts inside its fast `fd_write` call) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
+- **Metrics.** Wall time of the process (raw `wall_seconds_samples`), peak working set of the `node` process, and
+  module size in bytes.
+- **Protocol and verdict.** As the Linux row (§15.0d): 2 warm-up and 31 timed rounds, arms interleaved, role
+  `leadership`, `r4_device` the PC's name, the ADR-430 verdict of `compiler/bootstrap/verdict-tool`. Memory and size
+  gaps are stated in the row's blockers.
+- **Owner commands** (from the repository root; NOT RUN on Windows; `xaxc` is a driver with ADR-519's lowerings):
+
+```bat
+xaxc build compiler\bootstrap\evolution\native\0060\wasm-jsonmin.xax jsonmin_xax.wasm jsonmin_xax.provenance
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o jsonmin_clang.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o null.wasm compiler\benchmarks\null_c\null.c
+rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o jsonmin_rs.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
+node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',args:['jsonmin'],returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));process.exitCode=w.start(new WebAssembly.Instance(m,w.getImportObject()))" jsonmin_clang.wasm < input.json > out.json
+```
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
 
