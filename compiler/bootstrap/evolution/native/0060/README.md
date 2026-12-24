@@ -455,7 +455,11 @@ EXECUTED 2026-12-24, Linux x86-64 (WSL 2), the driver of `release/0060` with `00
 - MEASURED: `verify` of the unchanged driver store takes 18.5 s with both compilers (mean of eight alternating runs
   each; the runs span 16.5 to 20.9 s).
 
-NOT RUN: Windows, Wine. No automated test runs these stores.
+EXECUTED 2026-12-24, Windows 11 x86-64, the compiler that this driver cross-builds for Windows (SHA-256 `87579331...`):
+`verify`, `resolve` and `build` reject the three stores of the table and accept `foreign-export-machine-only`, which
+builds to the same 1,536 bytes. The pinned Windows seed accepts all four.
+
+NOT RUN: Wine. No automated test runs these stores.
 
 ## `contract-owned`: a resource type that its contract owns (ADR-503)
 
