@@ -152,7 +152,10 @@ conformance and differential tests cover it.
 
 ## 4. Soundness argument, by rule
 
-On paper and short; a mechanized proof of the core rules (G1–G6) is not done (§6).
+On paper and short. For G1–G4 and G6 in one subset (stack storage, checked and unchecked access, blocks and loops) a
+[Lean proof](../compiler/assurance/README.md) is machine-checked
+([ADR-524](../XAX_DECISIONS.md#adr-524--a-machine-checked-model-of-the-core-memory-rules-in-lean-4-issue-348-release-0060-2026-12-24)). It is a proof about a model of
+the rules, not about the verifier's code: the bullets below remain the argument for the verifier itself.
 
 - **Provenance (G1, G11).** Every pointer value carries a storage fact: it comes from an allocation, a view or a
   parameter's contract, and `address.offset`, `pointer.cast` and `pointer.rebase` only narrow it. No operation creates
@@ -188,7 +191,10 @@ On paper and short; a mechanized proof of the core rules (G1–G6) is not done (
 Tracked in [#348](https://github.com/MrxSiN/XAX/issues/348)
 ([ADR-511](../XAX_DECISIONS.md#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)):
 
-- a mechanized proof (Lean or Coq) of G1–G6, which waits for the owner's decision on a proof tool;
+- a mechanized proof about the verifier's code, or a proved link from it to the model of
+  [`compiler/assurance/`](../compiler/assurance/README.md);
+- a mechanized proof of G5, and of G1–G6 for calls, foreign edges, heap views, arenas, records, links, raw and atomic
+  operations and resource operations, which the model leaves out;
 - several cases for every rule: the corpus covers each guarantee and the `ATOMIC-*` and `RESOURCE-*` families, not every
   rule the verifier has;
 - a release tool that enforces the gate of §5.
