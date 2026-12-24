@@ -853,10 +853,10 @@
       "blockers": [
         "hardware execution is one integer kernel (a 16384-record fingerprint) on one Windows host; the earlier kernels (collatz, mix, trap) ran only on Mesa llvmpipe (OI-34, OI-44)",
         "SPIR-V/Vulkan only; no PTX, Metal, or DXIL package",
-        "dispatch-loop lowering: Collatz is 6.9x an equivalent glslang kernel on llvmpipe; structured lowering of reducible CFGs is next",
+        "kernels outside the structured class of ADR-515 keep the dispatch-loop lowering; the pinned 0059 seed uses it for every kernel",
         "integer words only: no floats, 64-bit integers, calls, workgroup memory, barriers, or atomics",
-        "the XAX Vulkan host is Windows-only, does a single dispatch and destroys no Vulkan objects; the SPIR-V build request it is paired with is made with Python reference constructors (the native edit interface cannot retarget a request)",
-        "no GPU timing or comparison arm, so no performance, memory or R6 evidence"
+        "the XAX Vulkan hosts are Windows-only; the SPIR-V build request they are paired with is made with Python reference constructors (the native edit interface cannot retarget a request)",
+        "no GPU timing has run: the comparison with glslang and DXC kernels is declared (XAX_BENCHMARKS.md §15.0g, NOT RUN), so no performance, memory or R6 evidence"
       ],
       "not_applicable": {
         "dynamic_linking": "a SPIR-V module is loaded whole by the Vulkan driver; there is no symbol-level dynamic linking"
