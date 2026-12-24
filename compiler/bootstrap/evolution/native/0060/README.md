@@ -416,6 +416,51 @@ EXECUTED 2026-12-24, Linux x86-64, on the driver of `release/0060` after #495:
 
 NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
 
+## `foreign-export`: the same rule at the signatures of exported functions (ADR-514)
+
+| Batch | Store | Change |
+|---|---|---|
+| `0060-foreign-exports` | the driver | `FOREIGN-CALL-CODE-POINTER` at the signature of an exported function |
+
+An exported function is one that a `TARGET` carrier or a package's build entry names. A carrier names a function when its
+identity holds the function's CID, as 32 bytes or as 64 hexadecimal digits of a JSON text with the escapes read. The walk
+of the store runs once, beside the `bounded-stack` pass, and the record is written when the function's graph is verified:
+its entity is that graph and its actual value the refused parameter or result type. `xax_op_typing.xax` checks
+operations, not modules, and is unchanged.
+
+Program stores on `../0056/pe-icon-none.xax`. Each adds a function as a module member and a `windows-pe-export-v1`
+member that names it.
+
+| Store | The exported function | `xaxc verify` |
+|---|---|---|
+| `foreign-export-machine-only` | takes a pointer to a `(bits32) -> (bits32)` function | accepts |
+| `foreign-export-parameter` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-export-result` | returns a pointer to a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
+| `foreign-export-through-pointer` | takes a pointer to a pointer to such a function | `FOREIGN-CALL-CODE-POINTER` |
+
+The types' object bytes are those of the `foreign-boundary-callback` stores; the carrier's bytes, which hold the
+function's CID, came from a scratch encoder (not committed).
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64 (WSL 2), the driver of `release/0060` with `0060-foreign-exports`:
+
+- `verify` accepts the changed driver. Built by the pinned seed, it rebuilds itself byte for byte (25,239,770 bytes,
+  SHA-256 `308c39e6...`).
+- The four stores give the table's results with that compiler, by `verify`, `resolve` and `build`. The accepted program
+  builds to the same 1,536 bytes as with the unchanged driver (SHA-256 `d38da420...`).
+- The repository's 458 `.xax` stores under 2,000,000 bytes, the 107 `declared_rejections` fixtures among them, resolve,
+  build and verify with the same exit codes, records and artifacts as with the unchanged driver. The 13 larger stores
+  give the same `verify` results.
+- MEASURED: `verify` of the unchanged driver store takes 18.5 s with both compilers (mean of eight alternating runs
+  each; the runs span 16.5 to 20.9 s).
+
+EXECUTED 2026-12-24, Windows 11 x86-64, the compiler that this driver cross-builds for Windows (SHA-256 `87579331...`):
+`verify`, `resolve` and `build` reject the three stores of the table and accept `foreign-export-machine-only`, which
+builds to the same 1,536 bytes. The pinned Windows seed accepts all four.
+
+NOT RUN: Wine. No automated test runs these stores.
+
 ## `contract-owned`: a resource type that its contract owns (ADR-503)
 
 | Batch | Store | Change |
