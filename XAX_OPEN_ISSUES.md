@@ -4095,7 +4095,7 @@ whose inputs differ from the function's parameters. The callee then runs on valu
 allowed: an integer arrives where it expects a proven pointer.
 
 `function.address` gave every XAX function the same type, `ptr<opaque<function>>`, and `call.indirect` checked its
-operands only against its own contract. [`XAX_SPEC.md` §4.4](XAX_SPEC.md#44-callable-contracts) says callable values
+operands only against its own contract. [`XAX_SPEC.md` §4.4](XAX_SPEC.md#44-pointer-and-function-types) says callable values
 reference their contract, but nothing tied the address to the function it came from.
 
 ### Fixed Constraints

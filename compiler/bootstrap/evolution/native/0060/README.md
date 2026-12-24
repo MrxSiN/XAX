@@ -741,6 +741,18 @@ NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24), exit
 handler, not their cleanup. Not known until it runs on Windows: whether XAML accepts delegates that are not agile,
 whether it releases the handler at `remove_Loaded`, and whether the manifest above is enough.
 
+EXECUTED 2026-12-24, Windows 11 x86-64, startup failure: the same PE beside a scratch DLL (not committed) in place of the
+bootstrap DLL, which prints a line for each call; three runs each. The program undoes the steps it had done and leaves
+with the failed step's number:
+
+| `MddBootstrapInitialize2` of the scratch DLL | Failed step | Exit | `MddBootstrapShutdown` |
+|---|---|---:|---|
+| returns `E_FAIL` | bootstrap | 2 | not called |
+| returns `S_OK` and does nothing | `Application` statics (the class is not registered), after `RoInitialize` and the class names | 5 | called once |
+
+The program with the real DLL also exits 74 without the manifest on this host (three runs). NOT RUN on Windows: a failure
+inside the callback (exits 11 to 21); the scratch variant above ran under Wine only.
+
 ### Metadata
 
 The IIDs, method order and signatures come from `metadata/Microsoft.UI.Xaml.winmd` of the NuGet package
