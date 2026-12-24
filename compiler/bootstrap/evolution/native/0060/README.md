@@ -962,3 +962,45 @@ EXECUTED 2026-12-24, Linux x86-64, Node 22.24, the candidate driver of `wasm-hos
 - The Rust twin `benchmarks/jsonmin_rs/jsonmin.rs` (`rustc` 1.97.0, `wasm32-wasip1`, `-C opt-level=3`) matches the
   reference on the same inputs.
 - NOT RUN: the wasi-sdk clang arm, Windows, a benchmark.
+
+## `wasm-foreign-results`: one machine result from a foreign declaration (ADR-519, issue #299)
+
+Both stores are program stores (build snapshots for `wasm32-wasi-v1`), not ledger transactions. Each entry calls a host
+import with 3 and passes its first result to `proc_exit`. They were made by a scratch script over the reference's graph
+builder (not committed).
+
+| Store | Import | A driver with the rule |
+|---|---|---|
+| `wasm-foreign-one-result.xax` | `env.one`, one machine result and a proof result | builds 141 bytes; exit 7 when the host gives `x + 4` |
+| `wasm-foreign-two-results.xax` | `env.two`, two machine results and a proof result | rejects, `XAX.WASM.ABI` / `WASM-ABI-VALUE`, naming the declaration and the count 2 |
+
+The release 0059 seed accepts and builds both. From the repository root, with `$xaxc` a compiler that has the rule:
+
+```sh
+t=$(mktemp -d)
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-one-result.xax $t/one.wasm $t/prov
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
+imports.env={one:x=>x+4};
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(process.argv[1])),imports))' $t/one.wasm
+echo $?
+"$xaxc" build compiler/bootstrap/evolution/native/0060/wasm-foreign-two-results.xax $t/two.wasm $t/prov; echo $?  # 1
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64 (WSL 2), Node 22.12, the driver with all seven `0060-wasm-*` transactions (C1 = C2;
+C1 is 25217194 bytes, SHA-256 `49b2b318...`).
+
+- `verify` accepts the driver and both fixtures. The control exits 7 under Node; the other store rejects with the record
+  above.
+- Scratch probes (not committed): declarations with 2, 3 and 9 machine results, mixed widths, a proof result before or
+  between them, a call in a called function, the `wasm32-core-module-v2`, browser and legacy targets all reject, the
+  legacy one with `WASM-ABI-BITS`. Controls with no or one machine result build or reject alike with the unchanged driver,
+  after six batches and after seven.
+- A scan of the earlier committed stores and the WASI and web platform packages, and a search of the test sources,
+  found no `wasm32-import` declaration with more than one machine result.
+- The repository's 456 `.xax` stores under 2,000,000 bytes resolve, build and verify identically with the compiler of
+  the unchanged driver and the new one, except the five other `wasm-*` fixtures, which now build, and
+  `wasm-foreign-two-results.xax`, which now rejects.
+- NOT RUN: Windows, a browser, stores of 2,000,000 bytes and more in that comparison.
