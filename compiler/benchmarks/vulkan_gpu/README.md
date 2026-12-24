@@ -53,7 +53,7 @@ of the kernel (`const N11 3266489910`) makes 16383 records differ, so the check 
 
 `vkhost.batch` above is unchanged. The benchmark declared in
 [XAX_BENCHMARKS.md §15.0g](../../../XAX_BENCHMARKS.md#150g-gpu-fingerprint-kernel-xax-against-glslang-and-dxc-on-two-devices-declared-2026-12-24-issue-301-not-run)
-uses these files; its commands are there. No timing has run.
+uses these files; its commands and the link to its result are there.
 
 - `vkbench.batch`: the host, on the same base as `vkhost.batch`. It reads up to 65,535 bytes of five concatenated SPIR-V
   modules from standard input and splits them at the magic word; creates a query pool, five pipelines and five

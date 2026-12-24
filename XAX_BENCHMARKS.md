@@ -98,6 +98,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
     - [15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298)
     - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
+    - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -669,6 +670,8 @@ writes a new file, named here.
 
 #### 15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)
 
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
 Declared before any cited run (ADR-430 (5)). No benchmark run has been made, and the `wasm32-wasi` row claims
 nothing from this section. The XAX arm builds with a driver that has [ADR-519](XAX_DECISIONS.md)'s lowerings.
 
@@ -711,6 +714,8 @@ node compiler\benchmarks\wasi_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out comp
 ```
 
 #### 15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
 
 Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `browser-web` row claims nothing from
 this section. Why the program has this form:
@@ -797,6 +802,8 @@ node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compi
 - **NOT RUN.** Every timed run; Firefox, Safari and mobile browsers; hosts other than the PC above.
 
 #### 15.0g GPU fingerprint kernel: XAX against glslang and DXC on two devices (declared 2026-12-24, issue #301; NOT RUN)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
 
 Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `gpu-spirv-cuda-metal-dxil` row claims
 nothing from this section. The hosts were run for correctness only; no timestamp value from those runs is reported or
@@ -1502,6 +1509,8 @@ gcc -O2 0.0622, rustc -O3 0.0624. XAX is 0.716x the fastest other arm, so the le
 
 #### 15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)
 
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
 Declared before any cited run (ADR-430 (5)). Nothing below has run as evidence. It replaces neither §15.41 nor §15.42.
 Amended 2026-12-23, before any cited run: the compiler under test has the deeper prefetch and no loop rotation, which
 ADR-501 does not adopt. Arms, placements and analysis are unchanged.
@@ -1625,6 +1634,52 @@ Every sample, in round order (user seconds; peak RSS in KiB):
 | `build` | after | 122.58, 128.79, 107.86, 162.57, 127.31 | 2,884,560, 2,884,612, 2,883,804, 2,883,852, 2,884,208 |
 
 Read the memory columns only. Other processes shared the machine during the run: user time for one arm of `build` varies by more than 50 s between rounds, more than the difference between the arms, so the times support no claim of a gain or a loss.
+
+#### 15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)
+
+The four benchmarks declared in §15.47, §15.0e, §15.0f and §15.0g, each run twice as declared, in one session on the
+owner's PC (Windows 11 Pro 10.0.26300, Ryzen 9 5900HS, 40 GB, mains power, "Balanced" plan). The PC was idle, WSL was
+shut down, and the CPU load read between the parts was 5% to 7%. Every output was correct and every process exited 0. No
+run was repeated or dropped. The verdicts are `xax_verdict`'s, computed from the committed files.
+
+**No workload passes.** `chains` passed in one of its two runs, and the declaration needs both. No replacement level
+changes.
+
+| Workload | Run | `xax` median | Fastest baseline, median | Ratio | One-sided p | Verdict (ADR-430) |
+|---|---:|---:|---|---:|---:|---|
+| Windows `chains` | 1 | 77.07 ms | `gcc-O3-soa`, 78.27 ms | 0.985 | 0.00008 | pass |
+| | 2 | 77.31 ms | `gcc-O2-soa`, 78.13 ms | 0.989 | 0.07 | fail: not significant |
+| WASI `jsonmin` | 1 | 156.5 ms | `clang_wasi`, 58.6 ms | 2.67 | 1 | fail: the samples give role parity |
+| | 2 | 156.8 ms | `clang_wasi`, 58.9 ms | 2.66 | 1 | fail: as run 1 |
+| Browser `jsonmin` | 1 | 124.0 ms | `clang_emscripten`, 29.4 ms | 4.22 | 1 | fail |
+| | 2 | 124.4 ms | `clang_emscripten`, 29.6 ms | 4.20 | 1 | fail |
+| GPU kernel, RTX 3060 | 1 | 5.12 µs | `c-glslang`, 5.12 µs | 1.00 | 0.96 | fail |
+| | 2 | 5.12 µs | `c-glslang`, 5.12 µs | 1.00 | 0.96 | fail |
+| GPU kernel, Radeon | 1 | 87.6 µs | `c-glslang_opt`, 24.2 µs | 3.61 | 1 | fail |
+| | 2 | 79.4 µs | `c-glslang`, 23.0 µs | 3.45 | 1 | fail |
+
+- **`chains`.** Code placement still moves the result by more than the lead. Medians per placement, in ms:
+
+  | Arm | Run 1 | Run 2 |
+  |---|---|---|
+  | `xax`, slots 0 to 3 | 76.7, 75.4, 77.6, 77.6 | 77.0, 75.2, 94.3, 77.6 |
+  | `gcc-O2-soa`, pads 0, 16, 32, 48 | 76.9, 79.0, 84.2, 76.6 | 76.7, 80.4, 78.7, 76.9 |
+  | `gcc-O3-soa`, pads 0, 16, 32, 48 | 76.9, 78.8, 89.5, 76.8 | 76.9, 92.6, 79.2, 76.8 |
+
+  `xax` is 0.77x `rustc-O3` in both runs. In §15.41 and §15.42 it was behind the gcc twin with the same data layout. The
+  chosen XAX binaries are `k` = 0, 1, 6 and 2. The release's later driver changes build the same four binaries.
+- **WASI.** Process start and module compilation take about 38 ms of every sample (the `null` arm), more than half of the
+  fastest baseline's time, so the declared role does not hold for this input. That stands as the result. Peak working
+  set: `xax` 54 MiB, both baselines 60 MiB. Module: `xax` 38,697 bytes, clang 27,873, rustc 51,043.
+- **Browser.** Chrome 159.0.8154.113. The whole page (`page_seconds_samples`) takes 0.68 s with `xax` and 0.60 s with both
+  baselines. Linear memory: `xax` 34.8 MB, Emscripten 33.7 MB, wasm-bindgen 26.5 MB.
+- **GPU.** Most RTX 3060 timestamps differ by a multiple of 1.024 µs, so a dispatch of about 5 µs cannot separate the arms there.
+  On the Radeon the difference is clear. The XAX kernel checks every load and store, and the others do not (§15.0g); how much of
+  the difference that explains was not measured.
+- **Evidence** (`compiler/benchmarks/`): `windows_chains_r4_2026-12-24_run1.json` and `_run2.json` with the raw
+  `windows_chains/samples_r4_run1.txt` and `_run2.txt`; `wasi_jsonmin_evidence.json` and `_run2.json`;
+  `web_jsonmin_evidence.json` and `_run2.json`; `vulkan_gpu_fingerprint_rtx3060_run1.json`, `_run2.json`,
+  `vulkan_gpu_fingerprint_radeon_run1.json` and `_run2.json`.
 
 ## Part III — Host setup
 
