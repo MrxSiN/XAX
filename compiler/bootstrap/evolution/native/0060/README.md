@@ -597,6 +597,82 @@ It is built and run like `winrt-delegate.xax`. EXECUTED 2026-12-24, Linux x86-64
 it exits 74 under Wine 9.0 (five runs). Two scratch mutants end at their checks: without the revoke, exit 9; with
 `Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows.
 
+### `winui-start`: `Application.Start` with the delegate (NOT RUN on Windows)
+
+`winui-start.xax` (made by `winui-start.batch` on `../0059/wndproc-static.xax`; `verify` accepts) is the WinUI 3
+program of issue #474. It has two delegates made as above: the `ApplicationInitializationCallback` given to
+`Application.Start`, and a `RoutedEventHandler` for a `TextBlock`'s `Loaded` event.
+
+1. `MddBootstrapInitialize2`, `RoInitialize` (single-threaded), the three class names as `HSTRING`s, the
+   `Application` statics, the callback object, `Application.Start`.
+2. The callback creates an `Application`, a `Window` and a `TextBlock`, sets the window's content, adds the `Loaded`
+   handler, releases its own reference to the handler and activates the window.
+3. The handler revokes its registration and closes the window, which ends the application.
+4. After `Start` returns, the program releases its reference to the callback and undoes step 1 in reverse order.
+
+A failed step records its number, releases what it holds and ends the message loop (`PostQuitMessage`). The state block
+is freed only when both objects were freed; otherwise it is left to process exit, because a delegate that something
+still holds writes to it.
+
+| Exit | Meaning |
+|---:|---|
+| 74 | the callback and the handler each ran once, and each object was freed exactly once |
+| 1 to 6 | state block, bootstrap, `RoInitialize`, class names, `Application` statics, callback object |
+| 7, 8, 9 | `Start` failed; the callback, or the handler, did not run exactly once |
+| 11 to 21 | in the callback: `Application` factory and instance, `Window` factory and instance, `TextBlock`, `IUIElement`, `IFrameworkElement`, `put_Content`, handler object, `add_Loaded`, `Activate` |
+| 31, 32 | in the handler: `remove_Loaded`, `Close` |
+| 41, 42 | after teardown: the callback object, or the handler object, was not freed exactly once |
+
+The interface slots and IIDs come from the metadata below (an interface's own methods start at slot 6, in metadata
+order): `IApplicationStatics.Start` 7, `IApplicationFactory.CreateInstance` and `IWindowFactory.CreateInstance` 6,
+`IWindow.put_Content` 9, `Activate` 26, `Close` 27, `IFrameworkElement.add_Loaded` 61, `remove_Loaded` 62. The release
+2.7 (`0x00020007`) and runtime version `0x0002000700020000` passed to the bootstrap are those of
+`include/WindowsAppSDK-VersionInfo.h` in the pinned runtime package.
+
+#### Run on Windows x86-64
+
+In Git for Windows' `sh`, from the repository root. Installing the runtime packages changes the machine.
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/windows/xaxc-windows-x86_64.exe; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winui-start.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winui-start.exe $t/prov
+n=https://api.nuget.org/v3-flatcontainer
+for p in foundation runtime; do curl -sSfL -o $t/$p.nupkg $n/microsoft.windowsappsdk.$p/2.7.2/microsoft.windowsappsdk.$p.2.7.2.nupkg; done
+sha256sum $t/foundation.nupkg $t/runtime.nupkg    # must equal the two hashes under "Metadata"
+unzip -j -o $t/foundation.nupkg runtimes/win-x64/native/Microsoft.WindowsAppRuntime.Bootstrap.dll -d $t
+unzip -j -o $t/runtime.nupkg 'tools/MSIX/win10-x64/*.msix' -d $t/msix
+powershell -NoProfile -Command "Get-ChildItem '$(cygpath -w $t/msix)' -Filter *.msix | ForEach-Object { Add-AppxPackage \$_.FullName }"
+cat > $t/winui-start.exe.manifest <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <maxversiontested Id="10.0.19041.0"/>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+</assembly>
+XML
+$t/winui-start.exe; echo $?
+```
+
+The XAX PE carries no application manifest, so the commands put one beside it. A window should appear and close by
+itself, and the exit code should be 74.
+
+#### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice (8,192 bytes, SHA-256
+`d28115c16f4d0c67410f69010e2c10e90a3d5cc0ed22888bfbf2e5b64d8f000f`), equal to the reference's. Under Wine 9.0 the program
+cannot run: the pinned bootstrap DLL calls `combase.RoOriginateErrorW`, which Wine does not implement. Two scratch
+variants without the bootstrap call (not committed) ran under Wine: as built otherwise, the `Application` class is not
+registered and the program exits 5; with the callback called in place of `Start`, it records step 11, frees the callback
+object exactly once and exits 11.
+
+NOT RUN: Windows. Nothing past the first `Application` factory call has executed: not the window, not the `Loaded`
+handler, not their cleanup. Not known until it runs on Windows: whether XAML accepts delegates that are not agile,
+whether it releases the handler at `remove_Loaded`, and whether the manifest above is enough.
+
 ### Metadata
 
 The IIDs, method order and signatures come from `metadata/Microsoft.UI.Xaml.winmd` of the NuGet package
@@ -606,7 +682,9 @@ file is Microsoft's and is not committed.
 | File | SHA-256 |
 |---|---|
 | `microsoft.windowsappsdk.winui.2.7.2.nupkg` (api.nuget.org) | `59eda5a550a80c0613d4ad8529b51241fbbbcec20da8a029fd9931e71f2b6435` |
-| `metadata/Microsoft.UI.Xaml.winmd` inside it | `3f7dfa198dca0f7c94a826e4f73b228f9b2e500ad460df7c8e67bd6c0638d466` |
+| `microsoft.windowsappsdk.foundation.2.7.2.nupkg` (bootstrap DLL) | `a9adc6a1b868aa3ff4b726a27998f2c6d40de025ca3aa5f695d7d93b04062b38` |
+| `microsoft.windowsappsdk.runtime.2.7.2.nupkg` (version header, runtime packages) | `635593bfb285050f72806e50fe2d0d29a2a4371bc89348c446df49dde91ad4a2` |
+| `metadata/Microsoft.UI.Xaml.winmd` inside the first | `3f7dfa198dca0f7c94a826e4f73b228f9b2e500ad460df7c8e67bd6c0638d466` |
 
 The hashes above are of the downloaded files. A delegate has `IUnknown`'s three methods and then `Invoke` (slot 3).
 
