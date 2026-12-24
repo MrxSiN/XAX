@@ -645,3 +645,41 @@ five batches: the three above, then the pointer extents, then `heap.view` and `p
   several-results checks above still pass.
 - NOT RUN: Windows, a browser, a benchmark.
 
+
+## `wasm-host-memory`: `xax-host-v1` allocation on WASI (ADR-519, issue #299)
+
+`wasm-host-memory.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It
+allocates 200000, 65536 and 3 bytes with `xax-host-v1` `commit`, views each block whole, writes a mark at both ends of
+each, reads them back after all are written, frees the blocks and passes the sum modulo 101 to `proc_exit`. It was made
+by a scratch script over the reference's graph builder (not committed).
+
+A compiler with the lowering builds a module of 864 bytes. It exits 7, the value computed outside XAX, with 7 pages of
+memory at the end. The release 0059 seed rejects the store (exit 1, `WASM-FOREIGN-ABI`).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-host-memory.xax m.wasm m.provenance
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("m.wasm")),w.getImportObject()))'
+echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+six batches: the five above, then the memory members (C1 = C2).
+
+- `verify` accepts the candidate driver and the fixture.
+- 192 allocations with sizes given by the host at run time (0, page boundaries, about `2^32`, up to `2^64 - 1`, and
+  random values): after each one the memory has the number of pages that the rule gives.
+- Blocks viewed whole keep their marks. A refused allocation (`2^32`, `0xffff0001` and `0xfffffffe` bytes) is null, and
+  its `heap.view` traps.
+- A 32-bit size, an alignment above 65536, another member name, a `free` without a 64-bit result and a `commit` with two
+  size operands reject with `WASM-FOREIGN-ABI`.
+- A constant size of `2^63` makes the build decline (exit 2). The release 0059 seed declines the same store, so the
+  decline is not from this lowering.
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_selfhost_general_build` has the same failures with the old and new compiler at 24 wasm trials; at 200 wasm
+  and 60 raw trials only the `two_returns` checks fail, as with the multiple-results batch.
+- The Wasm link, rebase, WASI and web tests pass (23 tests).
+- NOT RUN: Windows, a browser, a benchmark.
