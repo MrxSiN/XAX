@@ -607,3 +607,41 @@ three batches: `rotate.right`, then `call.group_member`, then several results (C
   compiler builds what the reference rejects.
 - NOT RUN: Windows, a browser, a benchmark.
 
+## `wasm-heap-view`: heap views and pointer extents on WASI (ADR-519, issue #299)
+
+`wasm-heap-view.xax` is a program store (a build snapshot for `wasm32-wasi-v1`), not a ledger transaction. It takes a
+16-byte view from the host import `xax-wasm-memory-v1` / `alloc`, fills it, reads it through a callee's view
+parameters, through a returned view, through an offset pointer in a later block and through a `pointer.rebase` window,
+and passes the sum modulo 101 to `proc_exit`. It was made by a scratch script over the reference's graph builder (not
+committed).
+
+A compiler with the lowering builds a module of 857 bytes. It exits 55, the value computed outside XAX, under a host
+that gives `alloc` an address in the module's memory. The release 0059 seed rejects the store (exit 1).
+
+```sh
+xaxc build compiler/bootstrap/evolution/native/0060/wasm-heap-view.xax m.wasm m.provenance
+node --no-warnings -e 'const fs=require("fs");const{WASI}=require("node:wasi");
+const w=new WASI({version:"preview1",returnOnExit:true});const imports=w.getImportObject();
+imports["xax-wasm-memory-v1"]={alloc:()=>32768};
+process.exitCode=w.start(new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync("m.wasm")),imports))' ; echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, Node 22.22, a candidate driver built from the driver with SHA-256 `5e1fef1e...` by
+five batches: the three above, then the pointer extents, then `heap.view` and `pointer.rebase` (C1 = C2).
+
+- `verify` accepts the candidate driver and the fixture.
+- A test module with host-chosen offsets, 100 runs: checked loads of 1 and 4 bytes through a parameter view, an offset
+  pointer in a later block, a returned view and a rebase window give the expected byte or trap exactly outside the
+  view's extent. A null allocation traps.
+- `pointer.rebase` over stack storage: 58 modules (alignments 1 and 4, extents 4 to 64, addresses inside, outside and
+  misaligned) are byte for byte the reference's and trap as ADR-092 states. A 64-bit address gives the reference's
+  `WASM-ADDRESS-POINTER-WIDTH` diagnostic.
+- A block that receives two different extents, and a `heap.view` larger than its allocation, are rejected by the build
+  with the verifier's rules (`MEMORY-PROVENANCE-PROVEN`, `HEAP-VIEW-BOUNDS`).
+- The repository's 390 `.xax` stores under 30 MB resolve, build and verify identically with the old and new compiler.
+- `test_xax_selfhost_general_build` has the same failures with the old and new compiler at 24 wasm trials, and the
+  several-results checks above still pass.
+- NOT RUN: Windows, a browser, a benchmark.
+
