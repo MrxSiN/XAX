@@ -159,7 +159,7 @@ class NativeFloatAuthoringTests(unittest.TestCase):
                 "integer": lambda v: f"{root}\n{main}\nconst {seven} {v}\n",
                 # ledger 0041: the CIDs of entities, type lines and the root line
                 "entity CID": lambda v: "\n".join([root, g, "define @h", "(T0)->(T0)", "B0(P0:T0)", f"N0 call.direct entity={v[2:]} P0 -> T0",
-                                                   "ret N0", "T0 bits32", "end", f"replace {g} @h", ""]),
+                                                   "ret N0", "T0 bits32", "end", "member @h", ""]),
                 "type line CID": lambda v: define(["N0 sint.to.float P0 -> T1", "N1 float.to.sint.trunc N0 -> T0", "ret N1"]).replace(
                     f"T1 form7 {f64.cid.hex()}", f"T1 form7 {v[2:]}"),
                 "root CID": lambda v: f"R {v[2:]}\n{main}\nconst {seven} 9\n",
@@ -176,6 +176,7 @@ class NativeFloatAuthoringTests(unittest.TestCase):
                             source.write_text(batch(text))
                             subprocess.run([str(SEED), "edit", str(store), str(source), str(out)], check=True, capture_output=True)
                         self.assertEqual(upper.read_bytes(), lower.read_bytes())
+                        self.assertNotEqual(lower.read_bytes(), store.read_bytes())  # the batch was applied, not dropped
                         if form == "float constant":  # eight bytes, most significant first
                             reader = StoreReader(lower.read_bytes())
                             bodies = {reader.get(cid).body for cid in reader.object_cids if reader.get(cid).kind == Kind.CONSTANT}
