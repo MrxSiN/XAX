@@ -13,10 +13,11 @@ with edge cases for that mode.
 sh compiler/tests/fixtures/obligations/run.sh
 ```
 
-The runner applies `obligations.batch`, `edges.batch` and the two limits batches to `compiler/bootstrap/evolution/ledger-tool/seed.xax` with
-the host's pinned seed, requires `xaxc verify` to accept both results and builds the oracle. It runs every harness row
-and every obligation, and compares the two transcripts with `expected.txt` and `check-expected.txt` byte for byte (exit
-0 on a match, 1 with a diff otherwise).
+The runner applies `obligations.batch`, `edges.batch` and the two limits batches to
+`compiler/bootstrap/evolution/ledger-tool/seed.xax` with the host's pinned seed, requires `xaxc verify` to accept the
+results (not `limits-unverified.batch`'s, see [the limits](#the-oracles-limits)) and builds the oracle. It runs every
+harness row, every obligation and the limit subjects, and compares the three transcripts with `expected.txt`,
+`check-expected.txt` and `limits-expected.txt` byte for byte (exit 0 on a match, 1 with a diff otherwise).
 
 ## Files
 
