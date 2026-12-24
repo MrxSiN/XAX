@@ -539,5 +539,8 @@ EXECUTED 2026-12-23, Linux x86-64, `release/0060` driver blob `8574e79a` with th
 - With the same compiler, the four `0060-jvm-lock` ledger batches replay to their recorded blobs, and 383 stores of the
   repository below 2 MB give the same `resolve`, `build` and `verify` results as before (built 153, verified 242).
 
-The two driver batches were made again for the driver with the JVM lock (blob `dd661642`): they apply and `verify`
-accepts the result; that compiler was not built. NOT RUN: Windows. No automated test runs these stores.
+The ledger steps `0060-artifact-view` and `0060-artifact` are the two batches made again for the driver with the JVM
+lock (blob `dd661642`). EXECUTED 2026-12-23 on that driver: `verify` accepts it, C1 (25,134,698 bytes) builds the same
+bytes again, the two batches give the table's stores and the DLL above, both DLLs behave as above under Wine, the
+batch rejections give their rules, the record form gives the batch's store, and 3,900 altered batches and records end
+within 10 seconds with exit status 0 or 1. NOT RUN: Windows. No automated test runs these stores.
