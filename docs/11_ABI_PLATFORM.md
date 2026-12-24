@@ -60,6 +60,7 @@
   - [17.5 Win64 callbacks and thread handles](#175-win64-callbacks-and-thread-handles)
   - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
   - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
+  - [17.8 Bounded stack (ADR-499)](#178-bounded-stack-adr-499)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -76,6 +77,7 @@
 - [21. RISC-V RV64 raw slice (`riscv64-baremetal-raw-v1`, ADR-113, 2026-10-03)](#21-risc-v-rv64-raw-slice-riscv64-baremetal-raw-v1-adr-113-2026-10-03)
 - [22. Linux AArch64 slice (`aarch64-linux-elf-*-v1`, ADR-123, 2026-10-03)](#22-linux-aarch64-slice-aarch64-linux-elf--v1-adr-123-2026-10-03)
 - [23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)](#23-spir-v-compute-slice-spirv-compute-v1-adr-124-2026-10-03)
+- [24. Concurrent and reentrant entry (ADR-504)](#24-concurrent-and-reentrant-entry-adr-504)
 
 ## 1. Purpose and scope
 
@@ -745,6 +747,10 @@ A `win64-c` code-entry pointer names a pure XAX function with no proof parameter
 
 A `win64-c-effect` code-entry pointer (ADR-489) names a function whose parameters begin with non-memory effect tokens and whose results begin with the same tokens, returned unchanged; the machine values after them carry no proof. Windows supplies that authority on each call, as it does for the process entry, and the tokens erase, so the address is again the function entry. Such a function may make foreign calls with its effects, so a window procedure is `(effects…, hwnd: b64, msg: b32, wparam: b64, lparam: b64) -> (effects…, b64)` and can call `DefWindowProcA`. Memory effects and views stay out of the interface: a procedure keeps state across calls in OS storage named by integers (window extra bytes, `GWLP_USERDATA`) and allocates and frees any memory it needs during the call. Windows calls a window procedure on the window's thread inside `DispatchMessage`, `SendMessage` and similar calls, which are ordinary foreign calls with the same effect. The committed Windows-host fixture installs a procedure on a `STATIC` window with `SetWindowLongPtrA(GWLP_WNDPROC)`, sends it a message and destroys the window.
 
+A program registers its own window class by writing exposed addresses into `WNDCLASSEXA` (ADR-495): the class name's `pointer_address` goes into `lpszClassName` and the procedure's into `lpfnWndProc`, and the `RegisterClassExA` declaration takes the memory effects of both the struct and the name, so neither ends before the call. `compiler/bootstrap/evolution/native/0060/wndclass-name.xax` registers a class, creates a window of it, handles `WM_PAINT` and `WM_CLOSE` and unregisters it.
+
+A WinRT delegate, such as the callback of `Application.Start` or a XAML event handler, is an object the program builds itself (ADR-518). It is a `HeapAlloc` block held as a `bits<64>` integer: the vtable pointer, then the vtable (`QueryInterface`, `AddRef`, `Release`, `Invoke` as the exposed addresses of `win64-c-effect` functions), then the reference count and state. The methods receive `this` as `bits<64>` and reach the block only by copying to and from their own stack views with `RtlMoveMemory` declarations. The count is not atomic, so every caller is in one apartment, and the object is not agile. `compiler/bootstrap/evolution/native/0060/winrt-delegate.xax` makes one and checks its methods, and `winrt-delegate-retained.xax` keeps one in the COM Global Interface Table after its creator has released it. `winui-start.xax` passes one to `Application.Start`; it has not run on Windows.
+
 ### 17.6 Application icon (ADR-479)
 
 A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an ICO file's bytes. When the store holds one, an executable or DLL gets a `.rsrc` section after its last section, and the resource data directory names it. The section holds one `RT_ICON` per image (IDs 1 to n, in file order) and one `RT_GROUP_ICON` with ID 1, all with language 0. The image bytes are copied unchanged, so PNG entries need no conversion. The layout is deterministic: the directories, the data entries, then the images in order and the group, each padded to 8 bytes. An image without the carrier is unchanged. More than one carrier rejects `XAX.WINDOWS.RESOURCE` / `PE-ICON-UNIQUE`. Data the loader cannot use rejects `PE-ICON-DATA`, with actual `header` (reserved not 0 or type not 1), `entries` (no entry, or the directory past the data) or `image` (an image shorter than 8 bytes, outside the data, or neither PNG nor a 40-byte `BITMAPINFOHEADER`). Other targets ignore the carrier.
@@ -753,7 +759,21 @@ A `windows-pe-icon-v1` carrier is an identity-only TARGET: the prefix, then an I
 
 A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then one byte, 2 (`IMAGE_SUBSYSTEM_WINDOWS_GUI`) or 3 (`IMAGE_SUBSYSTEM_WINDOWS_CUI`). When the store holds one, the image's optional-header `Subsystem` field is that byte; without one, an executable is 3 and a DLL 2, as before. The carrier is part of the build's snapshot, so the same request always gives the same image. More than one carrier rejects `XAX.WINDOWS.SUBSYSTEM` / `PE-SUBSYS-UNIQUE` (actual: the count). A carrier whose byte is not 2 or 3, or whose identity is not the prefix plus exactly one byte, rejects `PE-SUBSYS-VALUE` (actual: the byte, or 0 for a wrong length). Other targets ignore the carrier.
 
+### 17.8 Bounded stack (ADR-499)
+
+An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member like the subsystem carrier. While a store holds one, `verify`, `resolve` and `build` reject every function with a `call.group_member`, `call.indirect` or `function.address` node (`XAX.BOUNDS.STACK`, rules `STACK-BOUND-RECURSION`, `STACK-BOUND-INDIRECT-CALL` and `STACK-BOUND-CALLBACK`). It holds for every target. The rules, what they guarantee and what they do not cover are in [ADR-499](../XAX_DECISIONS.md#adr-499--bounded-stack-a-program-can-declare-that-its-call-graph-is-finite-and-closed-issue-352-release-0060-2026-12-23).
+
 ## 18. wasm32 WASI slice (2026-10-02)
+
+The Wasm family lowers `rotate.right` for a target that lists it (ADR-519). Widths 32 and 64 use `i32.rotr` and `i64.rotr`. Another width `N` with a zero amount copies the value; otherwise it ORs the right shift by `k` with the left shift by `N - k` and truncates to `N` bits. The result equals `XAX_SPEC.md` §4.2's for every width from 1 to 64.
+
+The family lowers `call.group_member` (`XAX_SPEC.md`, recursion groups) as a direct call of the member, for a target that lists `call.direct`, so recursion groups build. `WASM-REENTRANT-FRAME` still rejects stack storage and aggregate results in a recursive function.
+
+A function other than the module entry MAY have more than one machine result (ADR-519). The function type then lists the results in declaration order (WebAssembly multi-value), and proof results have no wasm value. None of them may be an aggregate or a sum (`WASM-ABI-VALUE`). The module entry keeps at most one machine result, and the legacy core-module targets are unchanged (`WASM-ABI-BITS`). The rule covers calls between the program's own functions. A foreign declaration has at most one machine result on every Wasm target: a call of a declaration with two or more rejects with `WASM-ABI-VALUE` (`WASM-ABI-BITS` on the legacy core-module targets), and the record names the declaration and its number of machine results. A function type whose parameters and machine results number more than 61 together declines (exit 2).
+
+`heap_view` lowers to a null test with `unreachable`, then the base pointer (ADR-519). The extent of a pointer is the one the verifier proves. A borrowed view triple among a function's parameters or a node's results gives its pointer the token type's extent. `address.offset` and `pointer.cast` derive an extent as they do for stack storage, and `pointer.rebase` states one. A view pointer passed over block edges keeps the extent that all its edges agree on, and has none when they differ. A checked access traps outside that extent. `pointer.rebase` traps unless the address lies in the view at a multiple of the result's alignment (ADR-092); a 64-bit address rejects (`WASM-ADDRESS-POINTER-WIDTH`). A stack pointer passed over a block edge still has no extent (`WASM-CHECKED-POINTER-EXTENT`).
+
+The family lowers the `xax-host-v1` memory members (§19.2b) with `memory.grow` (ADR-519). `commit` and `reserve` take `(bits<64>, memory) -> (ptr, heap owner, memory)` with an allocator contract whose size input is the operand and whose alignment is at most 65536. `free` takes `(ptr, view or heap owner, memory) -> (bits<64>, memory)` with a deallocator contract. An allocation takes `ceil(size / 65536)` new pages and returns their address. It returns null when the size is 0 or above `2^32 - 1`, or when the host refuses to grow the memory; `heap_view` then traps. `free` returns 0 and keeps the memory. Static storage stays below 65536 in the initial page, allocations start at 65536, and no memory is reused, so blocks never overlap. Any other `xax-host-v1` declaration rejects with `WASM-FOREIGN-ABI`. A host that holds a `Uint8Array` over `memory.buffer` must make a new one after a call, because growing the memory detaches it.
 
 Target `wasm32-wasi-v1` adds `call_foreign` under the `wasm32-import` ABI: a declaration's `library` is the wasm import module and its `name` the field. Value types follow the wasm32 general profile (pointers are i32 linear-memory addresses). The module exports `_start` and `memory`; the entry takes and returns no machine values; termination is the program's explicit `proc_exit`. The WASI host is a platform-required runtime (UR-002); no JavaScript glue is generated or required.
 
@@ -812,7 +832,7 @@ Each read is treated like a call for allocation.
 ### 19.2b `xax-host-v1` host families
 
 A foreign declaration with ABI `xax-host-v1` names one host member; its lowering belongs to the target, so one store
-builds for Linux and Windows (ADR-400, ADR-471, ADR-473). ADR-400's memory members have library `xax` (`commit`,
+builds for Linux and Windows (ADR-400, ADR-471, ADR-473). The Wasm family lowers the memory members only (§18). ADR-400's memory members have library `xax` (`commit`,
 `reserve`, `free`). The H1 members have the family as library and the member as name, and are recognized by name and
 machine-operand count:
 
@@ -880,6 +900,8 @@ Outputs: fds 1 and 2 through `linux.write`. Termination: only an explicit `exit_
 
 The JVM is a target; no Java semantics enter the kernel. One class file (major version 61) holds every reachable function as a `public static` method and is packaged in a stored, byte-deterministic JAR. A library JAR's module may name its class and methods with `jvm-export-v1` members (ADR-434): `jvm-export-v1`, `uleb(len) class`, `uleb(len) method`, the function's CID. The class name is a binary internal name (segments of ASCII letters, digits, `_` and `$`, not starting with a digit, joined by `/`), the method an ASCII Java identifier without `$` that is not `f` and digits, each at most 256 bytes; the native compiler implements it (ledger 0047-jvm-export-*, the reference does not); rejections are `XAX.JVM.EXPORT` (`JVM-EXPORT-CARRIER`, `-NAME`, `-CLASS`, `-DUPLICATE`, `-ENTRY`, `-TARGET`).
 
+Exported methods of a library class with linear memory hold the class lock, so Java threads may call them (ADR-516): `entry` and every exported method are `public static synchronized`, and the `f<index>` and `xax$` methods are `private`. After a trap in a library class, later calls may trap too. In an APK build, a class with linear memory has an `entry` that holds the class monitor around the function's code. Callback methods take no lock: a JVM interface callback does not reach the linear memory (`JVM-CALLBACK-LINEAR-MEMORY`).
+
 ### 20.1 Member declarations
 
 A declaration's `library` is the class's internal name (`java/io/PrintStream`). Its `name` is `member(descriptor)` for methods or `field:descriptor` for static fields. The machine inputs and outputs must match the descriptor exactly: Z/B/C/S/I/J ↔ `bits` 1/8/16/16/32/64, F/D ↔ f32/f64, and `L…;`/`[…` ↔ `ptr<opaque-identity "jvm-ref:" + descriptor>` (`xax_jvm.jvm_reference_type`). For `jvm-invokevirtual` the receiver is the first machine input and has type `L<library>;`. Effects ride along as proof inputs and outputs, as on every other platform, and are erased. Rejections: `JVM-FOREIGN-DESCRIPTOR-TYPE`, `JVM-FOREIGN-ARITY`, `JVM-METHOD-DESCRIPTOR`.
@@ -903,3 +925,46 @@ Syscalls: `linux-aarch64-syscall-v1`, the §19 template identity with asm-generi
 ## 23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)
 
 Entry contract: `(bits<32> invocation, (ptr<bits<32>>, heap_view<E>, memory)...) -> (view triples)`. Binding *i* of set 0 is triple *i*; binding *k* is the status word; push constant 0 is the launch count. The Vulkan loader and driver are platform-required and recorded as such; the module contains no runtime. Traps raise the status word with `atomicMax` and end only their own invocation.
+
+Control flow ([ADR-515](../XAX_DECISIONS.md)). A graph in the structured class is lowered with `OpSelectionMerge` and
+`OpLoopMerge` and real blocks; every other graph is a dispatch loop (one `OpSwitch` in a loop). The structured class:
+
+- at most 256 blocks and 512 edges, every block reachable, no `trap` terminator;
+- every block emitted exactly once, in a place its edges reach by a branch, a merge, `continue` or `break`;
+- a back edge goes only to the innermost loop's header;
+- a loop has one target outside it where control goes on; any other way out is a path only that branch reaches;
+- a block with several predecessors follows the merge of the innermost selection they all leave.
+
+Each loop is entered through a selection that every live invocation takes, so no value computed in the loop dominates
+the code after it. Both lowerings keep values in Function variables and have the same bindings, traps and race rule.
+
+## 24. Concurrent and reentrant entry (ADR-504)
+
+No kernel operation names mutable global storage: a function reaches bytes only in its own stack allocations, in
+allocations it makes, through its parameters and foreign results, and through target operations (a device or system
+register). So two activations share storage only when a caller, a foreign contract or a target contract gives it to both.
+The table says, for the main ways the platform enters XAX code, whether a second activation may
+start while one is running: on another thread (concurrent) or on the same thread, inside a call the first one made
+(reentrant).
+
+| Entry | Concurrent | Reentrant | Why, and what the caller owes |
+|---|---|---|---|
+| Process entry (ELF `e_entry`, PE entry, browser `_start`, JAR `main`) | No | No | The platform starts it once. |
+| C callbacks: `sysv-x86_64-c`, `win64-c`, `android-aapcs64-c` | Yes | Yes | The entry has no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`), so it receives no view, memory effect or resource; each activation uses its thread's stack. What an integer or pointer argument refers to is outside the proof. |
+| `win64-c-effect` (§17.5) | Yes | Yes | Its only proof values are non-memory effect tokens, beside machine values, and no XAX state survives a call. Windows calls a window procedure on the window's thread. An effect token orders one activation, never two; state kept in OS storage is the program's to synchronize. |
+| `sysv-x86_64-c-lend` (`XAX_SPEC.md` §21.9a) | Yes | Yes | The lent view is read-only. The caller must not write the lent bytes while the C call that was lent them runs (a duty this table states; the verifier cannot check it). |
+| `wasm32-browser-event` (§18a) | No | No | The browser runs one handler to completion and no binding of the package dispatches an event synchronously. Another binding that did would need this row to change first. |
+| JVM interface callbacks (`XAX_SPEC.md` §21.9c) | Yes | Yes | No proof parameters or results, no stack allocation is reachable (`JVM-ENTRY-SHADOW-STACK`), and the linear memory is not reached (`JVM-CALLBACK-LINEAR-MEMORY`), so a callback takes no lock. |
+| Native exports: JNI bridge (`XAX_SPEC.md` §21.9c, ADR-165), Android shared-object JNI (ADR-437), Windows DLL (`XAX_SPEC.md` §21.9h) | Yes | Yes | As for C callbacks. Where an export has a view or memory parameter (the bridge has none), that proof is erased and the caller owes it: no other call may run while this one can write the bytes, or while another writes bytes this one reads. JNI ties a `JNIEnv*` to its thread. |
+| Windows `DllMain` (§21.9h) | No | Not stated | The loader holds its lock, so no second thread enters; `WINDOWS-DLLMAIN-LOADER-LOCK` bounds what it may call. |
+| JVM library export (`jvm-export-v1`, ADR-434) | Yes | Yes | With linear memory the exported methods hold the class lock, so one activation runs at a time and the same thread may enter again (ADR-516). Without it a method has no shared storage of its own. The caller does not make a method wait for another thread that calls the same class. After a trap, later calls may trap too. |
+| `entry` of a class in an APK build (libxposed module, class method override) | Yes | Yes | With linear memory `entry` holds the class monitor (ADR-516), as for a library export. Without it the class has no shared storage of its own. |
+| Board interrupt and trap handlers (`XAX_SPEC.md` §21.9g) | By contract | By contract | The package's entry contract states it (docs/06 §6.2). |
+| SPIR-V kernel (`XAX_SPEC.md` §21.9f) | Yes | No | Invocations run together by design; each stores only to its own element (`SPIRV-KERNEL-OWN-ELEMENT`). |
+
+Not in the table: the board reset entry, the views profiles that a test host calls, and the generated Android
+managed-class and Activity bridges, which end in one of the native exports above.
+
+A foreign thread API is not an entry of its own: the platform packages' thread declarations take a C callback, under the
+second row. Nothing here claims that a program is free of data races. The verifier checks one activation at a time; what
+foreign code, a raw access or an exposed address shares between threads is not checked (ADR-504).

@@ -12,7 +12,9 @@ Report a way across this boundary that breaks a guarantee as [`SECURITY.md`](../
 - [1. What "verified" covers](#1-what-verified-covers)
 - [2. Edges](#2-edges)
 - [3. What the other side is trusted to do](#3-what-the-other-side-is-trusted-to-do)
-- [4. Not yet provided](#4-not-yet-provided)
+- [4. Audit view](#4-audit-view)
+- [5. Isolation mode](#5-isolation-mode)
+- [6. Failure: traps, status paths, unwinding and thread-local storage](#6-failure-traps-status-paths-unwinding-and-thread-local-storage)
 
 ## 1. What "verified" covers
 
@@ -31,11 +33,11 @@ The trusted computing base therefore includes, besides the verifier and the comp
 
 | Edge | The verifier checks (XAX side) | Trusted (other side) |
 |---|---|---|
-| `call.foreign` | Operand types match the declared contract; pointer operands come with the memory effect of their storage; a pointer whose storage has ended, or whose fact is stale, is rejected (`MEMORY-LIFETIME-LIVE`, OI-67); allocator results start a raw fact; the call consumes and returns the effect frontiers it names. | The callee touches only the memory its contract names, within the extents passed, only for the duration of the call, and returns values of the declared types. |
-| `call.indirect` | The target is a `function.address` of a matching interface (OI-69); heap-view triples in the contract are whole, live views of the right storage (OI-66); stack pointers pass the stack proof; pointer operands are bounds-checked against the contract (OI-68). | Nothing beyond `call.foreign` when the target is foreign; an XAX target is verified on its own. |
+| `call.foreign` | Operand types match the declared contract; pointer operands come with the memory effect of their storage; a pointer whose storage has ended, or whose fact is stale, is rejected (`MEMORY-LIFETIME-LIVE`, OI-67); allocator results start a raw fact; the call consumes and returns the effect frontiers it names; no operand or result reaches a call-interface pointer whose interface has a proof value (`FOREIGN-CALL-CODE-POINTER`, ADR-514). | The callee touches only the memory its contract names, within the extents passed, only for the duration of the call, and returns values of the declared types. |
+| `call.indirect` | The target is a `function.address` of a matching interface (OI-69); heap-view triples in the contract are whole, live views of the right storage (OI-66); stack pointers pass the stack proof; pointer operands are bounds-checked against the contract (OI-68); through the generic code address of foreign code, no operand or result reaches a call-interface pointer whose interface has a proof value (ADR-514). | Nothing beyond `call.foreign` when the target is foreign; an XAX target is verified on its own. |
 | `call.direct`, `call.group` | The callee is verified; plain pointer operands name live storage (ADR-447); group calls take pointers only inside view triples. | Nothing. |
 | Stored pointers | A pointer written to memory must be provenance-free: no local fact, defined by `function.address`, `call.foreign` or a load (ADR-450). | A pointer read back from memory that foreign code wrote is trusted to be valid for its declared use. |
-| Exports and lend entries | An exported function is verified like any other; a lend entry takes only C scalars and one read-only, initialized view triple and returns it unchanged (ADR-115). A foreign entry with proof parameters is refused. | The foreign caller passes a pointer and extent that really describe one live, readable region for the duration of the call. |
+| Exports and lend entries | An exported function is verified like any other; a lend entry takes only C scalars and one read-only, initialized view triple and returns it unchanged (ADR-115). A foreign entry with proof parameters is refused. `function.address` gives a foreign entry type only to a function whose parameters and results reach no call-interface pointer whose interface has a proof value, and an exported function (named by a `TARGET` carrier or a package's build entry) has no parameter or result that reaches one (ADR-514). | The foreign caller passes a pointer and extent that really describe one live, readable region for the duration of the call. |
 | JNI | `JNIEnv`, `jobject` and method identities are opaque values the program cannot forge or dereference; JNI calls go through declared contracts. | The JVM and ART: reference validity, exception state, and the behavior of every JNI function. |
 | Callbacks (BBC `-io`, `-jio`) | The callback decision is an ordinary verified function; host pointers stay opaque. | The host's `io` function and, for JNI-IO, the Java `Method` passed in. |
 | Platform capabilities | Each capability is an explicit effect resolved at build time (§12.4); no runtime probe is added. | The platform implements the capability as specified. |
@@ -50,7 +52,7 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
 - **Lifetime:** the callee keeps no pointer after it returns, unless the contract declares an ownership transfer.
 - **Aliasing:** two pointers the contract declares distinct are used as distinct.
 - **Effects:** the callee performs only the effects the contract names; no hidden allocation, locking or I/O.
-- **Unwinding:** no foreign exception crosses into XAX code except through an explicit adapter (§6.3).
+- **Unwinding:** no foreign exception crosses into XAX code except through an explicit adapter (§6.3); see §6.
 - **Concurrency:** the callee does not run XAX code on another thread.
 
 A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
@@ -77,3 +79,22 @@ with the calls the library needs and then the library, and returns results throu
 filter does not protect memory inside one process: a foreign function there can still write any XAX memory (§3).
 
 Limits: Linux x86-64 only; at most 64 allowed calls; system call arguments are not filtered.
+
+## 6. Failure: traps, status paths, unwinding and thread-local storage
+
+The contracts of [ADR-509](../XAX_DECISIONS.md#adr-509--failure-contracts-traps-status-paths-foreign-unwinding-and-thread-local-storage-issue-459-release-0060-2026-12-23).
+Fixtures: `failure-*` in
+[`compiler/bootstrap/evolution/native/0060/`](../compiler/bootstrap/evolution/native/0060/README.md).
+
+| Subject | The verifier checks | Trusted or not provided |
+|---|---|---|
+| Status paths | A status is an ordinary value. Every path, a status path included, consumes each linear value: a resource, a storage owner, an effect (`RESOURCE-LINEAR-CONTINUATION`, `RESOURCE-EACH-CONTROL-PATH`). | Only what is typed as a resource or storage owner is tracked. A handle a declaration types as `bits<64>` is not. |
+| `trap` in a function | The block that ends in `trap` consumes every resource value it holds; effects end there ([`XAX_SPEC.md` §3.7](../XAX_SPEC.md#37-control)). | - |
+| A trap inside an operation or callee | Nothing is released: no handler or destructor runs. | The platform reclaims what it reclaims for an ended process. External state (files, peers, devices) stays as it was. |
+| What a trap ends | - | On the native targets the trap is a faulting instruction, and the process ends when nothing handles the fault. A foreign signal or exception handler that catches it and continues is outside the contract. On the JVM a trap throws `java.lang.Error` (a zero divisor `ArithmeticException`), which a Java caller of an XAX method can catch: the process does not necessarily end. |
+| Foreign unwinding | A declaration names a supported ABI; any other name, an unwinding one included, rejects (`FOREIGN-CALL-ABI`). The JVM catching ABIs return the exception as a value ([ADR-406](../XAX_DECISIONS.md#adr-406--catching-jvm-foreign-calls-issue-49)). | That the function behind any other declaration does not unwind across XAX frames. x86-64 PE and ELF images carry no unwind tables. On the JVM an exception escaping a non-catching foreign call unwinds the XAX frames with no release, like a trap. |
+| Thread-local storage | XAX has no thread-local operation, and no x86-64 image declares a TLS segment or TLS callbacks ([`11_ABI_PLATFORM.md` §17](11_ABI_PLATFORM.md#17-windows-x86-64-hosted-pe-slice-2026-10-02), [§19](11_ABI_PLATFORM.md#19-linux-x86-64-hosted-slice-2026-10-02)). | Foreign code may use its own thread-local storage, such as a C runtime's `errno`, inside its contract. |
+
+Process entry and exit on further platforms, TLS in XAX code and unwind tables stay open
+([OI-33](../XAX_OPEN_ISSUES.md#oi-33--hosted-process-lifecycle-unwind-and-tls-contracts)).
+

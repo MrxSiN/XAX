@@ -54,6 +54,9 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.0b Android application leadership workload: `jsonmin` in an APK (declared 2026-11-27, ADR-430, ADR-431)](#150b-android-application-leadership-workload-jsonmin-in-an-apk-declared-2026-11-27-adr-430-adr-431)
     - [15.0c Android parity workload: counter cold start with a null arm (declared 2026-11-27, ADR-430)](#150c-android-parity-workload-counter-cold-start-with-a-null-arm-declared-2026-11-27-adr-430)
     - [15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)](#150d-null-arm-re-measurement-of-the-r4-evidence-the-r6-rows-cite-declared-2026-12-16-adr-430-oi-70-n6)
+    - [15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)](#150e-webassemblywasi-application-leadership-workload-jsonmin-declared-2026-12-24-issue-299-not-run)
+    - [15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)](#150f-browser-application-leadership-workload-jsonmin-in-a-page-declared-2026-12-24-issue-300-not-run)
+    - [15.0g GPU fingerprint kernel: XAX against glslang and DXC on two devices (declared 2026-12-24, issue #301; NOT RUN)](#150g-gpu-fingerprint-kernel-xax-against-glslang-and-dxc-on-two-devices-declared-2026-12-24-issue-301-not-run)
     - [15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)](#151-u13-linux-filestat-measured-2026-10-02)
     - [15.2 OI-37 `chains`: arena + index versus pointer links (MEASURED, 2026-10-02)](#152-oi-37-chains-arena--index-versus-pointer-links-measured-2026-10-02)
     - [15.3 After ADR-091 (OI-38 step 1): `filestat` and `chains` re-measured (MEASURED, 2026-10-02)](#153-after-adr-091-oi-38-step-1-filestat-and-chains-re-measured-measured-2026-10-02)
@@ -93,6 +96,9 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.44 Android counter cold-start parity on the Pixel, with the null arm (ADR-430; MEASURED, 2026-11-27)](#1544-android-counter-cold-start-parity-on-the-pixel-with-the-null-arm-adr-430-measured-2026-11-27)
     - [15.45 Android counter cold-start parity on the Pixel 8 Pro: parity fails (ADR-430; MEASURED, 2026-11-27)](#1545-android-counter-cold-start-parity-on-the-pixel-8-pro-parity-fails-adr-430-measured-2026-11-27)
     - [15.46 Null-arm re-measurement of the R6 rows' R4 evidence: four pass, `chains` fails (ADR-430, OI-70 N6; MEASURED, 2026-12-16)](#1546-null-arm-re-measurement-of-the-r6-rows-r4-evidence-four-pass-chains-fails-adr-430-oi-70-n6-measured-2026-12-16)
+    - [15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298)
+    - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
+    - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -661,6 +667,239 @@ writes a new file, named here.
 - **Harness logic.** `linux_harness.py`, `android_jsonmin.py` and the JVM harness stay in Python: they start and time
   processes, which an XAX host program cannot do (§15.0b "Host logic"). The JVM harness was deleted from the
   repository (`591da7a`) and runs from that history.
+
+#### 15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
+Declared before any cited run (ADR-430 (5)). No benchmark run has been made, and the `wasm32-wasi` row claims
+nothing from this section. The XAX arm builds with a driver that has [ADR-519](XAX_DECISIONS.md)'s lowerings.
+
+- **Workload.** `benchmarks/jsonmin.py`'s contract over `benchmark_document(8 MiB, seed=125)` on standard input, the
+  Linux x86-64 row's leadership workload (§15.12). Every arm's output must equal `reference_jsonmin`.
+- **Arms.** Each is one `wasm32` WASI preview 1 command module:
+  - `xax`: the `jsonmin` graph for `wasm32-wasi-v1`, from
+    [`wasm-jsonmin.xax`](compiler/bootstrap/evolution/native/0060/README.md#wasm-jsonmin-jsonmin-on-wasi-adr-519-issue-299);
+  - `clang_wasi`: `benchmarks/jsonmin_c/jsonmin.c`, wasi-sdk `clang --target=wasm32-wasip1 -O2`;
+  - `rustc_wasi`: a Rust twin of `jsonmin.c`, `rustc -C opt-level=3 --target wasm32-wasip1`, in
+    `benchmarks/jsonmin_rs/jsonmin.rs` (a baseline arm that must be in Rust);
+  - `null`: `benchmarks/null_c/null.c` built as `clang_wasi` (ADR-430 (1)).
+- **Host and runtime.** The owner's Windows x86-64 PC, one stated Node version and its `node:wasi`. Every arm starts
+  a fresh `node` process with the same runner, input file and flags. The versions of Node, wasi-sdk and `rustc` are
+  recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash when a garbage
+  collection starts inside its fast `fd_write` call) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
+- **Harness** (added 2026-12-24, before any cited run). `compiler/benchmarks/wasi_jsonmin.js`, one file for Node with
+  no packages. It is JavaScript because `node:wasi` is the runtime under test and an XAX host program cannot start
+  processes (§15.0b "Host logic"). It times each process from its start to its exit, checks the exit status and the
+  output's digest after every sample, and ends without evidence on a mismatch. The process reports its own peak
+  working set. EXECUTED 2026-12-24 on a 64 KiB document, one round, not timing evidence: all arms pass, and a wrong
+  reference output ends the run.
+- **Metrics.** Wall time of the process (raw `wall_seconds_samples`), peak working set of the `node` process, and
+  module size in bytes.
+- **Protocol and verdict.** As the Linux row (§15.0d): 2 warm-up and 31 timed rounds, arms interleaved, role
+  `leadership`, `r4_device` the PC's name, two runs into two evidence files, the ADR-430 verdict of `compiler/bootstrap/verdict-tool`. Memory and size
+  gaps are stated in the row's blockers.
+- **Commands** (`cmd`, from the repository root; `xaxc` is a driver with ADR-519's lowerings). `doc.json` is
+  `benchmark_document(8 << 20)` and `doc.out` its `reference_jsonmin` output. The row claims only what both runs give:
+
+```bat
+set OUT=%TEMP%\wasi-jsonmin
+mkdir %OUT%
+xaxc build compiler\bootstrap\evolution\native\0060\wasm-jsonmin.xax %OUT%\xax.wasm %OUT%\xax.provenance
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o %OUT%\clang_wasi.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o %OUT%\null.wasm compiler\benchmarks\null_c\null.c
+rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o %OUT%\rustc_wasi.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
+node compiler\benchmarks\wasi_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\wasi_jsonmin_evidence.json
+node compiler\benchmarks\wasi_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\wasi_jsonmin_evidence_run2.json
+```
+
+#### 15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
+Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `browser-web` row claims nothing from
+this section. Why the program has this form:
+[ADR-522](XAX_DECISIONS.md#adr-522--the-browser-form-of-jsonmin-is-a-page-that-runs-in-_start-over-the-bodys-text-issue-300-release-0060-2026-12-24).
+
+- **Workload.** `benchmarks/jsonmin.py`'s contract over `benchmark_document(8 MiB, seed=125)` (8,390,986 bytes, ASCII),
+  placed as the body's text before the page's scripts run. A sample counts only when the body's text afterwards is the
+  reference output (4,308,036 bytes, SHA-256 `7705cd8a…`). Declared role: leadership.
+- **Arms.** Each is one page plus the files it loads. The names are the evidence file's keys; the verdict tool takes a
+  C-family baseline by its `clang` prefix.
+  - `xax`, the one cited XAX arm: `page.html` from
+    [`web-jsonmin.xax`](compiler/bootstrap/evolution/native/0060/README.md#web-jsonmin-jsonmin-as-a-browser-page-adr-522-issue-300),
+    built by a driver with ADR-519's lowerings;
+  - `clang_emscripten`: `benchmarks/jsonmin_c/jsonmin_page.c` and `jsonmin_page.html`, `emcc -O2
+    -sALLOW_MEMORY_GROWTH` (without growth the two 16 MiB buffers cannot be allocated);
+  - `rustc_wasm_bindgen`: `benchmarks/jsonmin_rs/page.rs` and `page.html`, `cargo build --release --locked` for
+    `wasm32-unknown-unknown` (`opt-level=3`, `lto`, `codegen-units=1`, `panic=abort`), `wasm-bindgen --target web`,
+    then `wasm-opt -O`, which `wasm-pack` also runs in a release build;
+  - `null`: `jsonmin_page.c` built as `clang_emscripten` with `-DJSONMIN_NULL`: the same page and runtime, which write
+    a fixed `0` and do none of the workload (ADR-430 (1)).
+- **Host.** The owner's Windows 11 x86-64 PC, one stated Chrome version, headless (`--headless=new`), no other flag
+  that changes the engine (default stack, default tiering). Every sample starts a new browser process with an empty
+  profile, so no compiled code is cached from an earlier sample. The harness serves each arm's files from `127.0.0.1`
+  with `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` (for the finer
+  `performance.now`) and `Cache-Control: no-store`.
+- **Timing, the same in every arm.** A script injected before the page's own scripts places the document when
+  `readyState` becomes `interactive`, wraps `WebAssembly.instantiate` and `WebAssembly.instantiateStreaming`, and wraps
+  the body's `textContent` setter. It takes `performance.now` at the call of either instantiation function (`t0`), at
+  its resolution (`t1`) and at the return of the page's write of the body's text (`t2`).
+
+  | Field | Value | Holds |
+  |---|---|---|
+  | `wall_seconds_samples` (cited) | `t2 - t1` | runtime start, memory growth, reading the text, parsing, writing the result into the DOM (no layout or paint) |
+  | `instantiate_seconds_samples` | `t1 - t0` | compilation and instantiation; `xax` compiles bytes already in the page, the others compile while they fetch |
+  | `page_seconds_samples` | `t2` minus the placing of the document | also script loading and `xax`'s base64 decoding |
+
+- **Protocol.** 2 warm-up and 31 timed rounds; each round runs every arm once, the order rotating by one.
+- **Memory and size.** `memory_bytes`: the length of the module's linear memory after the write. `module_bytes`: the
+  `.wasm` module (for `xax`, the decoded base64). `page_bytes`: all files the page loads. The renderer's working set and
+  the JavaScript heap are not measured.
+- **Verdict.** ADR-430 by `compiler/bootstrap/verdict-tool`: `results.<arm>.wall_seconds_samples`, the `null` arm,
+  `role`, `r4_device` (the PC's name) and `host` (Windows build, CPU, Chrome version). The verdict holds for this PC and
+  browser only. Memory and size gaps are stated in the row's blockers.
+- **Evidence files.** `compiler/benchmarks/web_jsonmin_evidence.json` and `web_jsonmin_evidence_run2.json`, with the SHA-256 of every served file; the
+  tool versions are recorded with the result.
+- **Differences between arms, not removed.** `xax` is one HTML file with the module in base64 and compiles it from
+  bytes; the others fetch separate files and use streaming compilation, so `instantiate_seconds_samples` and
+  `page_seconds_samples` are not like for like. The wasm-bindgen glue decodes the result with `ignoreBOM` and `fatal`,
+  the other three arms' glue with `TextDecoder`'s defaults. `xax` and the C arm reserve both 16 MiB buffers before they
+  read; the Rust arm copies the text first and reserves its output while parsing. All of this lies inside the cited
+  interval except where stated.
+- **Harness.** `compiler/benchmarks/web_jsonmin.js`, one file for Node with no packages: the server, the
+  DevTools-protocol client that starts and closes Chrome, the injected script above, the arm rotation, the output check
+  and the evidence writer. It is JavaScript because only a script can instrument a page, and an XAX host program cannot
+  start a browser (§15.0b "Host logic"). A wrong output, an exception or a page without cross-origin isolation ends the
+  run without evidence. EXECUTED 2026-12-24 on a 64 KiB document, one round, not timing evidence: all arms pass, and a
+  wrong reference output ends the run.
+- **Build commands** (`cmd`, from the repository root; `xaxc` is a driver with ADR-519's lowerings; `emsdk_env.bat`
+  puts `emcc` on the path, and `wasm-opt` is in `emsdk\upstream\bin`):
+
+```bat
+set OUT=%TEMP%\web-jsonmin
+mkdir %OUT%\xax %OUT%\em %OUT%\null
+xaxc build compiler\bootstrap\evolution\native\0060\web-jsonmin.xax %OUT%\xax\page.html %OUT%\xax.provenance
+call emcc -O2 -sALLOW_MEMORY_GROWTH compiler\benchmarks\jsonmin_c\jsonmin_page.c -o %OUT%\em\jsonmin_em.js
+copy compiler\benchmarks\jsonmin_c\jsonmin_page.html %OUT%\em\page.html
+call emcc -O2 -sALLOW_MEMORY_GROWTH -DJSONMIN_NULL compiler\benchmarks\jsonmin_c\jsonmin_page.c -o %OUT%\null\jsonmin_em.js
+copy compiler\benchmarks\jsonmin_c\jsonmin_page.html %OUT%\null\page.html
+cargo build --release --locked --target wasm32-unknown-unknown --manifest-path compiler\benchmarks\jsonmin_rs\Cargo.toml --target-dir %OUT%\target
+wasm-bindgen --target web --no-typescript --out-dir %OUT%\rs %OUT%\target\wasm32-unknown-unknown\release\jsonmin_page.wasm
+wasm-opt -O --strip-debug --strip-producers %OUT%\rs\jsonmin_page_bg.wasm -o %OUT%\rs\jsonmin_page_bg.wasm
+copy compiler\benchmarks\jsonmin_rs\page.html %OUT%\rs\page.html
+```
+
+- **Run command**, twice into two evidence files, each its own verdict; the row claims only what both give. `doc.json`
+  is `benchmark_document(8 << 20)` and `doc.out` its `reference_jsonmin` output:
+
+```bat
+set CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence.json
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence_run2.json
+```
+
+- **NOT RUN.** Every timed run; Firefox, Safari and mobile browsers; hosts other than the PC above.
+
+#### 15.0g GPU fingerprint kernel: XAX against glslang and DXC on two devices (declared 2026-12-24, issue #301; NOT RUN)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
+Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `gpu-spirv-cuda-metal-dxil` row claims
+nothing from this section. The hosts were run for correctness only; no timestamp value from those runs is reported or
+was used to choose anything here.
+
+- **Workload.** The record-fingerprint kernel of
+  [`hash_records.batch`](compiler/benchmarks/vulkan_gpu/hash_records.batch): 16,384 records of 16 32-bit words
+  (1,048,576 input bytes, the LCG of the [host README](compiler/benchmarks/vulkan_gpu/README.md)), one invocation per
+  record, 256 workgroups of 64, 65,536 output bytes. Declared role: **leadership**. The kernel arms do 262,144 loads and
+  rotate/multiply/add steps in each dispatch and the null arm does none of them, so generated code is what the
+  timestamps are meant to hold. `xax_verdict` derives the role from the samples; if it rejects the declaration, that is
+  the recorded result, and the declaration is not changed after a run.
+- **Arms.** Five SPIR-V 1.3 modules in one host process, with one descriptor layout (bindings 0 input, 1 output, 2
+  status; a 4-byte push constant holding the launch count):
+
+  | Arm | Module |
+  |---|---|
+  | `xax` | `hash_records.batch` on `kernel_base_request.xax`, built by a driver with ADR-515 |
+  | `c-glslang` | `hash_records.comp`, `glslang -V --target-env vulkan1.1` |
+  | `c-glslang_opt` | the `c-glslang` module through `spirv-opt -O --target-env=vulkan1.1` |
+  | `dxc` | `hash_records.hlsl`, `dxc -spirv -T cs_6_0 -E main -O3 -fspv-target-env=vulkan1.1` |
+  | `null` | `null_kernel.batch` on the same base, built as `xax`: the adapter and no work (ADR-430 (1)) |
+
+  The names are the evidence keys. The verdict tool applies the baseline policy of §15.0 and takes a C-family arm by
+  prefix, so the two GLSL arms carry `c-`; `dxc` is the arm outside that family.
+- **Differences between arms, not removed.** `xax` checks every load and store against the view's length and records a
+  failed check or a division trap in binding 2 (ADR-124); the twins check nothing and leave binding 2 unused. All four
+  kernel arms stop invocations at or past the launch count. The XAX loop also carries ADR-515's guard selection.
+- **Devices.** The owner's Windows 11 PC, one verdict per device, never pooled (ADR-430 (6)): the NVIDIA GeForce RTX
+  3060 Laptop GPU (the device issue #301 names) and the AMD Radeon integrated GPU. All buffers use the first
+  `DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT` memory type, on both devices.
+- **Host.** [`vkbench.batch`](compiler/benchmarks/vulkan_gpu/vkbench.batch), an XAX program. One command buffer for each
+  rotation of the five arms is recorded once; each round submits one command buffer, waits for the queue to be idle and
+  reads its ten timestamps. 256 warm-up rounds, then 31 timed rounds; round `k` runs arm `(slot + k) mod 5` in slot
+  `slot`, so the order rotates by one each round.
+- **What a sample covers.** A compute-to-compute memory barrier, then `vkCmdWriteTimestamp` at the compute-shader stage,
+  `vkCmdDispatch`, and a second write at the same stage; the sample is their difference, masked to
+  `timestampValidBits`, times `timestampPeriod`. It holds the launch and execution of one dispatch. It does not hold
+  pipeline creation, command recording, submission, the barrier to the host or the copy of the results.
+- **Correctness.** After the last round the host compares every arm's output with its own CPU computation of the kernel
+  (the `null` arm's output must be untouched) and every status word with 0, and exits 7 on a difference. A run with a
+  nonzero exit status is invalid, is reported, and is run again whole.
+- **Protocol and verdict.** Each device is run twice (two processes), into two evidence files. `xax_verdict`
+  (`compiler/bootstrap/verdict-tool`) applies ADR-430 to each file: `xax` passes leadership when its median is at most
+  0.9999x the fastest of `c-glslang`, `c-glslang_opt` and `dxc` and a one-sided Mann-Whitney test gives p < 0.05. A
+  device passes only when both its runs pass. No sample or arm is dropped, and no run is repeated to change a verdict.
+- **Recorded with the result.** The SHA-256 of the compiler, the host executables and the five modules; the tool
+  versions; the Vulkan driver versions; the power plan, mains power and background load. The run is made on an otherwise
+  idle PC on mains power, with implicit Vulkan layers (overlay and capture hooks) disabled.
+- **Evidence files.** `compiler/benchmarks/vulkan_gpu_fingerprint_<rtx3060|radeon>_run<1|2>.json`:
+  `results.<arm>.wall_seconds_samples` (31 timestamp differences in seconds), the raw tick pairs, `role`, `r4_device`,
+  `host`. The conversion from the host's report
+  ([layout](compiler/benchmarks/vulkan_gpu/README.md#vkbench-the-timing-host-xax_benchmarksmd-150g)) to JSON is a
+  one-off command.
+- **Limits.** One integer kernel of one size. The GPU clocks are not locked, and the GPU is idle between rounds while
+  the host reads the timestamps. The output check sees each arm's buffer after its last dispatch, not after each one.
+  No validation layer is installed on the PC (NOT RUN). The compiler of the `xax` and `null` arms is a build of the
+  release 0060 driver; the pinned 0059 seed still emits the dispatch loop.
+- **Commands** (Windows, `cmd.exe`, from `compiler\benchmarks\vulkan_gpu`; `X` is the compiler under test; `glslang`,
+  `spirv-opt`, `spirv-val` and `dxc` on the path):
+
+```bat
+set X=..\..\..\out\xaxc2.exe
+mkdir build
+%X% edit kernel_base_request.xax hash_records.batch build\k.xax && %X% verify build\k.xax build\k.rej
+%X% resolve build\k.xax build\ks.xax && %X% build build\ks.xax build\xax.spv build\k.prov
+%X% edit kernel_base_request.xax null_kernel.batch build\n.xax && %X% verify build\n.xax build\n.rej
+%X% resolve build\n.xax build\ns.xax && %X% build build\ns.xax build\null.spv build\n.prov
+glslang -V --target-env vulkan1.1 -o build\glslang.spv hash_records.comp
+spirv-opt -O --target-env=vulkan1.1 build\glslang.spv -o build\glslang_opt.spv
+dxc -spirv -T cs_6_0 -E main -O3 -fspv-target-env=vulkan1.1 -Fo build\dxc.spv hash_records.hlsl
+for %m in (xax glslang glslang_opt dxc null) do spirv-val --target-env vulkan1.1 build\%m.spv
+copy /b build\xax.spv+build\glslang.spv+build\glslang_opt.spv+build\dxc.spv+build\null.spv build\bundle.bin
+%X% edit ..\..\integration\windows_helpers\hash_request.xax vkbench.batch build\h.xax && %X% verify build\h.xax build\h.rej
+%X% resolve build\h.xax build\hs.xax && %X% build build\hs.xax build\vkbench0.exe build\h.prov
+%X% edit build\h.xax vkbench_device1.batch build\h1.xax && %X% verify build\h1.xax build\h1.rej
+%X% resolve build\h1.xax build\h1s.xax && %X% build build\h1s.xax build\vkbench1.exe build\h1.prov
+%X% resolve ..\..\bootstrap\verdict-tool\xax_verdict_windows.xax build\v.xax && %X% build build\v.xax build\xax_verdict.exe build\v.prov
+```
+
+- **Timed runs** (the same directory). Device index 0 was the Radeon and index 1 the RTX 3060 on 2026-12-24; each report
+  names its device.
+
+```bat
+set VK_LOADER_LAYERS_DISABLE=~implicit~
+for %r in (1 2) do (build\vkbench1.exe < build\bundle.bin > build\rtx3060_run%r.bin || echo FAILED %r)
+for %r in (1 2) do (build\vkbench0.exe < build\bundle.bin > build\radeon_run%r.bin || echo FAILED %r)
+```
+
+  Then, after the conversion, for each of the four evidence files:
+
+```bat
+build\xax_verdict.exe ..\vulkan_gpu_fingerprint_rtx3060_run1.json build\verdict_rtx3060_run1.txt
+```
+
+- **NOT RUN.** Every timed run; PTX, Metal and DXIL; other GPUs, drivers and hosts.
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
 
@@ -1267,6 +1506,180 @@ Release 0033's x86-64 changes give the `filestat` executable new bytes (`7a26751
 The run was `python -m benchmarks.linux_filestat` with `XAX_REQUIRE_NATIVE=1` on the release tree: WSL 2 on a Ryzen 9
 5900HS, 31 repetitions, a 32 MiB input. Medians: XAX 0.0419 s; gcc -O3 0.0585, clang -O2 0.0599, gcc -O2 static 0.0620,
 gcc -O2 0.0622, rustc -O3 0.0624. XAX is 0.716x the fastest other arm, so the lead holds on this host.
+
+#### 15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)
+
+**Result:** [§15.49](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301).
+
+Declared before any cited run (ADR-430 (5)). Nothing below has run as evidence. It replaces neither §15.41 nor §15.42.
+Amended 2026-12-23, before any cited run: the compiler under test has the deeper prefetch and no loop rotation, which
+ADR-501 does not adopt. Arms, placements and analysis are unchanged.
+The cited run needs a real Windows host: **BLOCKED** where none is available, and a Wine or Linux timing is a
+diagnostic that this declaration does not read.
+
+**Workload.** The `chains` program of `compiler/benchmarks/windows_chains` (1,048,576 inserts, then 1,048,576
+successful lookups). Every binary of every arm must write `1048576 9437420` and exit 0 before it is timed.
+
+**Arms.** One cited XAX arm and five baselines, each built at four placements, plus one null arm:
+
+| Arm | Program | Build |
+|---|---|---|
+| `xax` | the v4 walk (§15.42), as `chains_place.batch` | the compiler under test |
+| `gcc-O2`, `gcc-O3` | `chains.c` | `gcc -O2`, `gcc -O3`, each with `-DPAD=p` |
+| `gcc-O2-soa`, `gcc-O3-soa` | `chains_soa.c` | `gcc -O2`, `gcc -O3`, each with `-DPAD=p` |
+| `rustc-O3` | `chains.rs` | `rustc -C opt-level=3 -C panic=abort -C codegen-units=1`, `--cfg pad="p"` |
+| `null` | `../null_c/null.c` | `gcc -O2 -static` (one binary) |
+
+The compiler under test is the Windows compiler that holds the change under test: `out\xaxc2.exe` of
+`sh compiler/bootstrap/seed/selfbuild.sh out`, or the release 0060 Windows seed once it is rotated. Its SHA-256 and
+those of all binaries, the gcc and rustc versions, the host, power plan and background load are recorded.
+
+**Placements (four per arm).** §15.41 and OI-58 found that code placement moves this workload by more than the margin
+sought, so no arm is timed at one address only.
+
+- Baselines: `p` is 0, 16, 32 and 48. `p` bytes of NOPs at the start of `main` move every later loop by `p` bytes.
+- XAX: `chains_place.batch` is the v4 form plus a call of a function `@PAD` that returns 0 (`k = 0`);
+  `chains_place1.batch` to `chains_place8.batch` replace `@PAD` by one with `k` additions before the 0. For each of
+  the four 16-byte slots of a 64-byte line, the arm takes the smallest `k` whose binary has its first `prefetcht0` in
+  that slot, judged by disassembly only, before any timing. If `k` of 0 to 8 does not fill all four slots, further
+  variants of the same form are added until they are filled, before any timing.
+
+**Harness.** `xbench.exe` from `xbench_request.batch`, built by the compiler under test: 34 rounds, each running all
+25 binaries once, the order rotating by one per round; the first 3 rounds are warm-up and are dropped. That gives 31
+samples per binary and 124 per arm. Samples are `ticks / 10,000,000` seconds.
+
+**Analysis.** The 124 samples of an arm's four placements are pooled. `xax_verdict` (`compiler/bootstrap/verdict-tool`)
+reads the seven pooled arms and applies ADR-430: the declared role is **leadership**; XAX passes when its pooled median
+is at most 0.9999x the fastest baseline's pooled median and a one-sided Mann-Whitney test gives p < 0.05. The whole
+command set runs **twice** (two separate `xbench` invocations of the same binaries); the workload passes only when both
+runs pass. Every placement's own median is reported beside the pooled one. No sample, placement or arm is dropped, and
+no run is repeated to change a verdict; a run with a nonzero exit status or wrong output is invalid, is reported, and
+is run again whole.
+
+**Evidence.** `compiler/benchmarks/windows_chains_r4_<date>_run1.json` and `_run2.json`: the fields of
+`windows_chains_soa_evidence_20261126.json` (`results.<arm>.wall_seconds_samples`, `host`, `method`), plus
+`role: "leadership"`, `r4_device`, and each arm's per-placement samples under `placements`. The raw `xbench` output is
+committed as `samples_r4_run1.txt` and `samples_r4_run2.txt`. The conversion to JSON is a one-off command, as before.
+
+**Commands** (Windows, `cmd.exe`, from `compiler\benchmarks\windows_chains`; `X` is the compiler under test):
+
+```text
+set X=..\..\..\out\xaxc2.exe
+mkdir build
+git show f114fb45:compiler/integration/bfx/bbc_request.xax > build\bbc_request_f114.xax
+%X% edit build\bbc_request_f114.xax chains_place.batch build\place0.xax
+%X% verify build\place0.xax build\place0.rej
+for /L %k in (1,1,8) do %X% edit build\place0.xax chains_place%k.batch build\place%k.xax && %X% verify build\place%k.xax build\place%k.rej
+for /L %k in (0,1,8) do %X% resolve build\place%k.xax build\snap%k.xax && %X% build build\snap%k.xax build\xax%k.exe build\xax%k.provenance
+for /L %k in (0,1,8) do llvm-objdump -d --x86-asm-syntax=intel build\xax%k.exe | findstr prefetcht0
+for %p in (0 16 32 48) do gcc -O2 -DPAD=%p chains.c -o build\gcc-O2_%p.exe
+for %p in (0 16 32 48) do gcc -O3 -DPAD=%p chains.c -o build\gcc-O3_%p.exe
+for %p in (0 16 32 48) do gcc -O2 -DPAD=%p chains_soa.c -o build\gcc-O2-soa_%p.exe
+for %p in (0 16 32 48) do gcc -O3 -DPAD=%p chains_soa.c -o build\gcc-O3-soa_%p.exe
+rustc -C opt-level=3 -C panic=abort -C codegen-units=1 chains.rs -o build\rustc-O3_0.exe
+for %p in (16 32 48) do rustc -C opt-level=3 -C panic=abort -C codegen-units=1 --cfg pad=\"%p\" chains.rs -o build\rustc-O3_%p.exe
+gcc -O2 -static ..\null_c\null.c -o build\null.exe
+%X% edit build\bbc_request_f114.xax xbench_request.batch build\xbench.xax
+%X% resolve build\xbench.xax build\xbench_snap.xax && %X% build build\xbench_snap.xax build\xbench.exe build\xbench.provenance
+```
+
+Copy the four chosen XAX binaries to `build\xax_0.exe` to `build\xax_3.exe`, then run in `build`, once per run:
+
+```text
+xbench.exe null.exe xax_0.exe gcc-O2_0.exe gcc-O3_0.exe gcc-O2-soa_0.exe gcc-O3-soa_0.exe rustc-O3_0.exe xax_1.exe gcc-O2_16.exe gcc-O3_16.exe gcc-O2-soa_16.exe gcc-O3-soa_16.exe rustc-O3_16.exe xax_2.exe gcc-O2_32.exe gcc-O3_32.exe gcc-O2-soa_32.exe gcc-O3-soa_32.exe rustc-O3_32.exe xax_3.exe gcc-O2_48.exe gcc-O3_48.exe gcc-O2-soa_48.exe gcc-O3-soa_48.exe rustc-O3_48.exe >NUL 2>..\samples_r4_run1.txt
+```
+
+The verdict, per evidence file:
+
+```text
+%X% resolve ..\..\bootstrap\verdict-tool\xax_verdict_windows.xax build\verdict.xax && %X% build build\verdict.xax build\xax_verdict.exe build\verdict.provenance
+build\xax_verdict.exe ..\windows_chains_r4_<date>_run1.json build\verdict_run1.txt
+```
+
+#### 15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)
+
+Declared before any cited run. It compares two XAX compilers and makes no claim against another language.
+
+| Item | Declaration |
+|---|---|
+| Question | Peak resident memory and time of `xaxc edit`, `verify`, `resolve` and `build` before and after ledger `0060-packed-container` (ADR-496) |
+| Arms | `before`: the release 0059 Linux seed. `after`: that seed's build of the driver with only this ledger entry added (C1, equal to C2) |
+| Input | The same for both arms: the release 0059 driver store, its request and its snapshot (`edit` replaces function `F0` with itself, as `evidence/run.sh` does) |
+| Tool | GNU `time -f "%e %U %M %x"`, one process at a time |
+| Samples | 5 per arm and command, arms alternating within each round, every sample reported |
+| Result | Median peak RSS and its difference in KiB; median wall and user seconds; the size of both compilers. No sample is dropped or repeated |
+| Correctness | Both arms must write byte-identical outputs |
+| Limits | One cloud virtual machine with 4 cores. User time is the time figure to read; wall time is reported but may include other load |
+
+**Result (MEASURED, 2026-12-23).** Compiler size: 24,231,498 bytes before, 24,448,618 after (+0.9%). Outputs were byte-identical in every round. Medians of 5:
+
+| Command | Peak RSS before (KiB) | after (KiB) | Difference (KiB) | User time before (s) | after (s) | Wall time before (s) | after (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `edit` | 2,360,496 | 2,359,472 | -1,024 | 32.53 | 26.01 | 33.76 | 28.31 |
+| `verify` | 1,671,680 | 1,671,204 | -476 | 28.07 | 25.08 | 28.80 | 27.30 |
+| `resolve` | 1,803,392 | 1,802,824 | -568 | 29.64 | 26.55 | 30.65 | 29.16 |
+| `build` | 2,989,232 | 2,884,208 | -105,024 | 152.93 | 127.31 | 166.33 | 140.14 |
+
+Every sample, in round order (user seconds; peak RSS in KiB):
+
+| Command | Arm | User time | Peak RSS |
+|---|---|---|---|
+| `edit` | before | 24.30, 25.65, 34.82, 32.53, 37.11 | 2,360,496, 2,360,368, 2,360,240, 2,360,496, 2,360,624 |
+| `edit` | after | 26.01, 25.58, 33.51, 23.75, 30.58 | 2,359,644, 2,359,452, 2,359,236, 2,359,472, 2,359,664 |
+| `verify` | before | 23.18, 23.85, 38.72, 28.07, 30.78 | 1,671,680, 1,671,552, 1,671,680, 1,671,936, 1,671,680 |
+| `verify` | after | 22.61, 25.08, 28.74, 22.35, 28.84 | 1,671,456, 1,671,204, 1,671,068, 1,671,200, 1,671,440 |
+| `resolve` | before | 23.99, 26.16, 35.00, 29.64, 33.45 | 1,803,392, 1,803,264, 1,803,264, 1,803,392, 1,803,520 |
+| `resolve` | after | 23.96, 27.69, 24.17, 27.77, 26.55 | 1,802,956, 1,802,824, 1,802,636, 1,802,800, 1,803,084 |
+| `build` | before | 110.62, 152.93, 146.20, 164.32, 159.27 | 2,989,232, 2,989,232, 2,989,232, 2,989,488, 2,989,488 |
+| `build` | after | 122.58, 128.79, 107.86, 162.57, 127.31 | 2,884,560, 2,884,612, 2,883,804, 2,883,852, 2,884,208 |
+
+Read the memory columns only. Other processes shared the machine during the run: user time for one arm of `build` varies by more than 50 s between rounds, more than the difference between the arms, so the times support no claim of a gain or a loss.
+
+#### 15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)
+
+The four benchmarks declared in §15.47, §15.0e, §15.0f and §15.0g, each run twice as declared, in one session on the
+owner's PC (Windows 11 Pro 10.0.26300, Ryzen 9 5900HS, 40 GB, mains power, "Balanced" plan). The PC was idle, WSL was
+shut down, and the CPU load read between the parts was 5% to 7%. Every output was correct and every process exited 0. No
+run was repeated or dropped. The verdicts are `xax_verdict`'s, computed from the committed files.
+
+**No workload passes.** `chains` passed in one of its two runs, and the declaration needs both. No replacement level
+changes.
+
+| Workload | Run | `xax` median | Fastest baseline, median | Ratio | One-sided p | Verdict (ADR-430) |
+|---|---:|---:|---|---:|---:|---|
+| Windows `chains` | 1 | 77.07 ms | `gcc-O3-soa`, 78.27 ms | 0.985 | 0.00008 | pass |
+| | 2 | 77.31 ms | `gcc-O2-soa`, 78.13 ms | 0.989 | 0.07 | fail: not significant |
+| WASI `jsonmin` | 1 | 156.5 ms | `clang_wasi`, 58.6 ms | 2.67 | 1 | fail: the samples give role parity |
+| | 2 | 156.8 ms | `clang_wasi`, 58.9 ms | 2.66 | 1 | fail: as run 1 |
+| Browser `jsonmin` | 1 | 124.0 ms | `clang_emscripten`, 29.4 ms | 4.22 | 1 | fail |
+| | 2 | 124.4 ms | `clang_emscripten`, 29.6 ms | 4.20 | 1 | fail |
+| GPU kernel, RTX 3060 | 1 | 5.12 µs | `c-glslang`, 5.12 µs | 1.00 | 0.96 | fail |
+| | 2 | 5.12 µs | `c-glslang`, 5.12 µs | 1.00 | 0.96 | fail |
+| GPU kernel, Radeon | 1 | 87.6 µs | `c-glslang_opt`, 24.2 µs | 3.61 | 1 | fail |
+| | 2 | 79.4 µs | `c-glslang`, 23.0 µs | 3.45 | 1 | fail |
+
+- **`chains`.** Code placement still moves the result by more than the lead. Medians per placement, in ms:
+
+  | Arm | Run 1 | Run 2 |
+  |---|---|---|
+  | `xax`, slots 0 to 3 | 76.7, 75.4, 77.6, 77.6 | 77.0, 75.2, 94.3, 77.6 |
+  | `gcc-O2-soa`, pads 0, 16, 32, 48 | 76.9, 79.0, 84.2, 76.6 | 76.7, 80.4, 78.7, 76.9 |
+  | `gcc-O3-soa`, pads 0, 16, 32, 48 | 76.9, 78.8, 89.5, 76.8 | 76.9, 92.6, 79.2, 76.8 |
+
+  `xax` is 0.77x `rustc-O3` in both runs. In §15.41 and §15.42 it was behind the gcc twin with the same data layout. The
+  chosen XAX binaries are `k` = 0, 1, 6 and 2. The release's later driver changes build the same four binaries.
+- **WASI.** Process start and module compilation take about 38 ms of every sample (the `null` arm), more than half of the
+  fastest baseline's time, so the declared role does not hold for this input. That stands as the result. Peak working
+  set: `xax` 54 MiB, both baselines 60 MiB. Module: `xax` 38,697 bytes, clang 27,873, rustc 51,043.
+- **Browser.** Chrome 159.0.8154.113. The whole page (`page_seconds_samples`) takes 0.68 s with `xax` and 0.60 s with both
+  baselines. Linear memory: `xax` 34.8 MB, Emscripten 33.7 MB, wasm-bindgen 26.5 MB.
+- **GPU.** Most RTX 3060 timestamps differ by a multiple of 1.024 µs, so a dispatch of about 5 µs cannot separate the arms there.
+  On the Radeon the difference is clear. The XAX kernel checks every load and store, and the others do not (§15.0g); how much of
+  the difference that explains was not measured.
+- **Evidence** (`compiler/benchmarks/`): `windows_chains_r4_2026-12-24_run1.json` and `_run2.json` with the raw
+  `windows_chains/samples_r4_run1.txt` and `_run2.txt`; `wasi_jsonmin_evidence.json` and `_run2.json`;
+  `web_jsonmin_evidence.json` and `_run2.json`; `vulkan_gpu_fingerprint_rtx3060_run1.json`, `_run2.json`,
+  `vulkan_gpu_fingerprint_radeon_run1.json` and `_run2.json`.
 
 ## Part III — Host setup
 

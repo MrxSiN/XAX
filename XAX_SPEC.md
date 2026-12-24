@@ -338,7 +338,9 @@ There is no fallthrough and no truthiness coercion. `switch` has no fallthrough 
 
 `trap` is explicit fatal control. It performs no implicit unwinding or cleanup. Its portable payload core is a 16-bit unsigned reason: the empty payload is reason 0 (`unspecified`) with no target detail; a non-empty payload begins with the canonical ULEB encoding of a reason in `0..65535`, followed by target/platform-specific bytes, with the zero encoding permitted only when such suffix bytes are present.
 
-Prototype portable reason 1 denotes `explicit`; reason 2 denotes `integer-divide-by-zero` (ADR-084); additional portable meanings require an explicit specification decision. Target-specific suffix bytes are semantic data but do not acquire portable meaning or implicit cleanup/unwind behavior. `unreachable` is a verifier assertion and MUST be proven unreachable unless a separately defined raw/target construct supplies different semantics.
+Prototype portable reason 1 denotes `explicit`; reason 2 denotes `integer-divide-by-zero` (ADR-084); reason 3 denotes `integer-overflow` (ADR-498); additional portable meanings require an explicit specification decision. Target-specific suffix bytes are semantic data but do not acquire portable meaning or implicit cleanup/unwind behavior. `unreachable` is a verifier assertion and MUST be proven unreachable unless a separately defined raw/target construct supplies different semantics.
+
+A function MUST consume, by an operation of the block, every resource value that a block ending in `trap` holds; effect frontiers MAY end at a `trap`. A trap raised while the program holds resources, inside an operation or in a callee, runs no release. What the platform reclaims and whether code outside XAX can intercept a trap are platform facts, not XAX guarantees ([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md#6-failure-traps-status-paths-unwinding-and-thread-local-storage)).
 
 Core `call` has no hidden exceptional successor.
 
@@ -372,6 +374,18 @@ ABI/platform contracts that define its representation and lifetime.
 `bits<N>` is an exact N-bit value domain for arbitrary positive `N`. Stored bits have no global signedness. Signedness is an operation property where required.
 
 Integer arithmetic MUST identify exact behavior, including overflow semantics. Representative families include wrapping, checked, saturating, signed, and unsigned interpretations where applicable. Pure bit operations likewise have width-exact semantics. `bit.xor`, `bit.and`, and `bit.or` return the N-bit exclusive-or, conjunction, and disjunction of two `bits<N>` values; `rotate.right k` rotates one `bits<N>` value right by the explicit amount `0 <= k < N` without changing width.
+
+Operations 79 to 95 ([ADR-498](XAX_DECISIONS.md#adr-498--checked-and-saturating-integer-operations-signed-division-and-the-wrap-intent-profile-issue-349-release-0060-2026-12-23)) take two `bits<N>` operands and yield one `bits<N>` result, with no entity and no attributes. Let `u(x)` be a pattern's unsigned value, `s(x)` its two's-complement value and `z` the exact integer result on those values; the unsigned range is `[0, 2^N-1]` and the signed range `[-2^(N-1), 2^(N-1)-1]`.
+
+| Operations (number) | Result | Traps |
+|---|---|---|
+| `add.checked.u` (79), `add.checked.s` (80), `sub.checked.u` (81), `sub.checked.s` (82), `mul.checked.u` (83), `mul.checked.s` (84) | `z mod 2^N` | reason 3 when `z` is outside the operation's range |
+| `add.sat.u` (85), `add.sat.s` (86), `sub.sat.u` (87), `sub.sat.s` (88), `mul.sat.u` (89), `mul.sat.s` (90) | `z` clamped to the range | never |
+| `sdiv` (91) | the quotient truncated toward zero | reason 2 for a zero divisor; reason 3 for `-2^(N-1) / -1` |
+| `srem` (92) | `s(a) - s(b) * trunc(s(a)/s(b))`, which is 0 for `-2^(N-1) / -1` | reason 2 for a zero divisor |
+| `add.wrap.intended` (93), `sub.wrap.intended` (94), `mul.wrap.intended` (95) | as the `*.wrap` operation | never |
+
+A checked operation, `sdiv` and `srem` are pure nodes that may trap, with no effect token. A compiler MUST NOT remove one whose result is unused, execute one on a path that did not reach it, or move it above a branch that guards it, unless it proves the node cannot trap. Constant folding MAY replace a saturating or wrap-intended node, or a trapping node whose constant operands do not trap; a node whose constants would trap stays and traps at run time, and is not a verification error. A lowering MUST give the composition of existing kernel operations that ADR-498 states and SHOULD place the trap path out of line; a target with arithmetic flags SHOULD test them.
 
 `udiv` and `urem` return the unsigned quotient and remainder of two `bits<N>` values; a zero divisor executes an explicit trap with portable reason 2 and never yields a value. `int.truncate` maps `bits<M>` to `bits<N>` for `N < M` by keeping the low N bits; `int.zero_extend` maps `bits<M>` to `bits<N>` for `N > M`; identity width changes are invalid nodes. Constant shifts and sign extension are not kernel operations: they are the exact compositions `mul.wrap 2^k`, `udiv 2^k`, and `(zext(x) xor 2^(M-1)) - 2^(M-1)`, which lowering MAY select as single instructions (ADR-084, OI-39).
 
@@ -413,6 +427,18 @@ when its CallContract's inputs and outputs equal that interface. The generic `pt
 code only (a JNI function-table entry): `call.indirect` trusts its contract, so where such a pointer comes from is a
 foreign trust boundary like `call.foreign`'s declaration. No operation turns an integer into a pointer, and
 `pointer.cast` keeps the element, so a call-interface pointer cannot be retyped.
+
+A `call.foreign`, and a `call.indirect` through the generic `ptr<opaque<function>>`, MUST NOT take or return a value
+whose type reaches a call-interface pointer whose interface holds a proof type, meaning a type with no machine value: an
+effect or a resource, which includes a heap view. `function.address` MUST NOT give a foreign entry type to a function
+with a parameter or result type that reaches such a pointer. An exported function, one that a `TARGET` carrier or a
+package's build entry names, MUST NOT have such a parameter or result type either (`XAX.FOREIGN.CALL`,
+`FOREIGN-CALL-CODE-POINTER`, ADR-514).
+A foreign callback is a foreign entry type, not a call-interface pointer. A type reaches such a pointer when it is one,
+or when it is a pointer, tuple, array or sum with an element type that reaches one; the input and output types of an
+interface are followed the same way, so a proof type behind a further call-interface pointer counts. An interface that
+lists a type the store does not hold is refused too, because that type cannot be classified. A call-interface pointer
+whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid.
 
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 
@@ -545,6 +571,8 @@ Resource acquisition, transfer, state transition, split/join where supported, re
 
 A linear resource MUST reach exactly one allowed terminal transfer/release on every terminating path unless transferred out. An affine resource may be discarded only by an explicit kind-approved operation. No implicit RAII destructor exists.
 
+A resource type may be **contract-owned** ([ADR-503](XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)). Such a type is linear and has no other flag. The generic resource operations MUST NOT make a value of it, move a value of it to another state or type, or release, discard, split or join one; a transfer at the same type is allowed. Only a target operation whose contract names the contract-owned kind and state, or a call whose declared interface returns the type, yields a value of it. Through a target operation the value keeps its instance, and its exact type while the state is unchanged.
+
 ## 6. Effects, calls, and errors
 
 ### 6.1 Effect partial order
@@ -572,6 +600,8 @@ A direct call that transfers a linear resource MUST consume exactly one live inc
 Recoverable errors are ordinary values, normally sums such as `sum<ok:T,err:E>`, and are handled by ordinary control flow.
 
 Foreign unwinding is not core exception semantics. A foreign ABI that may unwind requires an explicit interoperability operation/adapter with visible exceptional control. Such an adapter converts, contains, traps, or explicitly rethrows under the same foreign ABI contract.
+
+A foreign declaration under an ABI without such an adapter is a claim that no unwinding crosses the boundary. A declaration that names an ABI the compiler does not support, an unwinding one included, MUST be rejected. The verifier does not check the foreign function against that claim.
 
 ## 7. Concurrency, atomics, interrupts, and real-time profiles
 
@@ -649,6 +679,8 @@ after specialization, and each predicate rejects with its own rule:
 The profile inserts no runtime mechanism and changes no meaning: a program it accepts runs as it does without the
 profile. A backend that would introduce recursion, an unbounded cycle or an allocation into a program built under the
 profile MUST reject instead.
+
+A build request MAY select the strict profile `wrap-intent-v1` ([ADR-498](XAX_DECISIONS.md#adr-498--checked-and-saturating-integer-operations-signed-division-and-the-wrap-intent-profile-issue-349-release-0060-2026-12-23)). In the program's reachable closure after specialization, a node whose operation is `add.wrap`, `sub.wrap` or `mul.wrap` rejects with `OVERFLOW-WRAP-UNMARKED`; a program marks a wanted wrap with `add.wrap.intended`, `sub.wrap.intended` or `mul.wrap.intended` (§4.2). No proof that a plain wrap cannot wrap is accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
 
 ## 8. Compile-time execution, specialization, and metaprogramming
 
@@ -1488,6 +1520,8 @@ Narrow array elements load zero-extended to their XAX width. A Java exception th
 
 A `JVM_LIBRARY_JAR` module MAY hold `jvm-export-v1` members (ADR-434): identity-only TARGET carriers naming a binary class name, a method name and a function. The JAR's class then has that name, and each exported function is a `public static` method with the member's name and its function's descriptor; the build entry MUST be exported, every member MUST name the same class, and a function MUST be exported once. Every exported function is a closure root. A method's descriptor is its function's, with the build entry's parameters in order and another function's one-slot parameters (`I`, `F`, references) before its `J` and `D` ones, as for every non-entry method. Names are at most 256 bytes; a method name has no `$` and is not `f` followed by digits (the generated names). Without such members the class is `xax/P` plus 16 hex digits of the entry's CID and its method is `entry`. `JVM_EXECUTABLE_JAR` rejects the members (`JVM-EXPORT-TARGET`); non-JVM targets ignore them.
 
+When a `JVM_LIBRARY_JAR` class has linear memory, `entry` and every exported method MUST be `public static synchronized`, so Java threads MAY call them, and the generated `f<index>` and `xax$` methods MUST be `private` (ADR-516). After a trap in such a class, later calls MAY trap too. When a class that an APK build lowers to DEX has linear memory, its `entry` MUST hold the class monitor while the function's code runs and MUST release it on a return and on anything thrown. The native compiler implements this; the Python reference does not.
+
 `JVM_EXECUTABLE_JAR` requires a proof-only entry. Its `Main-Class` is the generated `main(String[])` that calls the entry and returns (JVM exit status 0); any other status MUST be an explicit `java/lang/System.exit` call.
 
 `jvm-classfile-memory-v1` (ADR-156) is the same machine tuple with linear memory: it adds `heap.view`, plain and checked `load/store.bits.le`, `address.offset`, `pointer.cast`, `pointer.address`, and `pointer.rebase`. Memory is one `byte[]` field of the generated class; a memory pointer (`ptr` to anything but a `jvm-ref` identity) lowers to an `int` offset into it, and offset 0 is never storage. Accesses are little-endian and exact-width; checked accesses and rebases trap exactly as on native targets.
@@ -1503,12 +1537,18 @@ Any other member MUST reject (`JVM-MEMORY-MEMBER`), as MUST memory on the v1 pro
 - **Links, raw loads, and atomics** (ADR-160). The profile also has `link.make/follow/target`, `raw.load.bits.le`, and the atomic operations.
   - A link is its record's `int` offset (0 is null). It is stored as 8 bytes, zero-extended, and `link.follow` of null traps.
   - A raw load is an ordinary load: the memory is zero-filled and has no alignment.
-  - Exactly one XAX thread runs on a JVM profile with access to the linear memory: the profiles create no threads, and callbacks (below) are pure, so they never touch it. So each atomic operation is its sequential effect on the linear memory, and orderings and fences add nothing. A profile that admits a second thread with memory access MUST lower atomics to JVM atomics instead.
+  - One XAX activation at a time has access to the linear memory of a JVM profile: the profiles create no threads, callbacks (below) are pure and MUST NOT reach it, and the methods that platform threads may call hold the class lock (ADR-516). So each atomic operation is its sequential effect on the linear memory, and orderings and fences add nothing. A profile that admits a second thread with memory access MUST lower atomics to JVM atomics instead.
 - **Callbacks** (ADR-161). On the general profile, `function.address` at `jvm_interface_entry_type(interface, "name(descriptor)")` (identity `code-entry:jvm-interface:<interface>.<name><descriptor>`) is an object of type `L<interface>;`. It is an instance of the program's class whose implementation of that interface method calls the function.
   - As for C entries (ADR-102), the function MUST have no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`).
   - Its machine signature MUST equal the descriptor, where a `Z` result is a `bits<1>` result and a `Z` parameter is an
     `I` parameter (an integer of at most 32 bits; ADR-476) (`JVM-ENTRY-SIGNATURE`).
   - No stack allocation may be reachable from it, because the shadow stack belongs to the entry thread (`JVM-ENTRY-SHADOW-STACK`).
+  - It MUST NOT reach the linear memory (`JVM-CALLBACK-LINEAR-MEMORY`, ADR-516): neither it nor a function it calls
+    may hold a stack, load, store, atomic, heap-view or link operation, or call a member of `xax/jvm/Memory`. The
+    functions it calls are those of its `call.direct` and `call.group_member` nodes and, for a `call.indirect`, every
+    function of exactly the contract's types whose address the program takes; taking an address calls nothing. The
+    rule holds in library JARs, executable JARs and APK builds. The native compiler implements it; the Python
+    reference does not.
   - Java may call it on any thread.
 
 **Native code plus a generated bridge** (ADR-165) is the second JVM strategy. It is not a JVM profile: the code is compiled for `x86_64-linux-elf-exec-v1`. `xax_jvm_bridge` packages it as an x86-64 `ET_DYN` with one export, `Java_<class>_<method>` (JNI short-name mangling). That export is the generated SysV entry adapter (ADR-102). The library MUST have no relocations, `DT_NEEDED`, or executable stack, and the code MUST make no C imports (`JNI-NO-IMPORTS`).

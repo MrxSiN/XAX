@@ -18,8 +18,9 @@ rendered keep the driver's own record (``XAX.DRIVER.VERIFY``); a decline makes n
   typed-access, heap-view, atomic, record/link, and address variants.
 * Declarations and stack-owner entries (S15b.3d, ADR-313): ``fixtures/declared_rejections``, the stores the C-interop,
   lend-entry, Android, web, JVM-callback, accelerator and recursion tests reject with a rule that quotes a decoded
-  declaration (foreign function, call contract, code-address type, target operation) or a stack-owner entry's block;
-  each file is named by the rule.
+  declaration (foreign function, call contract, code-address type, target operation) or a stack-owner entry's block,
+  and the adversarial corpus of #348 (``docs/VERIFIER_THREAT_MODEL.md`` §2: ``r`` resources, ``a`` atomics, ``p``
+  pointers from integers, ``u`` undefined values and operands, ``s`` the store itself); each file is named by the rule.
 """
 
 from __future__ import annotations
@@ -136,17 +137,19 @@ class VerifyExactTests(unittest.TestCase):
             return "rejected", decode_record([int.from_bytes(produced[k:k + 8], "little") for k in range(0, len(produced), 8)])
         return {0: "accepted", 2: "declined", 3: "failed"}[status], None
 
-    def check(self, reader, tally):
+    def check(self, reader, tally, data=None):
+        """``data`` alone (``reader`` None) is a store whose container ``StoreReader`` itself may reject."""
+        data = reader.data if data is None else data
         X._PARSED_GRAPHS.clear()
         try:
-            X.verify_store(reader)
+            X.verify_store(StoreReader(data) if reader is None else reader)
             expected = None
         except XaxError as error:
             expected = error.diagnostic
         except (IndexError, KeyError, TypeError, ValueError):
             tally["host_error"] += 1  # the host fails without a diagnostic: no reference to compare with
             return
-        kind, diagnostic = self.driver_outcome(reader.data)
+        kind, diagnostic = self.driver_outcome(data)
         if expected is None:
             self.assertIn(kind, ("accepted", "declined"))
             tally["accepted" if kind == "accepted" else "declined"] += 1
@@ -192,16 +195,16 @@ class VerifyExactTests(unittest.TestCase):
     def test_declared_rejections(self):
         """S15b.3d (ADR-313): every fixture rejects with its rule, and the driver writes the bootstrap's exact record."""
         fixtures = sorted((Path(__file__).parent / "fixtures" / "declared_rejections").glob("*.xax"))
-        self.assertEqual(len(fixtures), 49)
+        self.assertEqual(len(fixtures), 107)
         tally = dict.fromkeys(("accepted", "exact", "driver_record", "declined", "host_error"), 0)
         for path in fixtures:
             with self.subTest(fixture=path.name):
-                reader = StoreReader(path.read_bytes())
+                data = path.read_bytes()
                 X._PARSED_GRAPHS.clear()
                 with self.assertRaises(XaxError) as raised:
-                    X.verify_store(reader)
+                    X.verify_store(StoreReader(data))
                 self.assertEqual(raised.exception.diagnostic.rule, path.stem.split("_", 1)[1])
-                self.check(reader, tally)
+                self.check(None, tally, data)
         self.assertEqual(tally["exact"], len(fixtures), tally)
 
     def test_types_and_constants(self):

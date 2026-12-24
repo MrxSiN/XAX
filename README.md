@@ -89,7 +89,7 @@ Generated from [`XAX_REPLACEMENT_MATRIX.json`](XAX_REPLACEMENT_MATRIX.json). "â€
 | AArch64 Linux | `linux-aarch64` | R6 | Native ELF executables. On a Pixel 8 Pro, jsonmin beats NDK clang and rustc (ADR-254, ADR-430). An AI maintained it on-device (ADR-258). `xcksum` is 100% XAX and matches toybox cksum (ADR-258). |
 | JVM | `jvm` | R6 | Direct class files and JARs calling the JDK. jsonmin runs 0.83x javac (ADR-430). An AI maintained it through one transaction (ADR-209). `xwc` is 100% XAX and matches GNU wc (ADR-257). |
 | x86-64 Linux | `linux-x86_64` | R5 | Native ELF executables. An AI maintained one app through semantic transactions (ADR-213). `xb64` is 100% XAX (ADR-210). Faster than C and Rust on filestat and jsonmin, but not on chains under the null-arm rule, so R6 is not held (ADR-430). |
-| x86-64 Windows | `windows-x86_64-pe` | R4 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: parity with rustc, not ahead (R6 withheld). An AI maintained one app there through a native edit (R4). |
+| x86-64 Windows | `windows-x86_64-pe` | R4 | Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: ahead of rustc, level with the fastest gcc build (R6 withheld). An AI maintained one app there through a native edit (R4). |
 | Android (arm64-v8a) | `android-arm64` | R4 | Signed APKs with DEX, JNI and libxposed modules, run on Pixel 8 Pro. An AI maintained one app through semantic transactions (ADR-255). Cold start ties the Java and Kotlin versions, so performance leadership (R6) is not held (ADR-253). |
 | AArch64 bare metal | `aarch64-baremetal` | R3 | Bare-metal images with a QEMU board package; run under QEMU only. |
 | WebAssembly + WASI | `wasm32-wasi` | R3 | WebAssembly modules with basic WASI imports; run under Node.js. |
@@ -115,8 +115,8 @@ and [`compiler/bootstrap/README.md`](compiler/bootstrap/README.md).
 
 Details in [`XAX_BENCHMARKS.md`](XAX_BENCHMARKS.md).
 
-- **Linux x86-64**: faster than the fastest C/Rust build on `filestat` (0.85x clang) and `jsonmin`, but not on
-  `chains` under the null-arm rule (ADR-430), so the row holds R3. `xb64` is 100% XAX.
+- **Linux x86-64**: faster than the fastest C/Rust build on `filestat` (0.72x gcc) and `jsonmin` (0.85x clang),
+  but not on `chains` under the null-arm rule (ADR-430), so the row holds R5, not R6. `xb64` is 100% XAX.
 - **Linux AArch64 is R6**: `jsonmin` beats NDK clang and rustc on a Pixel 8 Pro. `xcksum` is 100% XAX.
 - **JVM is R6**: `jsonmin` runs 0.83x javac. `xwc` is 100% XAX.
 - **XAX-only apps**: `xb64`, `xcksum` and `xwc` match the standard tools, and each shipped a second release through one

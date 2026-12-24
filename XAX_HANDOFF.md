@@ -95,6 +95,8 @@ Dated sections (historical records; a later section supersedes an earlier one):
 - [Release 0045 open: x86-64 arena above 2 GiB (hanoi -O0 builds), Android leaf inlining; rotation running — 2026-11-28](#release-0045-open-x86-64-arena-above-2-gib-hanoi--o0-builds-android-leaf-inlining-rotation-running--2026-11-28)
 - [Release process speed and size: measurements, cleanup, ADR-433 — 2026-11-28](#release-process-speed-and-size-measurements-cleanup-adr-433--2026-11-28)
 - [Release 0045 on `main`; BBC pinned; WSL memory and disk settings applied — 2026-11-28](#release-0045-on-main-bbc-pinned-wsl-memory-and-disk-settings-applied--2026-11-28)
+- [Release 0060 paused: five pull requests merged, six work branches open — 2026-12-23](#release-0060-paused-five-pull-requests-merged-six-work-branches-open--2026-12-23)
+- [Release 0060 paused again: memory change and three assurance pull requests merged — 2026-12-23](#release-0060-paused-again-memory-change-and-three-assurance-pull-requests-merged--2026-12-23)
 
 ## Invariants that must not drift
 
@@ -110,7 +112,7 @@ Dated sections (historical records; a later section supersedes an earlier one):
 
 <!-- xax-status:levels -->Replacement levels (generated from `XAX_REPLACEMENT_MATRIX.json`): R6: jvm, linux-aarch64; R5: linux-x86_64; R4: android-arm64, windows-x86_64-pe; R3: aarch64-baremetal, browser-web, gpu-spirv-cuda-metal-dxil, wasm32-wasi; R1: riscv64; no level yet: bsd-unix, dotnet-clr, macos-ios-apple, rtos-embedded-mcu.<!-- /xax-status:levels -->
 
-<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0059.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0059's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 24,231,498 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
+<!-- xax-status:bootstrap -->Bootstrap status (derived by `xax_selfhost_seed.bootstrap_status` from `compiler/bootstrap/evidence/records/0060-2.record`): whole production compiler: B0, B1, B2, B3, B4, B5, B6 established (release 0060-2's V2 record, by `xax_evidence levels`); S-step component fixed points are not B milestones (`XAX_SPEC.md` §16.5). Bootstrap seed: native-elf `compiler/bootstrap/seed/xaxc-linux-x86_64`, 25,244,858 bytes, requires Python: no.<!-- /xax-status:bootstrap -->
 
 Sections below are dated; a later section supersedes an earlier figure. The current full-suite result is in the latest release section of this file that reports one.
 
@@ -5506,3 +5508,204 @@ the owner's key (#471, ADR-491). BBC pins it (BBC#35, `XAX_PIN.json`: Windows se
 
 - Next: #455 on `release/0060`, then the table's order. An issue larger than one release lands its largest sound piece
   with the reason recorded; none is dropped silently. restricted-v1 stays in release 0070 (ADR-470, OI-71).
+
+## Release 0060 in progress: int32 folding, safety scope, closure record, window class — 2026-12-23
+
+Interim record of the cloud session that continues release 0060. Nothing here is a validated release: no driver ledger
+transaction, rotation or release record exists yet.
+
+- Open pull requests, in merge order (each later branch includes the earlier ones, so merge from the top):
+
+  | Pull request | Content | Left for its issue |
+  |---|---|---|
+  | [#475](https://github.com/MrxSiN/XAX/pull/475) | Ecosystem policy 2.0.0. Linked: [BBC#36](https://github.com/MrxSiN/BBC/pull/36), [XAX-MCP#16](https://github.com/MrxSiN/XAX-MCP/pull/16), [.github#1](https://github.com/MrxSiN/.github/pull/1) | - |
+  | [#476](https://github.com/MrxSiN/XAX/pull/476) | ADR-493: the four out-of-scope domains get checkable subsets | #462: the libraries, packages and fixtures of the four rows |
+  | [#477](https://github.com/MrxSiN/XAX/pull/477) | ADR-494: the closure record tool | #354: the independent checker's semantic mode for object kinds 5 and 9 |
+  | [#478](https://github.com/MrxSiN/XAX/pull/478) | ADR-495: `WNDCLASSEXA.lpszClassName` from a program string | #468: the Windows run in `compiler/bootstrap/evolution/native/0060/README.md` |
+  | [#479](https://github.com/MrxSiN/XAX/pull/479), with [BBC#37](https://github.com/MrxSiN/BBC/pull/37) | ADR-492: folded int32 records, int32 callback decisions (statuses 7 and 8) | #455: the Windows and phone runs in the pull request |
+
+- Tested with XAX `e1920f9b` plus these branches, BBC `1999904f` plus BBC#36 and BBC#37, the release 0059 Linux seed.
+  EXECUTED and MEASURED results are in each pull request and in
+  `compiler/integration/bfx/int32_fold_evidence.json`. NOT RUN: anything on Windows or a phone. XAX-MCP needs no
+  change for these.
+- Decisions made by the agent under the owner's rule to decide: ADR-492 to ADR-495. The int32 callback failures got new
+  statuses instead of reusing 4 and 5. Multiply loops stay loops in the int32 profile. `lpszClassName` needs no
+  compiler change.
+- In work on their own branches, not reviewed yet: `memory-tables` (#333, #338, the only holder of the production
+  driver), `checked-arithmetic` (#349), `resource-bounds` (#352, #460), `chain-walk` (#298) and `checker-kinds` (#354).
+  Except on `memory-tables`, their driver batches stay outside the ledger until they are applied in issue order.
+- BBC's stores moved with #479, so the release's BBC rebuild starts from `bbc.xax` root `733f110f…` and
+  `bbc_request.xax` root `ac8fa0e0…`. The driver batches of this release must follow there with `rebuild.sh`.
+- Next: review and apply the branches above in the order #333, #349, #352/#460, then #350/#456 and the rest of the
+  previous section's table; one rotation at the end. `confirm x86_64-windows-pe-v1` needs the owner's PC.
+
+## Release 0060 paused: five pull requests merged, six work branches open — 2026-12-23
+
+This section supersedes the previous one's pull request table and next step. Release 0060 is not validated: there is no
+driver ledger transaction, rotation or release record yet.
+
+- Merged into `release/0060` (`89b67323`): #475 to #479. Merged into `main`: BBC#36 and BBC#37 (`8fdf3bb`), XAX-MCP#16
+  (`d308e79`), .github#1 (`719f40c`). XAX's Linux and Windows gates and XAX-MCP's jobs passed; BBC and .github have no
+  pull request checks. The full suite is NOT RUN.
+- Owner instruction: pull requests of this work are merged by the agent once their checks pass, in dependency order.
+- Open work. Nothing here is reviewed, and no driver batch is in the ledger:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #333, #338 | `memory-tables` (no commits) | A generator packs the byte-per-word buffer of state slot 222 eight bytes to a word; `a333/b1/pack.batch` exists and was never applied. NOT RUN: any memory or time measurement | Apply it to a driver copy, verify, self-build, measure; then the other sub-batches; ADR-496 and ADR-497 |
+  | #349 | `checked-arithmetic` | ADR-498, specification text and the native oracle's operations 79 to 95 are committed. EXECUTED: the oracle passes its own edge checks at widths 1, 8, 16, 32 and 64. Fixtures are committed without a README entry | Finish the driver typing batches (`a349/apply.py`, 7 generated so far), then lowering |
+  | #352, #460 | `resource-bounds` (no commits) | Hook point found; fixtures made in scratch | The stack rejection batch, then ADR-499 and ADR-500 |
+  | #298 | `chain-walk` | The benchmark declaration is committed. Prototype of both passes as a patch of a scratch copy of the reference compiler (`a298/refcopy.diff`). Diagnostic of its programs under Wine, 34 runs in each of 3 or 4 placements, not evidence for a claim: median 155 ms as built, 146 ms with 4 links and rotation, 148 ms for the C twin | The native prefetch batch, then the rotation batch; ADR-501 |
+  | #354 | `checker-kinds` | The checker reads object kinds 5 and 9. In random mutations it accepted nothing that `xaxc verify` rejects, but a directed case shows it accepts an operand from a block that does not dominate its use | Fix that case; ADR-502 with the exact claim |
+  | - | `contract-owned-resources` (no commits) | Owner-approved verifier rule: a target contract can own a resource kind | ADR-503, then the native rule |
+
+- The scratch generators, batches and notes named above are on branch `wip-0060-scratch`, folder `wip-0060`. That branch
+  is never merged.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479), #468
+  (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, `confirm x86_64-windows-pe-v1`.
+- Next: #333, since every other driver batch applies after it; then #349, #352/#460, the contract-owned rule, #298 and
+  #354, then the rest of the table in the 2026-12-19 section.
+
+## Release 0060 paused again: memory change and three assurance pull requests merged — 2026-12-23
+
+This section supersedes the previous one's work table and next step. Release 0060 is not validated: it has one driver
+transaction, no rotation and no release record.
+
+- Merged into `release/0060` (`0c80c0a6`), each after its Linux and Windows gates passed:
+
+  | Pull request | Content | Left open |
+  |---|---|---|
+  | [#481](https://github.com/MrxSiN/XAX/pull/481) | ADR-502: the independent checker's semantic mode, with real dominance | #354: the mode covers 2 of 297 stores |
+  | [#482](https://github.com/MrxSiN/XAX/pull/482) | ADR-508, ADR-509, ADR-511: protocol, failure and rejection fixtures | #458, #459, #348; no automated test runs the `protocol-*` and `failure-*` stores |
+  | [#483](https://github.com/MrxSiN/XAX/pull/483) | ADR-496, ADR-497, ledger `0060-packed-container`: about 103 MiB less peak memory in `build` | Nothing for #333 and #338 |
+  | [#484](https://github.com/MrxSiN/XAX/pull/484) | ADR-505, ADR-507, ADR-513: capability report, `xax.crypto.ct`, channel, thermal gate, GPU fixtures | #457, #351, #462: verifier rules, devices |
+
+- `test_the_windows_request_is_the_recorded_one` fails until the rotation records a new Windows request. The ledger
+  replay from the release 0059 record passes (416 of 416, one entry replayed). The full replay and the full test suite
+  are NOT RUN.
+- Open work. Workers were stopped part way, so **nothing below is reviewed**, and no batch below is in the ledger.
+  Results are the workers' own logs, on Linux x86-64:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #349 | `checked-arithmetic` | Typing of operations 79 to 95: `b/00` to `b/06`, then `b2/00`, on the driver; `b-opt/00` to `04` on `xax_op_typing.xax`. EXECUTED: verify, a fixed-point self-build, 377 stores the same as the seed, the same verdicts as `add.wrap` on malformed shapes | The driver batches were made on the release 0059 driver: apply them to the merged one, and repeat the checks. Then lowering or a stated rejection on each target, and what the reference does with the operations (it rejects them, `GRAPH-OP-SUPPORTED`) |
+  | #352, #460 | `resource-bounds` (no commits) | `stack.batch` on the merged driver, with fixtures for direct, indirect, callback and recursive calls. EXECUTED: C1 = C2; 377 stores the same as the seed | Finish the comparison on the large stores, commit the fixtures, write ADR-499 and ADR-500 |
+  | - | `contract-owned-resources` (not pushed) | The native rule is written for the release 0059 driver; its final version has not been built | Move it to the current driver, run its checks, write ADR-503 |
+  | #298 | `chain-walk` | Prefetch: `deep-drv.batch`, `deep-x86.batch`. Rotation, applied after it: `rot-drv.batch`, `rot-x86.batch`. EXECUTED: both reach a fixed point; the first changes none of 377 stores, the second 9, all of them tools; small matching and non-matching loops give the expected results. The timing under Wine is a single run and supports no claim | Time both as a diagnostic, land the rotation only if it gains, ADR-501, conformance item 43. The cited run needs the owner's PC |
+  | #461, #350, #456, #353, #356 | `validation-models` | ADR-510, ADR-504, ADR-506, ADR-512 and `compiler/bootstrap/validate-tool`. EXECUTED: 188 compiled functions agree with the native oracle on x86-64 (96,256 cases) and on AArch64 under qemu | Review it. Decide whether the new 179-line `validate.sh` meets the language rule. Update the fixture count. The issues stay open; ADR-452 needs the owner |
+
+- Not started: #299, #300, #301, #358. wasi-sdk and Emscripten are not installed. #299 may start with target-package
+  operations only; #301 needs structured lowering in the driver.
+- `docs/02_SEMANTIC_GRAPH.md` §7.2 says the entry block has no predecessor, but `xaxc verify` accepts one. Such programs
+  built and ran correctly in 12 of 12 runs. The text or the verifier needs a decision (an ADR).
+- The scratch files are on branch `wip-0060-scratch`, folder `wip-0060/session2` (its README lists them). That branch is
+  never merged.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479), #468
+  (`compiler/bootstrap/evolution/native/0060/README.md`), the closure tool on Windows, the #298 benchmark
+  (`XAX_BENCHMARKS.md` §15.47 on `chain-walk`), `confirm x86_64-windows-pe-v1`.
+- Next: one driver batch at a time, each with its request, ledger entry and pull request: #349, #352/#460, the
+  contract-owned rule, #298. Then `validation-models` and the issues not started, the full suite, one rotation, the
+  release pull request and BBC's pin pull request.
+
+## Release 0060 paused a third time: fifteen pull requests merged, work moves to the owner's PC — 2026-12-24
+
+This section supersedes the previous one's work table and next step. Release 0060 is not validated: it has no rotation
+and no release record. Development continues on the owner's Windows PC, which can also run the Windows, browser and
+phone steps.
+
+- Merged into `release/0060` (`033d22d8`), each after its Linux and Windows gates passed:
+
+  | Pull requests | Content |
+  |---|---|
+  | [#486](https://github.com/MrxSiN/XAX/pull/486), [#493](https://github.com/MrxSiN/XAX/pull/493) | #349: typing and lowering of the checked, saturating and signed-division operations (ADR-498) |
+  | [#487](https://github.com/MrxSiN/XAX/pull/487) | #461, #350, #456, #353, #356: `validate-tool` and the models (ADR-504, ADR-506, ADR-510, ADR-512) |
+  | [#488](https://github.com/MrxSiN/XAX/pull/488) | #352, #460: declared stack bounds, decoders bounded by input size (ADR-499, ADR-500) |
+  | [#489](https://github.com/MrxSiN/XAX/pull/489) | Contract-owned resource types (ADR-503) |
+  | [#490](https://github.com/MrxSiN/XAX/pull/490) | #298: a deeper prefetch on x86-64 (ADR-501) |
+  | [#491](https://github.com/MrxSiN/XAX/pull/491), [#497](https://github.com/MrxSiN/XAX/pull/497) | #458: code pointers at foreign calls, callbacks and indirect calls (ADR-514) |
+  | [#492](https://github.com/MrxSiN/XAX/pull/492) | #301: structured control flow in SPIR-V kernels (ADR-515) |
+  | [#494](https://github.com/MrxSiN/XAX/pull/494) | JVM libraries with linear memory hold the class lock (ADR-516) |
+  | [#495](https://github.com/MrxSiN/XAX/pull/495), [#496](https://github.com/MrxSiN/XAX/pull/496) | #472, #474, added by the owner: an executable store becomes a DLL (ADR-517); a WinRT delegate object (ADR-518) |
+  | [#498](https://github.com/MrxSiN/XAX/pull/498), [#499](https://github.com/MrxSiN/XAX/pull/499) | Hash input of 256 MiB (ADR-520); a loop may start at the entry block (ADR-521) |
+
+- Checks at #497: C1 = C2, and the ledger replay from the release 0059 record passes (459 of 459). The replay was not
+  repeated after #498.
+- The full Linux suite ran once, on `4bfe9f23`, before #498: 1707 passed, 10 failed, 520 skipped. Two failures were
+  the 64 MiB hash limit, which #498 fixes. The others wait for the rotation, except the ledger replay, which needs
+  the full git history and had a shallow clone. NOT RUN: the full suite on the current head.
+- Open branches. No batch below is in the ledger:
+
+  | Issue | Branch | State | Next |
+  |---|---|---|---|
+  | #299 | `wasm-workload` | ADR-519: `jsonmin` builds for WASI. Reviewed. EXECUTED on Linux x86-64: the six batches reproduce the reviewed driver, C1 = C2, 1,506 further inputs under Node equal `reference_jsonmin`, and of 454 stores only the five new fixtures differ. NOT RUN in the review: `verify` of the candidate driver and the repository's Wasm tests | A seventh batch: a foreign declaration with several machine results is rejected by name. Then `evolve.sh apply` for each batch, `check`, a replay, the pull request |
+  | #300 | `browser-workload` (on `wasm-workload`) | Baseline pages in Rust and C, never built. The XAX page program is in scratch; its author's log says that the reference cases match in Chromium. Unreviewed | Review, commit the page store, ADR-522, declare `XAX_BENCHMARKS.md` §15.0f before any cited run |
+  | #358 | - | Not started | Update the 36-row table and `docs/SAFETY_SCOPE.md`, last |
+
+- The scratch files are on branch `wip-0060-scratch`, folder `wip-0060/session3` (its README lists them). That branch
+  is never merged.
+- The rotation changes these tests' expectations; adapt them without weakening them: `test_spirv_modules`, four cases
+  of `test_jvm_jars` (class access flags and CRC), and the `two_returns` fault in `test_browser_pages` and
+  `test_raw_images` once #299 has landed.
+- NOT RUN, needs the owner's PC or phone: #455 (commands in #479); #468, #472 and #474
+  (`compiler/bootstrap/evolution/native/0060/README.md`); the benchmarks of #298 (`XAX_BENCHMARKS.md` §15.47) and #299
+  (§15.0e on `wasm-workload`); the closure tool on Windows; `confirm x86_64-windows-pe-v1`.
+- Next: #299, #300, #358; then a check and update of all documentation; then an audit of every open issue against the
+  finished code; the full suite; one rotation; the release pull request; BBC's pin pull request; a check of XAX-MCP.
+  After the release, by the owner's order: the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX.
+
+## Release 0060 validated: the release pull request is open — 2026-12-25
+
+This section supersedes the previous one's work table and next step. Release 0060 is validated: B0 to B6 hold in
+`compiler/bootstrap/evidence/records/0060-2.record`. By the owner's order of 2026-12-25 the release
+pull request merges to `main` when its checks pass; the owner signs the records afterwards (ADR-491).
+
+- Landed in `release/0060` since the previous section:
+
+  | Pull requests | Content |
+  |---|---|
+  | [#503](https://github.com/MrxSiN/XAX/pull/503), [#505](https://github.com/MrxSiN/XAX/pull/505) | #299: `jsonmin` builds for WASI, and its harness (ADR-519) |
+  | [#504](https://github.com/MrxSiN/XAX/pull/504) | #300: the browser `jsonmin` page (ADR-522) |
+  | [#507](https://github.com/MrxSiN/XAX/pull/507), [#508](https://github.com/MrxSiN/XAX/pull/508) | #301: the timing host and the fingerprint kernel; the results of the four declared runs |
+  | [#509](https://github.com/MrxSiN/XAX/pull/509) | #348: a machine-checked model of the core memory rules in Lean 4 (ADR-524) |
+  | [#510](https://github.com/MrxSiN/XAX/pull/510) | #356: the oracle checks a contract over all inputs of at most 16 bits (ADR-523) |
+  | [#511](https://github.com/MrxSiN/XAX/pull/511) | Verifier hardening: ADR-514 also covers the signatures of exported functions |
+  | [#513](https://github.com/MrxSiN/XAX/pull/513) | #512: `xaxc edit` applies definitions in any order and rejects an edit that cannot finish (ADR-432, amendment 1) |
+  | [#501](https://github.com/MrxSiN/XAX/pull/501), [#506](https://github.com/MrxSiN/XAX/pull/506), [#514](https://github.com/MrxSiN/XAX/pull/514) | The Windows and phone runs; the documentation check |
+  | [#515](https://github.com/MrxSiN/XAX/pull/515) | The first rotation: seeds and records |
+  | [#516](https://github.com/MrxSiN/XAX/pull/516) | The channel and DMA types take the contract-owned flag (ADR-503) |
+  | [#517](https://github.com/MrxSiN/XAX/pull/517) | The missing-member diagnostic of `xaxc edit`, rotation 2 with its records, BBC's driver |
+
+- Two rotations. The full suite on the first rotation's seed failed two tests, which the earlier suite could not show
+  because it ran on the 0059 seed. One test applied a cyclic edit that 0059 silently dropped; the test is corrected.
+  The other was a wrong diagnostic: a record that names a member nobody holds was rejected as a cycle instead of
+  `EDIT-REFERENCE-TARGET`. The ledger transaction `0060-edit-member-target` corrects it, and rotation 2 (`0060-2`) pins
+  the result. Run the full suite on the candidate seed before `validate`.
+- Seeds: Linux `fa509783…` (25,244,858 bytes), Windows `e782bfcd…` (25,245,696 bytes), driver `b1220b61…`. Both are
+  confirmed, the Windows one natively on Windows.
+- Checks (on rotation 2 unless a row says otherwise):
+
+  | Check | Label | Result |
+  |---|---|---|
+  | Ledger replay, Linux | EXECUTED | 470 of 470 from genesis, in the recorded run (ADR-433 (2)) |
+  | Ledger replay, Windows | EXECUTED | With rotation 1's compiler, 468 of 469 in the full run: `0059-pe-subsystem.batch` ended with an access violation while Windows reported low virtual memory. That transaction then gave its recorded result in 6 of 6 runs, and a second run replayed the 67 transactions since release 0058 without a failure. The run with rotation 2's compiler is in the release pull request |
+  | Full Linux suite on the candidate | EXECUTED | 1743 passed, 490 skipped, 13 failed. All 13 needed the rotation's records and pass with them. On the final head: 1756 passed, 490 skipped, none failed |
+  | RISC-V closure | EXECUTED | Emulated: 29 stores give the native verdicts and hashes, and generation 2 compiles the verifier |
+  | Per-function validation (#461), `records/0060-2.validate` | EXECUTED | 188 of 188 functions on x86-64, and on AArch64 under qemu |
+  | Fuzzing, `records/0060-2.fuzz` | EXECUTED | 5,000 stores and 2,000 batches, nothing open |
+  | Independent Go checker, `records/0060-2.checker` | EXECUTED | Container pass for the driver, the request, BBC's driver and 13 of 13 library stores; semantic pass not qualified |
+  | Structured SPIR-V modules of the evidence corpus (rotation 1) | EXECUTED | 72 of 72 launches on llvmpipe, a software device, equal the reference executor |
+
+- The V2 corpus changed once, in a commit of its own: its three SPIR-V cases expect ADR-515's structured modules.
+- The compiler's behaviour when Windows cannot commit memory (the access violation above) is not analyzed.
+- Benchmarks (MEASURED, `XAX_BENCHMARKS.md` §15.49): no workload passes, so no replacement level changes. #298, #299,
+  #300 and #301 stay open. By the owner's order they are the first work after this release, each to about 1.0x of its
+  fastest baseline or its declared target: WASI `jsonmin` (2.67x), browser `jsonmin` (4.2x), the GPU kernel on the
+  Radeon (3.5x) and on the RTX 3060 (1.00x, limited by the timestamps), Windows `chains` (0.99x, one of two runs passed).
+- NOT RUN: real AArch64 or RISC-V hardware; the full test suite on Windows; BBC's int32 `jio` and `jni` forms on a phone.
+- Next, in order:
+  1. After the merge: BBC's pin pull request in the form of BBC#35, a check of XAX-MCP (pinned to 0057) and of
+     `.github`.
+  2. The five workloads above.
+  3. #502 (two optimizer steps repeat whole-function work) and the other open issues.
+  4. The open items of `XAX_OPEN_ISSUES.md`: check each and propose an order. OI-71 belongs to release 0070.
+  5. The Python tools as native XAX.

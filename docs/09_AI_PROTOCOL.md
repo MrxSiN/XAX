@@ -842,7 +842,10 @@ success, 1 a rejection (the output is then a diagnostic record), 2 a decline and
 workspace adds no command of its own: the driver's function is at the general backend's values-per-function limit.
 
 **View.** The first line is `R <root CID>`. An empty selector lists `F<n> <CID>` for every function in store order
-(`group-member` marks a recursion group's member, which has no graph of its own). Selector `F<n>` shows one function:
+(`group-member` marks a recursion group's member, which has no graph of its own). Selector `artifact` gives the same
+list and then, when the root is a `BUILD` request, one line `artifact <KIND>` for each artifact it asks for
+([ADR-517](../XAX_DECISIONS.md#adr-517--one-batch-turns-an-executable-store-into-a-windows-dll-artifact-kind-issue-472-release-0060-2026-12-23)).
+Selector `F<n>` shows one function:
 
 ```text
 R 50e526e2...
@@ -859,7 +862,7 @@ T1 form3 ea03b9...
 
 `N<i>` are the function's nodes in block order, `P<i>` its block parameters in block order, and `T<i>` its types in
 order of first appearance (signature, then block parameters and node results). `N<i>.R<k>` is a node's result `k`.
-A node line gives the operation, a constant's value or the entity (`F<n>`, or a CID), the operands, `-> ` the result
+A line `entry B<n>` after the signature names the entry block when it is not `B0`. A node line gives the operation, a constant's value or the entity (`F<n>`, or a CID), the operands, `-> ` the result
 types, and `[..]` the attributes; terminators are `br`, `cbr`, `ret` and `trap`. The view is tooling output, not
 source; the handles are only valid with the root CID they came with.
 
@@ -939,6 +942,13 @@ replaced reference). A signature change redefines the callers in the same batch.
 recursion group are not rebuilt yet (`WORKSPACE-RECURSION-REBUILD`). Any function's view given back this way makes the
 same store.
 
+`define` blocks may stand in any order, except that `entity=@name` names a definition earlier in the batch (ledger 0060,
+ADR-432 amendment 1). When a definition or a rebuild can never be written because each waits for another (a replacement
+that calls a function rebuilt to call it, or a record that makes two store objects name each other), the edit rejects
+`XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-DEPENDENCY-CYCLE`, and writes no candidate. One case rejects without a cycle in
+the finished store: a replaced function that calls another replaced one is still rebuilt, and a replacement that calls a
+caller of it waits for that rebuild. Replace the calling function in an earlier batch.
+
 A value is `P<i>`, `N<i>`, `N<i>.R<k>` or `@<id>` (`.R<k>`). Every old operation, value, operand, edge argument
 and type a mutation's preconditions need is read from the store, as `LocalMutationSession` does; the translated
 transaction is an edit record, applied by the same engine, so a stale root rejects
@@ -946,9 +956,40 @@ transaction is an edit record, applied by the same engine, so a stale root rejec
 runs `verify` on it and publishes it only on success. `move` and `prune-dead` are Python-workspace forms only; a signature change or function-wide retyping is a
 `define` and `replace` of the function and its callers.
 
+**Artifact kind (ADR-517).** The batch line `artifact <KIND>` changes what the store's root `BUILD` request asks for.
+`<KIND>` is `NATIVE_IMAGE`, `ACCELERATOR_DEPLOYMENT`, `ANDROID_UNSIGNED_APK`, `ANDROID_SIGNED_APK`,
+`JVM_LIBRARY_JAR`, `JVM_EXECUTABLE_JAR` or `WINDOWS_DLL`; an executable is `NATIVE_IMAGE`. The line may stand anywhere
+among the edits, once. The engine rebuilds the request and keeps its package, entry, target and profile; a `PACKAGE`
+states no artifact kind. The kind the request already asks for changes nothing. `verify` decides whether the edited
+store holds; whether the program can be built as that kind is decided by `resolve` and `build`.
+
+The line becomes the edit record's ARTIFACT mutation: kind 11, the root request's CID, then the artifact kind as one
+byte. The Python reference (`xax_selfhost_edit.edit_record`) has no such mutation.
+
+| Rejected | Code and rule |
+|---|---|
+| no name, or an unknown one | `XAX.WORKSPACE.BATCH`, `WORKSPACE-BATCH-ARTIFACT` |
+| a second `artifact` line or mutation | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-ONCE` |
+| a root that is not a `BUILD` request (a program or snapshot store) | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-REQUEST` |
+| a request for more than one artifact | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-COUNT` |
+| a record that names an object other than the root | `XAX.WORKSPACE.RELATION_CONFLICT`, `EDIT-ARTIFACT-OWNER` |
+| a record kind outside 1-7 | `XAX.EDIT.RECORD`, `EDIT-ARTIFACT-KIND` |
+
+**Windows DLL (ADR-259, ADR-261).** Exports, forwards and the DllMain function are module members that nothing calls,
+so they need `member`: an export is `object 6` with `windows-pe-export-v1`, the name and the function's CID, and the
+DllMain carrier is `windows-pe-dllmain-v1` and the CID, each written as the length-prefixed identity. The package's build
+entry must be one of the exports (`replace F<n> @name` on the old entry also moves the build entry). A batch cannot
+write `@name` inside an object body, so a carrier for a function that the same batch defines needs that function's CID
+first: apply the `define` and its `member` or `replace` line alone, read the CID from the candidate's list, then apply
+the whole batch to the original store. A CID names content, so it is the same in both runs.
+[`native/0060`](../compiler/bootstrap/evolution/native/0060/README.md#artifact-one-batch-turns-an-executable-into-a-windows-dll-adr-517-issue-472)
+has a complete batch.
+
 **Input limits (#352).** `xaxc` reads its whole input file into memory and then decodes it, so a malformed store or
 batch costs about its own size in memory and is rejected (exit 1) before any further work. A batch holds at most
-4,096 mutations (above). There is no separate limit on store size, object count or graph size: a valid store costs
+4,096 mutations (above). A count that the input states
+(parameters, nodes, references, words of a constant) is bounded by the input's own length and the decoder's tables, so a
+false count does not cost time. There is no separate limit on store size, object count or graph size: a valid store costs
 time and memory in proportion to its contents. Measured with the 0054 Windows seed on 2026-12-11:
 
 | Input | Exit | Seconds | Peak memory (MiB) |

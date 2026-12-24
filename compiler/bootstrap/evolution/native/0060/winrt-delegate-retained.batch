@@ -1,0 +1,650 @@
+R d32914ec12ab0a86cca40bed03f3f43dbdfc9d33a690c61cb802a845d29f7eee
+F0
+define @gph
+object 6 0x9901666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0e47657450726f636573734865617001b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c028c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @halloc
+object 6 0xf401666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0948656170416c6c6f63048c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6c8c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c028c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @hfree
+object 6 0xf301666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c084865617046726565048c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6c8c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @put
+object 6 0x9802666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0d52746c4d6f76654d656d6f7279058c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5259bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a68c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a02b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @get
+object 6 0x9802666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0d52746c4d6f76654d656d6f72790559bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a68c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b528c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a02b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @exit
+object 6 0x9601666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0b4578697450726f636573730270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b01ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+end
+define @d_qi
+object 6 0xf602666f726569676e2d66756e6374696f6e2d76310777696e36342d630f636f6d3a58617844656c656761746508767461626c653a30068c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5259bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a659bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a0470bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @d_release
+object 6 0xb601666f726569676e2d66756e6374696f6e2d76310777696e36342d630f636f6d3a58617844656c656761746508767461626c653a32028c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @d_invoke
+object 6 0xd601666f726569676e2d66756e6374696f6e2d76310777696e36342d630f636f6d3a58617844656c656761746508767461626c653a33038c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b528c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @coinit
+object 6 0xd601666f726569676e2d66756e6374696f6e2d76310777696e36342d63096f6c6533322e646c6c0e436f496e697469616c697a654578038c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @couninit
+object 6 0x76666f726569676e2d66756e6374696f6e2d76310777696e36342d63096f6c6533322e646c6c0e436f556e696e697469616c697a6501b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c01b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @cocreate
+object 6 0xf803666f726569676e2d66756e6374696f6e2d76310777696e36342d63096f6c6533322e646c6c10436f437265617465496e7374616e63650959bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a68c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6c59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a659bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a0570bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @git_register
+object 6 0xa003666f726569676e2d66756e6374696f6e2d76310777696e36342d6319636f6d3a49476c6f62616c496e746572666163655461626c6508767461626c653a33078c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b528c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5259bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a659bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a0470bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @git_revoke
+object 6 0xe001666f726569676e2d66756e6374696f6e2d76310777696e36342d6319636f6d3a49476c6f62616c496e746572666163655461626c6508767461626c653a34038c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @git_get
+object 6 0xa003666f726569676e2d66756e6374696f6e2d76310777696e36342d6319636f6d3a49476c6f62616c496e746572666163655461626c6508767461626c653a35078c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b5270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6c59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a659bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a0470bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @d_release_git
+object 6 0xc001666f726569676e2d66756e6374696f6e2d76310777696e36342d6319636f6d3a49476c6f62616c496e746572666163655461626c6508767461626c653a32028c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c0270bc721413a0e348b918104f74735b38a2f0fa24d6faaf4597eff803ef931a6cb55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+end
+define @qi
+(T0,T1,T1,T1)->(T0,T2)
+B0(P0:T0,P1:T1,P2:T1,P3:T1)
+N0 stack.alloc -> T3,T4,T5 [64,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 address.offset N0 -> T3 [8]
+N4 store.bits.le N3 N1 N2 -> T5 [8,8]
+N5 address.offset N0 -> T3 [16]
+N6 store.bits.le N5 N1 N4 -> T5 [8,8]
+N7 address.offset N0 -> T3 [24]
+N8 store.bits.le N7 N1 N6 -> T5 [8,8]
+N9 address.offset N0 -> T3 [32]
+N10 store.bits.le N9 N1 N8 -> T5 [8,8]
+N11 address.offset N0 -> T3 [40]
+N12 store.bits.le N11 N1 N10 -> T5 [8,8]
+N13 address.offset N0 -> T3 [48]
+N14 store.bits.le N13 N1 N12 -> T5 [8,8]
+N15 address.offset N0 -> T3 [56]
+N16 store.bits.le N15 N1 N14 -> T5 [8,8]
+N17 int.compare P2 N1 -> T6 [2]
+N18 int.zero.extend N17 -> T1
+N19 int.compare P3 N1 -> T6 [2]
+N20 int.zero.extend N19 -> T1
+N21 bit.and N18 N20 -> T1
+N22 constant 16 -> T1
+N23 mul.wrap N22 N21 -> T1
+N24 call.foreign entity=@get N0 P2 N23 P0 N16 -> T0,T5
+N25 address.offset N0 -> T3 [16]
+N26 constant 40 -> T1
+N27 add.wrap P1 N26 -> T1
+N28 call.foreign entity=@get N25 N27 N22 N24 N24.R1 -> T0,T5
+N29 address.offset N0 -> T3 [32]
+N30 constant 56 -> T1
+N31 add.wrap P1 N30 -> T1
+N32 call.foreign entity=@get N29 N31 N22 N28 N28.R1 -> T0,T5
+N33 load.bits.le N0 N32.R1 -> T1,T5 [8,8]
+N34 address.offset N0 -> T3 [8]
+N35 load.bits.le N34 N33.R1 -> T1,T5 [8,8]
+N36 int.compare N33 N1 -> T6 [1]
+N37 int.zero.extend N36 -> T1
+N38 constant 5044031582654955712 -> T1
+N39 int.compare N35 N38 -> T6 [1]
+N40 int.zero.extend N39 -> T1
+N41 bit.and N37 N40 -> T1
+N42 address.offset N0 -> T3 [32]
+N43 load.bits.le N42 N35.R1 -> T1,T5 [8,8]
+N44 int.compare N33 N43 -> T6 [1]
+N45 int.zero.extend N44 -> T1
+N46 address.offset N0 -> T3 [40]
+N47 load.bits.le N46 N43.R1 -> T1,T5 [8,8]
+N48 int.compare N35 N47 -> T6 [1]
+N49 int.zero.extend N48 -> T1
+N50 bit.and N45 N49 -> T1
+N51 bit.or N41 N50 -> T1
+N52 bit.and N51 N21 -> T1
+N53 mul.wrap P1 N52 -> T1
+N54 address.offset N0 -> T3 [48]
+N55 store.bits.le N54 N53 N47.R1 -> T5 [8,8]
+N56 address.offset N0 -> T3 [48]
+N57 constant 8 -> T1
+N58 mul.wrap N57 N20 -> T1
+N59 call.foreign entity=@put P3 N56 N58 N32 N55 -> T0,T5
+N60 address.offset N0 -> T3 [16]
+N61 load.bits.le N60 N59.R1 -> T1,T5 [8,8]
+N62 add.wrap N61 N52 -> T1
+N63 address.offset N0 -> T3 [16]
+N64 store.bits.le N63 N62 N61.R1 -> T5 [8,8]
+N65 add.wrap P1 N26 -> T1
+N66 address.offset N0 -> T3 [16]
+N67 call.foreign entity=@put N65 N66 N57 N59 N64 -> T0,T5
+N68 stack.end N0.R1 N67.R1
+N69 constant 1 -> T1
+N70 sub.wrap N69 N52 -> T1
+N71 constant 2147500034 -> T1
+N72 mul.wrap N70 N71 -> T1
+N73 sub.wrap N69 N21 -> T1
+N74 add.wrap N72 N73 -> T1
+N75 int.truncate N74 -> T2
+ret N67 N75
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T6 bits1
+end
+define @addref
+(T0,T1)->(T0,T2)
+B0(P0:T0,P1:T1)
+N0 stack.alloc -> T3,T4,T5 [8,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 constant 40 -> T1
+N4 add.wrap P1 N3 -> T1
+N5 constant 8 -> T1
+N6 call.foreign entity=@get N0 N4 N5 P0 N2 -> T0,T5
+N7 load.bits.le N0 N6.R1 -> T1,T5 [8,8]
+N8 constant 1 -> T1
+N9 add.wrap N7 N8 -> T1
+N10 store.bits.le N0 N9 N7.R1 -> T5 [8,8]
+N11 add.wrap P1 N3 -> T1
+N12 call.foreign entity=@put N11 N0 N5 N6 N10 -> T0,T5
+N13 stack.end N0.R1 N12.R1
+N14 int.truncate N9 -> T2
+ret N12 N14
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @release
+(T0,T1)->(T0,T2)
+B0(P0:T0,P1:T1)
+N0 stack.alloc -> T3,T4,T5 [16,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 address.offset N0 -> T3 [8]
+N4 store.bits.le N3 N1 N2 -> T5 [8,8]
+N5 constant 40 -> T1
+N6 add.wrap P1 N5 -> T1
+N7 constant 16 -> T1
+N8 call.foreign entity=@get N0 N6 N7 P0 N4 -> T0,T5
+N9 load.bits.le N0 N8.R1 -> T1,T5 [8,8]
+N10 constant 1 -> T1
+N11 sub.wrap N9 N10 -> T1
+N12 address.offset N0 -> T3 [8]
+N13 load.bits.le N12 N9.R1 -> T1,T5 [8,8]
+N14 store.bits.le N0 N11 N13.R1 -> T5 [8,8]
+N15 add.wrap P1 N5 -> T1
+N16 constant 8 -> T1
+N17 call.foreign entity=@put N15 N0 N16 N8 N14 -> T0,T5
+N18 stack.end N0.R1 N17.R1
+N19 int.compare N11 N1 -> T6 [1]
+cbr N19 B1(N17,P1,N13) B2(N17,N11)
+B1(P2:T0,P3:T1,P4:T1)
+N20 stack.alloc -> T3,T4,T5 [8,8]
+N21 constant 0 -> T1
+N22 store.bits.le N20 N21 N20.R2 -> T5 [8,8]
+N23 call.foreign entity=@gph P2 -> T1,T0
+N24 constant 0 -> T2
+N25 call.foreign entity=@hfree N23 N24 P3 N23.R1 -> T2,T0
+N26 add.wrap P4 N21 -> T1
+N27 constant 8 -> T1
+N28 call.foreign entity=@get N20 N26 N27 N25.R1 N22 -> T0,T5
+N29 load.bits.le N20 N28.R1 -> T1,T5 [8,8]
+N30 int.compare N25 N24 -> T6 [2]
+N31 int.zero.extend N30 -> T1
+N32 add.wrap N29 N31 -> T1
+N33 store.bits.le N20 N32 N29.R1 -> T5 [8,8]
+N34 add.wrap P4 N21 -> T1
+N35 call.foreign entity=@put N34 N20 N27 N28 N33 -> T0,T5
+N36 stack.end N20.R1 N35.R1
+ret N35 N24
+B2(P5:T0,P6:T1)
+N37 int.truncate P6 -> T2
+ret P5 N37
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T6 bits1
+end
+define @new_delegate
+(T0,T1,T1,T1,T1)->(T0,T1)
+B0(P0:T0,P1:T1,P2:T1,P3:T1,P4:T1)
+N0 call.foreign entity=@gph P0 -> T1,T0
+N1 constant 8 -> T2
+N2 constant 80 -> T1
+N3 call.foreign entity=@halloc N0 N1 N2 N0.R1 -> T1,T0
+N4 stack.alloc -> T3,T4,T5 [80,8]
+N5 constant 0 -> T1
+N6 store.bits.le N4 N5 N4.R2 -> T5 [8,8]
+N7 address.offset N4 -> T3 [8]
+N8 store.bits.le N7 N5 N6 -> T5 [8,8]
+N9 address.offset N4 -> T3 [16]
+N10 store.bits.le N9 N5 N8 -> T5 [8,8]
+N11 address.offset N4 -> T3 [24]
+N12 store.bits.le N11 N5 N10 -> T5 [8,8]
+N13 address.offset N4 -> T3 [32]
+N14 store.bits.le N13 N5 N12 -> T5 [8,8]
+N15 address.offset N4 -> T3 [40]
+N16 store.bits.le N15 N5 N14 -> T5 [8,8]
+N17 address.offset N4 -> T3 [48]
+N18 store.bits.le N17 N5 N16 -> T5 [8,8]
+N19 address.offset N4 -> T3 [56]
+N20 store.bits.le N19 N5 N18 -> T5 [8,8]
+N21 address.offset N4 -> T3 [64]
+N22 store.bits.le N21 N5 N20 -> T5 [8,8]
+N23 address.offset N4 -> T3 [72]
+N24 store.bits.le N23 N5 N22 -> T5 [8,8]
+N25 constant 8 -> T1
+N26 add.wrap N3 N25 -> T1
+N27 store.bits.le N4 N26 N24 -> T5 [8,8]
+N28 function.address entity=@qi -> T6
+N29 pointer.address N28 -> T1 [1]
+N30 address.offset N4 -> T3 [8]
+N31 store.bits.le N30 N29 N27 -> T5 [8,8]
+N32 function.address entity=@addref -> T6
+N33 pointer.address N32 -> T1 [1]
+N34 address.offset N4 -> T3 [16]
+N35 store.bits.le N34 N33 N31 -> T5 [8,8]
+N36 function.address entity=@release -> T6
+N37 pointer.address N36 -> T1 [1]
+N38 address.offset N4 -> T3 [24]
+N39 store.bits.le N38 N37 N35 -> T5 [8,8]
+N40 address.offset N4 -> T3 [32]
+N41 store.bits.le N40 P3 N39 -> T5 [8,8]
+N42 constant 1 -> T1
+N43 address.offset N4 -> T3 [40]
+N44 store.bits.le N43 N42 N41 -> T5 [8,8]
+N45 address.offset N4 -> T3 [48]
+N46 store.bits.le N45 P4 N44 -> T5 [8,8]
+N47 address.offset N4 -> T3 [56]
+N48 store.bits.le N47 P1 N46 -> T5 [8,8]
+N49 address.offset N4 -> T3 [64]
+N50 store.bits.le N49 P2 N48 -> T5 [8,8]
+N51 int.compare N3 N5 -> T7 [2]
+N52 int.zero.extend N51 -> T1
+N53 mul.wrap N2 N52 -> T1
+N54 call.foreign entity=@put N3 N4 N53 N3.R1 N50 -> T0,T5
+N55 stack.end N4.R1 N54.R1
+ret N54 N3
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T6 form2 eccb2498ae9101c964011742acfd26b9ec9c794d31c5814995b25ca1318343a5
+T7 bits1
+end
+define @invoke
+(T0,T1,T1)->(T0,T2)
+B0(P0:T0,P1:T1,P2:T1)
+N0 stack.alloc -> T3,T4,T5 [24,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 address.offset N0 -> T3 [8]
+N4 store.bits.le N3 N1 N2 -> T5 [8,8]
+N5 address.offset N0 -> T3 [16]
+N6 store.bits.le N5 N1 N4 -> T5 [8,8]
+N7 constant 48 -> T1
+N8 add.wrap P1 N7 -> T1
+N9 constant 8 -> T1
+N10 call.foreign entity=@get N0 N8 N9 P0 N6 -> T0,T5
+N11 load.bits.le N0 N10.R1 -> T1,T5 [8,8]
+N12 address.offset N0 -> T3 [8]
+N13 add.wrap N11 N9 -> T1
+N14 call.foreign entity=@get N12 N13 N9 N10 N11.R1 -> T0,T5
+N15 address.offset N0 -> T3 [8]
+N16 load.bits.le N15 N14.R1 -> T1,T5 [8,8]
+N17 constant 1 -> T1
+N18 add.wrap N16 N17 -> T1
+N19 address.offset N0 -> T3 [8]
+N20 store.bits.le N19 N18 N16.R1 -> T5 [8,8]
+N21 address.offset N0 -> T3 [16]
+N22 store.bits.le N21 P2 N20 -> T5 [8,8]
+N23 add.wrap N11 N9 -> T1
+N24 address.offset N0 -> T3 [8]
+N25 constant 16 -> T1
+N26 call.foreign entity=@put N23 N24 N25 N14 N22 -> T0,T5
+N27 stack.end N0.R1 N26.R1
+N28 constant 0 -> T2
+ret N26 N28
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @main
+(T0,T1)->(T2,T0,T1)
+B0(P0:T0,P1:T1)
+N0 call.foreign entity=@gph P0 -> T3,T0
+N1 constant 8 -> T2
+N2 constant 32 -> T3
+N3 call.foreign entity=@halloc N0 N1 N2 N0.R1 -> T3,T0
+N4 function.address entity=@invoke -> T4
+N5 pointer.address N4 -> T3 [1]
+N6 constant 6264808574836208073 -> T3
+N7 constant 7036452879028544409 -> T3
+N8 call.direct entity=@new_delegate N3.R1 N6 N7 N5 N3 -> T0,T3
+N9 stack.alloc -> T5,T6,T7 [16,8]
+N10 constant 0 -> T3
+N11 store.bits.le N9 N10 N9.R2 -> T7 [8,8]
+N12 address.offset N9 -> T5 [8]
+N13 store.bits.le N12 N10 N11 -> T7 [8,8]
+N14 stack.alloc -> T5,T6,T7 [16,8]
+N15 store.bits.le N14 N10 N14.R2 -> T7 [8,8]
+N16 address.offset N14 -> T5 [8]
+N17 store.bits.le N16 N10 N15 -> T7 [8,8]
+N18 stack.alloc -> T5,T6,T7 [8,8]
+N19 store.bits.le N18 N10 N18.R2 -> T7 [8,8]
+N20 stack.alloc -> T5,T6,T7 [24,8]
+N21 store.bits.le N20 N10 N20.R2 -> T7 [8,8]
+N22 address.offset N20 -> T5 [8]
+N23 store.bits.le N22 N10 N21 -> T7 [8,8]
+N24 address.offset N20 -> T5 [16]
+N25 store.bits.le N24 N10 N23 -> T7 [8,8]
+N26 constant 0 -> T2
+N27 int.compare N8.R1 N10 -> T8 [2]
+N28 int.zero.extend N27 -> T3
+N29 int.compare N3 N10 -> T8 [2]
+N30 int.zero.extend N29 -> T3
+N31 bit.and N28 N30 -> T3
+N32 int.compare N31 N10 -> T8 [2]
+N33 constant 1 -> T2
+cbr N32 B1(N8,P1,N9,N9.R1,N13,N14,N14.R1,N17,N18,N18.R1,N19,N20,N20.R1,N25,N0,N8.R1,N3,N10,N10,N10,N26) B13(N8,P1,N9,N9.R1,N13,N14,N14.R1,N17,N18,N18.R1,N19,N20,N20.R1,N25,N33)
+B1(P2:T0,P3:T1,P4:T5,P5:T6,P6:T7,P7:T5,P8:T6,P9:T7,P10:T5,P11:T6,P12:T7,P13:T5,P14:T6,P15:T7,P16:T3,P17:T3,P18:T3,P19:T3,P20:T3,P21:T3,P22:T2)
+N34 constant 0 -> T3
+N35 constant 2 -> T2
+N36 call.foreign entity=@coinit N34 N35 P2 -> T2,T0
+N37 constant 0 -> T2
+N38 int.compare N36 N37 -> T8 [1]
+N39 int.zero.extend N38 -> T3
+N40 int.compare N39 N34 -> T8 [2]
+cbr N40 B2(N36.R1,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13,P14,P15,P16,P17,P18,P19,P20,P21,P22) B13(N36.R1,P3,P4,P5,P6,P7,P8,P9,P10,P11,P12,P13,P14,P15,N35)
+B2(P23:T0,P24:T1,P25:T5,P26:T6,P27:T7,P28:T5,P29:T6,P30:T7,P31:T5,P32:T6,P33:T7,P34:T5,P35:T6,P36:T7,P37:T3,P38:T3,P39:T3,P40:T3,P41:T3,P42:T3,P43:T2)
+N41 constant 803 -> T3
+N42 store.bits.le P25 N41 P27 -> T7 [8,8]
+N43 constant 5044031582654955712 -> T3
+N44 address.offset P25 -> T5 [8]
+N45 store.bits.le N44 N43 N42 -> T7 [8,8]
+N46 constant 326 -> T3
+N47 store.bits.le P28 N46 P30 -> T7 [8,8]
+N48 address.offset P28 -> T5 [8]
+N49 store.bits.le N48 N43 N47 -> T7 [8,8]
+N50 constant 0 -> T3
+N51 store.bits.le P31 N50 P33 -> T7 [8,8]
+N52 constant 1 -> T2
+N53 call.foreign entity=@cocreate P25 N50 N52 P28 P31 P23 N45 N49 N51 -> T2,T0,T7,T7,T7
+N54 load.bits.le P31 N53.R4 -> T3,T7 [8,8]
+N55 constant 0 -> T2
+N56 int.compare N53 N55 -> T8 [1]
+N57 int.zero.extend N56 -> T3
+N58 int.compare N54 N50 -> T8 [2]
+N59 int.zero.extend N58 -> T3
+N60 bit.and N57 N59 -> T3
+N61 int.compare N60 N50 -> T8 [2]
+N62 constant 3 -> T2
+cbr N61 B3(N53.R1,P24,P25,P26,N53.R2,P28,P29,N53.R3,P31,P32,N54.R1,P34,P35,P36,P37,P38,P39,N54,P41,P42,P43) B13(N53.R1,P24,P25,P26,N53.R2,P28,P29,N53.R3,P31,P32,N54.R1,P34,P35,P36,N62)
+B3(P44:T0,P45:T1,P46:T5,P47:T6,P48:T7,P49:T5,P50:T6,P51:T7,P52:T5,P53:T6,P54:T7,P55:T5,P56:T6,P57:T7,P58:T3,P59:T3,P60:T3,P61:T3,P62:T3,P63:T3,P64:T2)
+N63 constant 0 -> T3
+N64 store.bits.le P49 N63 P51 -> T7 [8,8]
+N65 constant 5044031582654955712 -> T3
+N66 address.offset P49 -> T5 [8]
+N67 store.bits.le N66 N65 N64 -> T7 [8,8]
+N68 store.bits.le P52 N63 P54 -> T7 [8,8]
+N69 address.offset P55 -> T5 [16]
+N70 store.bits.le N69 N63 P57 -> T7 [8,8]
+N71 address.offset P55 -> T5 [16]
+N72 call.foreign entity=@git_register P61 P59 P49 N71 P44 N67 N70 -> T2,T0,T7,T7
+N73 address.offset P55 -> T5 [16]
+N74 load.bits.le N73 N72.R3 -> T3,T7 [8,8]
+N75 int.truncate N74 -> T2
+N76 constant 40 -> T3
+N77 add.wrap P59 N76 -> T3
+N78 constant 8 -> T3
+N79 call.foreign entity=@get P55 N77 N78 N72.R1 N74.R1 -> T0,T7
+N80 load.bits.le P55 N79.R1 -> T3,T7 [8,8]
+N81 constant 0 -> T2
+N82 int.compare N72 N81 -> T8 [1]
+N83 int.zero.extend N82 -> T3
+N84 constant 1 -> T3
+N85 int.compare N84 N80 -> T8 [3]
+N86 int.zero.extend N85 -> T3
+N87 bit.and N83 N86 -> T3
+N88 int.compare N87 N63 -> T8 [2]
+N89 constant 4 -> T2
+cbr N88 B4(N79,P45,P46,P47,P48,P49,P50,N72.R2,P52,P53,N68,P55,P56,N80.R1,P58,P59,P60,P61,N80,P63,N75) B13(N79,P45,P46,P47,P48,P49,P50,N72.R2,P52,P53,N68,P55,P56,N80.R1,N89)
+B4(P65:T0,P66:T1,P67:T5,P68:T6,P69:T7,P70:T5,P71:T6,P72:T7,P73:T5,P74:T6,P75:T7,P76:T5,P77:T6,P78:T7,P79:T3,P80:T3,P81:T3,P82:T3,P83:T3,P84:T3,P85:T2)
+N90 call.foreign entity=@d_release P80 P65 -> T2,T0
+N91 constant 1 -> T3
+N92 sub.wrap P83 N91 -> T3
+N93 int.truncate N92 -> T2
+N94 int.compare N90 N93 -> T8 [1]
+N95 int.zero.extend N94 -> T3
+N96 constant 40 -> T3
+N97 add.wrap P80 N96 -> T3
+N98 constant 8 -> T3
+N99 call.foreign entity=@get P76 N97 N98 N90.R1 P78 -> T0,T7
+N100 load.bits.le P76 N99.R1 -> T3,T7 [8,8]
+N101 sub.wrap P83 N91 -> T3
+N102 int.compare N100 N101 -> T8 [1]
+N103 int.zero.extend N102 -> T3
+N104 bit.and N95 N103 -> T3
+N105 address.offset P76 -> T5 [8]
+N106 constant 0 -> T3
+N107 add.wrap P81 N106 -> T3
+N108 call.foreign entity=@get N105 N107 N98 N99 N100.R1 -> T0,T7
+N109 address.offset P76 -> T5 [8]
+N110 load.bits.le N109 N108.R1 -> T3,T7 [8,8]
+N111 int.compare N110 N106 -> T8 [1]
+N112 int.zero.extend N111 -> T3
+N113 bit.and N104 N112 -> T3
+N114 int.compare N113 N106 -> T8 [2]
+N115 constant 5 -> T2
+cbr N114 B5(N108,P66,P67,P68,P69,P70,P71,P72,P73,P74,P75,P76,P77,N110.R1,P79,P80,P81,P82,P83,P84,P85) B13(N108,P66,P67,P68,P69,P70,P71,P72,P73,P74,P75,P76,P77,N110.R1,N115)
+B5(P86:T0,P87:T1,P88:T5,P89:T6,P90:T7,P91:T5,P92:T6,P93:T7,P94:T5,P95:T6,P96:T7,P97:T5,P98:T6,P99:T7,P100:T3,P101:T3,P102:T3,P103:T3,P104:T3,P105:T3,P106:T2)
+N116 constant 0 -> T3
+N117 store.bits.le P91 N116 P93 -> T7 [8,8]
+N118 constant 5044031582654955712 -> T3
+N119 address.offset P91 -> T5 [8]
+N120 store.bits.le N119 N118 N117 -> T7 [8,8]
+N121 store.bits.le P94 N116 P96 -> T7 [8,8]
+N122 call.foreign entity=@git_get P103 P106 P91 P94 P86 N120 N121 -> T2,T0,T7,T7
+N123 load.bits.le P94 N122.R3 -> T3,T7 [8,8]
+N124 constant 0 -> T2
+N125 int.compare N122 N124 -> T8 [1]
+N126 int.zero.extend N125 -> T3
+N127 int.compare N123 P101 -> T8 [1]
+N128 int.zero.extend N127 -> T3
+N129 bit.and N126 N128 -> T3
+N130 constant 40 -> T3
+N131 add.wrap P101 N130 -> T3
+N132 constant 8 -> T3
+N133 call.foreign entity=@get P97 N131 N132 N122.R1 P99 -> T0,T7
+N134 load.bits.le P97 N133.R1 -> T3,T7 [8,8]
+N135 int.compare N134 P104 -> T8 [1]
+N136 int.zero.extend N135 -> T3
+N137 bit.and N129 N136 -> T3
+N138 int.compare N137 N116 -> T8 [2]
+N139 constant 6 -> T2
+cbr N138 B6(N133,P87,P88,P89,P90,P91,P92,N122.R2,P94,P95,N123.R1,P97,P98,N134.R1,P100,P101,P102,P103,P104,N123,P106) B13(N133,P87,P88,P89,P90,P91,P92,N122.R2,P94,P95,N123.R1,P97,P98,N134.R1,N139)
+B6(P107:T0,P108:T1,P109:T5,P110:T6,P111:T7,P112:T5,P113:T6,P114:T7,P115:T5,P116:T6,P117:T7,P118:T5,P119:T6,P120:T7,P121:T3,P122:T3,P123:T3,P124:T3,P125:T3,P126:T3,P127:T2)
+N140 constant 6264808574836208073 -> T3
+N141 store.bits.le P112 N140 P114 -> T7 [8,8]
+N142 constant 7036452879028544409 -> T3
+N143 address.offset P112 -> T5 [8]
+N144 store.bits.le N143 N142 N141 -> T7 [8,8]
+N145 constant 0 -> T3
+N146 store.bits.le P115 N145 P117 -> T7 [8,8]
+N147 call.foreign entity=@d_qi P126 P112 P115 P107 N144 N146 -> T2,T0,T7,T7
+N148 constant 0 -> T2
+N149 int.compare N147 N148 -> T8 [1]
+N150 int.zero.extend N149 -> T3
+N151 load.bits.le P115 N147.R3 -> T3,T7 [8,8]
+N152 int.compare N151 P126 -> T8 [1]
+N153 int.zero.extend N152 -> T3
+N154 bit.and N150 N153 -> T3
+N155 load.bits.le P115 N151.R1 -> T3,T7 [8,8]
+N156 constant 4660 -> T3
+N157 call.foreign entity=@d_invoke N155 N156 N147.R1 -> T2,T0
+N158 int.compare N157 N148 -> T8 [1]
+N159 int.zero.extend N158 -> T3
+N160 bit.and N154 N159 -> T3
+N161 address.offset P118 -> T5 [8]
+N162 constant 8 -> T3
+N163 add.wrap P123 N162 -> T3
+N164 call.foreign entity=@get N161 N163 N162 N157.R1 P120 -> T0,T7
+N165 address.offset P118 -> T5 [8]
+N166 load.bits.le N165 N164.R1 -> T3,T7 [8,8]
+N167 constant 1 -> T3
+N168 int.compare N166 N167 -> T8 [1]
+N169 int.zero.extend N168 -> T3
+N170 bit.and N160 N169 -> T3
+N171 address.offset P118 -> T5 [8]
+N172 constant 16 -> T3
+N173 add.wrap P123 N172 -> T3
+N174 call.foreign entity=@get N171 N173 N162 N164 N166.R1 -> T0,T7
+N175 address.offset P118 -> T5 [8]
+N176 load.bits.le N175 N174.R1 -> T3,T7 [8,8]
+N177 int.compare N176 N156 -> T8 [1]
+N178 int.zero.extend N177 -> T3
+N179 bit.and N170 N178 -> T3
+N180 load.bits.le P115 N155.R1 -> T3,T7 [8,8]
+N181 call.foreign entity=@d_release N180 N174 -> T2,T0
+N182 int.truncate P125 -> T2
+N183 int.compare N181 N182 -> T8 [1]
+N184 int.zero.extend N183 -> T3
+N185 bit.and N179 N184 -> T3
+N186 int.compare N185 N145 -> T8 [2]
+N187 constant 7 -> T2
+cbr N186 B7(N181.R1,P108,P109,P110,P111,P112,P113,N147.R2,P115,P116,N180.R1,P118,P119,N176.R1,P121,P122,P123,P124,P125,P126,P127) B13(N181.R1,P108,P109,P110,P111,P112,P113,N147.R2,P115,P116,N180.R1,P118,P119,N176.R1,N187)
+B7(P128:T0,P129:T1,P130:T5,P131:T6,P132:T7,P133:T5,P134:T6,P135:T7,P136:T5,P137:T6,P138:T7,P139:T5,P140:T6,P141:T7,P142:T3,P143:T3,P144:T3,P145:T3,P146:T3,P147:T3,P148:T2)
+N188 call.foreign entity=@d_release P147 P128 -> T2,T0
+N189 constant 1 -> T3
+N190 sub.wrap P146 N189 -> T3
+N191 int.truncate N190 -> T2
+N192 int.compare N188 N191 -> T8 [1]
+N193 int.zero.extend N192 -> T3
+N194 address.offset P139 -> T5 [8]
+N195 constant 0 -> T3
+N196 add.wrap P144 N195 -> T3
+N197 constant 8 -> T3
+N198 call.foreign entity=@get N194 N196 N197 N188.R1 P141 -> T0,T7
+N199 address.offset P139 -> T5 [8]
+N200 load.bits.le N199 N198.R1 -> T3,T7 [8,8]
+N201 int.compare N200 N195 -> T8 [1]
+N202 int.zero.extend N201 -> T3
+N203 bit.and N193 N202 -> T3
+N204 int.compare N203 N195 -> T8 [2]
+N205 constant 8 -> T2
+cbr N204 B8(N198,P129,P130,P131,P132,P133,P134,P135,P136,P137,P138,P139,P140,N200.R1,P142,P143,P144,P145,P146,P147,P148) B13(N198,P129,P130,P131,P132,P133,P134,P135,P136,P137,P138,P139,P140,N200.R1,N205)
+B8(P149:T0,P150:T1,P151:T5,P152:T6,P153:T7,P154:T5,P155:T6,P156:T7,P157:T5,P158:T6,P159:T7,P160:T5,P161:T6,P162:T7,P163:T3,P164:T3,P165:T3,P166:T3,P167:T3,P168:T3,P169:T2)
+N206 call.foreign entity=@git_revoke P166 P169 P149 -> T2,T0
+N207 constant 0 -> T2
+N208 int.compare N206 N207 -> T8 [1]
+N209 int.zero.extend N208 -> T3
+N210 address.offset P160 -> T5 [8]
+N211 constant 0 -> T3
+N212 add.wrap P165 N211 -> T3
+N213 constant 8 -> T3
+N214 call.foreign entity=@get N210 N212 N213 N206.R1 P162 -> T0,T7
+N215 address.offset P160 -> T5 [8]
+N216 load.bits.le N215 N214.R1 -> T3,T7 [8,8]
+N217 constant 1 -> T3
+N218 int.compare N216 N217 -> T8 [1]
+N219 int.zero.extend N218 -> T3
+N220 bit.and N209 N219 -> T3
+N221 int.compare N220 N211 -> T8 [2]
+N222 constant 9 -> T2
+cbr N221 B9(N214,P150,P151,P152,P153,P154,P155,P156,P157,P158,P159,P160,P161,N216.R1,P163,P164,P165,P166,P167,P168,P169) B13(N214,P150,P151,P152,P153,P154,P155,P156,P157,P158,P159,P160,P161,N216.R1,N222)
+B9(P170:T0,P171:T1,P172:T5,P173:T6,P174:T7,P175:T5,P176:T6,P177:T7,P178:T5,P179:T6,P180:T7,P181:T5,P182:T6,P183:T7,P184:T3,P185:T3,P186:T3,P187:T3,P188:T3,P189:T3,P190:T2)
+N223 constant 0 -> T3
+N224 store.bits.le P175 N223 P177 -> T7 [8,8]
+N225 constant 5044031582654955712 -> T3
+N226 address.offset P175 -> T5 [8]
+N227 store.bits.le N226 N225 N224 -> T7 [8,8]
+N228 store.bits.le P178 N223 P180 -> T7 [8,8]
+N229 store.bits.le P178 N223 N228 -> T7 [8,8]
+N230 call.foreign entity=@git_get P187 P190 P175 P178 P170 N227 N229 -> T2,T0,T7,T7
+N231 constant 0 -> T2
+N232 int.compare N230 N231 -> T8 [2]
+N233 int.zero.extend N232 -> T3
+N234 load.bits.le P178 N230.R3 -> T3,T7 [8,8]
+N235 int.compare N234 N223 -> T8 [1]
+N236 int.zero.extend N235 -> T3
+N237 bit.and N233 N236 -> T3
+N238 address.offset P181 -> T5 [8]
+N239 add.wrap P186 N223 -> T3
+N240 constant 8 -> T3
+N241 call.foreign entity=@get N238 N239 N240 N230.R1 P183 -> T0,T7
+N242 address.offset P181 -> T5 [8]
+N243 load.bits.le N242 N241.R1 -> T3,T7 [8,8]
+N244 constant 1 -> T3
+N245 int.compare N243 N244 -> T8 [1]
+N246 int.zero.extend N245 -> T3
+N247 bit.and N237 N246 -> T3
+N248 int.compare N247 N223 -> T8 [2]
+N249 constant 10 -> T2
+cbr N248 B10(N241,P171,P172,P173,P174,P175,P176,N230.R2,P178,P179,N234.R1,P181,P182,N243.R1,P184,P185,P186,P187,P188,P189,P190) B13(N241,P171,P172,P173,P174,P175,P176,N230.R2,P178,P179,N234.R1,P181,P182,N243.R1,N249)
+B10(P191:T0,P192:T1,P193:T5,P194:T6,P195:T7,P196:T5,P197:T6,P198:T7,P199:T5,P200:T6,P201:T7,P202:T5,P203:T6,P204:T7,P205:T3,P206:T3,P207:T3,P208:T3,P209:T3,P210:T3,P211:T2)
+N250 call.foreign entity=@d_release_git P208 P191 -> T2,T0
+N251 call.foreign entity=@couninit N250.R1 -> T0
+N252 address.offset P202 -> T5 [8]
+N253 constant 0 -> T3
+N254 add.wrap P207 N253 -> T3
+N255 constant 8 -> T3
+N256 call.foreign entity=@get N252 N254 N255 N251 P204 -> T0,T7
+N257 address.offset P202 -> T5 [8]
+N258 load.bits.le N257 N256.R1 -> T3,T7 [8,8]
+N259 constant 1 -> T3
+N260 int.compare N258 N259 -> T8 [1]
+N261 int.zero.extend N260 -> T3
+N262 int.compare N261 N253 -> T8 [2]
+N263 constant 11 -> T2
+cbr N262 B11(N256,P192,P193,P194,P195,P196,P197,P198,P199,P200,P201,P202,P203,N258.R1,P205,P206,P207,P208,P209,P210,P211) B13(N256,P192,P193,P194,P195,P196,P197,P198,P199,P200,P201,P202,P203,N258.R1,N263)
+B11(P212:T0,P213:T1,P214:T5,P215:T6,P216:T7,P217:T5,P218:T6,P219:T7,P220:T5,P221:T6,P222:T7,P223:T5,P224:T6,P225:T7,P226:T3,P227:T3,P228:T3,P229:T3,P230:T3,P231:T3,P232:T2)
+N264 constant 0 -> T2
+N265 call.foreign entity=@hfree P226 N264 P228 P212 -> T2,T0
+N266 int.compare N265 N264 -> T8 [2]
+N267 int.zero.extend N266 -> T3
+N268 constant 0 -> T3
+N269 int.compare N267 N268 -> T8 [2]
+N270 constant 12 -> T2
+cbr N269 B12(N265.R1,P213,P214,P215,P216,P217,P218,P219,P220,P221,P222,P223,P224,P225,P226,P227,P228,P229,P230,P231,P232) B13(N265.R1,P213,P214,P215,P216,P217,P218,P219,P220,P221,P222,P223,P224,P225,N270)
+B12(P233:T0,P234:T1,P235:T5,P236:T6,P237:T7,P238:T5,P239:T6,P240:T7,P241:T5,P242:T6,P243:T7,P244:T5,P245:T6,P246:T7,P247:T3,P248:T3,P249:T3,P250:T3,P251:T3,P252:T3,P253:T2)
+N271 constant 74 -> T2
+N272 stack.end P236 P237
+N273 stack.end P239 P240
+N274 stack.end P242 P243
+N275 stack.end P245 P246
+N276 call.foreign entity=@exit N271 P234 -> T1
+ret N271 P233 N276
+B13(P254:T0,P255:T1,P256:T5,P257:T6,P258:T7,P259:T5,P260:T6,P261:T7,P262:T5,P263:T6,P264:T7,P265:T5,P266:T6,P267:T7,P268:T2)
+N277 stack.end P257 P258
+N278 stack.end P260 P261
+N279 stack.end P263 P264
+N280 stack.end P266 P267
+N281 call.foreign entity=@exit P268 P255 -> T1
+ret P268 P254 N281
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T2 bits32
+T3 bits64
+T4 form2 eccb2498ae9101c964011742acfd26b9ec9c794d31c5814995b25ca1318343a5
+T5 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T6 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T7 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T8 bits1
+end
+replace F0 @main

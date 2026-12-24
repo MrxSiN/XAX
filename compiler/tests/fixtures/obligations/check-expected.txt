@@ -1,0 +1,47 @@
+7001 0 proven-exhaustive 65536 65536
+7002 1 refuted in 0 1 out 0
+7011 0 proven-exhaustive 65536 65536
+7012 1 refuted in 1 255 out 0
+7021 0 proven-exhaustive 65536 65536
+7022 1 refuted in 0 0 out 255
+7023 0 proven-exhaustive 65536 65536
+7031 0 proven-exhaustive 65536 65536
+7032 1 refuted in 0 1 out 255
+7041 0 proven-exhaustive 65536 65536
+7042 1 refuted in 1 0 out 2
+7051 0 proven-exhaustive 65536 65536
+7052 1 refuted in 0 128 out 0
+7061 0 proven-exhaustive 65536 65536
+7062 1 refuted in 0 1 out 2
+7071 0 proven-exhaustive 65536 65536
+7072 1 refuted in 0 1 out 0
+7081 0 proven-exhaustive 65536 65280
+7082 1 refuted in 2 1 out 1
+7083 0 proven-exhaustive 65536 65280
+7084 1 refuted in 0 0 subject trap 02
+7091 0 proven-exhaustive 65536 65536
+7092 1 refuted in 1 out 0
+7101 0 proven-exhaustive 65536 65536
+7102 1 refuted in 1 out 0
+trap_pre 1 refuted in 0 pre trap 02
+trap_post 1 refuted in 0 post trap 02
+trap_subject 1 refuted in 5 subject trap 07
+fuel 2 unknown in 3 subject fuel
+vacuous 2 unknown vacuous 256
+half 0 proven-exhaustive 256 128
+bits1 0 proven-exhaustive 2 2
+no_params 0 proven-exhaustive 1 1
+domain_17 2 unknown domain
+domain_32 2 unknown domain
+two_results 0 proven-exhaustive 256 256
+two_refuted 1 refuted in 0 out 0 1
+post_arity 2 unknown signature
+post_not_bit 2 unknown signature
+post_param_type 2 unknown signature
+pre_param_type 2 unknown signature
+subject_is_type 2 unknown signature
+post_missing 2 unknown signature
+decline_subject 2 unknown in 0 subject decline 66
+stack_reset 0 proven-exhaustive 256 256
+aggregate_reset 0 proven-exhaustive 65536 65536
+entry_block 0 proven-exhaustive 256 256

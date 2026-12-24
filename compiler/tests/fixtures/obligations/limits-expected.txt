@@ -1,0 +1,16 @@
+edge512 0 proven-exhaustive 256 256
+edge513 2 unknown in 0 subject decline 512
+trap_fits 1 refuted in 0 subject trap 07abababababababababababababababababababababababababababababababababababab
+trap_long 2 unknown in 0 subject decline 16384
+stack_fits 0 proven-exhaustive 256 256
+stack_over 2 unknown in 0 subject error
+burn 2 unknown in 3578 subject fuel
+call512 0 proven-exhaustive 256 256
+call513 2 unknown in 0 subject decline 512
+ret512 0 proven-exhaustive 256 256
+ret513 2 unknown in 0 subject decline 512
+stack_wrap 2 unknown in 0 subject error
+run_512 0 1024 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 
+run_513 2 12 decline 512 
+run_trap_fits 1 32774 trap 07ababababababababababababababababababababababababababa
+run_trap_long 2 14 decline 16384 

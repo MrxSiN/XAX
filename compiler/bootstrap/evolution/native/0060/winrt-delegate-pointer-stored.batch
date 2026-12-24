@@ -1,0 +1,33 @@
+R 0d451c3bad475fb3a0715aff0734ec1abf72d9010b7a5561ed5a1ce3c42b1f7d
+F2
+define @pp64
+object 4 0x0201000308 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+end
+define @putp
+object 6 0x9802666f726569676e2d66756e6374696f6e2d76310777696e36342d630c6b65726e656c33322e646c6c0d52746c4d6f76654d656d6f7279058c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52745b5d09922eab4d8f8fac6aae615cd9bd6231584c283d9c26cbadf2477fa37a8c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a02b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+define @invoke2
+(T0,T1,T1)->(T0,T2)
+B0(P0:T0,P1:T1,P2:T1)
+N0 stack.alloc -> T3,T4,T5 [8,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T5 [8,8]
+N3 stack.alloc -> T6,T4,T5 [8,8]
+N4 store.bits.le N3 N0 N3.R2 -> T5 [8,8]
+N5 constant 72 -> T1
+N6 add.wrap P1 N5 -> T1
+N7 constant 8 -> T1
+N8 call.foreign entity=@putp N6 N3 N7 P0 N4 -> T0,T5
+N9 stack.end N3.R1 N8.R1
+N10 stack.end N0.R1 N2
+N11 constant 0 -> T2
+ret N8 N11
+T0 form3 b55f5b4eb90c835c2e21a8562d2241bea0e79c84b7e1d00f3a9b03b3f42c444c
+T1 bits64
+T2 bits32
+T3 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T4 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T5 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T6 form2 745b5d09922eab4d8f8fac6aae615cd9bd6231584c283d9c26cbadf2477fa37a
+end
+replace F2 @invoke2

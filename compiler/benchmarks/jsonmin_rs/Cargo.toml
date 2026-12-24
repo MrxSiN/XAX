@@ -1,0 +1,22 @@
+# The wasm32-unknown-unknown page twin only (XAX_BENCHMARKS.md 15.0f); `jsonmin.rs` is built with plain rustc.
+[package]
+name = "jsonmin_page"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "page.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+wasm-bindgen = "=0.2.130"
+web-sys = { version = "0.3", features = ["Document", "HtmlElement", "Node", "Window"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

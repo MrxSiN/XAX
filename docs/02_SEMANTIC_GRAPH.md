@@ -142,7 +142,7 @@ Block {
 
 Each block MUST have exactly one terminator. Every successor edge MUST supply exactly one argument for each successor parameter, matching class and type.
 
-The entry block has no internal predecessor. Its data/resource parameters correspond to function inputs; its effect parameters correspond to the function effect interface.
+The entry block's data/resource parameters correspond to function inputs; its effect parameters correspond to the function effect interface. The call supplies their first values. The entry block MAY also be the target of a branch inside the function, for example as a loop header; that edge supplies new values for all its parameters, like any other edge (ADR-521).
 
 ### 4.1 Loops
 
@@ -253,7 +253,7 @@ A branch edge contains a successor block and the complete data/resource/effect a
 
 ### 7.2 Entry and exit
 
-The entry block is unique, has no internal predecessor, receives explicit function inputs, and receives one effect parameter per function effect domain. Target ABI-only hidden machine parameters are introduced during lowering unless they have canonical semantic meaning.
+The entry block is unique, receives explicit function inputs, and receives one effect parameter per function effect domain. Target ABI-only hidden machine parameters are introduced during lowering unless they have canonical semantic meaning.
 
 A `return` MUST provide the declared outputs, final effect frontiers, and satisfy all resource transfer/release obligations. A `trap` ends the dynamic path and has no successor. There is no implicit exception edge.
 

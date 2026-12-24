@@ -1,0 +1,86 @@
+{
+ "schema": "xax-bfx-int32-fold-evidence-v1",
+ "date": "2026-12-23",
+ "issues": [
+  "#455"
+ ],
+ "decision": "ADR-492",
+ "stores": {
+  "bbc.xax": "c8e4acb0ab99c649dfc0326efe7cb1884b5fd64522f896ea743f1c04ccd877ee",
+  "bbc_request.xax": "de925e0a540d3457afa5423dd8d0a348761c1389bede1c65983f795a98fdec39"
+ },
+ "tools": {
+  "bbc.exe (built by the driver below from bbc_request.xax)": "9bfbef9176f639b60b6fe5e6243759e363f2fe681587022f8f32113ca5fcb5ca (27,815,424 bytes)",
+  "baseline bbc.exe (release 0059, rebuilt here)": "5865ff54… (28,780,032 bytes)",
+  "xaxc driver": "release 0059 Linux seed",
+  "fold.bf": "e5526f4de80c4aa3ca2a6c7a36006536e8b661d3cfefdb9ad163a5c12c8955f8"
+ },
+ "host": "Linux x86-64 container; bbc.exe and the Windows artifacts under Wine 9.0, the Android artifacts under qemu-aarch64. Neither is Windows or device evidence.",
+ "results": [
+  {
+   "status": "EXECUTED",
+   "what": "both batches: xaxc edit, then xaxc verify",
+   "outcome": "all exit 0; both stores end with the same functions"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "the release 0059 seed builds release 0059's bbc_request.xax",
+   "outcome": "5865ff54…, byte for byte the pinned bbc.exe"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "byte-profile parity with the baseline bbc.exe: bind for six targets and emit-bfx at -O0 and -O1, plus int32 -O0 emit-bfx and windows-x86_64 bind; BBC's .bf files, 25 random programs and invalid sources",
+   "outcome": "633 of 633 runs equal (output, error text, exit code)"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "fold.bf in both profiles on random programs, through a Brainfuck interpreter",
+   "outcome": "8,628 programs: profile 00 output equals the old fold.bf's on all; profile 01 bodies agree with the source on 101,199 runs (status, output, final tape), statuses 0, 1, 4 and 5 all reached"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "random int32 programs, compiled at -O0 and -O1 for windows-x86_64, windows-x86_64-io and android-arm64-io, against an independent C interpreter, with random input and liveness budgets; 40% start one step from an int32 edge",
+   "outcome": "97 programs, 1,252 runs, 0 mismatches; statuses 0, 1, 4, 6, 7 and 8 reached"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "the same for the android-arm64 executable",
+   "outcome": "94 programs, 390 runs, 0 mismatches"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "25 directed programs on the three targets: both int32 edges with ADD of 1, 2, 126, 127 and 128, [-] on both signs and at both extremes, '.' at -1, 0, 255 and 256, both tape edges, the order of overflow and edge, end of input, host answers 256 and -2, a refused write",
+   "outcome": "129 of 129 as expected"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "android-arm64-jni and android-arm64-jio at -O0 and -O1 with --cells int32",
+   "outcome": "all build; not run"
+  },
+  {
+   "status": "MEASURED",
+   "what": "a program that counts a cell to 2,147,483,647, windows-x86_64 under Wine, 6 runs each",
+   "outcome": "-O0 5.10 to 5.16 s, -O1 0.120 to 0.127 s; 28,160 against 6,656 bytes"
+  },
+  {
+   "status": "NOT RUN",
+   "what": "any of this on Windows or a phone, on 2026-12-23",
+   "outcome": "superseded by the two runs of 2026-12-24 below"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "2026-12-24, Windows 11 (10.0.26300), pinned Windows seed 6c569cfc…: build bbc.exe from bbc_request.xax; compile `,[->+<]>.` at -O0 and -O1 and `-[-]` at -O1 with --cells int32 for windows-x86_64, and run them",
+   "outcome": "bbc.exe is 9bfbef91…; both programs answer input 41 (hexadecimal) with 41 and exit 0; `-[-]` exits 4"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "2026-12-24, Pixel 8 Pro, Android 17: `,[->+<]>.` compiled at -O1 with --cells int32 for android-arm64 (9fd2411a…, 2,580 bytes), run through adb shell",
+   "outcome": "input 41 gives 41, exit 0"
+  },
+  {
+   "status": "NOT RUN",
+   "what": "the JNI forms from Java on a phone",
+   "outcome": "no Java host for them in this session"
+  }
+ ]
+}

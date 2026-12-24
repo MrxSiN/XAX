@@ -1,27 +1,34 @@
 # Behavioural-obligation fixtures (ADR-452)
 
 Conformance fixtures for [ADR-452](../../../../XAX_DECISIONS.md#adr-452--behavioural-obligations-outside-program-identity-proposal-2026-12-10)
-(proposed): well-typed functions that `xaxc verify` accepts, each paired with a postcondition written as a pure XAX
+(accepted 2026-12-24): well-typed functions that `xaxc verify` accepts, each paired with a postcondition written as a pure XAX
 function, and checked over its whole input domain by the native oracle
 ([`compiler/bootstrap/oracle`](../../../bootstrap/oracle/README.md)). They record two facts: the verifier accepts
 every wrong implementation, and an exhaustive check of the postcondition refutes every wrong one without rejecting
-a correct one.
+a correct one. The same obligations are checked again by the oracle's check mode, one process per obligation
+([ADR-523](../../../../XAX_DECISIONS.md#adr-523--the-oracle-checks-behavioural-obligations-by-enumeration-issue-356-release-0060-2026-12-24)),
+with edge cases for that mode.
 
 ```text
 sh compiler/tests/fixtures/obligations/run.sh
 ```
 
-The runner applies `obligations.batch` to `compiler/bootstrap/evolution/ledger-tool/seed.xax` with the host's pinned
-seed, requires `xaxc verify` to accept the result, builds the oracle, runs every harness row and compares the
-transcript with `expected.txt` byte for byte (exit 0 on a match, 1 with a diff otherwise).
+The runner applies `obligations.batch`, `edges.batch` and the two limits batches to
+`compiler/bootstrap/evolution/ledger-tool/seed.xax` with the host's pinned seed, requires `xaxc verify` to accept the
+results (not `limits-unverified.batch`'s, see [the limits](#the-oracles-limits)) and builds the oracle. It runs every
+harness row, every obligation and the limit subjects, and compares the three transcripts with `expected.txt`,
+`check-expected.txt` and `limits-expected.txt` byte for byte (exit 0 on a match, 1 with a diff otherwise).
 
 ## Files
 
 - `obligations.batch`: the fixtures, as one native batch (docs/09 §16). It is the only source of the store.
 - `harnesses.txt`: `<tag> <harness CID>`, one line per harness, in run order.
 - `expected.txt`: `<tag> <a> <exit> <results...>` for every harness and row `a` = 0..255 (6,400 lines).
-- `run.sh`: starts the processes; XAX has no host function that starts one, and the oracle's fuel bound allows one
-  row per run.
+- `checks.txt`: `<tag> <subject CID> <post CID> [<pre CID>]`, the harness subjects for check mode (7084 has no `pre`).
+- `edges.batch`, `edges.txt`: the edge-case functions, as a second batch, and their obligations in the same form.
+- `check-expected.txt`: `<tag> <exit> <report>` for `checks.txt` then `edges.txt` (47 lines).
+- `run.sh`: starts the processes; XAX has no host function that starts one, and the fuel bound of `run` allows one
+  harness row per process.
 
 ## What a harness checks
 
@@ -45,9 +52,35 @@ none) and the tag. The subject without a precondition (7084) traps on the divisi
 | 7091 / 7092 | integer square root, correct / `<` for `≤` in the loop test | 0 / 255 | x = 1 |
 | 7101 / 7102 | popcount, correct / stops one step early | 0 / 1 | x = 1 |
 
+## Check mode
+
+`check` gives one line per obligation. The 25 harness subjects give the table's verdicts and first counterexamples;
+7081 and 7083 report 65,280 of 65,536 inputs inside `pre`. The edge cases:
+
+| Tags | What they show |
+|---|---|
+| `trap_pre`, `trap_post`, `trap_subject` | a trap in each of the three calls refutes and names the call |
+| `fuel` | a subject that loops at input 3 is `unknown`, not a pass |
+| `vacuous`, `half` | `pre` false everywhere is reported as such; `pre` true on half counts 128 of 256 |
+| `bits1`, `no_params`, `two_results`, `two_refuted` | the smallest domains; more than one result |
+| `domain_17`, `domain_32` | domains over 16 bits |
+| `post_arity`, `post_not_bit`, `post_param_type`, `pre_param_type`, `subject_is_type`, `post_missing` | signatures that do not fit |
+| `decline_subject` | `pointer.address` is outside the oracle: `unknown` |
+| `stack_reset`, `aggregate_reset` | stack memory and aggregates over every input of one process |
+| `entry_block` | a subject whose entry block is not the first |
+
+## The oracle's limits
+
+`limits.batch` (verified) and `limits-unverified.batch` hold subjects at and past each
+[limit of the oracle](../../../bootstrap/oracle/README.md#limits); `limits.txt` and `limits-unverified.txt` list their
+checks, `limits-run.txt` four direct runs, and `limits-expected.txt` the lines. `xaxc verify` of the 0059 seed declines a
+call of 62 or more values and a `stack.alloc` of an extent near 2^64, so those subjects are not verified; the oracle
+reads a store without verifying it. `burn` needs about 30 seconds: it spends the budget of one check.
+
 ## Changing them
 
 Change `obligations.batch` (add a subject, its predicate and a harness, and call the harness from `@all`), apply it
 as the runner does, list the new harness CID in `harnesses.txt` and regenerate `expected.txt` only from a run whose
-counts were derived by hand first. A transcript that differs from `expected.txt` for an unchanged batch is a bug in the
+counts were derived by hand first. For check mode, add the obligation to `checks.txt` or `edges.txt` and derive its
+line by hand before comparing. A transcript that differs from `expected.txt` for an unchanged batch is a bug in the
 oracle, the edit engine or the verifier, never a reason to rewrite `expected.txt`.

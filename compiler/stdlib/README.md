@@ -1,0 +1,144 @@
+# Standard library stores
+
+Each `.xax` store here is a library family or a program that exercises one. Families and their instances are
+[ADR-464](../../XAX_DECISIONS.md#adr-464--library-instances-are-native-workspace-transactions-on-template-stores-issue-336-release-0055-2026-12-11) (spec section 21.10). This file records the stores made by a committed batch.
+
+## `xax.crypto.ct`
+
+Constant-time primitives over bytes ([ADR-505](../../XAX_DECISIONS.md#adr-505--secrets-a-constant-time-library-now-the-secret-qualifier-and-its-rules-are-designed-not-implemented-issue-351-release-0060-2026-12-23)). Guarantee: platform library, by construction,
+for the builds checked below. It is not a verifier property: nothing stops a caller from branching on a secret.
+
+| Export | Parameters | Result |
+|---|---|---|
+| `equal` | `n`, view `a`, view `b` | 1 when the first `n` bytes are equal, else 0; then both triples |
+| `select` | `c`, `x`, `y` | `x` when bit 0 of `c` is 1, else `y` |
+| `cmov` | `c`, `n`, destination view, source view | copies `n` bytes when bit 0 of `c` is 1; both triples |
+| `cswap` | `c`, `n`, view `a`, view `b` | swaps `n` bytes when bit 0 of `c` is 1; both triples |
+
+`n` is public and at most the view extent (64); a larger `n` traps. `c` and the view contents may be secret. Another
+extent is one batch that replaces the view type (ADR-464).
+
+### Stores and batches
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.crypto.ct.harness.xax` | `xax.crypto.ct.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `a7565eda…`; verify accepts |
+| `xax.crypto.ct.xax` | the harness's four functions, packaged by `xax_build.package` (the ADR-465 step) | harness `a7565eda…` | root `c43dfb41…`; verify accepts |
+| (not committed) | `xax.crypto.ct.aarch64.batch` on the harness | `a7565eda…` | root `831c374b…`; the AArch64 harness |
+| (not committed) | `xax.crypto.ct.mutant.batch` on the harness | `a7565eda…` | root `74c279e7…`; `equal` returns at the first difference |
+
+The harness reads 131 bytes from standard input (`n`, `c` for select and cmov, `c2` for cswap, `a[64]`, `b[64]`) and
+writes 194 bytes: `equal(n, a, b)`, `select(c, a[0], b[0])`, `a` after `cmov(c, n, a, b)`, then `a` and `b` after
+`cswap(c2, n, a, b)`. `tests/test_xax_crypto_ct.py` compares the output with that model and runs the trace checks.
+
+### Build and check
+
+Run from `compiler` with `S=bootstrap/seed/xaxc-linux-x86_64`; `in` is one 131-byte input.
+
+```sh
+$S resolve stdlib/xax.crypto.ct.harness.xax ct.snap && $S build ct.snap ct.bin ct.prov && chmod +x ct.bin
+valgrind --tool=lackey --trace-mem=yes --log-file=trace ./ct.bin < in > /dev/null
+grep -E '^(I| [LSM])' trace | sha256sum
+llvm-objdump -d --no-show-raw-insn ct.bin | grep -B1 -wE 'j(a|ae|b|be|e|ne)' | grep -wE 'cmpq|testq'
+llvm-objdump -d --no-show-raw-insn ct.bin | grep -oE '\(%[a-z0-9]+(,%[a-z0-9]+)?\)' | sort | uniq -c
+```
+
+- Trace: for one `n`, the hash of all instruction and data addresses is the same for every `c`, `c2`, `a` and `b`.
+- Listing: every conditional branch follows a compare of a loop counter with `n` or with the view extent, or a check of
+  an `mmap` result. Every memory operand is a base pointer with a loop counter, or a stack slot.
+- Mutant: the listing gains `cmpq %rax, %r10` (two loaded bytes) before a `jne`, and the trace hashes differ.
+
+For AArch64, apply `xax.crypto.ct.aarch64.batch` to the harness with `$S edit`, then resolve and build the result:
+
+```sh
+qemu-aarch64 -one-insn-per-tb -d exec,nochain -D trace ./ct.bin < in > /dev/null
+sed -n 's|^Trace .*\[[0-9a-f]*/\([0-9a-f]*\)/.*|\1|p' trace | sha256sum
+llvm-objdump -d --no-show-raw-insn ct.bin | grep -B1 -wE 'b\.[a-z]+|cbn?z|tbn?z'
+llvm-objdump -d --no-show-raw-insn ct.bin | grep -oE '\[[^]]*\]' | sort | uniq -c
+```
+
+The qemu trace holds instruction addresses only. Data addresses on AArch64 are checked from the listing, not traced.
+
+### Limits
+
+- The checked builds are those of the pinned Linux seed for `x86_64` and `aarch64` Linux. Another backend, another
+  compiler version or an inlining change needs the checks again. Windows and Android: NOT RUN.
+- The processor's data-independent timing modes (Intel DOITM, Arm DIT) are not set. Real hardware timing is NOT RUN.
+- The harness itself is a test program. It does not erase its buffers (`xax.platform.random` has `zeroize`).
+
+## `xax.ipc.request_reply`
+
+A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86-64 `AF_UNIX` stream socket pair
+(the distributed subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+described in [ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)).
+
+Each end of the channel is a linear resource with one type for each protocol step: the client end has kind 3001 and the
+server end kind 3002, each with states 1, 2 and 3. As [ADR-508](../../XAX_DECISIONS.md#adr-508--typestate-protocols-are-resource-states-moved-by-declared-calls-issue-458-release-0060-2026-12-23) describes for typestate protocols, the
+types have the contract-owned flag ([ADR-503](../../XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)) and no transitions. A step is a foreign
+declaration of the system call that takes the end in one state and returns it in the next; the exports wrap these
+declarations. A call with an end in another state is a type error that `xaxc verify` rejects. So are
+`resource.transition` and `resource.release` of a channel end, and `resource.acquire` of a channel type.
+
+| Export | Takes end | Gives end | Result |
+|---|---|---|---|
+| `pair` | none | client 1, server 1 | 0, or a negative errno; the two descriptors are written to the view |
+| `send_request`, `send_reply` | client 1, server 2 | client 2, server 3 | 0, or 2 when the peer is gone (no `SIGPIPE`) |
+| `recv_request`, `recv_reply` | server 1, client 2 | server 2, client 3 | 0, 1 for a short message, 2 when the peer is gone |
+| `close_client`, `close_server` | state 3 | none | the `close` result |
+| `drop_client`, `drop_server` | state 1 | none | the `close` result (the other process's end after `fork`) |
+
+A step that fails still advances the state, so every path reaches the close. The message is the whole view (8 bytes);
+the family parameter is the view extent.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.ipc.request_reply.harness.xax` | `xax.ipc.request_reply.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `cbdd6c2a…`; two processes, exit 0 |
+| `xax.ipc.request_reply.xax` | the harness's nine functions, packaged by `xax_build.package` | harness | root `16045f04…`; verify accepts |
+| (not committed) | `…out_of_order.batch` on the harness | `cbdd6c2a…` | `xaxc verify` rejects with `GRAPH-CALL-CONTRACT`: receive before send |
+| (not committed) | `…generic_release.batch` | `cbdd6c2a…` | rejects with `RESOURCE-TERMINAL-ALLOWED`: an end ended without its close |
+| (not committed) | `…generic_transition.batch` | `cbdd6c2a…` | rejects with `RESOURCE-STATE-TRANSITION`: state 2 without a send |
+| (not committed) | `…generic_acquire.batch` | `cbdd6c2a…` | rejects with `RESOURCE-ACQUIRE-ALLOWED`: an end out of nothing |
+| (not committed) | `…short.batch` on the harness | `cbdd6c2a…` | exit 18: a 3-byte message is short (1), the reply finds the peer gone (2) |
+| (not committed) | `…closed.batch` on the harness | `cbdd6c2a…` | exit 34: send and receive both report the gone peer (2) |
+
+`tests/test_xax_request_reply.py` runs these with the pinned Linux seed.
+
+Limits: the operating system's transport and the foreign declarations (which state a call takes and gives) are
+trusted, the peer is not trusted for shape, and the two descriptors are assumed below 65,536. A state is not tied to a
+descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these
+exports; they are not a proof that no program can send or receive out of order.
+No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
+row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
+built from one protocol declaration, and typestate through callbacks
+([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
+
+## `xax.platform.thermal`
+
+A gate before each unit of work (the energy and thermal subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+[ADR-513](../../XAX_DECISIONS.md#adr-513--safety-scope-pieces-gpu-kernel-fixtures-a-two-party-channel-and-a-thermal-gate-issue-462-release-0060-2026-12-23)),
+for Linux x86-64.
+
+`gate(limit, path view, buffer view, filesystem)` reads the platform's thermal report from the named file and returns
+0 (start the unit), 1 (the report is above `limit`) or 2 (no report: the file cannot be opened or read, or it is not 1
+to 15 bytes of decimal digits with an optional final newline). The caller must stop on 1 and 2.
+
+The report is a throttling level the platform publishes as a number, for example
+`/sys/class/thermal/cooling_device<n>/cur_state`. What the levels mean belongs to the platform. A temperature is not a
+report in this sense: ADR-493 excludes temperatures. A test source (any regular file) is an injected source.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.platform.thermal.harness.xax` | `xax.platform.thermal.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `66a74d6c…`; verify accepts |
+| `xax.platform.thermal.xax` | the harness's `gate`, packaged by `xax_build.package` | harness | root `ab4e56fb…`; verify accepts |
+| (not committed) | `xax.platform.thermal.windows.batch` on the harness | `66a74d6c…` | `xaxc build` rejects with `NATIVE-FOREIGN-ABI` |
+
+The harness reads a mode byte and a path from standard input, runs up to four units with limit 1, and exits with
+16 times the verdict plus the number of units run. In mode 1 the third unit writes `3` to the source.
+`tests/test_xax_thermal.py` covers: all units under the limit; no unit over the limit, at the start and after a change;
+no unit after a failed query; and the Windows rejection. The run against the real platform report is skipped on a host
+with no cooling device.
+
+The energy and thermal row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: no real platform
+report has let a unit run yet (NOT RUN). Joules, watts, temperatures and the heat of one unit are excluded.
