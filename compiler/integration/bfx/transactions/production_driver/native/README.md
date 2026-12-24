@@ -318,3 +318,28 @@ EXECUTED, Windows 11: that seed (`0059`, `6c569cfc…`) builds `bbc.exe` `5865ff
 request. Against the 0058 `bbc.exe` `5bae4de7…`, all 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six
 targets, `-O0` and `-O1`). BBC's four `tests/*.bf` at `-O1` compile to the same executables byte for byte, with the
 same output and exit status.
+
+## Release 0060: forty-three driver transactions, three of them in the entry (2026-12-25)
+
+Release 0060's 43 driver transactions, the `LEDGER` lines after release 0059's ledger (blob `f90034d4`), follow in
+ledger order, from `0060-packed-container` to `0060-edit-member-target`, on top of the
+[`int32` batches](../../int32/README.md) of #455. Their typing and target twins change stores BBC does not hold. They
+apply to `bbc.xax` and to its request with release 0060's first Linux seed (`c16dc49c…`) as `XAXC`. A production
+store that is not in git is the store before it with that transaction's batch applied, and has exactly the ledger's
+blob.
+
+Forty follow with `rebuild.sh`. Three change the production entry, so each got BBC's own form for all five entry
+variants, one batch per variant:
+
+- `0060-checked-01-node-range` raises one constant (78 to 95): one `const` batch per variant.
+- `0060-bounded-stack` adds two calls to the entry (`@bsc_store` in `B523`, `@bsc_unit` in `B707`).
+- `0060-checked-wrap-intended` adds one call (`@xax_wrap_intended` in `B1678`).
+
+For the last two, each batch holds the production batch's helper definitions and the variant's view with the same calls
+at the same blocks and the same operands moved to their results. The generator, applied to the production entry itself,
+gives the production batch's entry line for line. It is a scratch tool (not committed). The size report stays out, as
+before.
+
+At the end both stores hold the same 1,227 functions: by CID, the release driver's 1,179 except seven (the entry, the
+size report and its five host wrappers), and 55 of their own. EXECUTED, Linux x86-64: both pass `xaxc verify`
+(`bbc.xax` `bf03ecc0…`, 79,148,351 bytes; `bbc_request.xax` `50ad2165…`, 79,148,660 bytes).
