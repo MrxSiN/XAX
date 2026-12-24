@@ -492,6 +492,207 @@ after. `sum(10)`, eleven nested entries: 67 to 80 ns before, 125 ns after. `sum(
 
 NOT RUN: Windows, D8, ART, `dexdump`.
 
+## `winrt-delegate`: a WinRT delegate object written in XAX (ADR-518, issue #474)
+
+These are program stores, not ledger transactions: no compiler store changes.
+
+| Store | Made by | On | `xaxc verify` |
+|---|---|---|---|
+| `winrt-delegate.xax` | `winrt-delegate.batch` | `../0059/wndproc-static.xax` | accepts |
+| `winrt-delegate-pointer-stored.xax` | the batch of the same name | `winrt-delegate.xax` | `MEMORY-POINTER-STORE-LOCAL-PROVENANCE` |
+| `winrt-delegate-memory-effect.xax` | the batch of the same name | `winrt-delegate.xax` | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+
+The object is a `HeapAlloc` block that XAX holds as a `bits<64>` integer (ten 8-byte words):
+
+| Words | Content |
+|---|---|
+| 0 | address of the vtable, which is word 1 of the same block |
+| 1 to 4 | the vtable: `QueryInterface`, `AddRef`, `Release`, `Invoke`, each the exposed address of a `win64-c-effect` function |
+| 5 | reference count |
+| 6 | address of the witness block |
+| 7 and 8 | the delegate's IID |
+| 9 | 0 |
+
+The witness is a second `HeapAlloc` block that outlives the object. It counts the successful `HeapFree` of the object and
+the `Invoke` calls, and keeps the last argument. The delegate IID is that of
+`Microsoft.UI.Xaml.ApplicationInitializationCallback` (see "Metadata" below).
+
+`winrt-delegate.xax` makes the object and calls it through `com:XaxDelegate` declarations (ADR-260). Exit code 74 means
+that every check held. A failed check ends the process at once with its number:
+
+| Exit | Failed check |
+|---:|---|
+| 1 | one of the two allocations |
+| 2 | the reference count of a new object is 1 |
+| 3 | `QueryInterface(IUnknown)`: `S_OK`, the same pointer, count 2 |
+| 4 | `QueryInterface` of the delegate's IID: `S_OK`, the same pointer, count 3 |
+| 5 to 8 | `IAgileObject`, `IMarshal`, `IActivationFactory`, half of one IID and half of another: `E_NOINTERFACE`, a null out pointer, no reference |
+| 9 | `AddRef` returns 4 |
+| 10 | `Invoke` returns `S_OK`, once, with its argument |
+| 11 | three `Release` calls return 3, 2, 1 and the object is not freed |
+| 12 | the last `Release` returns 0 and the object is freed exactly once |
+| 13 | the witness is freed |
+
+The declarations' object bytes in the batches came from a scratch encoder over the reference's declaration builder, and
+the graphs from a scratch emitter of the view text; neither is committed.
+
+### Run
+
+Linux x86-64, from the repository root (Wine is not Windows evidence). `request.sh` and the commands below use the
+pinned Linux seed; set `XAXC` and `x` to use another compiler.
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/seed/xaxc-linux-x86_64; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winrt-delegate.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winrt-delegate.exe $t/prov
+wine $t/winrt-delegate.exe; echo $?
+```
+
+Windows x86-64, in Git for Windows' `sh`, from the repository root:
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/windows/xaxc-windows-x86_64.exe; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winrt-delegate.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winrt-delegate.exe $t/prov
+$t/winrt-delegate.exe; echo $?
+```
+
+### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64, with the pinned seed and with the release 0060 driver's build (driver store SHA-256
+`993836682be9ccb3…`, compiler `a171bb9f7f262824…`):
+
+- the three batches apply and both compilers give the table's verdicts; the reference gives the same ones;
+- both compilers build the same PE twice (5,120 bytes, SHA-256
+  `6905ce56dc291c626a20cbe52ed5e67b7bece62928853a74796e2d3e1d9c5bff`), equal to the reference's;
+- it exits 74 under Wine 9.0 (five runs);
+- eight scratch mutants of the methods (not committed) each end at the check that covers the change: exits 4, 3, 12,
+  10, 9, 11, 5 and 5.
+
+NOT RUN: Windows. No automated test runs these stores.
+
+### Kept by a foreign holder
+
+`winrt-delegate-retained.xax` (made by `winrt-delegate-retained.batch` on `../0059/wndproc-static.xax`; `verify`
+accepts) hands the object to the COM Global Interface Table in a single-threaded apartment, releases its own reference,
+gets the object back, calls it and revokes the registration. It registers it as `IUnknown`: no proxy is registered for
+the delegate's IID, so Wine refuses to register it under that IID with `E_NOINTERFACE`. The checks compare counts with
+the count seen after registration, because how many references the table takes is its own choice (two under Wine 9.0).
+
+| Exit | Failed check |
+|---:|---|
+| 1, 2, 3 | the allocations, `CoInitializeEx`, `CoCreateInstance` of the table |
+| 4 | `RegisterInterfaceInGlobal` returns `S_OK` and the table holds at least one reference |
+| 5 | the creator's `Release` leaves the object allocated |
+| 6 | `GetInterfaceFromGlobal` returns the same pointer and one more reference |
+| 7 | `QueryInterface` of the delegate IID and `Invoke` through that pointer |
+| 8 | `Release` of the pointer got back leaves the object allocated |
+| 9 | `RevokeInterfaceFromGlobal` releases the last reference: freed exactly once |
+| 10 | the cookie no longer works, and nothing is freed again |
+| 11 | still freed exactly once after `CoUninitialize` |
+| 12 | the witness is freed |
+
+It is built and run like `winrt-delegate.xax`. EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice
+(5,632 bytes, SHA-256 `6519c07c7b24d738931f9a73c76f47279d180e8ca9e3a22fd99328b2b95bf195`), equal to the reference's;
+it exits 74 under Wine 9.0 (five runs). Two scratch mutants end at their checks: without the revoke, exit 9; with
+`Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows.
+
+### `winui-start`: `Application.Start` with the delegate (NOT RUN on Windows)
+
+`winui-start.xax` (made by `winui-start.batch` on `../0059/wndproc-static.xax`; `verify` accepts) is the WinUI 3
+program of issue #474. It has two delegates made as above: the `ApplicationInitializationCallback` given to
+`Application.Start`, and a `RoutedEventHandler` for a `TextBlock`'s `Loaded` event.
+
+1. `MddBootstrapInitialize2`, `RoInitialize` (single-threaded), the three class names as `HSTRING`s, the
+   `Application` statics, the callback object, `Application.Start`.
+2. The callback creates an `Application`, a `Window` and a `TextBlock`, sets the window's content, adds the `Loaded`
+   handler, releases its own reference to the handler and activates the window.
+3. The handler revokes its registration and closes the window, which ends the application.
+4. After `Start` returns, the program releases its reference to the callback and undoes step 1 in reverse order.
+
+A failed step records its number, releases what it holds and ends the message loop (`PostQuitMessage`). The state block
+is freed only when both objects were freed; otherwise it is left to process exit, because a delegate that something
+still holds writes to it.
+
+| Exit | Meaning |
+|---:|---|
+| 74 | the callback and the handler each ran once, and each object was freed exactly once |
+| 1 to 6 | state block, bootstrap, `RoInitialize`, class names, `Application` statics, callback object |
+| 7, 8, 9 | `Start` failed; the callback, or the handler, did not run exactly once |
+| 11 to 21 | in the callback: `Application` factory and instance, `Window` factory and instance, `TextBlock`, `IUIElement`, `IFrameworkElement`, `put_Content`, handler object, `add_Loaded`, `Activate` |
+| 31, 32 | in the handler: `remove_Loaded`, `Close` |
+| 41, 42 | after teardown: the callback object, or the handler object, was not freed exactly once |
+
+The interface slots and IIDs come from the metadata below (an interface's own methods start at slot 6, in metadata
+order): `IApplicationStatics.Start` 7, `IApplicationFactory.CreateInstance` and `IWindowFactory.CreateInstance` 6,
+`IWindow.put_Content` 9, `Activate` 26, `Close` 27, `IFrameworkElement.add_Loaded` 61, `remove_Loaded` 62. The release
+2.7 (`0x00020007`) and runtime version `0x0002000700020000` passed to the bootstrap are those of
+`include/WindowsAppSDK-VersionInfo.h` in the pinned runtime package.
+
+#### Run on Windows x86-64
+
+In Git for Windows' `sh`, from the repository root. Installing the runtime packages changes the machine.
+
+```sh
+e=compiler/bootstrap/evolution; x=compiler/bootstrap/windows/xaxc-windows-x86_64.exe; t=$(mktemp -d)
+sh $e/request-tool/request.sh $e/native/0060/winui-start.xax $e/request-tool/x86_64-windows-pe-v1.target $t/req.xax
+$x resolve $t/req.xax $t/res.xax && $x build $t/res.xax $t/winui-start.exe $t/prov
+n=https://api.nuget.org/v3-flatcontainer
+for p in foundation runtime; do curl -sSfL -o $t/$p.nupkg $n/microsoft.windowsappsdk.$p/2.7.2/microsoft.windowsappsdk.$p.2.7.2.nupkg; done
+sha256sum $t/foundation.nupkg $t/runtime.nupkg    # must equal the two hashes under "Metadata"
+unzip -j -o $t/foundation.nupkg runtimes/win-x64/native/Microsoft.WindowsAppRuntime.Bootstrap.dll -d $t
+unzip -j -o $t/runtime.nupkg 'tools/MSIX/win10-x64/*.msix' -d $t/msix
+powershell -NoProfile -Command "Get-ChildItem '$(cygpath -w $t/msix)' -Filter *.msix | ForEach-Object { Add-AppxPackage \$_.FullName }"
+cat > $t/winui-start.exe.manifest <<'XML'
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
+    <application>
+      <maxversiontested Id="10.0.19041.0"/>
+      <supportedOS Id="{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}"/>
+    </application>
+  </compatibility>
+</assembly>
+XML
+$t/winui-start.exe; echo $?
+```
+
+The XAX PE carries no application manifest, so the commands put one beside it. A window should appear and close by
+itself, and the exit code should be 74.
+
+#### Evidence
+
+EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice (8,192 bytes, SHA-256
+`d28115c16f4d0c67410f69010e2c10e90a3d5cc0ed22888bfbf2e5b64d8f000f`), equal to the reference's. Under Wine 9.0 the program
+cannot run: the pinned bootstrap DLL calls `combase.RoOriginateErrorW`, which Wine does not implement. Two scratch
+variants without the bootstrap call (not committed) ran under Wine: as built otherwise, the `Application` class is not
+registered and the program exits 5; with the callback called in place of `Start`, it records step 11, frees the callback
+object exactly once and exits 11.
+
+NOT RUN: Windows. Nothing past the first `Application` factory call has executed: not the window, not the `Loaded`
+handler, not their cleanup. Not known until it runs on Windows: whether XAML accepts delegates that are not agile,
+whether it releases the handler at `remove_Loaded`, and whether the manifest above is enough.
+
+### Metadata
+
+The IIDs, method order and signatures come from `metadata/Microsoft.UI.Xaml.winmd` of the NuGet package
+`Microsoft.WindowsAppSDK.WinUI` 2.7.2, the version that the package `Microsoft.WindowsAppSDK` 2.7.2 depends on. The
+file is Microsoft's and is not committed.
+
+| File | SHA-256 |
+|---|---|
+| `microsoft.windowsappsdk.winui.2.7.2.nupkg` (api.nuget.org) | `59eda5a550a80c0613d4ad8529b51241fbbbcec20da8a029fd9931e71f2b6435` |
+| `microsoft.windowsappsdk.foundation.2.7.2.nupkg` (bootstrap DLL) | `a9adc6a1b868aa3ff4b726a27998f2c6d40de025ca3aa5f695d7d93b04062b38` |
+| `microsoft.windowsappsdk.runtime.2.7.2.nupkg` (version header, runtime packages) | `635593bfb285050f72806e50fe2d0d29a2a4371bc89348c446df49dde91ad4a2` |
+| `metadata/Microsoft.UI.Xaml.winmd` inside the first | `3f7dfa198dca0f7c94a826e4f73b228f9b2e500ad460df7c8e67bd6c0638d466` |
+
+The hashes above are of the downloaded files. A delegate has `IUnknown`'s three methods and then `Invoke` (slot 3).
+
+| Type | IID | `Invoke` |
+|---|---|---|
+| `Microsoft.UI.Xaml.ApplicationInitializationCallback` | `d8eef1c9-1234-56f1-9963-45dd9c80a661` | `(ApplicationInitializationCallbackParams)` |
+| `Microsoft.UI.Xaml.RoutedEventHandler` | `dae23d85-69ca-5bdf-805b-6161a3a215cc` | `(object sender, RoutedEventArgs e)` |
+
 ## `artifact`: one batch turns an executable into a Windows DLL (ADR-517, issue #472)
 
 These are request stores, not ledger transactions. Each batch applies to `artifact-exe.xax`.
