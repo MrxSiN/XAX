@@ -17,6 +17,10 @@ EM_JS(void, set_body_text, (const unsigned char *buffer, unsigned length), {
 });
 
 int main(void) {
+#ifdef JSONMIN_NULL /* the null arm (ADR-430 (1)): the same page and runtime with none of the workload */
+    set_body_text((const unsigned char *)"0", 1);
+    return 0;
+#else
     in = malloc(CAPACITY + 1);
     out = malloc(CAPACITY + 1);
     if (!in || !out) return 2;
@@ -34,4 +38,5 @@ int main(void) {
     out[olen++] = '\n';
     set_body_text(out, olen);
     return 0;
+#endif
 }
