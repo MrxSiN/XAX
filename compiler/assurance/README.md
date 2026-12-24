@@ -123,6 +123,7 @@ Rule names are the reference verifier's (`compiler/reference/xax_compiler.py`); 
   `pointer.rebase`, atomics, raw accesses, resource operations, effects other than memory, or concurrency.
 - Nothing about termination, and nothing about a token or owner on a path that traps or never returns, beyond that it
   is never used twice.
+- Nothing about whether a function's own storage has been ended when it returns; the theorems cover uses of storage.
 - A token orders nothing at run time in this semantics: execution is sequential, and using the token of another storage
   is a checker rejection, not `ub`.
 
