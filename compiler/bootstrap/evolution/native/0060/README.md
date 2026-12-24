@@ -311,7 +311,7 @@ NOT RUN: Windows, and DEX (its request form for one program declines with and wi
 
 ## `stack`: a program that declares a bounded stack (ADR-499, issue #352; ADR-500, issue #460)
 
-The ledger transaction `0060-bounded-stack` adds three functions to the driver and one call in its `main`: the check of
+The ledger transaction `0060-bounded-stack` adds four functions to the driver and two calls in its `main`: the check of
 the `xax-bounded-stack-v1` carrier. The transactions `0060-decode-limits-01` to `-03` change five functions of the driver
 that decode an object or a batch: a loop over a count that the input states also ends at the end of the input, at the
 table's capacity, or at the first rejection. Before, a malformed count could make `verify` and `edit` run for a very
@@ -1190,6 +1190,13 @@ cmp $t/holes.xax $t/control.xax
 
 No test module runs these: the suite's native tests use the pinned seed, which keeps the old behaviour until the
 release rotates it.
+
+A missing target (a `MEMBER` or child that neither the store nor the record holds) is not a cycle: the ledger
+transaction `0060-edit-member-target` keeps the rejection already recorded for it, so the edit reports
+`EDIT-REFERENCE-TARGET` with the module and the member. EXECUTED, Linux x86-64, 2026-12-25: C1 = C2, sha256
+`fa50978360a119b3c533d718f01d288bf773ba9cdc68447aaf57fdfaf3c07c13`; with C1 the missing-member record gives the 0059
+seed's diagnostic byte for byte, the commands above behave as listed, and every other `edit` of `EditCommandTests`
+gives the pinned seed's bytes.
 
 ### Evidence
 
