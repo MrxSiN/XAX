@@ -56,6 +56,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)](#150d-null-arm-re-measurement-of-the-r4-evidence-the-r6-rows-cite-declared-2026-12-16-adr-430-oi-70-n6)
     - [15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)](#150e-webassemblywasi-application-leadership-workload-jsonmin-declared-2026-12-24-issue-299-not-run)
     - [15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)](#150f-browser-application-leadership-workload-jsonmin-in-a-page-declared-2026-12-24-issue-300-not-run)
+    - [15.0g GPU fingerprint kernel: XAX against glslang and DXC on two devices (declared 2026-12-24, issue #301; NOT RUN)](#150g-gpu-fingerprint-kernel-xax-against-glslang-and-dxc-on-two-devices-declared-2026-12-24-issue-301-not-run)
     - [15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)](#151-u13-linux-filestat-measured-2026-10-02)
     - [15.2 OI-37 `chains`: arena + index versus pointer links (MEASURED, 2026-10-02)](#152-oi-37-chains-arena--index-versus-pointer-links-measured-2026-10-02)
     - [15.3 After ADR-091 (OI-38 step 1): `filestat` and `chains` re-measured (MEASURED, 2026-10-02)](#153-after-adr-091-oi-38-step-1-filestat-and-chains-re-measured-measured-2026-10-02)
@@ -794,6 +795,104 @@ node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compi
 ```
 
 - **NOT RUN.** Every timed run; Firefox, Safari and mobile browsers; hosts other than the PC above.
+
+#### 15.0g GPU fingerprint kernel: XAX against glslang and DXC on two devices (declared 2026-12-24, issue #301; NOT RUN)
+
+Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `gpu-spirv-cuda-metal-dxil` row claims
+nothing from this section. The hosts were run for correctness only; no timestamp value from those runs is reported or
+was used to choose anything here.
+
+- **Workload.** The record-fingerprint kernel of
+  [`hash_records.batch`](compiler/benchmarks/vulkan_gpu/hash_records.batch): 16,384 records of 16 32-bit words
+  (1,048,576 input bytes, the LCG of the [host README](compiler/benchmarks/vulkan_gpu/README.md)), one invocation per
+  record, 256 workgroups of 64, 65,536 output bytes. Declared role: **leadership**. The kernel arms do 262,144 loads and
+  rotate/multiply/add steps in each dispatch and the null arm does none of them, so generated code is what the
+  timestamps are meant to hold. `xax_verdict` derives the role from the samples; if it rejects the declaration, that is
+  the recorded result, and the declaration is not changed after a run.
+- **Arms.** Five SPIR-V 1.3 modules in one host process, with one descriptor layout (bindings 0 input, 1 output, 2
+  status; a 4-byte push constant holding the launch count):
+
+  | Arm | Module |
+  |---|---|
+  | `xax` | `hash_records.batch` on `kernel_base_request.xax`, built by a driver with ADR-515 |
+  | `c-glslang` | `hash_records.comp`, `glslang -V --target-env vulkan1.1` |
+  | `c-glslang_opt` | the `c-glslang` module through `spirv-opt -O --target-env=vulkan1.1` |
+  | `dxc` | `hash_records.hlsl`, `dxc -spirv -T cs_6_0 -E main -O3 -fspv-target-env=vulkan1.1` |
+  | `null` | `null_kernel.batch` on the same base, built as `xax`: the adapter and no work (ADR-430 (1)) |
+
+  The names are the evidence keys. The verdict tool applies the baseline policy of §15.0 and takes a C-family arm by
+  prefix, so the two GLSL arms carry `c-`; `dxc` is the arm outside that family.
+- **Differences between arms, not removed.** `xax` checks every load and store against the view's length and records a
+  failed check or a division trap in binding 2 (ADR-124); the twins check nothing and leave binding 2 unused. All four
+  kernel arms stop invocations at or past the launch count. The XAX loop also carries ADR-515's guard selection.
+- **Devices.** The owner's Windows 11 PC, one verdict per device, never pooled (ADR-430 (6)): the NVIDIA GeForce RTX
+  3060 Laptop GPU (the device issue #301 names) and the AMD Radeon integrated GPU. All buffers use the first
+  `DEVICE_LOCAL | HOST_VISIBLE | HOST_COHERENT` memory type, on both devices.
+- **Host.** [`vkbench.batch`](compiler/benchmarks/vulkan_gpu/vkbench.batch), an XAX program. One command buffer for each
+  rotation of the five arms is recorded once; each round submits one command buffer, waits for the queue to be idle and
+  reads its ten timestamps. 256 warm-up rounds, then 31 timed rounds; round `k` runs arm `(slot + k) mod 5` in slot
+  `slot`, so the order rotates by one each round.
+- **What a sample covers.** A compute-to-compute memory barrier, then `vkCmdWriteTimestamp` at the compute-shader stage,
+  `vkCmdDispatch`, and a second write at the same stage; the sample is their difference, masked to
+  `timestampValidBits`, times `timestampPeriod`. It holds the launch and execution of one dispatch. It does not hold
+  pipeline creation, command recording, submission, the barrier to the host or the copy of the results.
+- **Correctness.** After the last round the host compares every arm's output with its own CPU computation of the kernel
+  (the `null` arm's output must be untouched) and every status word with 0, and exits 7 on a difference. A run with a
+  nonzero exit status is invalid, is reported, and is run again whole.
+- **Protocol and verdict.** Each device is run twice (two processes), into two evidence files. `xax_verdict`
+  (`compiler/bootstrap/verdict-tool`) applies ADR-430 to each file: `xax` passes leadership when its median is at most
+  0.9999x the fastest of `c-glslang`, `c-glslang_opt` and `dxc` and a one-sided Mann-Whitney test gives p < 0.05. A
+  device passes only when both its runs pass. No sample or arm is dropped, and no run is repeated to change a verdict.
+- **Recorded with the result.** The SHA-256 of the compiler, the host executables and the five modules; the tool
+  versions; the Vulkan driver versions; the power plan, mains power and background load. The run is made on an otherwise
+  idle PC on mains power, with implicit Vulkan layers (overlay and capture hooks) disabled.
+- **Evidence files.** `compiler/benchmarks/vulkan_gpu_fingerprint_<rtx3060|radeon>_run<1|2>.json`:
+  `results.<arm>.wall_seconds_samples` (31 timestamp differences in seconds), the raw tick pairs, `role`, `r4_device`,
+  `host`. The conversion from the host's report
+  ([layout](compiler/benchmarks/vulkan_gpu/README.md#vkbench-the-timing-host-xax_benchmarksmd-150g)) to JSON is a
+  one-off command.
+- **Limits.** One integer kernel of one size. The GPU clocks are not locked, and the GPU is idle between rounds while
+  the host reads the timestamps. The output check sees each arm's buffer after its last dispatch, not after each one.
+  No validation layer is installed on the PC (NOT RUN). The compiler of the `xax` and `null` arms is a build of the
+  release 0060 driver; the pinned 0059 seed still emits the dispatch loop.
+- **Commands** (Windows, `cmd.exe`, from `compiler\benchmarks\vulkan_gpu`; `X` is the compiler under test; `glslang`,
+  `spirv-opt`, `spirv-val` and `dxc` on the path):
+
+```bat
+set X=..\..\..\out\xaxc2.exe
+mkdir build
+%X% edit kernel_base_request.xax hash_records.batch build\k.xax && %X% verify build\k.xax build\k.rej
+%X% resolve build\k.xax build\ks.xax && %X% build build\ks.xax build\xax.spv build\k.prov
+%X% edit kernel_base_request.xax null_kernel.batch build\n.xax && %X% verify build\n.xax build\n.rej
+%X% resolve build\n.xax build\ns.xax && %X% build build\ns.xax build\null.spv build\n.prov
+glslang -V --target-env vulkan1.1 -o build\glslang.spv hash_records.comp
+spirv-opt -O --target-env=vulkan1.1 build\glslang.spv -o build\glslang_opt.spv
+dxc -spirv -T cs_6_0 -E main -O3 -fspv-target-env=vulkan1.1 -Fo build\dxc.spv hash_records.hlsl
+for %m in (xax glslang glslang_opt dxc null) do spirv-val --target-env vulkan1.1 build\%m.spv
+copy /b build\xax.spv+build\glslang.spv+build\glslang_opt.spv+build\dxc.spv+build\null.spv build\bundle.bin
+%X% edit ..\..\integration\windows_helpers\hash_request.xax vkbench.batch build\h.xax && %X% verify build\h.xax build\h.rej
+%X% resolve build\h.xax build\hs.xax && %X% build build\hs.xax build\vkbench0.exe build\h.prov
+%X% edit build\h.xax vkbench_device1.batch build\h1.xax && %X% verify build\h1.xax build\h1.rej
+%X% resolve build\h1.xax build\h1s.xax && %X% build build\h1s.xax build\vkbench1.exe build\h1.prov
+%X% resolve ..\..\bootstrap\verdict-tool\xax_verdict_windows.xax build\v.xax && %X% build build\v.xax build\xax_verdict.exe build\v.prov
+```
+
+- **Timed runs** (the same directory). Device index 0 was the Radeon and index 1 the RTX 3060 on 2026-12-24; each report
+  names its device.
+
+```bat
+set VK_LOADER_LAYERS_DISABLE=~implicit~
+for %r in (1 2) do (build\vkbench1.exe < build\bundle.bin > build\rtx3060_run%r.bin || echo FAILED %r)
+for %r in (1 2) do (build\vkbench0.exe < build\bundle.bin > build\radeon_run%r.bin || echo FAILED %r)
+```
+
+  Then, after the conversion, for each of the four evidence files:
+
+```bat
+build\xax_verdict.exe ..\vulkan_gpu_fingerprint_rtx3060_run1.json build\verdict_rtx3060_run1.txt
+```
+
+- **NOT RUN.** Every timed run; PTX, Metal and DXIL; other GPUs, drivers and hosts.
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
 

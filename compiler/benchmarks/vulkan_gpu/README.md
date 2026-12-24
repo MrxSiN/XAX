@@ -48,3 +48,56 @@ out[r] = (h ^= rotr(h, 16) ; h *= 0x27D4EB2F ; h ^ rotr(h, 15))   for r in 0 .. 
 The SHA-256 of the 65,536 result bytes is `1b7baa11...604fe` (`../vulkan_gpu_evidence.json`). On 2026-11-13 both the
 RTX 3060 Laptop GPU (index 1) and the AMD Radeon iGPU (index 0) matched it, 3 runs each. A one-constant native edit
 of the kernel (`const N11 3266489910`) makes 16383 records differ, so the check can fail.
+
+## `vkbench`: the timing host (XAX_BENCHMARKS.md 15.0g)
+
+`vkhost.batch` above is unchanged. The benchmark declared in
+[XAX_BENCHMARKS.md §15.0g](../../../XAX_BENCHMARKS.md#150g-gpu-fingerprint-kernel-xax-against-glslang-and-dxc-on-two-devices-declared-2026-12-24-issue-301-not-run)
+uses these files; its commands are there. No timing has run.
+
+- `vkbench.batch`: the host, on the same base as `vkhost.batch`. It reads up to 65,535 bytes of five concatenated SPIR-V
+  modules from standard input and splits them at the magic word; creates a query pool, five pipelines and five
+  descriptor sets (one output and one status buffer for each arm, one shared input); records one command buffer for each
+  rotation of the arms; runs 256 warm-up and 31 timed rounds; checks every arm's output; writes the report; and destroys
+  every Vulkan object it created. On a failed step it ends without destroying them.
+- `vkbench_device1.batch`: one `const` edit of the host store: device index 1.
+- `null_kernel.batch`: the kernel's bindings and launch adapter with an empty body (the null arm).
+- `hash_records.comp`, `hash_records.hlsl`: the baseline arms. They are GLSL and HLSL because they stand for the vendor
+  toolchains the XAX kernel is compared with.
+
+Exit status: 0 every output correct; 2 the input or the report; 3 instance or device; 4 queue family, timestamps or
+logical device; 5 creating an object; 6 recording or running; 7 an arm's output or status word is wrong (the report is
+still written, with the arm's bit set in `wrong`).
+
+Report, 364,544 bytes, little-endian:
+
+| Offset | Content |
+|---|---|
+| 0 | 32-bit words: magic `0x42475858`, arms (5), warm-up rounds, timed rounds, device index, memory type index, `timestampValidBits`, device count, `wrong` (bit `a`: arm `a`) |
+| 40 | five 32-bit module sizes, in bundle order; then at 60 the memory type's property flags |
+| 64 | `VkPhysicalDeviceProperties` (824 bytes; `limits.timestampPeriod` is at 720) |
+| 888 | `VkQueueFamilyProperties` of family 0 |
+| 2048 | for each of the 287 rounds, five pairs of 64-bit ticks (start, end), by slot; round `k`, slot `s` is arm `(s + k) mod 5` |
+| 32768 | five 32-bit status words |
+| 36864 | the five 65,536-byte outputs, in bundle order |
+
+The batch was composed with a scratch node-numbering script (not committed), as `vkhost.batch` was with a typing aid.
+
+### Evidence
+
+EXECUTED 2026-12-24, Windows 11 Pro 10.0.26300, correctness only:
+
+- Compiler: the `release/0060` driver built by the 0059 Windows seed (SHA-256 `e0b09258…`). The seed itself builds the
+  same host executable (11,776 bytes, `6d081e4b…`), and `vkbench_device1.batch` gives `eda3c3b4…`.
+- Modules, all accepted by `spirv-val --target-env vulkan1.1` (NDK 28.2 SPIRV-Tools 2022.4): `xax` 3,484 bytes
+  `5b8d37ab…`; `c-glslang` (glslang 16.7.0) 2,848 `7af79d6c…`; `c-glslang_opt` 1,952 `dc92e4f9…`; `dxc` (1.10.2611.19)
+  1,784 `4936b004…`; `null` 784 `170bf9fd…`.
+- RTX 3060 Laptop GPU and AMD Radeon integrated GPU: exit 0, with and without implicit layers. The four kernel outputs
+  equal a CPU computation written separately in scratch Python (SHA-256 `1b7baa11…`), the null output is zero, the
+  status words are 0, and both devices chose memory flags 7.
+- Controls on the RTX 3060: a one-constant mutation of the XAX kernel in the first or third slot, a working kernel in
+  the null slot and the null module in the first slot each exit 7 with that arm's bit; empty input and four modules
+  exit 2.
+
+NOT RUN: any timing (no timestamp value is reported or used), Vulkan validation layers (not installed), so object
+destruction is checked only by the run ending with status 0.
