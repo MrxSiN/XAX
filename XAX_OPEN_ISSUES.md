@@ -62,7 +62,7 @@ This register lists the issues that require implementation, target, ecosystem, o
 | [OI-31](#oi-31--run-the-tiny-c-vs-xax-experiment-in-codex-desktop) | Run the tiny C-vs-XAX experiment in Codex Desktop | CLOSED |
 | [OI-32](#oi-32--foreign-metadata-importer-scope-and-representation) | Foreign metadata importer scope and representation | CLOSED |
 | [OI-33](#oi-33--hosted-process-lifecycle-unwind-and-tls-contracts) | Hosted process lifecycle, unwind, and TLS contracts | OPEN |
-| [OI-34](#oi-34--first-production-gpu-target) | First production GPU target | OPEN |
+| [OI-34](#oi-34--first-production-gpu-target) | First production GPU target | CLOSED |
 | [OI-35](#oi-35--managed-platform-emission-strategy-jvm-clr) | Managed-platform emission strategy (JVM, CLR) | CLOSED (for the JVM) |
 | [OI-36](#oi-36--standard-semantic-library-granularity) | Standard semantic library granularity | CLOSED |
 | [OI-37](#oi-37--pointer-values-stored-in-memory) | Pointer values stored in memory | CLOSED |
@@ -2129,9 +2129,9 @@ with measured size cost of the emitted metadata versus none.
 
 ## OI-34 — First production GPU target
 
-**Status:** OPEN
+**Status:** CLOSED (2026-12-24) for SPIR-V/Vulkan; PTX, Metal and DXIL are expansion E7
 
-**Related ADRs:** ADR-124
+**Related ADRs:** ADR-124, ADR-515
 
 **Related Issues:** [OI-13](#oi-13--gpuaccelerator-synchronization-scope-normalization)
 
@@ -2154,14 +2154,20 @@ Which real accelerator representation (SPIR-V/Vulkan compute, PTX/CUDA-compatibl
 
 `compiler/benchmarks/vulkan_gpu_evidence.json` EXECUTED a kernel on physical GPUs (RTX 3060 Laptop GPU, AMD Radeon iGPU) and compared it with an independent CPU computation, which meets the first two criteria. It records no throughput and no vendor-toolchain baseline on that hardware, so the third criterion is not met.
 
-> [!WARNING]
-> Evidence limitation: there is no throughput measurement and no vendor-toolchain baseline on physical hardware yet.
+#### Check (2026-12-24, release 0060): closed
+
+- Structured lowering of a stated class of graphs landed (ADR-515).
+- One integer kernel was timed on both GPUs against glslang and DXC builds of it, with raw samples ([`XAX_BENCHMARKS.md` §15.49](XAX_BENCHMARKS.md#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)). The criterion
+  asks for the measurement, not for a lead: on the Radeon the XAX kernel takes 3.5x to 3.6x their time, and on the RTX
+  3060 the timestamps cannot separate the arms.
+- What the target does not have (floats, workgroup memory, barriers, atomics) is listed as blockers of its row in
+  `XAX_REPLACEMENT_MATRIX.json`.
 
 ### Closure Criteria
 
 - [x] One kernel executed on physical hardware through the selected representation (EXECUTED, `vulkan_gpu_evidence.json`).
 - [x] Validated against a CPU oracle.
-- [ ] Measured throughput versus a vendor-toolchain baseline. Closes with: the same kernel timed on the RTX 3060 against a glslang (or vendor) build of it, with raw samples.
+- [x] Measured throughput versus a vendor-toolchain baseline: the same kernel timed on the RTX 3060 against a glslang build of it, with raw samples (MEASURED, `vulkan_gpu_fingerprint_rtx3060_run1.json` and `_run2.json`).
 
 ### References
 
@@ -3307,7 +3313,7 @@ Seen at commit `6bcaf77` with the seed `a35fd59f…` (2026-11-11) and again with
 
 **Related Issues:** [OI-37](#oi-37--pointer-values-stored-in-memory), [OI-59](#oi-59--edge-copies-overwrite-a-frame-word-another-copy-of-the-same-edge-still-reads)
 
-**Related ADRs:** ADR-211, ADR-396
+**Related ADRs:** ADR-211, ADR-396, ADR-501
 
 ### Summary
 
@@ -3326,6 +3332,12 @@ Found while looking for the cause, all measured with `xbench.exe` on that host:
 > **Correction (2026-11-13).** Item 1's explanation of why Win64 meets the slot rule and SysV does not is wrong. Every x86-64 target, Linux included, uses the same internal register set (`xax_compiler._x86_64_windows_target`: arguments rcx, rdx, r8, r9; the decoder rejects any other, `TARGET-WINDOWS-X64-REGISTERS`), so `allocatable` is the same 14 distinct registers on both ABIs and rsi and rdi are not counted twice on SysV. The frame slot in the Windows walk is real (seen in the code); why the Linux build of the same program avoids it is not established.
 
 A related divergence, recorded so it is not lost: for PE frames over 4 KiB the reference still emits per-page stack probes (`xax_x86_64.py`, `_reserve_stack`), while the native backend relies on the committed 1 MiB reserve (ADR-396). A DLL export runs on its host's thread stack, which that header does not cover.
+
+#### Declared run with the deeper prefetch (2026-12-24, release 0060)
+
+ADR-501 added a deeper prefetch and did not adopt loop rotation. The declared comparison ([`XAX_BENCHMARKS.md` §15.49](XAX_BENCHMARKS.md#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)) ran twice over four
+placements: the pooled XAX median is 0.985x and 0.989x the fastest gcc twin, and only the first run is significant, so
+the workload does not pass and this record stays open. Placement still moves both sides by more than that.
 
 #### Static comparison with the 0043 seed (2026-11-26)
 
