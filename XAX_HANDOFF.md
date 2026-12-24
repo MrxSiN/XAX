@@ -5652,3 +5652,59 @@ phone steps.
 - Next: #299, #300, #358; then a check and update of all documentation; then an audit of every open issue against the
   finished code; the full suite; one rotation; the release pull request; BBC's pin pull request; a check of XAX-MCP.
   After the release, by the owner's order: the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX.
+
+## Release 0060 validated: the release pull request is open — 2026-12-25
+
+This section supersedes the previous one's work table and next step. Release 0060 is validated: B0 to B6 hold in
+`compiler/bootstrap/evidence/records/0060-2.record`. The owner merges the release pull request to `main` and signs the
+records afterwards (ADR-491).
+
+- Landed in `release/0060` since the previous section:
+
+  | Pull requests | Content |
+  |---|---|
+  | [#503](https://github.com/MrxSiN/XAX/pull/503), [#505](https://github.com/MrxSiN/XAX/pull/505) | #299: `jsonmin` builds for WASI, and its harness (ADR-519) |
+  | [#504](https://github.com/MrxSiN/XAX/pull/504) | #300: the browser `jsonmin` page (ADR-522) |
+  | [#507](https://github.com/MrxSiN/XAX/pull/507), [#508](https://github.com/MrxSiN/XAX/pull/508) | #301: the timing host and the fingerprint kernel; the results of the four declared runs |
+  | [#509](https://github.com/MrxSiN/XAX/pull/509) | #348: a machine-checked model of the core memory rules in Lean 4 (ADR-524) |
+  | [#510](https://github.com/MrxSiN/XAX/pull/510) | #356: the oracle checks a contract over all inputs of at most 16 bits (ADR-523) |
+  | [#511](https://github.com/MrxSiN/XAX/pull/511) | Verifier hardening: ADR-514 also covers the signatures of exported functions |
+  | [#513](https://github.com/MrxSiN/XAX/pull/513) | #512: `xaxc edit` applies definitions in any order and rejects an edit that cannot finish (ADR-432, amendment 1) |
+  | [#501](https://github.com/MrxSiN/XAX/pull/501), [#506](https://github.com/MrxSiN/XAX/pull/506), [#514](https://github.com/MrxSiN/XAX/pull/514) | The Windows and phone runs; the documentation check |
+  | [#515](https://github.com/MrxSiN/XAX/pull/515) | The first rotation: seeds and records |
+  | [#516](https://github.com/MrxSiN/XAX/pull/516) | The channel and DMA types take the contract-owned flag (ADR-503) |
+  | [#517](https://github.com/MrxSiN/XAX/pull/517) | The missing-member diagnostic of `xaxc edit`, rotation 2 with its records, BBC's driver |
+
+- Two rotations. The full suite on the first rotation's seed failed two tests, which the earlier suite could not show
+  because it ran on the 0059 seed. One test applied a cyclic edit that 0059 silently dropped; the test is corrected.
+  The other was a wrong diagnostic: a record that names a member nobody holds was rejected as a cycle instead of
+  `EDIT-REFERENCE-TARGET`. The ledger transaction `0060-edit-member-target` corrects it, and rotation 2 (`0060-2`) pins
+  the result. Run the full suite on the candidate seed before `validate`.
+- Seeds: Linux `fa509783…` (25,244,858 bytes), Windows `e782bfcd…` (25,245,696 bytes), driver `b1220b61…`. Both are
+  confirmed, the Windows one natively on Windows.
+- Checks (on rotation 2 unless a row says otherwise):
+
+  | Check | Label | Result |
+  |---|---|---|
+  | Ledger replay, Linux | EXECUTED | 470 of 470 from genesis, in the recorded run (ADR-433 (2)) |
+  | Ledger replay, Windows | EXECUTED | With rotation 1's compiler, 468 of 469 in the full run: `0059-pe-subsystem.batch` ended with an access violation while Windows reported low virtual memory. That transaction then gave its recorded result in 6 of 6 runs, and a second run replayed the 67 transactions since release 0058 without a failure. The run with rotation 2's compiler is in the release pull request |
+  | Full Linux suite on the candidate | EXECUTED | 1743 passed, 490 skipped, 13 failed. All 13 needed the rotation's records and pass with them. The run on the final head is in the release pull request |
+  | Per-function validation (#461), `records/0060-2.validate` | EXECUTED | 188 of 188 functions on x86-64, and on AArch64 under qemu |
+  | Fuzzing, `records/0060-2.fuzz` | EXECUTED | 5,000 stores and 2,000 batches, nothing open |
+  | Independent Go checker, `records/0060-2.checker` | EXECUTED | Container pass for the driver, the request, BBC's driver and 13 of 13 library stores; semantic pass not qualified |
+  | Structured SPIR-V modules of the evidence corpus (rotation 1) | EXECUTED | 72 of 72 launches on llvmpipe, a software device, equal the reference executor |
+
+- The V2 corpus changed once, in a commit of its own: its three SPIR-V cases expect ADR-515's structured modules.
+- The compiler's behaviour when Windows cannot commit memory (the access violation above) is not analyzed.
+- Benchmarks (MEASURED, `XAX_BENCHMARKS.md` §15.49): no workload passes, so no replacement level changes. #298, #299,
+  #300 and #301 stay open. By the owner's order they are the first work after this release, each to about 1.0x of its
+  fastest baseline or its declared target: WASI `jsonmin` (2.67x), browser `jsonmin` (4.2x), the GPU kernel on the
+  Radeon (3.5x) and on the RTX 3060 (1.00x, limited by the timestamps), Windows `chains` (0.99x, one of two runs passed).
+- NOT RUN: real AArch64 or RISC-V hardware; the full test suite on Windows; BBC's int32 `jio` and `jni` forms on a phone.
+- Next, in order:
+  1. After the owner's merge: BBC's pin pull request in the form of BBC#35, a check of XAX-MCP (pinned to 0057) and of
+     `.github`.
+  2. The five workloads above.
+  3. #502 (two optimizer steps repeat whole-function work) and the other open issues.
+  4. The open items of `XAX_OPEN_ISSUES.md`: check each and propose an order. OI-71 belongs to release 0070.
+  5. The Python tools as native XAX.
