@@ -692,3 +692,56 @@ The hashes above are of the downloaded files. A delegate has `IUnknown`'s three 
 |---|---|---|
 | `Microsoft.UI.Xaml.ApplicationInitializationCallback` | `d8eef1c9-1234-56f1-9963-45dd9c80a661` | `(ApplicationInitializationCallbackParams)` |
 | `Microsoft.UI.Xaml.RoutedEventHandler` | `dae23d85-69ca-5bdf-805b-6161a3a215cc` | `(object sender, RoutedEventArgs e)` |
+
+## `artifact`: one batch turns an executable into a Windows DLL (ADR-517, issue #472)
+
+These are request stores, not ledger transactions. Each batch applies to `artifact-exe.xax`.
+
+| Store | What it is | Result |
+|---|---|---|
+| `artifact-exe.xax` | a Windows x86-64 executable: `main` calls `mix(6,7)` and exits with 6007 (`a * 1000 + b`) | `artifact NATIVE_IMAGE` |
+| `artifact-dll.xax` | from `artifact-dll.batch`: a DLL that exports `Run` and `Mix` and has a DllMain that returns 1 | loads |
+| `artifact-dll-refuses.xax` | from `artifact-dll-refuses.batch`: the same, with a DllMain that returns 0 on attach (`reason == 1`) | `LoadLibrary` fails with 1114 |
+| `artifact-two.xax` | a request for `NATIVE_IMAGE` and `WINDOWS_DLL` | `artifact` rejects `EDIT-ARTIFACT-COUNT` |
+
+One batch defines the new entry `Run` (the old entry without `ExitProcess`) and the DllMain, adds three carriers
+(`object 6` and `member`), moves the build entry with `replace F1 @run` and ends with `artifact WINDOWS_DLL`. The CIDs
+inside the carriers were read from a first run of the two definitions alone
+([docs/09 §16](../../../../../docs/09_AI_PROTOCOL.md#16-the-native-workspace-adr-360)). `artifact-exe.xax` and
+`artifact-two.xax` were made by scratch scripts over the reference's constructors (not committed).
+
+### Run
+
+Linux x86-64, from the repository root, with a compiler `$x` built from a driver that has ADR-517 (the seed has it from
+release 0060's rotation on; Wine is not Windows evidence):
+
+```sh
+d=compiler/bootstrap/evolution/native/0060; t=$(mktemp -d); : > $t/empty; echo artifact > $t/kind
+$x edit $d/artifact-exe.xax $d/artifact-dll.batch $t/dll.xax && cmp $t/dll.xax $d/artifact-dll.xax
+$x verify $t/dll.xax $t/record && $x edit $t/dll.xax $t/kind $t/view && tail -1 $t/view
+$x resolve $t/dll.xax $t/res.xax && $x build $t/res.xax $t/fix.dll $t/prov
+```
+
+A loader calls `LoadLibraryA("fix.dll")`, then `GetProcAddress` for `Run` (`uint32_t (*)(void)`) and `Mix`
+(`uint64_t (*)(uint64_t, uint64_t)`).
+
+### Evidence
+
+EXECUTED 2026-12-23, Linux x86-64, `release/0060` driver blob `8574e79a` with the two ADR-517 batches:
+
+- The compiler built from it reaches a fixed point (25,067,290 bytes, SHA-256 `3d1042ba8c8ff5f4bee95dd9e56319a7b88572380781106dc552d95744913636`).
+  Both batches give the table's stores.
+- `fix.dll` is 1,536 bytes, SHA-256 `9266e4889b048d6e72d29a6230145d0fbeccbc077c7f21b895c88974f86e61e4`. It is byte for
+  byte the reference's build of the same program written as `xax-construct-v1`, and the converted store's root is that
+  request's CID.
+- Under Wine 9.0 a loader gets `Run() = 6007` and `Mix(2,3) = 2003`; the refusing DLL fails to load with 1114.
+- `artifact WINDOWS_DLL` and then `artifact NATIVE_IMAGE` give `artifact-exe.xax` byte for byte.
+- The rejections of the docs/09 table give their codes and rules.
+- With the same compiler, the four `0060-jvm-lock` ledger batches replay to their recorded blobs, and 383 stores of the
+  repository below 2 MB give the same `resolve`, `build` and `verify` results as before (built 153, verified 242).
+
+The ledger steps `0060-artifact-view` and `0060-artifact` are the two batches made again for the driver with the JVM
+lock (blob `dd661642`). EXECUTED 2026-12-23 on that driver: `verify` accepts it, C1 (25,134,698 bytes) builds the same
+bytes again, the two batches give the table's stores and the DLL above, both DLLs behave as above under Wine, the
+batch rejections give their rules, the record form gives the batch's store, and 3,900 altered batches and records end
+within 10 seconds with exit status 0 or 1. NOT RUN: Windows. No automated test runs these stores.
