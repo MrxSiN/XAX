@@ -16,12 +16,17 @@ Android program's libxposed JVM profile, given its input files.
 
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import os
 import platform
+import random
+import re
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import xax_compiler as X
 from xax_artifact import XAX_GENERAL_DRIVER_COMPILER_IDENTITY_V1
@@ -30,6 +35,7 @@ from xax_build import (
     decode_snapshot, package, resolve_packages, snapshot_store, trust_policy,
 )
 from xax_selfhost_diagnostics import decode_record
+from xax_spirv import compile_spirv_kernel, reference_dispatch, run_spirv_kernel, vulkan_device
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -139,6 +145,63 @@ def _android_snapshot(*, ui_semantics=None, xposed=False, activity="xax.generate
     objects = tuple({item.cid: item for item in (*extra, *functions, *exports, *carriers, module, app, target, profile, policy, request)}.values())
     resolution = resolve_packages(request, objects, policy, b"android-resolver-v1")
     return snapshot_store(resolution, objects)
+
+
+def _locked_method(serialize):
+    """ADR-516 over the reference's method writer, for a library class with linear memory: ``entry`` (the only export
+    of these cases) is ``synchronized``, and the generated ``f<index>`` and ``xax$...`` methods are private."""
+    def write(method, pool):
+        if method.name == "entry":
+            method = dataclasses.replace(method, access=method.access | 0x0020)  # ACC_SYNCHRONIZED
+        elif method.name.startswith("xax$") or re.fullmatch(r"f\d+", method.name):
+            method = dataclasses.replace(method, access=0x000A)  # private static
+        return serialize(method, pool)
+
+    return write
+
+
+def _spirv_expected(program):
+    """``build``'s outcome with the Python reference's SPIR-V writer."""
+    import xax_selfhost_general_spirv as SPV
+
+    reference = SPV.spirv_module
+    with mock.patch.object(SPV, "spirv_module", lambda r, f, t, frontend="auto": reference(r, f, t, frontend="python")):
+        return _expected(program)
+
+
+def _spirv_trials():
+    """The seeded SPIR-V corpus as build requests: ``(trial, name, reader, kernel, target, program)``."""
+    from spirv_corpus import spirv_case
+
+    rng = random.Random(321)
+    for trial in range(int(os.environ.get("XAX_SPIRV_TRIALS", "24"))):
+        reader, kernel, target, name = spirv_case(rng)
+        objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != target.cid)
+        try:
+            program = _program(objects, {b"image": kernel}, target)
+        except (X.XaxError, ValueError):
+            continue
+        yield trial, name, reader, kernel, target, program
+
+
+# ADR-515: the driver's modules are structured, the Python reference's are not.  SHA-256 of release 0060's module for
+# each of the first 24 trials that builds; record again only with ``test_spirv_modules_execute`` run and passing.
+SPIRV_SHA256 = {
+    0: "1e4985cb9c436e86dc709d8561f49d7a2d694a253fb9a71c9500115ddf731ce1",
+    3: "18eb5eeaf6104fca05849312ac3ce04a1fea8cd19738022283e64ef699983900",
+    4: "d54d0dabc071595ad7638643458cee7f509b5ce4793ed41685373884a0967c9b",
+    6: "0b1d7fefbb2d0251c42c9ab0fe53fec4a42c83a9b6249a0aec14569228c8c9e3",
+    7: "aff5ea4cb03f879676a5f2d0ae9cd826eca7030afaa4e62b26da798e460be7a6",
+    8: "9a7f99ade8bdb522d41933188f7bec2f32b16eff390c478f1653d20b0f6c1108",
+    10: "9d3cc3a135e6f55ce63853392a317c7102c1d1de3f63bab9aed23117cbb51de9",
+    14: "9a7f99ade8bdb522d41933188f7bec2f32b16eff390c478f1653d20b0f6c1108",
+    15: "234101a5e334b7ada9160c63162f1c1d8ccd04617e83ec233676accdeea3eeb5",
+    17: "d6691fa5e9b0e381bee468490ed25965ac301b1c0460d8facc3b98df195aadc8",
+    18: "bb77212158b35f253253e2612133ca99dfc8bccf9e376df0cf7538edb935ef34",
+    21: "e8fb58e7a768f58ec23cac82f21221c5a9ebe03d67db73dac0923aa906293e66",
+    22: "335be3a141db9bee153990e327085830ee5255c904b6d4ec6a5c838aef761fff",
+    23: "e9e9df44b333a7f27e50ee61fe9e3eef5ad619a3942cac1d6d7d67b9931183df",
+}
 
 
 @unittest.skipUnless(LINUX_X86_64, "UNAVAILABLE: the driver image runs on Linux x86-64 only")
@@ -610,32 +673,50 @@ class GeneralBuildTests(unittest.TestCase):
         self.assertGreater(len(seen), 4, seen)
 
     def test_spirv_modules(self):
-        """S15e.7b (ADR-321): a SPIR-V compute module is the XAX general program's: the module and provenance are
-        ``build``'s with ``compile_spirv_kernel``, and every rejection its diagnostic."""
-        import random
-        from unittest import mock
-
+        """S15e.7b (ADR-321): a SPIR-V compute module is the XAX general program's: every rejection is ``build``'s
+        diagnostic with ``compile_spirv_kernel``, every module is the recorded one (ADR-515), and the provenance is
+        ``build``'s for that module."""
         import xax_selfhost_general_spirv as SPV
-        from spirv_corpus import spirv_case
 
-        reference = SPV.spirv_module
-        rng = random.Random(321)
         seen = set()
-        for trial in range(int(os.environ.get("XAX_SPIRV_TRIALS", "24"))):
-            reader, kernel, target, name = spirv_case(rng)
-            objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != target.cid)
-            try:
-                program = _program(objects, {b"image": kernel}, target)
-            except (X.XaxError, ValueError):
-                continue
-            with mock.patch.object(SPV, "spirv_module", lambda r, f, t, frontend="auto": reference(r, f, t, frontend="python")):
-                expected = _expected(program)
+        for trial, name, _reader, _kernel, _target, program in _spirv_trials():
+            expected = _spirv_expected(program)
             with self.subTest(trial=trial, kernel=name):
                 outcome = self.run_build(program.data)
+                if expected[0] == "image":
+                    self.assertEqual(outcome[0], "image", outcome)
+                    if trial < 24:
+                        self.assertEqual(hashlib.sha256(outcome[1]).hexdigest(), SPIRV_SHA256.get(trial))
+                    else:  # no recorded module: only ``test_spirv_modules_execute`` checks it
+                        self.assertTrue(vulkan_device(), "a trial past the recorded ones needs a Vulkan device")
+                    with mock.patch.object(SPV, "spirv_module", lambda *_args, **_kwargs: outcome[1]):
+                        expected = _expected(program)
                 self.assertEqual(outcome, expected)
                 seen.add(outcome[0] if outcome[0] == "image" else outcome[1].rule)
         self.assertIn("image", seen)
         self.assertGreater(len(seen), 2, seen)
+
+    @unittest.skipUnless(vulkan_device(), "requires a Vulkan device (e.g. Mesa llvmpipe) and the vulkan Python bindings")
+    def test_spirv_modules_execute(self):
+        """ADR-515: each module of the driver gives, on the device, the reference executor's buffers and status word
+        (all, one less and none of the elements launched)."""
+        for trial, name, reader, kernel, target, program in _spirv_trials():
+            if _spirv_expected(program)[0] != "image":
+                continue  # a rejection: ``test_spirv_modules`` compares it
+            with self.subTest(trial=trial, kernel=name):
+                outcome = self.run_build(program.data)
+                self.assertEqual(outcome[0], "image", outcome)
+                compiled = dataclasses.replace(compile_spirv_kernel(reader, kernel.cid, target.cid), module=outcome[1])
+                rng = random.Random(trial)
+                elements = min(binding.extent for binding in compiled.bindings) // 4
+                for count in (elements, elements - 1, 0):
+                    if name == "collatz":  # step counts stay small
+                        values = lambda: rng.randrange(1, 50_000)
+                    else:
+                        values = lambda: rng.choice((0, 1, 0x80000000, 0xFFFFFFFF, rng.randrange(100), rng.getrandbits(32)))
+                    buffers = [b"".join(values().to_bytes(4, "little") for _ in range(binding.extent // 4)) for binding in compiled.bindings]
+                    launch = run_spirv_kernel(compiled, buffers, count)
+                    self.assertEqual((launch.buffers, launch.status), reference_dispatch(reader, kernel.cid, buffers, count), count)
 
     def test_browser_pages(self):
         """S15e.4 (ADR-322): a browser page is the XAX general program's: the page and provenance are ``build``'s with
@@ -703,11 +784,10 @@ class GeneralBuildTests(unittest.TestCase):
 
     def test_jvm_jars(self):
         """S15e.5 (ADR-333): JVM library and executable JARs are the XAX JVM program's: the artifact and provenance are
-        ``build``'s with the bootstrap's backend, and every rejection its diagnostic (the requested artifacts, the
-        process entry); a program the JVM program declines is declined by the driver."""
-        import random
-        from unittest import mock
-
+        ``build``'s with the bootstrap's backend (for a library with linear memory, with ADR-516's access flags), and
+        every rejection its diagnostic (the requested artifacts, the process entry); a program the JVM program declines
+        is declined by the driver."""
+        import xax_jvm
         import xax_selfhost_jvm as JVM
         from test_xax_jvm import _hello_program, _random_function
 
@@ -748,8 +828,12 @@ class GeneralBuildTests(unittest.TestCase):
         for name, objects, entry, artifacts in cases:
             program = _program(tuple(item for item in objects if item.cid != entry.cid and item.cid != targets.get(name, target).cid), {b"image": entry},
                                targets.get(name, target), artifacts=artifacts)
+            writer = xax_jvm._serialize_method
+            if name in ("memory", "stack frames", "atomics", "links"):  # the libraries with linear memory (ADR-516)
+                writer = _locked_method(writer)
             with mock.patch.object(JVM, "jvm_jar", lambda r, f, t, process_entry=False, frontend="auto": jar(r, f, t, process_entry=process_entry,
-                                                                                                         frontend="python")):
+                                                                                                         frontend="python")), \
+                 mock.patch.object(xax_jvm, "_serialize_method", writer):
                 expected = _expected(program)
             with self.subTest(case=name):
                 outcome = self.run_build(program.data)
