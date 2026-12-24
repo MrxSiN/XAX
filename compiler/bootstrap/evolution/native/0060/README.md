@@ -1001,6 +1001,66 @@ EXECUTED 2026-12-24, Linux x86-64, Node 22.24, the candidate driver of `wasm-hos
   reference on the same inputs.
 - NOT RUN: the wasi-sdk clang arm, Windows, a benchmark.
 
+## `web-jsonmin`: jsonmin as a browser page (ADR-522, issue #300)
+
+`web-jsonmin.xax` is a program store (a build snapshot for `wasm32-browser-v1`), not a ledger transaction.
+`web-jsonmin.batch` over `wasm-jsonmin.xax` makes it, byte for byte; the batch was written by a scratch script (not
+committed). It keeps the parser functions unchanged, replaces the WASI entry with a page entry and the WASI target
+with the browser profile's operations plus `heap.view` and `rotate.right`, and declares `body_text_copy` and
+`set_body_text` over heap views.
+
+The page reads the body's text when `_start` runs and replaces it with the minified text and a newline, or with
+`jsonmin: invalid JSON at byte N` and a newline. An input over 16 MiB leaves the body empty. Opened as it is, the
+body's text is the page's own script, so it shows `jsonmin: invalid JSON at byte 2`.
+
+```sh
+xaxc edit compiler/bootstrap/evolution/native/0060/wasm-jsonmin.xax \
+    compiler/bootstrap/evolution/native/0060/web-jsonmin.batch web-jsonmin.xax
+xaxc verify web-jsonmin.xax web-jsonmin.record
+xaxc build web-jsonmin.xax page.html page.provenance
+```
+
+`xaxc` is a compiler with ADR-519's lowerings. It builds a page of 41185 bytes that holds a module of 30392 bytes. The
+release 0059 seed verifies the store and rejects the build (exit 1, `WASM-ABI-VALUE`).
+
+The baseline pages of [`XAX_BENCHMARKS.md` §15.0f](../../../../../XAX_BENCHMARKS.md#150f-browser-application-leadership-workload-jsonmin-in-a-page-declared-2026-12-24-issue-300-not-run)
+are `benchmarks/jsonmin_c/jsonmin_page.c` (Emscripten; with `-DJSONMIN_NULL` the null arm) and
+`benchmarks/jsonmin_rs/page.rs` (wasm-bindgen); that section has their build commands.
+
+### Nesting depth
+
+Recursion uses the engine's stack. Deepest nesting that passes on a freshly loaded page, each load in a new browser
+process. The `xax` numbers were the same in three repeats; each baseline passes 512, the program's limit.
+
+| Page | Arrays | Objects |
+|---|---:|---:|
+| `xax` | 262 | 193 |
+| Emscripten | 512 | 512 |
+| wasm-bindgen | 512 | 512 |
+
+- One level deeper, the `xax` page stops with `RangeError: Maximum call stack size exceeded` and the body keeps the
+  input. The program's own limit is 512 (513 is invalid JSON); the engine's limit comes first, also for invalid input
+  nested that deep.
+- After the 8 MiB document in the same load, 512 nested arrays pass and 512 nested objects still overflow. The limit
+  therefore depends on the engine's optimization state and is not a property of the module.
+
+### Evidence
+
+EXECUTED 2026-12-24, Windows 11 x86-64, Chrome 159.0.8154.113, headless, default flags. The compiler is the
+repository's driver store (SHA-256 `5e1fef1e…`) with the six candidate batches of ADR-519 (`81045525…`), built with the
+pinned Windows seed into an executable (`b08612fa…`). The committed driver with all seven `0060-wasm-*` transactions
+(`a12d9f46…`, Linux x86-64, WSL 2) builds the same page.
+
+- `xaxc edit` reproduces `web-jsonmin.xax` (`4454e599…`), `verify` accepts it, and the page is `e1bbe3fc…`.
+- On all three pages the body's text equals `reference_jsonmin` of the text the page read for: the cases of
+  `tests/test_jsonmin.py`; generated documents and mutations of them; every prefix and some trailing-garbage forms of a
+  small document; NUL, BOM and non-ASCII bytes (271 inputs); and 8 MiB documents (whole, cut short, with a byte
+  appended), inputs at and over the capacity in bytes and long or deeply nested inputs (16 inputs). The exceptions are
+  on the `xax` page alone: the four inputs nested deeper than the engine's stack allows.
+- Three of the inputs are not valid UTF-8, so the page reads them with U+FFFD in place of the bad bytes.
+- Over the 8 MiB document all three pages give the reference output (4,308,036 bytes, SHA-256 `7705cd8a…`).
+- NOT RUN: a benchmark, Firefox, Safari, a mobile browser, a host other than this one.
+
 ## `wasm-foreign-results`: one machine result from a foreign declaration (ADR-519, issue #299)
 
 Both stores are program stores (build snapshots for `wasm32-wasi-v1`), not ledger transactions. Each entry calls a host

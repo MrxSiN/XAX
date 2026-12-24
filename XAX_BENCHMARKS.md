@@ -55,6 +55,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.0c Android parity workload: counter cold start with a null arm (declared 2026-11-27, ADR-430)](#150c-android-parity-workload-counter-cold-start-with-a-null-arm-declared-2026-11-27-adr-430)
     - [15.0d Null-arm re-measurement of the R4 evidence the R6 rows cite (declared 2026-12-16, ADR-430, OI-70 N6)](#150d-null-arm-re-measurement-of-the-r4-evidence-the-r6-rows-cite-declared-2026-12-16-adr-430-oi-70-n6)
     - [15.0e WebAssembly/WASI application leadership workload: `jsonmin` (declared 2026-12-24, issue #299; NOT RUN)](#150e-webassemblywasi-application-leadership-workload-jsonmin-declared-2026-12-24-issue-299-not-run)
+    - [15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)](#150f-browser-application-leadership-workload-jsonmin-in-a-page-declared-2026-12-24-issue-300-not-run)
     - [15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)](#151-u13-linux-filestat-measured-2026-10-02)
     - [15.2 OI-37 `chains`: arena + index versus pointer links (MEASURED, 2026-10-02)](#152-oi-37-chains-arena--index-versus-pointer-links-measured-2026-10-02)
     - [15.3 After ADR-091 (OI-38 step 1): `filestat` and `chains` re-measured (MEASURED, 2026-10-02)](#153-after-adr-091-oi-38-step-1-filestat-and-chains-re-measured-measured-2026-10-02)
@@ -697,6 +698,92 @@ wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o null.wasm c
 rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o jsonmin_rs.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
 node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',args:['jsonmin'],returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));process.exitCode=w.start(new WebAssembly.Instance(m,w.getImportObject()))" jsonmin_clang.wasm < input.json > out.json
 ```
+
+#### 15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)
+
+Declared before any cited run (ADR-430 (5)). No timed run has been made, and the `browser-web` row claims nothing from
+this section. Why the program has this form:
+[ADR-522](XAX_DECISIONS.md#adr-522--the-browser-form-of-jsonmin-is-a-page-that-runs-in-_start-over-the-bodys-text-issue-300-release-0060-2026-12-24).
+
+- **Workload.** `benchmarks/jsonmin.py`'s contract over `benchmark_document(8 MiB, seed=125)` (8,390,986 bytes, ASCII),
+  placed as the body's text before the page's scripts run. A sample counts only when the body's text afterwards is the
+  reference output (4,308,036 bytes, SHA-256 `7705cd8a…`). Declared role: leadership.
+- **Arms.** Each is one page plus the files it loads. The names are the evidence file's keys; the verdict tool takes a
+  C-family baseline by its `clang` prefix.
+  - `xax`, the one cited XAX arm: `page.html` from
+    [`web-jsonmin.xax`](compiler/bootstrap/evolution/native/0060/README.md#web-jsonmin-jsonmin-as-a-browser-page-adr-522-issue-300),
+    built by a driver with ADR-519's lowerings;
+  - `clang_emscripten`: `benchmarks/jsonmin_c/jsonmin_page.c` and `jsonmin_page.html`, `emcc -O2
+    -sALLOW_MEMORY_GROWTH` (without growth the two 16 MiB buffers cannot be allocated);
+  - `rustc_wasm_bindgen`: `benchmarks/jsonmin_rs/page.rs` and `page.html`, `cargo build --release --locked` for
+    `wasm32-unknown-unknown` (`opt-level=3`, `lto`, `codegen-units=1`, `panic=abort`), `wasm-bindgen --target web`,
+    then `wasm-opt -O`, which `wasm-pack` also runs in a release build;
+  - `null`: `jsonmin_page.c` built as `clang_emscripten` with `-DJSONMIN_NULL`: the same page and runtime, which write
+    a fixed `0` and do none of the workload (ADR-430 (1)).
+- **Host.** The owner's Windows 11 x86-64 PC, one stated Chrome version, headless (`--headless=new`), no other flag
+  that changes the engine (default stack, default tiering). Every sample starts a new browser process with an empty
+  profile, so no compiled code is cached from an earlier sample. The harness serves each arm's files from `127.0.0.1`
+  with `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Embedder-Policy: require-corp` (for the finer
+  `performance.now`) and `Cache-Control: no-store`.
+- **Timing, the same in every arm.** A script injected before the page's own scripts places the document when
+  `readyState` becomes `interactive`, wraps `WebAssembly.instantiate` and `WebAssembly.instantiateStreaming`, and wraps
+  the body's `textContent` setter. It takes `performance.now` at the call of either instantiation function (`t0`), at
+  its resolution (`t1`) and at the return of the page's write of the body's text (`t2`).
+
+  | Field | Value | Holds |
+  |---|---|---|
+  | `wall_seconds_samples` (cited) | `t2 - t1` | runtime start, memory growth, reading the text, parsing, writing the result into the DOM (no layout or paint) |
+  | `instantiate_seconds_samples` | `t1 - t0` | compilation and instantiation; `xax` compiles bytes already in the page, the others compile while they fetch |
+  | `page_seconds_samples` | `t2` minus the placing of the document | also script loading and `xax`'s base64 decoding |
+
+- **Protocol.** 2 warm-up and 31 timed rounds; each round runs every arm once, the order rotating by one.
+- **Memory and size.** `memory_bytes`: the length of the module's linear memory after the write. `module_bytes`: the
+  `.wasm` module (for `xax`, the decoded base64). `page_bytes`: all files the page loads. The renderer's working set and
+  the JavaScript heap are not measured.
+- **Verdict.** ADR-430 by `compiler/bootstrap/verdict-tool`: `results.<arm>.wall_seconds_samples`, the `null` arm,
+  `role`, `r4_device` (the PC's name) and `host` (Windows build, CPU, Chrome version). The verdict holds for this PC and
+  browser only. Memory and size gaps are stated in the row's blockers.
+- **Evidence files.** `compiler/benchmarks/web_jsonmin_evidence.json` and `web_jsonmin_evidence_run2.json`, with the SHA-256 of every served file; the
+  tool versions are recorded with the result.
+- **Differences between arms, not removed.** `xax` is one HTML file with the module in base64 and compiles it from
+  bytes; the others fetch separate files and use streaming compilation, so `instantiate_seconds_samples` and
+  `page_seconds_samples` are not like for like. The wasm-bindgen glue decodes the result with `ignoreBOM` and `fatal`,
+  the other three arms' glue with `TextDecoder`'s defaults. `xax` and the C arm reserve both 16 MiB buffers before they
+  read; the Rust arm copies the text first and reserves its output while parsing. All of this lies inside the cited
+  interval except where stated.
+- **Harness.** `compiler/benchmarks/web_jsonmin.js`, one file for Node with no packages: the server, the
+  DevTools-protocol client that starts and closes Chrome, the injected script above, the arm rotation, the output check
+  and the evidence writer. It is JavaScript because only a script can instrument a page, and an XAX host program cannot
+  start a browser (§15.0b "Host logic"). A wrong output, an exception or a page without cross-origin isolation ends the
+  run without evidence. EXECUTED 2026-12-24 on a 64 KiB document, one round, not timing evidence: all arms pass, and a
+  wrong reference output ends the run.
+- **Build commands** (`cmd`, from the repository root; `xaxc` is a driver with ADR-519's lowerings; `emsdk_env.bat`
+  puts `emcc` on the path, and `wasm-opt` is in `emsdk\upstream\bin`):
+
+```bat
+set OUT=%TEMP%\web-jsonmin
+mkdir %OUT%\xax %OUT%\em %OUT%\null
+xaxc build compiler\bootstrap\evolution\native\0060\web-jsonmin.xax %OUT%\xax\page.html %OUT%\xax.provenance
+call emcc -O2 -sALLOW_MEMORY_GROWTH compiler\benchmarks\jsonmin_c\jsonmin_page.c -o %OUT%\em\jsonmin_em.js
+copy compiler\benchmarks\jsonmin_c\jsonmin_page.html %OUT%\em\page.html
+call emcc -O2 -sALLOW_MEMORY_GROWTH -DJSONMIN_NULL compiler\benchmarks\jsonmin_c\jsonmin_page.c -o %OUT%\null\jsonmin_em.js
+copy compiler\benchmarks\jsonmin_c\jsonmin_page.html %OUT%\null\page.html
+cargo build --release --locked --target wasm32-unknown-unknown --manifest-path compiler\benchmarks\jsonmin_rs\Cargo.toml --target-dir %OUT%\target
+wasm-bindgen --target web --no-typescript --out-dir %OUT%\rs %OUT%\target\wasm32-unknown-unknown\release\jsonmin_page.wasm
+wasm-opt -O --strip-debug --strip-producers %OUT%\rs\jsonmin_page_bg.wasm -o %OUT%\rs\jsonmin_page_bg.wasm
+copy compiler\benchmarks\jsonmin_rs\page.html %OUT%\rs\page.html
+```
+
+- **Run command**, twice into two evidence files, each its own verdict; the row claims only what both give. `doc.json`
+  is `benchmark_document(8 << 20)` and `doc.out` its `reference_jsonmin` output:
+
+```bat
+set CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence.json
+node compiler\benchmarks\web_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\web_jsonmin_evidence_run2.json
+```
+
+- **NOT RUN.** Every timed run; Firefox, Safari and mobile browsers; hosts other than the PC above.
 
 #### 15.1 U1.3 Linux `filestat` (MEASURED, 2026-10-02)
 
