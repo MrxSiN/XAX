@@ -135,4 +135,7 @@ The record before the capability section (`v1`), checked with the store `closure
 - EXECUTED, status 3: a missing input, three arguments, an unwritable output.
 - EXECUTED: 3,000 byte mutations of one build's snapshot and provenance ended with status 1, or with status 0 and the
   unchanged record.
-- NOT RUN: the Windows store on Windows.
+- EXECUTED 2026-12-24 on Windows 11 with the pinned Windows seed: the Windows store's build (SHA-256 `a8244b0d…`) writes
+  the same record as the Linux build of the tool, byte for byte, for its own build, for the Linux tool's build and for the
+  Windows compiler's self-build (16,785 objects, 39 imports, 25 MB artifact); a wrong artifact ends with status 1 and
+  no output, and missing arguments with status 3.

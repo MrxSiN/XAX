@@ -64,13 +64,23 @@
   },
   {
    "status": "NOT RUN",
-   "what": "any of this on Windows",
-   "outcome": "no Windows host in this session"
+   "what": "any of this on Windows or a phone, on 2026-12-23",
+   "outcome": "superseded by the two runs of 2026-12-24 below"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "2026-12-24, Windows 11 (10.0.26300), pinned Windows seed 6c569cfc…: build bbc.exe from bbc_request.xax; compile `,[->+<]>.` at -O0 and -O1 and `-[-]` at -O1 with --cells int32 for windows-x86_64, and run them",
+   "outcome": "bbc.exe is 9bfbef91…; both programs answer input 41 (hexadecimal) with 41 and exit 0; `-[-]` exits 4"
+  },
+  {
+   "status": "EXECUTED",
+   "what": "2026-12-24, Pixel 8 Pro, Android 17: `,[->+<]>.` compiled at -O1 with --cells int32 for android-arm64 (9fd2411a…, 2,580 bytes), run through adb shell",
+   "outcome": "input 41 gives 41, exit 0"
   },
   {
    "status": "NOT RUN",
-   "what": "any of this on a phone, and the JNI forms from Java",
-   "outcome": "no device in this session"
+   "what": "the JNI forms from Java on a phone",
+   "outcome": "no Java host for them in this session"
   }
  ]
 }
