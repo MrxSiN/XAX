@@ -593,7 +593,7 @@ the count seen after registration, because how many references the table takes i
 | 12 | the witness is freed |
 
 It is built and run like `winrt-delegate.xax`. EXECUTED 2026-12-24, Linux x86-64: both compilers build the same PE twice
-(5,632 bytes, SHA-256 `3baaaf6c16a66cea419717a8301943467e9d012b8f05980c5495e09512895e16`), equal to the reference's;
+(5,632 bytes, SHA-256 `6519c07c7b24d738931f9a73c76f47279d180e8ca9e3a22fd99328b2b95bf195`), equal to the reference's;
 it exits 74 under Wine 9.0 (five runs). Two scratch mutants end at their checks: without the revoke, exit 9; with
 `Release` freeing while the table still holds the object, exit 5. NOT RUN: Windows.
 
