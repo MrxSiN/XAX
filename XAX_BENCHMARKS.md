@@ -681,8 +681,8 @@ nothing from this section. The XAX arm builds with a driver that has [ADR-519](X
   - `null`: `benchmarks/null_c/null.c` built as `clang_wasi` (ADR-430 (1)).
 - **Host and runtime.** The owner's Windows x86-64 PC, one stated Node version and its `node:wasi`. Every arm starts
   a fresh `node` process with the same runner, input file and flags. The versions of Node, wasi-sdk and `rustc` are
-  recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash in `fd_write` after the
-  memory has grown) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
+  recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash when a garbage
+  collection starts inside its fast `fd_write` call) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
 - **Metrics.** Wall time of the process (raw `wall_seconds_samples`), peak working set of the `node` process, and
   module size in bytes.
 - **Protocol and verdict.** As the Linux row (§15.0d): 2 warm-up and 31 timed rounds, arms interleaved, role
