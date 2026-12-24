@@ -431,7 +431,9 @@ foreign trust boundary like `call.foreign`'s declaration. No operation turns an 
 A `call.foreign`, and a `call.indirect` through the generic `ptr<opaque<function>>`, MUST NOT take or return a value
 whose type reaches a call-interface pointer whose interface holds a proof type, meaning a type with no machine value: an
 effect or a resource, which includes a heap view. `function.address` MUST NOT give a foreign entry type to a function
-with a parameter or result type that reaches such a pointer (`XAX.FOREIGN.CALL`, `FOREIGN-CALL-CODE-POINTER`, ADR-514).
+with a parameter or result type that reaches such a pointer. An exported function, one that a `TARGET` carrier or a
+package's build entry names, MUST NOT have such a parameter or result type either (`XAX.FOREIGN.CALL`,
+`FOREIGN-CALL-CODE-POINTER`, ADR-514).
 A foreign callback is a foreign entry type, not a call-interface pointer. A type reaches such a pointer when it is one,
 or when it is a pointer, tuple, array or sum with an element type that reaches one; the input and output types of an
 interface are followed the same way, so a proof type behind a further call-interface pointer counts. An interface that
