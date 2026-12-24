@@ -684,19 +684,29 @@ nothing from this section. The XAX arm builds with a driver that has [ADR-519](X
   a fresh `node` process with the same runner, input file and flags. The versions of Node, wasi-sdk and `rustc` are
   recorded. The flags are `--no-turbo-fast-api-calls` (Node 22.24's `node:wasi` can crash when a garbage
   collection starts inside its fast `fd_write` call) and `--stack-size=2000` (the XAX module's recursion needs it past a nesting of a few hundred).
+- **Harness** (added 2026-12-24, before any cited run). `compiler/benchmarks/wasi_jsonmin.js`, one file for Node with
+  no packages. It is JavaScript because `node:wasi` is the runtime under test and an XAX host program cannot start
+  processes (§15.0b "Host logic"). It times each process from its start to its exit, checks the exit status and the
+  output's digest after every sample, and ends without evidence on a mismatch. The process reports its own peak
+  working set. EXECUTED 2026-12-24 on a 64 KiB document, one round, not timing evidence: all arms pass, and a wrong
+  reference output ends the run.
 - **Metrics.** Wall time of the process (raw `wall_seconds_samples`), peak working set of the `node` process, and
   module size in bytes.
 - **Protocol and verdict.** As the Linux row (§15.0d): 2 warm-up and 31 timed rounds, arms interleaved, role
-  `leadership`, `r4_device` the PC's name, the ADR-430 verdict of `compiler/bootstrap/verdict-tool`. Memory and size
+  `leadership`, `r4_device` the PC's name, two runs into two evidence files, the ADR-430 verdict of `compiler/bootstrap/verdict-tool`. Memory and size
   gaps are stated in the row's blockers.
-- **Owner commands** (from the repository root; NOT RUN on Windows; `xaxc` is a driver with ADR-519's lowerings):
+- **Commands** (`cmd`, from the repository root; `xaxc` is a driver with ADR-519's lowerings). `doc.json` is
+  `benchmark_document(8 << 20)` and `doc.out` its `reference_jsonmin` output. The row claims only what both runs give:
 
 ```bat
-xaxc build compiler\bootstrap\evolution\native\0060\wasm-jsonmin.xax jsonmin_xax.wasm jsonmin_xax.provenance
-wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o jsonmin_clang.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
-wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o null.wasm compiler\benchmarks\null_c\null.c
-rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o jsonmin_rs.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
-node --no-warnings --no-turbo-fast-api-calls --stack-size=2000 -e "const{WASI}=require('node:wasi'),fs=require('fs');const w=new WASI({version:'preview1',args:['jsonmin'],returnOnExit:true});const m=new WebAssembly.Module(fs.readFileSync(process.argv[1]));process.exitCode=w.start(new WebAssembly.Instance(m,w.getImportObject()))" jsonmin_clang.wasm < input.json > out.json
+set OUT=%TEMP%\wasi-jsonmin
+mkdir %OUT%
+xaxc build compiler\bootstrap\evolution\native\0060\wasm-jsonmin.xax %OUT%\xax.wasm %OUT%\xax.provenance
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o %OUT%\clang_wasi.wasm compiler\benchmarks\jsonmin_c\jsonmin.c
+wasi-sdk\bin\clang.exe --target=wasm32-wasip1 -O2 -Wl,--strip-all -o %OUT%\null.wasm compiler\benchmarks\null_c\null.c
+rustc -C opt-level=3 -C strip=symbols --target wasm32-wasip1 -o %OUT%\rustc_wasi.wasm compiler\benchmarks\jsonmin_rs\jsonmin.rs
+node compiler\benchmarks\wasi_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\wasi_jsonmin_evidence.json
+node compiler\benchmarks\wasi_jsonmin.js %OUT% %OUT%\doc.json %OUT%\doc.out compiler\benchmarks\wasi_jsonmin_evidence_run2.json
 ```
 
 #### 15.0f Browser application leadership workload: `jsonmin` in a page (declared 2026-12-24, issue #300; NOT RUN)
