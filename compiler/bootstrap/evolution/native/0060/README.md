@@ -469,9 +469,8 @@ NOT RUN: Wine. No automated test runs these stores.
 | `0060-contract-owned-typing` | `xax_op_typing.xax` | the same functions |
 | `0060-contract-owned-store-verifier` | `xax_store_verifier.xax` | the decoder of a target package accepts constraint 6 |
 
-The `protocol` and `failure` stores above use the flag. The DMA types, the two OI-07 target packages of the Python
-reference and the channel `xax.ipc.request_reply` follow when the pinned seed knows the flag, because their tests run the
-pinned seed.
+The DMA types and the two OI-07 target packages of the Python reference use the flag and the constraint, and so do the
+`protocol` and `failure` stores above and the channel `xax.ipc.request_reply`.
 
 ### Evidence
 
