@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-524 — A machine-checked model of the core memory rules in Lean 4 (issue #348, release 0060, 2026-12-24)](#adr-524--a-machine-checked-model-of-the-core-memory-rules-in-lean-4-issue-348-release-0060-2026-12-24)
   - [ADR-523 — The oracle checks behavioural obligations by enumeration (issue #356, release 0060, 2026-12-24)](#adr-523--the-oracle-checks-behavioural-obligations-by-enumeration-issue-356-release-0060-2026-12-24)
   - [ADR-522 — The browser form of jsonmin is a page that runs in `_start` over the body's text (issue #300, release 0060, 2026-12-24)](#adr-522--the-browser-form-of-jsonmin-is-a-page-that-runs-in-_start-over-the-bodys-text-issue-300-release-0060-2026-12-24)
   - [ADR-521 — A branch may go back to the entry block (release 0060, 2026-12-24)](#adr-521--a-branch-may-go-back-to-the-entry-block-release-0060-2026-12-24)
@@ -4990,6 +4991,18 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
 
+## ADR-524 — A machine-checked model of the core memory rules in Lean 4 (issue #348, release 0060, 2026-12-24)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-24); the owner decided that day that the agent picks the proof tool and that a second language is for proofs only. No compiler, verifier or level change. Supersedes point (4) of ADR-511 for the subset below. |
+| Problem | #348 asks for a soundness argument, on paper and then mechanized. The paper one is `docs/VERIFIER_THREAT_MODEL.md` §4; ADR-511 left the mechanized one waiting for a proof tool. |
+| Decision | (1) Proofs are written in Lean 4, pinned by `compiler/assurance/lean-toolchain` (4.37.1), with no Mathlib and no other library. (2) Lean is used only for proofs: it generates and implements no production logic, and nothing in the compiler, its build or its release depends on it. (3) [`compiler/assurance/`](compiler/assurance/README.md) holds a model of the memory and linearity rules for stack storage, checked and unchecked access and block-parameter control flow with loops, and proves G1–G4 and G6 for it. (4) It is a proof about a model of the rules, not about the verifier's code; its README lists each modelled rule and every difference. |
+| Rationale | Lean is one self-contained toolchain with a small kernel that checks every proof, and its programs are executable, so the same definitions state the checker, run the examples and carry the theorems. Coq (Rocq) would serve as well but brings an OCaml and package-manager setup. A checker of proofs written in XAX would satisfy the language rule, but it would be a new unverified trusted base and much more work than the proof. |
+| Alternatives | A proof about the XAX verifier graphs themselves: it needs a formal semantics of the whole operation set and of those graphs, which does not exist. More rejection stores only (ADR-511): they show that named faults are refused, not that no other accepted program is unsound. |
+| Limits | No link between the model and `xaxc verify` or the Python reference is proved: a rule the verifier implements differently is not found by this proof. Not covered: G5 and G7–G13, calls, foreign edges, heap views, arenas, records, links, raw and atomic operations, cross-block values. No CI job: it would have to download the toolchain, so the check is run by hand and recorded. |
+| Evidence | EXECUTED 2026-12-24, Linux x86-64 (WSL Ubuntu 24.04), Lean 4.37.1: `lake build` in `compiler/assurance` from a clean directory succeeds (about 6 s); the theorems use only `propext`, `Classical.choice` and `Quot.sound`, with no `sorry`, declared axiom or `native_decide`; 15 rejection stores, translated by hand, are refused by the model's checker with the rule in their name. NOT RUN: Windows-native Lean, CI. |
+
 ## ADR-523 — The oracle checks behavioural obligations by enumeration (issue #356, release 0060, 2026-12-24)
 
 | Field | Record |
@@ -5145,7 +5158,7 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 
 | Field | Record |
 |---|---|
-| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). Tests and documents; no compiler or verifier change. The machine-checked proofs wait for the owner's decision on a proof tool. |
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-23). Tests and documents; no compiler or verifier change. The machine-checked proofs wait for the owner's decision on a proof tool. The decision was made on 2026-12-24: [ADR-524](#adr-524--a-machine-checked-model-of-the-core-memory-rules-in-lean-4-issue-348-release-0060-2026-12-24) supersedes point (4) for the core memory rules. |
 | Problem | #348 asks for a threat model, a soundness argument (on paper, then mechanized), a rejection corpus for each guarantee, a release gate and a soundness-fix metric. The threat model existed; G11 to G13 had no rejection fixture, and no `RESOURCE-*` or `ATOMIC-*` rule had one. |
 | Decision | (1) Every guarantee of `docs/VERIFIER_THREAT_MODEL.md` §2 keeps at least one committed rejection store in `compiler/tests/fixtures/declared_rejections/`; its table §2.1 maps guarantee, rule and fixture. (2) 56 stores are added: `r` resource, `a` atomic, `p` pointers from integers, `u` values and operands without a meaning, `s` the store container and its objects. (3) Each must be rejected by the reference with the rule in its name, with the production verifier writing the same record. (4) No proof is written in another language: a mechanized proof of G1 to G6 needs a proof tool (Lean, Coq or an XAX checker), a language choice the owner makes. |
 | Release gate and metric | Documented, not enforced. `compiler/bootstrap/seed/rotate.sh` never reads `records/<n>.fuzz`: `gate` runs `evolve.sh check` and the tests `POLICY` selects, and `validate` checks the V2 record's levels only. The gate of `docs/VERIFIER_THREAT_MODEL.md` §5 and the `soundness fixes` count are the releaser's duty. |
