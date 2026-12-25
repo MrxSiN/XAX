@@ -4913,13 +4913,15 @@ Not decided as normative. Owner decisions of 2026-12-11:
 
 ## OI-71 — The restricted profile `restricted-v1`
 
-**Status:** OPEN (2026-12-16): adopted by [ADR-470](XAX_DECISIONS.md#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16) and specified in [`XAX_SPEC.md` §7.6](XAX_SPEC.md#76-real-time-profiles); no implementation yet.
+**Status:** OPEN (2026-12-25): adopted by [ADR-470](XAX_DECISIONS.md#adr-470--a-restricted-profile-from-the-power-of-10-rules-xax-does-not-already-meet-oi-71-2026-12-16) and specified in [`XAX_SPEC.md` §7.6](XAX_SPEC.md#76-real-time-profiles). The production compiler checks it from release 0062 ([ADR-540](XAX_DECISIONS.md#adr-540--restricted-v1-in-the-production-compiler-issue-353-oi-71-release-0062-2026-12-25)); the reference does not.
 
 ### Summary
 
 `restricted-v1` is a strict profile with five predicates: no recursion, bounded loops, allocation only during
-initialization, no ignored integer or float call results, and no indirect calls. A build request selects it. Neither
-the production verifier nor the reference checks it yet, and no build request can name it.
+initialization, no ignored integer or float call results, and no indirect calls. A build request selects it with
+verification level 2 or 3. The production verifier checks all five. Open: the reference as second oracle (work package
+2), fixtures run by both verifiers (4), and the tool stores: only `validate-tool/corpus.xax` builds under the profile,
+and it has no Windows form (5; the measurement is in ADR-540).
 
 ### Fixed Constraints
 
@@ -4937,7 +4939,7 @@ the production verifier nor the reference checks it yet, and no build request ca
 
 ### Closure Criteria
 
-- [ ] A build request can select `restricted-v1`, and `xaxc build` applies it.
+- [x] A build request can select `restricted-v1`, and `xaxc build` applies it.
 - [ ] Both verifiers implement all five predicates and agree on the fixtures.
 - [ ] At least one real program (a bootstrap tool store) builds under the profile, EXECUTED on Linux x86-64 and
   Windows x86-64.

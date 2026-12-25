@@ -71,3 +71,44 @@ the batch (25,500,682 bytes, SHA-256 `1ee658ee6b306ff0…`); the batch replaces 
 
 The termination cases need the compiler with the batch; the pinned seed accepts the carrier's programs until a release
 rotation includes it.
+
+## `restricted`: the build request selects `restricted-v1` (ADR-540, issue #353)
+
+The programs are built by `compiler/tests/test_native_restricted.py`; no store is committed. Each rejected program is
+accepted without the profile (verification level 1), and rejected with levels 2 and 3.
+
+| Group | Cases | Verdict |
+|---|---|---|
+| Level | 0 to 3; 4, 5, 127, 200 | accepted; `RESTRICTED-PROFILE` |
+| Target | a JVM target | `RESTRICTED-PROFILE` |
+| Recursion | a mutual recursion group | `RESTRICTED-RECURSION` |
+| Indirect | a foreign entry address; an interface address, a `call.indirect` of it, a `call.indirect` of a parameter | accepted; `RESTRICTED-INDIRECT` |
+| Allocation | in the entry off cycles, released in place; in a callee; on a cycle of the entry; an argument member on a cycle and off it | accepted or `RESTRICTED-ALLOCATION` |
+| Unused result | a call, foreign and float result dropped; returned or compared | `RESTRICTED-UNUSED-RESULT`; accepted |
+| Counted loops | constant limits, up and down, `<=`, `!=`, signed, nested; a parameter or computed limit; every loop ADR-536 rejects | accepted; `RESTRICTED-LOOP-BOUND` |
+| View walk | steps 1, 8, 2^32 and -1; steps 0 and above 2^32, a shifted offset, a 32-bit counter, no access, an access not on every iteration | accepted; `RESTRICTED-LOOP-BOUND` |
+| Random | loops with perturbed tests, steps and limits, and random graphs, at width 4 | every accepted function ends on all 256 inputs |
+| Handler | a board image whose handler graph drains until the device says so | `RESTRICTED-LOOP-BOUND` |
+| Execution | a walk and a counted loop built with and without the profile: the same bytes; walks of step 1 and -1 end in the bounds trap; a rejected `build` | EXECUTED |
+
+The pinned 0061 seed does not have the profile, so the tests skip until a rotation includes it; `XAXC` names a compiler
+that does.
+
+### Evidence (`restricted`)
+
+EXECUTED 2026-12-25, Linux x86-64 (WSL 2, Ubuntu 24.04). The driver is release 0061's with the wrap-intent, termination
+and restricted batches in that order; the compiler is the pinned 0061 seed's build of it (25,573,770 bytes, SHA-256
+`47183bcca6e318bc…`).
+
+- The compiler and the seed `verify` the edited driver. The compiler builds the same resolved request and the same bytes
+  again (C1 = C2).
+- `test_native_restricted.py` (20 tests) and `test_native_termination.py` (12 tests) pass with it. The random test of the
+  restricted loop rule also passes with 4,000 programs of each kind. The restricted tests skip on the pinned seed.
+- 466 repository stores of up to 2 MB give the same `verify`, `resolve` and `build` results with the seed and with the
+  compiler (300 verify, 49 build).
+- A counted-loop program built under the profile for `x86_64-windows-pe-v1` ran on Windows 11 x86-64 and returned its
+  count, 100. It was built by the compiler with the restricted batch alone.
+- `validate-tool/corpus.xax` built under the profile and ran on Linux (exit 80); the image equals the seed's.
+
+NOT RUN: any AArch64, RISC-V, wasm32 or SPIR-V program under the profile; only their verdicts follow from the same graph
+rules.
