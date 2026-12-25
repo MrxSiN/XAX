@@ -477,6 +477,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)](#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)
   - [ADR-537 — Protocols and callbacks, and an actuator interlock library (issues #458 and #462, release 0062, 2026-12-25)](#adr-537--protocols-and-callbacks-and-an-actuator-interlock-library-issues-458-and-462-release-0062-2026-12-25)
   - [ADR-534 — Wrapping-arithmetic contracts are decided at any width by evaluating a grid (issue #356, release 0062, 2026-12-25)](#adr-534--wrapping-arithmetic-contracts-are-decided-at-any-width-by-evaluating-a-grid-issue-356-release-0062-2026-12-25)
+  - [ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)](#adr-528--the-generated-methods-of-every-jvm-library-class-are-private-release-0062-2026-12-25)
   - [ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)](#adr-527--short-innermost-loops-start-in-the-middle-of-a-cache-line-in-pe-images-issue-298-release-0061-2026-12-25)
   - [ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)](#adr-526--a-spir-v-loop-whose-counter-bounds-its-accesses-is-written-twice-once-without-the-checks-issue-301-release-0061-2026-12-25)
   - [ADR-525 — Wasm functions get structured blocks and loops; the dispatch loop stays as the fallback (issues #299 and #300, release 0061, 2026-12-25)](#adr-525--wasm-functions-get-structured-blocks-and-loops-the-dispatch-loop-stays-as-the-fallback-issues-299-and-300-release-0061-2026-12-25)
@@ -5046,6 +5047,19 @@ What each ADR-493 subset still lacks:
 | Limits | A small class: no comparison, shift, bit operation, division, width change, call, branch or loop, so no saturating, checked or signed contract; no precondition past 16 bits; a postcondition is one equality, so two results need one combined equality that states what is meant (an equality of sums does not state two equalities). The grid grows with the product of (degree + 1): 16 linear parameters are 65,536 points, 17 bits of one parameter allow degree 65,535. The proof is relative to the oracle, for a verified store; no build requires a contract and no evidence record binds a result to CIDs. Refinement types, the obligation object and the profile gate of ADR-452 stay open. |
 | Evidence | EXECUTED (Linux x86-64 under WSL 2 with the 0061 seed, and Windows 11 with the pinned Windows seed, 2026-12-25): `sh compiler/tests/fixtures/obligations/run.sh`, whose `poly.batch` has 19 obligations: proofs, refutations (each refuting input run again with `run`, giving the reported results and 0 from the postcondition), a failure at the last grid point, the 65,536-point bound and one past it, and each reason to stay outside the class. EXECUTED (Linux): the Python reference executor, by a scratch script outside the tree, gives the same results at the four refuting inputs and finds no failure on random inputs of the proved obligations; 180 random circuits of 17 to 20 parameter bits get the verdict and first failing input that evaluating every input in a second program gives (0 mismatches; the script is not committed, so no automated test repeats this run). |
 | Falsification condition | A `proven-validator` report for a subject and postcondition that some input of the parameter types fails. |
+
+## ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-25). The owner may amend it. It amends rule (2) of [ADR-516](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23). |
+| Question | [ADR-516](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23) states the access of the generated methods for library classes with linear memory. Which rule holds for the others? |
+| Decision | In every `JVM_LIBRARY_JAR`, the generated `f<index>` methods are `private static`. Java code enters a library through `entry` and its exported methods. The `synchronized` rule stays as it is, for classes with linear memory only. A `JVM_EXECUTABLE_JAR` is unchanged. |
+| Rationale | The names `f<index>` follow the order of the functions in the build and were never a stable interface; `jvm-export-v1` ([ADR-434](#adr-434--jvm-library-jars-export-stable-class-and-method-names-2026-11-28)) names the stable ones. One rule for all library classes is shorter to state. |
+| Compatibility | Java code that calls `f<index>` of a library without linear memory no longer links. It exports the function with `jvm-export-v1` instead. |
+| Alternatives | Keeping the methods public and documenting them as internal: callers would still depend on them. |
+| Implementation | One driver batch changes the function that gives a method its access flags. The Python reference is not extended, so its bytes differ from the native compiler's for these classes. |
+| Evidence | The [release 0062 notes](compiler/bootstrap/evolution/native/0062/README.md). |
 
 ## ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)
 
