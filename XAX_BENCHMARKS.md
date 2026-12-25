@@ -99,6 +99,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298)
     - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
     - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
+    - [15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)](#1550-the-chains-wasi-browser-and-gpu-runs-again-with-the-release-0061-compiler-declared-2026-12-25-issues-298-299-300-and-301)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1680,6 +1681,29 @@ changes.
   `windows_chains/samples_r4_run1.txt` and `_run2.txt`; `wasi_jsonmin_evidence.json` and `_run2.json`;
   `web_jsonmin_evidence.json` and `_run2.json`; `vulkan_gpu_fingerprint_rtx3060_run1.json`, `_run2.json`,
   `vulkan_gpu_fingerprint_radeon_run1.json` and `_run2.json`.
+
+#### 15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)
+
+Declared before any cited run (ADR-430 (5)). Section 15.49 stands as recorded. These runs repeat its four benchmarks
+because the compiler changed. Workloads, arms, baselines, protocols, roles, verdicts and commands are those of
+[§15.47](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298) and §15.0e to
+§15.0g, except for the following.
+
+- **Compiler under test.** The release 0061 seeds: the Windows seed after its rotation. It has ADR-525 (Wasm blocks and
+  loops), ADR-526 (SPIR-V loops written twice) and ADR-527 (placement of short loops in PE images). The `xax` arms are
+  built with it from the same inputs as in §15.49.
+- **GPU sample.** One timestamp pair covers 256 dispatches of the arm with a compute-to-compute barrier between them
+  (the [host](compiler/benchmarks/vulkan_gpu/README.md) since 2026-12-25), not one: the RTX 3060's timestamps step by
+  1.024 us, a fifth of one dispatch. A sample is the pair's difference divided by 256. It applies to all arms.
+- **`chains` placements.** The slot rule is unchanged: the smallest `k` for each slot of the first `prefetcht0`. The
+  baselines keep their four pads.
+- **Evidence files** (`compiler/benchmarks/`): `windows_chains_r4_<date>_run1.json` and `_run2.json`;
+  `wasi_jsonmin_0061_run1.json`, `_run2.json`; `web_jsonmin_0061_run1.json`, `_run2.json`;
+  `vulkan_gpu_fingerprint_0061_<rtx3060|radeon>_run1.json`, `_run2.json`.
+- **Known before the runs** (diagnostics made while the compiler was changed, not cited): WASI and browser `jsonmin`
+  came within about 10% of the C baseline, the Radeon kernel within about 2% and the RTX 3060 kernel within about 5% of
+  GLSL without checks. A leadership verdict is therefore not expected for these three.
+- **NOT RUN.** Every cited run.
 
 ## Part III — Host setup
 

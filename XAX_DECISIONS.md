@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)](#adr-527--short-innermost-loops-start-in-the-middle-of-a-cache-line-in-pe-images-issue-298-release-0061-2026-12-25)
   - [ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)](#adr-526--a-spir-v-loop-whose-counter-bounds-its-accesses-is-written-twice-once-without-the-checks-issue-301-release-0061-2026-12-25)
   - [ADR-525 — Wasm functions get structured blocks and loops; the dispatch loop stays as the fallback (issues #299 and #300, release 0061, 2026-12-25)](#adr-525--wasm-functions-get-structured-blocks-and-loops-the-dispatch-loop-stays-as-the-fallback-issues-299-and-300-release-0061-2026-12-25)
   - [ADR-524 — A machine-checked model of the core memory rules in Lean 4 (issue #348, release 0060, 2026-12-24)](#adr-524--a-machine-checked-model-of-the-core-memory-rules-in-lean-4-issue-348-release-0060-2026-12-24)
@@ -4993,6 +4994,20 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-25). The owner may amend it. The driver change is the ledger entry `0061-short-loop-placement` (the x86 component store: `0061-short-loop-placement-x86`); the pinned seed has it from release 0061's rotation on. |
+| Problem | The Windows `chains` result depends on where its 31-byte walk loop lies (`XAX_BENCHMARKS.md` §15.41, §15.49). Loop heads were padded to 16 bytes only when the block before could not run into them, and this loop's head follows its own header, so its place was an accident of the code before it. |
+| Measurement | On the Ryzen 9 5900HS, all 16 combinations of the walk loop's and the lookup loop's offset in a 64-byte line, made by adding NOPs to one binary: with the walk loop at offset 32 the minimum was 64.5 to 65.6 ms, at 0, 16 and 48 it was 65.9 to 68.3 ms, whatever the lookup loop's offset. gcc's 17-byte walk loop is also fastest at offset 32 (pads 0 and 48 of §15.49). |
+| Decision | (1) In a PE image, a loop of at most 6 consecutive blocks and 12 nodes starts at offset 32 of a 64-byte line. (2) Its start is the block after the header when the header only tests and is copied to the loop's end, otherwise the header. (3) The NOPs, at most 63 bytes, lie before the loop and run once per entry. (4) Every other loop head keeps the 16-byte rule. |
+| Rationale | The offset helps two compilers' code, so it is a property of the processor and not of this program. PE code starts on a page and functions on 16 bytes, so the compiler knows the offset while it emits. |
+| Alternatives rejected | 32-byte alignment: offset 0 gives none of the gain. Aligning every loop: longer loops cross the line from offset 32. ELF images: their code starts after headers whose length is not known when the code is emitted. |
+| Trusted | Nothing new: only NOPs and the addresses after them change. |
+| Falsification condition | A PE program whose behaviour changes, a non-PE artifact whose bytes change, or a cited `chains` run that shows no gain over the 16-byte rule. |
+| Evidence | See the [fixture notes](compiler/bootstrap/evolution/native/0061/README.md#placement-of-short-loops-adr-527-issue-298). Measured on one processor (Zen 3). |
 
 ## ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)
 
