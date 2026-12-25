@@ -64,3 +64,28 @@ bytes, SHA-256 `f0648c60…`); "old" is the pinned seed.
 - Diagnostic timing on Windows 11, 256 dispatches of the hash-records kernel per sample, not a benchmark result: Radeon
   6.29 to 6.35 ms (old 21.2 to 21.4, GLSL without checks 6.25 to 6.30); RTX 3060 907 us (old 906, GLSL 871).
 - NOT RUN: the random kernels on the Radeon and RTX GPUs.
+
+## Placement of short loops (ADR-527, issue #298)
+
+| Ledger entry | Store | Step |
+|---|---|---|
+| `0061-short-loop-placement` | the driver | the block emitter asks a new function for the NOP bytes before a block |
+| `0061-short-loop-placement-x86` | `xax_x86_64_general.xax` | the same step |
+
+In a PE image the new function finds a loop of at most 6 consecutive blocks and 12 nodes that starts at the block, and
+returns the bytes to offset 32 of the next 64-byte line. For other loop heads it returns what the emitter used before.
+
+### Evidence
+
+EXECUTED 2026-12-25 with C1, the compiler that the pinned 0060 seed builds from the changed driver (25,438,986 bytes).
+
+- C1 builds the same bytes and the same resolved request again. `verify` accepts both stores.
+- Of 464 repository stores of up to 3 MB, 14 give other bytes than with the compiler before this change, and all 14 are
+  PE programs. Compared instruction by instruction, the two builds of each have the same instructions, jump targets and
+  constant data; only filler (NOPs, and `int3` before constant tables) differs.
+- `chains` at the nine placements of `XAX_BENCHMARKS.md` §15.47: the walk loop is at offset 32 in all of them (before:
+  16, 32, 0, 32, 32, 0, 48, 16, 16). Every program writes `1048576 9437420` and exits 0 on Windows 11.
+- Diagnostic timing on Windows 11, Ryzen 9 5900HS, 34 rounds, PC not idle, not a benchmark result. Minimum of the four
+  placements chosen by §15.47: 64.9 to 65.9 ms (before: 65.6 to 67.3; `gcc-O2-soa` 67.8 to 69.7, `gcc-O3-soa` 67.7 to
+  69.9).
+- NOT RUN: other processors.
