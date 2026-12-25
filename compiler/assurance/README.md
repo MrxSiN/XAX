@@ -107,6 +107,10 @@ Rule names are the reference verifier's (`compiler/reference/xax_compiler.py`); 
 - **No element types.** An access has any byte size; `MEMORY-ACCESS-SIZE`, byte-view widening and value-type rules are
   not modelled. A store takes only an integer, so no pointer is ever stored.
 - **Permission** is part of a pointer's fact, not of its type, so a cast of a pointer without a fact is not checked.
+- **Alignment** is not part of a fact. In the verifier it is, and `pointer.cast` lowers it to the cast type's, so at a
+  join the verifier can drop a fact that the model keeps.
+- **A checked load of an empty view** is accepted (it always traps). The verifier rejects it
+  (`MEMORY-CHECKED-LOAD-INITIALIZED-VIEW`).
 - **Lent storage** keeps one rule of the stack-owner entry contract: the owner and token come back. The closed list of
   body and return shapes and the single-block rule are not modelled, so the model accepts more such functions than the
   verifier; the theorems hold for those too. A function has no declared return types.
@@ -143,6 +147,30 @@ G1 and G3 have no store in the subset; the examples cover them. The other stores
 stack-owner entry's body or return shape (e001, e002, e013, e019, e020), calls, heap views or foreign functions (e005,
 e016, e021–e028), alignment (e006, e009), resource operations (r001–r008), values used across blocks (r013, u001,
 u002), an unreachable block (r014), or the `a`, `d`, `p`, `s` and remaining `u` series.
+
+## Comparison with the verifier
+
+EXECUTED 2026-12-25, Linux x86-64 (WSL Ubuntu 24.04), pinned seed of release 0061 (`xaxc verify`), Lean 4.37.1
+([ADR-538](../../XAX_DECISIONS.md#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)). A throwaway generator, not committed, made 60,842 programs: valid functions
+with loops, joins and several stack storages, arbitrary control graphs, random blocks, mutations of all of these, and
+large cases (up to 257 storages, 260 diamonds, 2,100 stores, extents and offsets up to 2^64). Each was verified by the
+seed, walked by a path interpreter and, when in the model's subset, given to `check`.
+
+| In the model's subset: 44,003 | verifier accepts | verifier does not accept |
+|---|---:|---:|
+| model accepts | 19,508 | 2,154 |
+| model rejects | 0 | 22,341 |
+
+Outside the subset (values used across blocks, or too large for the model): 16,839, of which the verifier accepts
+7,934. The interpreter found an invalid use in 26,648 of the 60,842 programs and in none of the 27,442 that the
+verifier accepts. A further 4,000 programs for alignment and storage identity: 805 accepted, none of them invalid.
+
+The 2,154 programs that only the model accepts: 1,954 have unreachable blocks, which the verifier checks with no facts;
+144 return values that do not match the signature, which the model has not; 34 are declined by the verifier (exit 2,
+no claim); 19 load from an empty view; 2 lose a fact to a cast's alignment; 1 is declined once its unreachable blocks
+are removed. The verifier declined 521 of all programs. The Python reference was run on those and on a sample of the
+rest (4,540 programs): it gave the seed's verdict on every one that the seed did not decline. NOT RUN: Windows,
+AArch64; calls, lent storage, foreign, heap, record, raw and atomic operations, and access sizes other than four bytes.
 
 ## Evidence
 
