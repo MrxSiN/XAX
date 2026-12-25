@@ -69,9 +69,15 @@ class RotateToolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "evolution").mkdir()
-            for name in ("RELEASES", "POLICY"):
-                shutil.copy(BOOTSTRAP / name, root / name)
-            shutil.copy(BOOTSTRAP / "evolution" / "LEDGER", root / "evolution" / "LEDGER")
+            shutil.copy(BOOTSTRAP / "POLICY", root / "POLICY")
+            # The copies end at the last validated release, whatever the repository has added since.
+            releases = (BOOTSTRAP / "RELEASES").read_text(encoding="ascii").splitlines(keepends=True)
+            releases = releases[: max(i for i, line in enumerate(releases) if line.startswith("validated ")) + 1]
+            head = next(line for line in reversed(releases) if line.startswith("candidate ")).split()[2].removeprefix("ledger=")
+            ledger = (BOOTSTRAP / "evolution" / "LEDGER").read_text(encoding="ascii").splitlines(keepends=True)
+            ledger = ledger[: max(i for i, line in enumerate(ledger) if line.startswith(head + " ")) + 1]
+            (root / "RELEASES").write_text("".join(releases), encoding="ascii")
+            (root / "evolution" / "LEDGER").write_text("".join(ledger), encoding="ascii")
 
             def append(path, line):
                 with open(root / path, "a", encoding="ascii") as file:

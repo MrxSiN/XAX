@@ -58,5 +58,12 @@ sed '/^validated 0059 /q' compiler/bootstrap/RELEASES | ssh-keygen -Y verify \
 ```
 
 It prints `Good "xax-release" signature for release@xax` with key `SHA256:46UH6I0ETYiH59i2YOmx2xguVGJpEcxHs89Z9s8QW5A`.
+`sh compiler/bootstrap/seed/rotate.sh signed` makes the same check with an XAX program and no `ssh-keygen`
+([`compiler/bootstrap/signature-tool`](compiler/bootstrap/signature-tool/README.md), ADR-533), for the last validated
+release, and compares both committed seeds with its pins. Exit 0 means signed. Exit 2 means the release is **not
+signed yet**: the owner signs after a release merges, so until then only an earlier release verifies and the newest
+pins rest on git history alone. Any other status is a failure. `rotate.sh build` runs this check before it uses the
+pinned seed, continues with a warning at 2 and stops at a failure. Do not accept a 2 where you need a signed release.
+
 Get that fingerprint from somewhere other than this repository (the owner's GitHub profile or a release note) before
 you trust it.

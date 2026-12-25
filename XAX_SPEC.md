@@ -661,7 +661,9 @@ Unknown is not safe under a strict profile.
 
 Timing information is classified as semantic proof, target/platform guarantee, or cost estimate. Only the first two, plus explicit bounded environment assumptions, may support hard guarantees. Cost estimates MUST NOT be relabeled as guarantees.
 
-A build request MAY select the strict profile `restricted-v1` (ADR-470). It applies to the program's reachable closure
+A build request MAY select the strict profile `restricted-v1` (ADR-470) with a build profile whose verification level is
+2 or 3 ([ADR-540](XAX_DECISIONS.md#adr-540--restricted-v1-in-the-production-compiler-issue-353-oi-71-release-0062-2026-12-25)); a
+request whose level is above 3 rejects with `RESTRICTED-PROFILE`. The profile applies to the program's reachable closure
 after specialization, and each predicate rejects with its own rule:
 
 1. `RESTRICTED-RECURSION`: no `recursion_group`, group member function or `call.group_member` is reachable.
@@ -670,7 +672,9 @@ after specialization, and each predicate rejects with its own rule:
    cycle exits once it passes a constant limit, or the integer is the offset of a checked access to a fixed-extent view
    on every iteration. Further bound forms are added only by a later ADR; any other cycle rejects.
 3. `RESTRICTED-ALLOCATION`: an allocator operation (a call of a declaration with an allocator contract, or the growth
-   of a growable view) occurs only in the entry function and on no cycle. Releases are not restricted.
+   of a growable view) occurs only in the entry function and on no cycle. Releases are not restricted. A verifier that
+   cannot tell the growth of a growable view from its use counts every growable access; an operation whose lowering
+   allocates, such as an `xax-host-v1` argument member, counts too.
 4. `RESTRICTED-UNUSED-RESULT`: every result of `call.direct`, `call.foreign` or `call.indirect` whose type is `bits<N>`
    or a float type has a use.
 5. `RESTRICTED-INDIRECT`: no `call.indirect` is reachable, and `function.address` occurs only with a code-entry result
@@ -678,9 +682,17 @@ after specialization, and each predicate rejects with its own rule:
 
 The profile inserts no runtime mechanism and changes no meaning: a program it accepts runs as it does without the
 profile. A backend that would introduce recursion, an unbounded cycle or an allocation into a program built under the
-profile MUST reject instead.
+profile MUST reject instead. The production compiler checks the profile from release 0062 and rejects it with
+`RESTRICTED-PROFILE` for a target outside x86-64, AArch64, RISC-V, wasm32 and SPIR-V; the reference verifier does not
+check it ([OI-71](XAX_OPEN_ISSUES.md#oi-71--the-restricted-profile-restricted-v1)).
 
-A build request MAY select the strict profile `wrap-intent-v1` ([ADR-498](XAX_DECISIONS.md#adr-498--checked-and-saturating-integer-operations-signed-division-and-the-wrap-intent-profile-issue-349-release-0060-2026-12-23)). In the program's reachable closure after specialization, a node whose operation is `add.wrap`, `sub.wrap` or `mul.wrap` rejects with `OVERFLOW-WRAP-UNMARKED`; a program marks a wanted wrap with `add.wrap.intended`, `sub.wrap.intended` or `mul.wrap.intended` (§4.2). No proof that a plain wrap cannot wrap is accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
+A program MAY declare the strict profile `wrap-intent-v1` by a module member: a `TARGET` object without references whose
+identity is `xax-wrap-intent-v1` ([ADR-529](XAX_DECISIONS.md#adr-529--the-wrap-intent-profile-is-declared-by-the-program-and-the-adr-498-lowerings-have-a-conformance-test-issue-349-release-0062-2026-12-25)). The declaration is part of the program's
+root, so a build request cannot drop it. In a program that declares it, a node whose operation is `add.wrap`, `sub.wrap`
+or `mul.wrap`, in any function of the store, rejects with `OVERFLOW-WRAP-UNMARKED`; a program marks a wanted wrap with
+`add.wrap.intended`, `sub.wrap.intended` or `mul.wrap.intended` (§4.2). An identity that starts with `xax-wrap-intent`
+and is not exactly that carrier rejects with `OVERFLOW-WRAP-CARRIER`. No proof that a plain wrap cannot wrap is
+accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
 
 ## 8. Compile-time execution, specialization, and metaprogramming
 
@@ -1520,7 +1532,7 @@ Narrow array elements load zero-extended to their XAX width. A Java exception th
 
 A `JVM_LIBRARY_JAR` module MAY hold `jvm-export-v1` members (ADR-434): identity-only TARGET carriers naming a binary class name, a method name and a function. The JAR's class then has that name, and each exported function is a `public static` method with the member's name and its function's descriptor; the build entry MUST be exported, every member MUST name the same class, and a function MUST be exported once. Every exported function is a closure root. A method's descriptor is its function's, with the build entry's parameters in order and another function's one-slot parameters (`I`, `F`, references) before its `J` and `D` ones, as for every non-entry method. Names are at most 256 bytes; a method name has no `$` and is not `f` followed by digits (the generated names). Without such members the class is `xax/P` plus 16 hex digits of the entry's CID and its method is `entry`. `JVM_EXECUTABLE_JAR` rejects the members (`JVM-EXPORT-TARGET`); non-JVM targets ignore them.
 
-When a `JVM_LIBRARY_JAR` class has linear memory, `entry` and every exported method MUST be `public static synchronized`, so Java threads MAY call them, and the generated `f<index>` and `xax$` methods MUST be `private` (ADR-516). After a trap in such a class, later calls MAY trap too. When a class that an APK build lowers to DEX has linear memory, its `entry` MUST hold the class monitor while the function's code runs and MUST release it on a return and on anything thrown. The native compiler implements this; the Python reference does not.
+When a `JVM_LIBRARY_JAR` class has linear memory, `entry` and every exported method MUST be `public static synchronized`, so Java threads MAY call them (ADR-516). The generated `f<index>` and `xax$` methods of every `JVM_LIBRARY_JAR` class MUST be `private` (ADR-528). After a trap in such a class, later calls MAY trap too. When a class that an APK build lowers to DEX has linear memory, its `entry` MUST hold the class monitor while the function's code runs and MUST release it on a return and on anything thrown. The native compiler implements this; the Python reference does not.
 
 `JVM_EXECUTABLE_JAR` requires a proof-only entry. Its `Main-Class` is the generated `main(String[])` that calls the entry and returns (JVM exit status 0); any other status MUST be an explicit `java/lang/System.exit` call.
 

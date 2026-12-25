@@ -64,7 +64,9 @@ the store, so its domain is unknown.
 does not check that a system call needs the domain it names, or names one at all (a startup read declares none). The
 rule that would make this a capability, a grant-derived value that every OS call needs, is designed in
 [ADR-507](../../../XAX_DECISIONS.md#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23)
-and not implemented. The host's own calls behind a `xax-host-v1` operation (for example `mmap` for `commit`) are the
+and not implemented. What `build` itself refuses under a profile's `import:` grants is
+[ADR-535](../../../XAX_DECISIONS.md#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25);
+this record does not read those grants. The host's own calls behind a `xax-host-v1` operation (for example `mmap` for `commit`) are the
 target's lowering and are not listed. Target operations (`target.op`) are not listed.
 
 ## What is checked

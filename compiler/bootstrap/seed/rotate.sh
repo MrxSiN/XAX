@@ -2,6 +2,8 @@
 # Seed rotation by release (RFC docs/proposals/build-bootstrap-rotation-rfc.md sections 3, 8 and 9; rotate-tool/README.md).
 #
 #   sh rotate.sh state                       the release state, from bootstrap/RELEASES and the ledger
+#   sh rotate.sh signed                      check the release record's signature and the pinned seeds (exit 0
+#                                            signed, 2 last release not signed yet, else failed)
 #   sh rotate.sh gate                        exit 0 when the computed profile's requirements hold: no unmet item,
 #                                            evolve.sh check, then the tests POLICY selects (all for a candidate)
 #   sh rotate.sh build <n> [<out>]           rebuild the compiler to its fixed point, cross-build every other host's
@@ -11,10 +13,10 @@
 #                                            and append `confirmed ...`
 #   sh rotate.sh validate <record>           the V2 record's levels all hold: append `validated <n> evidence=...`
 #
-# The logic is the XAX programs rotate-tool/xax_rotate.xax and evidence/xax_evidence.xax; this script only runs xaxc,
-# those programs and the repository's other scripts, and writes their results as lines. XAXC names the compiler that
+# The logic is the XAX programs rotate-tool/xax_rotate.xax, evidence/xax_evidence.xax and signature-tool/xax_signed.xax;
+# this script only runs xaxc, those programs and the repository's other scripts, and writes their results as lines. XAXC names the compiler that
 # builds the tools (default: the pinned seed). Run it on Linux x86-64 (WSL works; the Windows seed runs through
-# interop there).
+# interop there). `build` runs the `signed` check before it uses the pinned seed.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 bootstrap=$(dirname "$here")
@@ -43,6 +45,26 @@ r=rot
 winpath() { if command -v wslpath >/dev/null 2>&1; then wslpath -w "$1"; else printf %s "$1"; fi; }
 candidate() { "$r" state "$bootstrap" | sed -n 's/^candidate //p'; }
 
+signed() {  # the last validated release's record carries the signer's signature (SECURITY.md, "Release signatures")
+    tool "$bootstrap/signature-tool/xax_signed$hosted.xax" signed
+    signature=0; "$work/signed$exe" "$bootstrap" "$bootstrap/signing/allowed_signers" || signature=$?
+    case $signature in
+    0) echo "rotate.sh: the last validated release's signature verifies" >&2 ;;
+    2) echo "rotate.sh: WARNING: the last validated release is NOT SIGNED YET; only an earlier one verifies (SECURITY.md)" >&2 ;;
+    *) die "release signature check FAILED (status $signature): RELEASES, signing/ or allowed_signers is wrong" ;;
+    esac
+    case $(candidate) in
+    none)
+        for target in x86_64-linux-elf-exec-v1:"$here/xaxc-linux-x86_64" x86_64-windows-pe-v1:"$bootstrap/windows/xaxc-windows-x86_64.exe"; do
+            pin=$("$r" pin "$bootstrap" "${target%%:*}") || die "no pin for ${target%%:*}"
+            [ "$("$r" id "${target#*:}")" = "$pin" ] || die "the ${target%%:*} seed is not the pinned release's"
+        done ;;
+    "") die "the release state could not be read" ;;
+    *) echo "rotate.sh: WARNING: a candidate is open; the committed seeds are not a pinned release and are not checked" >&2 ;;
+    esac
+    return $signature
+}
+
 selfbuild() {  # selfbuild <compiler> <request> <out> <win> [<hook>]: generations to the first fixed point (at most 3);
     # prints its path. <hook> runs with generation 1's artifact as soon as it exists.
     prev=$1 n=1
@@ -64,6 +86,8 @@ selfbuild() {  # selfbuild <compiler> <request> <out> <win> [<hook>]: generation
 case ${1:-} in
 state)
     "$r" state "$bootstrap" ;;
+signed)
+    signed; exit $? ;;
 gate)
     "$r" state "$bootstrap" || exit 1
     sh "$bootstrap/evolution/evolve.sh" check || die "gate: evolve.sh check failed"
@@ -75,6 +99,7 @@ gate)
 build)
     name=${2:?usage: rotate.sh build <n>|--dry [<out>]}
     out=${3:-$work/build}
+    signed || :  # status 2 has warned; every other failure has exited
     mkdir -p "$out/linux" "$out/windows" || exit 3
     sh "$bootstrap/evolution/request-tool/request.sh" "$bootstrap/xax_compiler_driver_general.xax" \
         "$bootstrap/evolution/request-tool/x86_64-linux-elf-exec-v1.target" "$out/request.xax" || die "deriving the request failed"
@@ -172,5 +197,5 @@ validate)
     sha=$("$r" id "$record")
     echo "validated $(candidate) evidence=${sha%%:*}" >> "$bootstrap/RELEASES" ;;
 *)
-    sed -n '2,13s/^# \{0,1\}//p' "$0" >&2; exit 3 ;;
+    sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 3 ;;
 esac

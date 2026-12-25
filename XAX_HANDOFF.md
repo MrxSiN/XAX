@@ -5756,3 +5756,65 @@ merged in BBC (#38) and XAX-MCP (#17). Release 0061 is validated on `release/006
   2. The rest of #300 (browser, 1.08x to 1.12x) and #301 (RTX 3060, 1.04x), if the owner wants a lead there.
   3. #502 and the other open issues, the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX. OI-71
      belongs to release 0070.
+
+## Release 0062 in progress — 2026-12-25
+
+Release 0062 is open on `release/0062` (60dba204). Nothing is rotated and no release pull request exists. The pinned seed
+is still 0061's. The owner moved restricted-v1 (#353, OI-71) from release 0070 into this release.
+
+- Merged into `release/0062`:
+  - #528: blocks are merged once and loops keep their own member list (#502). The compiler's build of itself takes
+    50.86 s of user time instead of 89.77 s (MEASURED, 5 samples per arm, outputs identical).
+  - #529: verifier comparison (#348, ADR-538), wider contract proofs (#356, ADR-534), protocol and actuator tests (#458,
+    #462, ADR-537).
+- In work, not pushed: driver batches for #349 (ADR-529), #456 and #460 (ADR-536), #457 (ADR-535), #519, #520, verifier
+  hardening and ADR-528; a signature tool for #354 (ADR-533); a thread library for #350 (ADR-530). #351, #352 and #353 are
+  unfinished.
+- Checks still owed:
+
+  | Check | Label |
+  |---|---|
+  | `test_xax_selfhost_evolution` with the #502 compiler | NOT RUN to the end: it timed out twice, with no failure seen |
+  | Full suite on the candidate seed, Windows runs, rotation | NOT RUN |
+
+- Next, in order:
+  1. Finish #520, then rebase every batch onto one driver and commit the driver once, in one pull request.
+  2. Finish #351, #352 and #353. The loop analysis of #456 goes in before #353.
+  3. #299 to #301, the full suite on the candidate seed, the rotation and the release pull request.
+  4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
+
+## Release 0062: safety changes in the driver — 2026-12-25
+
+Release 0062 is still open on `release/0062` (b21562ca). Nothing is rotated and no release pull request exists. The pinned
+seed is still 0061's.
+
+- Merged into `release/0062` since the section above: #531, #533 (#519), #532 (#354), #534 (#520, ADR-542), #536 (rotate
+  tool test), #535 (#349), #537 (#456, #460), #538 (#457), #539 (#353).
+- Open or pushed, to be merged in this order, one driver change each:
+
+  | Branch | Content | State |
+  |---|---|---|
+  | `safety-352-int` | Stack bound for static AArch64 executables (#352, ADR-532) | #540, checks pending |
+  | `entry-rules-int` | Verifier hardening at entries (ADR-541) | Pushed, no pull request |
+  | `safety-351-int` | Secret bits values (#351, ADR-531) | Pushed, no pull request |
+  | `safety-350` | Thread library (#350, ADR-530), no driver change | Reviewed, not pushed |
+  | `wasm-0062` | One set test for a chain of equalities (#299, #300, ADR-543) | Pushed without its driver change; NOT reviewed |
+
+- Checks, all on Linux x86-64 (WSL 2):
+
+  | Check | Label |
+  |---|---|
+  | The compiler with every change up to `entry-rules-int` rebuilds itself to the same bytes (`66fda2f8…`) | EXECUTED |
+  | Feature tests of #349, #352, #353, #456, #457 and #520 with the compiler up to `safety-352-int` | EXECUTED, all passed |
+  | Driver `edit` and `verify` with `safety-351-int` | EXECUTED, accepted; its own C2 = C3 on that store by the worker only |
+  | Suite with the candidate in the seed's place, up to `entry-rules-int` | Stopped at 201 test files. 7 files failed: 6 on release state, 1 on a verdict that ADR-541 changes |
+  | Full suite on the final candidate, Windows runs, rotation | NOT RUN |
+
+- With the rotation: `test_jvm_jars` needs its prepared change, `test_xax_foreign_boundary_verdicts` must expect
+  `foreign-boundary-callback-machine-only` to be refused, and `full_selfhost_evidence.json` is regenerated.
+- Next, in order:
+  1. Merge the branches in the table; review #299 and #300 first.
+  2. Finish the GPU change for #301. It was stopped before its compiler was built.
+  3. Full suite on the candidate, rotation, benchmark runs on an idle PC, release pull request.
+  4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
+  5. Issue comments, the #358 table and #502.

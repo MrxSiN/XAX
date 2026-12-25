@@ -61,6 +61,7 @@
   - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
   - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
   - [17.8 Bounded stack (ADR-499)](#178-bounded-stack-adr-499)
+  - [17.9 Proved termination (ADR-536)](#179-proved-termination-adr-536)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -763,6 +764,11 @@ A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then
 
 An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member like the subsystem carrier. While a store holds one, `verify`, `resolve` and `build` reject every function with a `call.group_member`, `call.indirect` or `function.address` node (`XAX.BOUNDS.STACK`, rules `STACK-BOUND-RECURSION`, `STACK-BOUND-INDIRECT-CALL` and `STACK-BOUND-CALLBACK`). It holds for every target. The rules, what they guarantee and what they do not cover are in [ADR-499](../XAX_DECISIONS.md#adr-499--bounded-stack-a-program-can-declare-that-its-call-graph-is-finite-and-closed-issue-352-release-0060-2026-12-23).
 
+### 17.9 Proved termination (ADR-536)
+
+An `xax-terminates-v1` carrier is an identity-only TARGET, a module member like the one above. While a store holds one, `verify`, `resolve` and `build` reject every function for which the compiler finds no proof that each run of it ends (`XAX.BOUNDS.TERMINATION`): a recursion group, an indirect call, a cycle with two entries, or a loop without a counter that moves strictly toward a limit that stays the same. A rejection does not say that the function runs forever. Foreign calls and target operations are assumed to return. It holds for every target. The accepted loop forms and the assumptions are in [ADR-536](../XAX_DECISIONS.md#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25).
+The size report gives the bound for x86-64 ([ADR-462](../XAX_DECISIONS.md#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)) and for static AArch64 ELF executables ([ADR-532](../XAX_DECISIONS.md#adr-532--the-size-report-gives-a-stack-bound-for-static-aarch64-elf-images-issue-352-release-0062-2026-12-25)). The other AArch64 outputs have none. Neither bound counts the stack that foreign functions use.
+
 ## 18. wasm32 WASI slice (2026-10-02)
 
 The Wasm family lowers `rotate.right` for a target that lists it (ADR-519). Widths 32 and 64 use `i32.rotr` and `i64.rotr`. Another width `N` with a zero amount copies the value; otherwise it ORs the right shift by `k` with the left shift by `N - k` and truncates to `N` bits. The result equals `XAX_SPEC.md` §4.2's for every width from 1 to 64.
@@ -902,7 +908,7 @@ Outputs: fds 1 and 2 through `linux.write`. Termination: only an explicit `exit_
 
 The JVM is a target; no Java semantics enter the kernel. One class file (major version 61) holds every reachable function as a `public static` method and is packaged in a stored, byte-deterministic JAR. A library JAR's module may name its class and methods with `jvm-export-v1` members (ADR-434): `jvm-export-v1`, `uleb(len) class`, `uleb(len) method`, the function's CID. The class name is a binary internal name (segments of ASCII letters, digits, `_` and `$`, not starting with a digit, joined by `/`), the method an ASCII Java identifier without `$` that is not `f` and digits, each at most 256 bytes; the native compiler implements it (ledger 0047-jvm-export-*, the reference does not); rejections are `XAX.JVM.EXPORT` (`JVM-EXPORT-CARRIER`, `-NAME`, `-CLASS`, `-DUPLICATE`, `-ENTRY`, `-TARGET`).
 
-Exported methods of a library class with linear memory hold the class lock, so Java threads may call them (ADR-516): `entry` and every exported method are `public static synchronized`, and the `f<index>` and `xax$` methods are `private`. After a trap in a library class, later calls may trap too. In an APK build, a class with linear memory has an `entry` that holds the class monitor around the function's code. Callback methods take no lock: a JVM interface callback does not reach the linear memory (`JVM-CALLBACK-LINEAR-MEMORY`).
+Exported methods of a library class with linear memory hold the class lock, so Java threads may call them (ADR-516): `entry` and every exported method are `public static synchronized`. The `f<index>` and `xax$` methods of every library class are `private` (ADR-528). After a trap in a library class, later calls may trap too. In an APK build, a class with linear memory has an `entry` that holds the class monitor around the function's code. Callback methods take no lock: a JVM interface callback does not reach the linear memory (`JVM-CALLBACK-LINEAR-MEMORY`).
 
 ### 20.1 Member declarations
 
