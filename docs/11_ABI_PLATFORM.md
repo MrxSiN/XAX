@@ -61,6 +61,7 @@
   - [17.6 Application icon (ADR-479)](#176-application-icon-adr-479)
   - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
   - [17.8 Bounded stack (ADR-499)](#178-bounded-stack-adr-499)
+  - [17.9 Proved termination (ADR-536)](#179-proved-termination-adr-536)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -762,6 +763,10 @@ A `windows-pe-subsystem-v1` carrier is an identity-only TARGET: the prefix, then
 ### 17.8 Bounded stack (ADR-499)
 
 An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member like the subsystem carrier. While a store holds one, `verify`, `resolve` and `build` reject every function with a `call.group_member`, `call.indirect` or `function.address` node (`XAX.BOUNDS.STACK`, rules `STACK-BOUND-RECURSION`, `STACK-BOUND-INDIRECT-CALL` and `STACK-BOUND-CALLBACK`). It holds for every target. The rules, what they guarantee and what they do not cover are in [ADR-499](../XAX_DECISIONS.md#adr-499--bounded-stack-a-program-can-declare-that-its-call-graph-is-finite-and-closed-issue-352-release-0060-2026-12-23).
+
+### 17.9 Proved termination (ADR-536)
+
+An `xax-terminates-v1` carrier is an identity-only TARGET, a module member like the one above. While a store holds one, `verify`, `resolve` and `build` reject every function for which the compiler finds no proof that each run of it ends (`XAX.BOUNDS.TERMINATION`): a recursion group, an indirect call, a cycle with two entries, or a loop without a counter that moves strictly toward a limit that stays the same. A rejection does not say that the function runs forever. Foreign calls and target operations are assumed to return. It holds for every target. The accepted loop forms and the assumptions are in [ADR-536](../XAX_DECISIONS.md#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25).
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
