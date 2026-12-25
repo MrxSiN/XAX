@@ -47,6 +47,8 @@ How it was made, without a generator of its logic:
 
 `../rotate.sh` keeps only the loops that run `xaxc`, the tools and the repository's scripts:
 
+- `signed`: the release record's signature and the committed seeds against the pins
+  ([`../../signature-tool`](../../signature-tool/README.md), ADR-533); `build` runs it first.
 - `build <n>`: derive the request (`request.sh`, which must equal the committed one), rebuild from the pinned seed
   to the first fixed point (at most three generations), cross-build the Windows seed with the fixed-point compiler
   from the Windows request (`request.sh` with the PE target since OI-70 WP6; `generate.sh`'s before), install both
