@@ -661,7 +661,9 @@ Unknown is not safe under a strict profile.
 
 Timing information is classified as semantic proof, target/platform guarantee, or cost estimate. Only the first two, plus explicit bounded environment assumptions, may support hard guarantees. Cost estimates MUST NOT be relabeled as guarantees.
 
-A build request MAY select the strict profile `restricted-v1` (ADR-470). It applies to the program's reachable closure
+A build request MAY select the strict profile `restricted-v1` (ADR-470) with a build profile whose verification level is
+2 or 3 ([ADR-540](XAX_DECISIONS.md#adr-540--restricted-v1-in-the-production-compiler-issue-353-oi-71-release-0062-2026-12-25)); a
+request whose level is above 3 rejects with `RESTRICTED-PROFILE`. The profile applies to the program's reachable closure
 after specialization, and each predicate rejects with its own rule:
 
 1. `RESTRICTED-RECURSION`: no `recursion_group`, group member function or `call.group_member` is reachable.
@@ -670,7 +672,9 @@ after specialization, and each predicate rejects with its own rule:
    cycle exits once it passes a constant limit, or the integer is the offset of a checked access to a fixed-extent view
    on every iteration. Further bound forms are added only by a later ADR; any other cycle rejects.
 3. `RESTRICTED-ALLOCATION`: an allocator operation (a call of a declaration with an allocator contract, or the growth
-   of a growable view) occurs only in the entry function and on no cycle. Releases are not restricted.
+   of a growable view) occurs only in the entry function and on no cycle. Releases are not restricted. A verifier that
+   cannot tell the growth of a growable view from its use counts every growable access; an operation whose lowering
+   allocates, such as an `xax-host-v1` argument member, counts too.
 4. `RESTRICTED-UNUSED-RESULT`: every result of `call.direct`, `call.foreign` or `call.indirect` whose type is `bits<N>`
    or a float type has a use.
 5. `RESTRICTED-INDIRECT`: no `call.indirect` is reachable, and `function.address` occurs only with a code-entry result
@@ -678,7 +682,9 @@ after specialization, and each predicate rejects with its own rule:
 
 The profile inserts no runtime mechanism and changes no meaning: a program it accepts runs as it does without the
 profile. A backend that would introduce recursion, an unbounded cycle or an allocation into a program built under the
-profile MUST reject instead.
+profile MUST reject instead. The production compiler checks the profile from release 0062 and rejects it with
+`RESTRICTED-PROFILE` for a target outside x86-64, AArch64, RISC-V, wasm32 and SPIR-V; the reference verifier does not
+check it ([OI-71](XAX_OPEN_ISSUES.md#oi-71--the-restricted-profile-restricted-v1)).
 
 A program MAY declare the strict profile `wrap-intent-v1` by a module member: a `TARGET` object without references whose
 identity is `xax-wrap-intent-v1` ([ADR-529](XAX_DECISIONS.md#adr-529--the-wrap-intent-profile-is-declared-by-the-program-and-the-adr-498-lowerings-have-a-conformance-test-issue-349-release-0062-2026-12-25)). The declaration is part of the program's
