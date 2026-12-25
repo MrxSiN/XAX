@@ -5756,3 +5756,29 @@ merged in BBC (#38) and XAX-MCP (#17). Release 0061 is validated on `release/006
   2. The rest of #300 (browser, 1.08x to 1.12x) and #301 (RTX 3060, 1.04x), if the owner wants a lead there.
   3. #502 and the other open issues, the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX. OI-71
      belongs to release 0070.
+
+## Release 0062 in progress — 2026-12-25
+
+Release 0062 is open on `release/0062` (60dba204). Nothing is rotated and no release pull request exists. The pinned seed
+is still 0061's. The owner moved restricted-v1 (#353, OI-71) from release 0070 into this release.
+
+- Merged into `release/0062`:
+  - #528: blocks are merged once and loops keep their own member list (#502). The compiler's build of itself takes
+    50.86 s of user time instead of 89.77 s (MEASURED, 5 samples per arm, outputs identical).
+  - #529: verifier comparison (#348, ADR-538), wider contract proofs (#356, ADR-534), protocol and actuator tests (#458,
+    #462, ADR-537).
+- In work, not pushed: driver batches for #349 (ADR-529), #456 and #460 (ADR-536), #457 (ADR-535), #519, #520, verifier
+  hardening and ADR-528; a signature tool for #354 (ADR-533); a thread library for #350 (ADR-530). #351, #352 and #353 are
+  unfinished.
+- Checks still owed:
+
+  | Check | Label |
+  |---|---|
+  | `test_xax_selfhost_evolution` with the #502 compiler | NOT RUN to the end: it timed out twice, with no failure seen |
+  | Full suite on the candidate seed, Windows runs, rotation | NOT RUN |
+
+- Next, in order:
+  1. Finish #520, then rebase every batch onto one driver and commit the driver once, in one pull request.
+  2. Finish #351, #352 and #353. The loop analysis of #456 goes in before #353.
+  3. #299 to #301, the full suite on the candidate seed, the rotation and the release pull request.
+  4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
