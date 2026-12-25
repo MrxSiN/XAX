@@ -767,6 +767,7 @@ An `xax-bounded-stack-v1` carrier is an identity-only TARGET, a module member li
 ### 17.9 Proved termination (ADR-536)
 
 An `xax-terminates-v1` carrier is an identity-only TARGET, a module member like the one above. While a store holds one, `verify`, `resolve` and `build` reject every function for which the compiler finds no proof that each run of it ends (`XAX.BOUNDS.TERMINATION`): a recursion group, an indirect call, a cycle with two entries, or a loop without a counter that moves strictly toward a limit that stays the same. A rejection does not say that the function runs forever. Foreign calls and target operations are assumed to return. It holds for every target. The accepted loop forms and the assumptions are in [ADR-536](../XAX_DECISIONS.md#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25).
+The size report gives the bound for x86-64 ([ADR-462](../XAX_DECISIONS.md#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)) and for static AArch64 ELF executables ([ADR-532](../XAX_DECISIONS.md#adr-532--the-size-report-gives-a-stack-bound-for-static-aarch64-elf-images-issue-352-release-0062-2026-12-25)). The other AArch64 outputs have none. Neither bound counts the stack that foreign functions use.
 
 ## 18. wasm32 WASI slice (2026-10-02)
 
