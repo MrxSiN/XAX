@@ -51,6 +51,7 @@ ROW = 12  # report words per function (ADR-462)
 B32 = X.bits_type(32)
 FIXTURES_0061 = Path(__file__).resolve().parents[1] / "bootstrap/evolution/native/0061"
 CONTROL_FLOW, WINDOW_LOOP = FIXTURES_0061 / "wasm-control-flow.xax", FIXTURES_0061 / "spirv-window.xax"
+SET_TEST = FIXTURES_0061.parent / "0062/wasm-set-test.xax"  # `x == constant` chains (ADR-543)
 
 
 def _request_root(reader) -> bytes:
@@ -866,7 +867,8 @@ class GeneralBuildTests(unittest.TestCase):
         cases = [wasm_case(rng, kind) for kind in ("wasi", "plain", "legacy") for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")))]
         cases += [x86_raw_case(rng) for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")) * 2)]
         cases += [aarch64_raw_case(rng, kind) for kind in ("legacy", "eligible", "general", "random") for _ in range(int(os.environ.get("XAX_RAW_TRIALS", "6")))]
-        programs = [("control-flow", X.StoreReader(CONTROL_FLOW.read_bytes()))]  # loops, traps and irreducible graphs
+        programs = [("control-flow", X.StoreReader(CONTROL_FLOW.read_bytes())),  # loops, traps and irreducible graphs
+                    ("set-test", X.StoreReader(SET_TEST.read_bytes()))]
         for reader, entry, target, name in cases:
             objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != target.cid)
             try:
@@ -882,6 +884,8 @@ class GeneralBuildTests(unittest.TestCase):
                 outcome = self.run_build(program.data)
                 if expected[0] == "image" and expected[1][:4] == b"\0asm":
                     self.assertEqual(outcome[0], "image", outcome)
+                    if name == "set-test":
+                        self.assertIn(b"\x49\x71", outcome[1])  # i32.lt_u i32.and: the chain became a set test (ADR-543)
                     pairs.append(((trial, name), outcome[1], expected[1]))
                     with mock.patch.object(WASM, "wasm_module", lambda *_args, **_kwargs: outcome[1]):
                         expected = _expected(program)

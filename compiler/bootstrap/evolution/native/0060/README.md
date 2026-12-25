@@ -390,7 +390,7 @@ member calls the generic code address `ptr<opaque<function>>`; `main` takes the 
 
 | Store | What the program does | `xaxc verify` |
 |---|---|---|
-| `foreign-boundary-callback-machine-only` | the callback takes a pointer to a `(bits32) -> (bits32)` function | accepts |
+| `foreign-boundary-callback-machine-only` | the callback takes a pointer to a `(bits32) -> (bits32)` function | accepts; refused from release 0062 ([ADR-541](../../../../../XAX_DECISIONS.md#adr-541--verifier-hardening-at-foreign-entry-types-and-at-entry-signatures-release-0062-2026-12-25)) |
 | `foreign-boundary-callback-parameter` | the same, with a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
 | `foreign-boundary-callback-result` | the callback returns a pointer to a function that takes and returns a resource | `FOREIGN-CALL-CODE-POINTER` |
 | `foreign-boundary-callback-through-pointer` | the callback takes a pointer to a pointer to such a function | `FOREIGN-CALL-CODE-POINTER` |

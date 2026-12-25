@@ -438,7 +438,10 @@ A foreign callback is a foreign entry type, not a call-interface pointer. A type
 or when it is a pointer, tuple, array or sum with an element type that reaches one; the input and output types of an
 interface are followed the same way, so a proof type behind a further call-interface pointer counts. An interface that
 lists a type the store does not hold is refused too, because that type cannot be classified. A call-interface pointer
-whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid.
+whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid under that rule.
+`function.address` also MUST NOT give a foreign entry type to a function with a parameter whose type reaches a code
+pointer: a call-interface pointer of any interface, a `code-entry:` pointer or `ptr<opaque<function>>`. A type reaches
+one through the elements of pointers, tuples, arrays and sums (the same code and rule, ADR-541).
 
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 
@@ -483,6 +486,27 @@ The compiler MUST distinguish type equality, semantic-domain equivalence, repres
 Safe reinterpretation requires proof of extent, alignment, destination-valid bit patterns, and preservation of pointer/resource/effect/function contracts. Raw reinterpretation may waive only explicitly named obligations.
 
 Ranges, known bits, nonzero facts, alignment, active variants, and similar refinements are verifier/optimizer proof facts in v0.1, not general runtime-distinct refinement types.
+
+### 4.9 Secret bits
+
+`secret<bits<N>>` (type form 12, [ADR-531](XAX_DECISIONS.md#adr-531--the-native-verifier-checks-secret-bits-values-issue-351-release-0062-2026-12-25)) is `bits<N>` marked as secret. Its body is the form and then `N` as the `bits<N>` body encodes it, and its only reference is that `bits<N>` type; it wraps
+nothing else. It has the width of `bits<N>` and a distinct identity, so a secret value and a public one never stand for each other in an operand pair, a block argument, a call argument or a result. A type that references a secret type, directly or through other types (a pointer, tuple, sum or array), is secret too.
+
+A function's graph MUST obey these rules. Every operation not named in `SECRET-FLOW` or `SECRET-CALL` rejects a secret operand.
+
+| Rule | Statement |
+|---|---|
+| `SECRET-FLOW` | `add.wrap`, `sub.wrap`, `bit.and`, `bit.or`, `bit.xor`, `rotate.right`, `int.truncate`, `int.zero_extend` and `int.compare` take secret operands; every result is then secret (`secret<bits<1>>` for a comparison). Declassification is the one exception. |
+| `SECRET-BRANCH` | A `cbr` condition is public. |
+| `SECRET-RESULT` | A function returns no secret value. |
+| `SECRET-CALL` | `call.direct` takes a secret argument where the callee's parameter has that exact type. `call.indirect`, a recursion-group call and `call.foreign` take none. |
+| `SECRET-MEMORY` | No memory or pointer operation takes a secret operand: not as a value, an offset, a length or a pointer. |
+| `SECRET-OP` | No other operation takes a secret operand; this includes multiplication, division, remainder, floating-point conversion and aggregate construction. |
+
+`int.zero_extend` between `bits<N>` and `secret<bits<N>>` of the same width is valid: public to secret conceals a value, secret to public declassifies it. Declassification is the only way from a secret value to a public one. A widening `int.zero_extend` or an `int.truncate` of a
+public value to a secret type is valid under the ordinary width rules and conceals too.
+
+These are source rules. They make no statement about the instructions a backend emits, their timing or the data a processor keeps: no constant-time property is claimed.
 
 ## 5. Memory, pointers, ownership, and resources
 
@@ -572,6 +596,14 @@ Resource acquisition, transfer, state transition, split/join where supported, re
 A linear resource MUST reach exactly one allowed terminal transfer/release on every terminating path unless transferred out. An affine resource may be discarded only by an explicit kind-approved operation. No implicit RAII destructor exists.
 
 A resource type may be **contract-owned** ([ADR-503](XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)). Such a type is linear and has no other flag. The generic resource operations MUST NOT make a value of it, move a value of it to another state or type, or release, discard, split or join one; a transfer at the same type is allowed. Only a target operation whose contract names the contract-owned kind and state, or a call whose declared interface returns the type, yields a value of it. Through a target operation the value keeps its instance, and its exact type while the state is unchanged.
+
+A function that a build request names as its entry MUST NOT take or return a linear resource (a resource type without
+the affine flag) other than a heap view (resource kind 257, state 1 or 2, with only the releasable flag, no transitions
+and an extent), and MUST return each heap view type as many times as it takes it. A function that a `TARGET` export
+carrier names (`android-export-v1`, `windows-pe-export-v1`) MUST NOT return more values of a linear resource type than it
+takes parameters of that type; its foreign caller supplies the parameters. Both refusals are `XAX.RESOURCE.CONTRACT`,
+`RESOURCE-ENTRY-SIGNATURE` (ADR-541). These rules do not limit effect values, affine resources, other functions, or a
+package's build entry that no build request in the store names.
 
 ## 6. Effects, calls, and errors
 
