@@ -75,7 +75,8 @@ $t/wndclass.exe; echo $?
 EXECUTED 2026-12-23, Linux x86-64, the 0059 Linux seed: the six batches apply, `verify` gives the table's results, and
 the reference gives the same verdicts and rules. The seed's PE is 2,560 bytes, SHA-256
 `ebad8e85d0396b55e7dab93493961c0b2a1649266fa2a19ed13ae0549cbb7b75`, equal to the reference's; it exits 54 under Wine
-9.0 with Xvfb. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test runs these stores.
+9.0 with Xvfb. NOT RUN: Windows ([run 2026-12-24](#windows-phone-and-gpu-runs-2026-12-24)). No automated test ran these stores then;
+`compiler/tests/test_xax_protocol.py` does since ADR-537.
 
 ## Ledger 0060-packed-container: the container buffer packed eight bytes to a word (ADR-496, issue #333)
 
