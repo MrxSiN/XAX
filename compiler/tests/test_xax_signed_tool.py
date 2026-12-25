@@ -223,10 +223,18 @@ class SignedToolTests(unittest.TestCase):
             with (root / "seed" / "xaxc-linux-x86_64").open("ab") as handle:
                 handle.write(b"\0")
 
+        def candidate(root):
+            seed(root)
+            with (root / "RELEASES").open("ab") as handle:
+                handle.write(b"candidate 9999 ledger=x\n")
+
         for change, message in ((record, "release signature check FAILED"), (seed, "not the pinned release")):
             done = self.rotate(change)
             self.assertEqual(done.returncode, 1, done.stderr)
             self.assertIn(message, done.stderr)
+        done = self.rotate(candidate)
+        self.assertIn(done.returncode, (GOOD, UNSIGNED), done.stderr)
+        self.assertIn("a candidate is open", done.stderr)
 
 
 if __name__ == "__main__":

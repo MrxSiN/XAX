@@ -53,14 +53,15 @@ signed() {  # the last validated release's record carries the signer's signature
     2) echo "rotate.sh: WARNING: the last validated release is NOT SIGNED YET; only an earlier one verifies (SECURITY.md)" >&2 ;;
     *) die "release signature check FAILED (status $signature): RELEASES, signing/ or allowed_signers is wrong" ;;
     esac
-    if [ "$(candidate)" != none ]; then
-        echo "rotate.sh: WARNING: a candidate is open; the committed seeds are not a pinned release and are not checked" >&2
-    else
-        [ "$("$r" id "$here/xaxc-linux-x86_64")" = "$("$r" pin "$bootstrap" x86_64-linux-elf-exec-v1)" ] \
-            || die "the Linux seed is not the pinned release's"
-        [ "$("$r" id "$bootstrap/windows/xaxc-windows-x86_64.exe")" = "$("$r" pin "$bootstrap" x86_64-windows-pe-v1)" ] \
-            || die "the Windows seed is not the pinned release's"
-    fi
+    case $(candidate) in
+    none)
+        for target in x86_64-linux-elf-exec-v1:"$here/xaxc-linux-x86_64" x86_64-windows-pe-v1:"$bootstrap/windows/xaxc-windows-x86_64.exe"; do
+            pin=$("$r" pin "$bootstrap" "${target%%:*}") || die "no pin for ${target%%:*}"
+            [ "$("$r" id "${target#*:}")" = "$pin" ] || die "the ${target%%:*} seed is not the pinned release's"
+        done ;;
+    "") die "the release state could not be read" ;;
+    *) echo "rotate.sh: WARNING: a candidate is open; the committed seeds are not a pinned release and are not checked" >&2 ;;
+    esac
     return $signature
 }
 
