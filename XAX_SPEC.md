@@ -438,7 +438,10 @@ A foreign callback is a foreign entry type, not a call-interface pointer. A type
 or when it is a pointer, tuple, array or sum with an element type that reaches one; the input and output types of an
 interface are followed the same way, so a proof type behind a further call-interface pointer counts. An interface that
 lists a type the store does not hold is refused too, because that type cannot be classified. A call-interface pointer
-whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid.
+whose interface reaches no proof type and a foreign entry type, whose interface has no proof values, stay valid under that rule.
+`function.address` also MUST NOT give a foreign entry type to a function with a parameter whose type reaches a code
+pointer: a call-interface pointer of any interface, a `code-entry:` pointer or `ptr<opaque<function>>`. A type reaches
+one through the elements of pointers, tuples, arrays and sums (the same code and rule, ADR-541).
 
 Prototype schema v1 stores exact input/output type references plus return/trap bounds in kind 11. Effect-domain bounds and resource/capability-bearing value requirements are reconstructed from the exact typed interface in the current prototype. There is no unknown/unbounded effect form. General indirect-call operations remain a later implementation step and MUST reference a verified bounded contract when introduced.
 
@@ -572,6 +575,14 @@ Resource acquisition, transfer, state transition, split/join where supported, re
 A linear resource MUST reach exactly one allowed terminal transfer/release on every terminating path unless transferred out. An affine resource may be discarded only by an explicit kind-approved operation. No implicit RAII destructor exists.
 
 A resource type may be **contract-owned** ([ADR-503](XAX_DECISIONS.md#adr-503--a-target-or-platform-contract-can-own-a-resource-type-release-0060-2026-12-23)). Such a type is linear and has no other flag. The generic resource operations MUST NOT make a value of it, move a value of it to another state or type, or release, discard, split or join one; a transfer at the same type is allowed. Only a target operation whose contract names the contract-owned kind and state, or a call whose declared interface returns the type, yields a value of it. Through a target operation the value keeps its instance, and its exact type while the state is unchanged.
+
+A function that a build request names as its entry MUST NOT take or return a linear resource (a resource type without
+the affine flag) other than a heap view (resource kind 257, state 1 or 2, with only the releasable flag, no transitions
+and an extent), and MUST return each heap view type as many times as it takes it. A function that a `TARGET` export
+carrier names (`android-export-v1`, `windows-pe-export-v1`) MUST NOT return more values of a linear resource type than it
+takes parameters of that type; its foreign caller supplies the parameters. Both refusals are `XAX.RESOURCE.CONTRACT`,
+`RESOURCE-ENTRY-SIGNATURE` (ADR-541). These rules do not limit effect values, affine resources, other functions, or a
+package's build entry that no build request in the store names.
 
 ## 6. Effects, calls, and errors
 

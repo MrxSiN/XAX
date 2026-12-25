@@ -112,3 +112,43 @@ and restricted batches in that order; the compiler is the pinned 0061 seed's bui
 
 NOT RUN: any AArch64, RISC-V, wasm32 or SPIR-V program under the profile; only their verdicts follow from the same graph
 rules.
+
+## Entry types and entry results (ADR-541)
+
+## Entry types and entry signatures (ADR-541)
+
+[`test_entry_signatures.py`](../../../../tests/test_entry_signatures.py) runs these stores. "Entry type" is the foreign
+entry type that `function.address` gives a function; "entry" is the function a build request names.
+
+| Store | What it has | Verdict |
+|---|---|---|
+| `entry-type-plain` | entry type over a `bits<64>` parameter | accepted |
+| `entry-type-data-pointer` | a data pointer parameter | accepted |
+| `entry-type-tuple` | a tuple of `bits<64>` | accepted |
+| `entry-type-code-pointer-result` | a result that is a code pointer, no such parameter | accepted |
+| `entry-type-code-pointer` | a call-interface pointer parameter | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-type-second-parameter` | the same, as the second parameter | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-type-code-pointer-behind-pointer` | a pointer to a call-interface pointer | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-type-code-pointer-in-tuple` | a tuple that holds one | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-type-entry-address` | a `code-entry:` pointer parameter | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-type-opaque-function` | a `ptr<opaque<function>>` parameter | `FOREIGN-CALL-CODE-POINTER` |
+| `entry-result-effects` | the entry takes an effect and returns it | accepted, exit 0 |
+| `entry-result-affine` | a new affine resource | accepted, exit 0 |
+| `entry-result-library` | a new linear resource from a package entry that no build request names | accepted, exit 0 |
+| `entry-view-returned` | the entry takes a heap view and returns it | accepted |
+| `entry-result-member` | a module member that nothing names as entry or export | accepted |
+| `entry-result-export-received` | a Windows export that returns what it took | accepted |
+| `entry-result-fresh` | a new contract-owned resource | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-result-releasable` | a new releasable resource that is not affine | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-result-doubled` | the one it took and a new one of the same type | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-result-group-fresh` | a recursion group member as entry; returns a new one | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-result-export-android` | an Android export that returns a new one | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-result-export-windows` | a Windows export that returns a new one | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-takes-resource` | the entry takes a contract-owned resource and returns it | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-takes-resource-group` | the same, the entry a recursion group member | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-view-handed-away` | the entry takes a heap view and does not return it | `RESOURCE-ENTRY-SIGNATURE` |
+| `entry-view-other-form` | the same kind without the heap view's flags | `RESOURCE-ENTRY-SIGNATURE` |
+
+`../0060/foreign-boundary-callback-machine-only`, accepted in release 0060, is now `FOREIGN-CALL-CODE-POINTER`.
+
+The stores are Python reference builds. The rules are in the native verifier only (ADR-405).
