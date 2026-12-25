@@ -5782,3 +5782,39 @@ is still 0061's. The owner moved restricted-v1 (#353, OI-71) from release 0070 i
   2. Finish #351, #352 and #353. The loop analysis of #456 goes in before #353.
   3. #299 to #301, the full suite on the candidate seed, the rotation and the release pull request.
   4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
+
+## Release 0062: safety changes in the driver — 2026-12-25
+
+Release 0062 is still open on `release/0062` (b21562ca). Nothing is rotated and no release pull request exists. The pinned
+seed is still 0061's.
+
+- Merged into `release/0062` since the section above: #531, #533 (#519), #532 (#354), #534 (#520, ADR-542), #536 (rotate
+  tool test), #535 (#349), #537 (#456, #460), #538 (#457), #539 (#353).
+- Open or pushed, to be merged in this order, one driver change each:
+
+  | Branch | Content | State |
+  |---|---|---|
+  | `safety-352-int` | Stack bound for static AArch64 executables (#352, ADR-532) | #540, checks pending |
+  | `entry-rules-int` | Verifier hardening at entries (ADR-541) | Pushed, no pull request |
+  | `safety-351-int` | Secret bits values (#351, ADR-531) | Pushed, no pull request |
+  | `safety-350` | Thread library (#350, ADR-530), no driver change | Reviewed, not pushed |
+  | `wasm-0062` | One set test for a chain of equalities (#299, #300, ADR-543) | Pushed without its driver change; NOT reviewed |
+
+- Checks, all on Linux x86-64 (WSL 2):
+
+  | Check | Label |
+  |---|---|
+  | The compiler with every change up to `entry-rules-int` rebuilds itself to the same bytes (`66fda2f8…`) | EXECUTED |
+  | Feature tests of #349, #352, #353, #456, #457 and #520 with the compiler up to `safety-352-int` | EXECUTED, all passed |
+  | Driver `edit` and `verify` with `safety-351-int` | EXECUTED, accepted; its own C2 = C3 on that store by the worker only |
+  | Suite with the candidate in the seed's place, up to `entry-rules-int` | Stopped at 201 test files. 7 files failed: 6 on release state, 1 on a verdict that ADR-541 changes |
+  | Full suite on the final candidate, Windows runs, rotation | NOT RUN |
+
+- With the rotation: `test_jvm_jars` needs its prepared change, `test_xax_foreign_boundary_verdicts` must expect
+  `foreign-boundary-callback-machine-only` to be refused, and `full_selfhost_evidence.json` is regenerated.
+- Next, in order:
+  1. Merge the branches in the table; review #299 and #300 first.
+  2. Finish the GPU change for #301. It was stopped before its compiler was built.
+  3. Full suite on the candidate, rotation, benchmark runs on an idle PC, release pull request.
+  4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
+  5. Issue comments, the #358 table and #502.
