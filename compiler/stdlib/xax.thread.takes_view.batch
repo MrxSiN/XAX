@@ -1,0 +1,21 @@
+R 962c5f08dad4c68af6df93a7bafbddfa5e55c61d7fbe750b3c6739fb6167e881
+F4
+define @v0
+object 4 0x0108
+end
+define @v1
+object 4 0x0202000301 bde1d3a507d1213c65b51c2a97f8f3259142fa8be649ad26b9ced2d18c5c410d
+end
+define @v2
+object 4 0x04810201040800
+end
+define @bad
+(T0,T1,T2,T3)->(T0,T1,T2,T3)
+B0(P0:T0,P1:T1,P2:T2,P3:T3)
+ret P0 P1 P2 P3
+T0 bits64
+T1 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T2 form4 d7a927455672d21b372732837a8e76f759462732ca2bcc8fde5803a2987a22ed
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+replace F4 @bad

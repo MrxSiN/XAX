@@ -113,6 +113,62 @@ row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: t
 built from one protocol declaration, and typestate through callbacks
 ([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
 
+## `xax.thread`
+
+Threads and one mutex for Linux x86-64 through `libc.so.6` and system calls
+([ADR-530](../../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
+A program that uses it builds for `x86_64-linux-elf-dynexec-v1`. No verifier rule is new.
+
+A **thread function** is `(bits<64>) -> bits<64>`, taken as a `code-entry:sysv-x86_64-c` address. Its result is ignored.
+An **agent** is a linear value that orders one thread's calls: `begin` makes it, every call takes and returns it, `end`
+takes it. A **cell** is a mutex that holds one 8-byte value in a pipe; `lock` and `unlock` copy the value, so no memory
+is shared.
+
+| Export | Takes | Gives |
+|---|---|---|
+| `begin` | none | agent |
+| `end` | agent | none |
+| `new` | value, agent | cell handle, agent |
+| `lock` | cell, agent | value, a linear held lock, agent; blocks while another activation holds the lock |
+| `unlock` | cell, value, held lock, agent | agent |
+| `both` | thread function, argument, thread function, argument, agent | agent, after both threads have returned |
+
+`both` starts two threads and joins them before it returns, so no thread handle is an XAX value and no thread outlives
+the call. A thread function may call `both` again. Any failed call ends the process with status 134.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.thread.harness.xax` | `xax.thread.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `962c5f08…`; exit 0 |
+| `xax.thread.xax` | the harness's six library functions, packaged by `xax_build.package` | harness | root `a9f989da…`; verify accepts |
+| (not committed) | `xax.thread.<breach>.batch` on the harness | `962c5f08…` | `xaxc verify` rejects with the rule below |
+
+The harness starts two threads that each start two workers. Every worker adds `2^32` to the cell, waits until all four
+have arrived, and then adds 1 a thousand times. The exit status is 0 when the cell ends at `4 * 2^32 + 4000`.
+
+| Breach | What the program tries | Rule |
+|---|---|---|
+| `takes_view` | a thread function with a heap view and its memory | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+| `takes_lock` | a thread function with a held lock | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+| `returns_lock` | a thread function that returns a held lock | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+| `takes_pointer` | a load through a pointer received as the argument | `MEMORY-PROVENANCE-PROVEN` |
+| `no_unlock` | a path that returns with the lock held | `RESOURCE-LINEAR-CONTINUATION` |
+| `unlock_twice` | two unlocks for one lock | `RESOURCE-LINEAR-CONTINUATION` |
+| `release_lock` | `resource.release` of a held lock | `RESOURCE-TERMINAL-ALLOWED` |
+| `forge_lock` | `resource.acquire` of a held lock | `RESOURCE-ACQUIRE-ALLOWED` |
+| `internal_address` | `both` with the address of a function that is not a foreign entry | `GRAPH-CALL-CONTRACT` |
+
+`tests/test_xax_thread.py` runs these with the pinned Linux seed.
+
+A thread function has the shape above. The type of its address does not record the shape, and the guarantee covers
+only this one.
+
+Trusted: the foreign declarations, glibc's `pthread_create` and `pthread_join`, and the kernel's pipe (one reader gets
+the one value; its writes of 8 bytes are not split).
+Not checked: a held lock is not tied to its cell, so `unlock` of another cell is accepted and breaks mutual exclusion
+for both cells; a cell handle is an integer, so a program can pass one that names no cell (it reads or writes that file
+descriptor, not memory). No deadlock freedom: a second `lock` of a held cell blocks forever. A program's own foreign
+declarations, raw access and exposed addresses are outside every guarantee here.
+
 ## `xax.actuator.interlock`
 
 An interlock for one actuator on Linux x86-64 (the physical subset of
