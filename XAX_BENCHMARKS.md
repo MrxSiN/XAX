@@ -99,6 +99,8 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.47 Windows `chains` with a deeper prefetch and a rotated walk (declared 2026-12-23, issue #298)](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298)
     - [15.48 Compiler memory with the packed container buffer (declared 2026-12-23, issue #333)](#1548-compiler-memory-with-the-packed-container-buffer-declared-2026-12-23-issue-333)
     - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
+    - [15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)](#1550-the-chains-wasi-browser-and-gpu-runs-again-with-the-release-0061-compiler-declared-2026-12-25-issues-298-299-300-and-301)
+    - [15.51 Results of the runs with the release 0061 compiler (MEASURED 2026-12-25, issues #298, #299, #300 and #301)](#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1680,6 +1682,77 @@ changes.
   `windows_chains/samples_r4_run1.txt` and `_run2.txt`; `wasi_jsonmin_evidence.json` and `_run2.json`;
   `web_jsonmin_evidence.json` and `_run2.json`; `vulkan_gpu_fingerprint_rtx3060_run1.json`, `_run2.json`,
   `vulkan_gpu_fingerprint_radeon_run1.json` and `_run2.json`.
+
+#### 15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)
+
+Declared before any cited run (ADR-430 (5)). Section 15.49 stands as recorded. These runs repeat its four benchmarks
+because the compiler changed. Workloads, arms, baselines, protocols, roles, verdicts and commands are those of
+[§15.47](#1547-windows-chains-with-a-deeper-prefetch-and-a-rotated-walk-declared-2026-12-23-issue-298) and §15.0e to
+§15.0g, except for the following.
+
+- **Compiler under test.** The release 0061 seeds: the Windows seed after its rotation. It has ADR-525 (Wasm blocks and
+  loops), ADR-526 (SPIR-V loops written twice) and ADR-527 (placement of short loops in PE images). The `xax` arms are
+  built with it from the same inputs as in §15.49.
+- **GPU sample.** One timestamp pair covers 256 dispatches of the arm with a compute-to-compute barrier between them
+  (the [host](compiler/benchmarks/vulkan_gpu/README.md) since 2026-12-25), not one: the RTX 3060's timestamps step by
+  1.024 us, a fifth of one dispatch. A sample is the pair's difference divided by 256. It applies to all arms.
+- **`chains` placements.** The slot rule is unchanged: the smallest `k` for each slot of the first `prefetcht0`. The
+  baselines keep their four pads.
+- **Evidence files** (`compiler/benchmarks/`): `windows_chains_r4_<date>_run1.json` and `_run2.json`;
+  `wasi_jsonmin_0061_run1.json`, `_run2.json`; `web_jsonmin_0061_run1.json`, `_run2.json`;
+  `vulkan_gpu_fingerprint_0061_<rtx3060|radeon>_run1.json`, `_run2.json`.
+- **Known before the runs** (diagnostics made while the compiler was changed, not cited): WASI and browser `jsonmin`
+  came within about 10% of the C baseline, the Radeon kernel within about 2% and the RTX 3060 kernel within about 5% of
+  GLSL without checks. A leadership verdict is therefore not expected for these three.
+- **NOT RUN.** Every cited run.
+
+**Result:** [§15.51](#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301).
+
+#### 15.51 Results of the runs with the release 0061 compiler (MEASURED 2026-12-25, issues #298, #299, #300 and #301)
+
+The runs declared in §15.50, each made twice in one session on the owner's PC (Windows 11 Pro 10.0.26300, Ryzen 9
+5900HS, 40 GB, mains power, "Balanced" plan) with WSL shut down and no build or suite running. Other programs were open:
+the CPU load read for five seconds before each run averaged 3% to 18% (`load_before` in each file), more than in §15.49.
+Every output was correct and every process exited 0. No run was repeated or dropped. The verdicts are `xax_verdict`'s,
+computed from the committed files. The compiler is the release 0061 Windows seed (`8490916f…`).
+
+**Windows `chains` passes in both runs.** The other three do not pass a leadership verdict, as §15.50 expected, but the
+large gaps of §15.49 are gone. No replacement level changes: `windows-x86_64-pe` still lacks R5, and levels are cumulative.
+
+| Workload | Run | `xax` median | Fastest baseline, median | Ratio | §15.49 | One-sided p | Verdict (ADR-430) |
+|---|---:|---:|---|---:|---:|---:|---|
+| Windows `chains` | 1 | 74.79 ms | `gcc-O2-soa`, 78.38 ms | 0.954 | 0.985 | 0.002 | pass |
+| | 2 | 69.59 ms | `gcc-O3-soa`, 72.77 ms | 0.956 | 0.989 | < 0.000001 | pass |
+| WASI `jsonmin` | 1 | 62.74 ms | `clang_wasi`, 62.18 ms | 1.009 | 2.67 | 0.91 | fail: the samples give role parity |
+| | 2 | 62.51 ms | `clang_wasi`, 59.96 ms | 1.043 | 2.66 | 1 | fail: as run 1 |
+| Browser `jsonmin` | 1 | 32.92 ms | `clang_emscripten`, 29.52 ms | 1.115 | 4.22 | 1 | fail |
+| | 2 | 30.92 ms | `clang_emscripten`, 28.64 ms | 1.079 | 4.20 | 1 | fail |
+| GPU kernel, RTX 3060 | 1 | 3.572 µs | `c-glslang_opt`, 3.428 µs | 1.042 | 1.00 | 1 | fail |
+| | 2 | 3.604 µs | `c-glslang`, 3.456 µs | 1.043 | 1.00 | 1 | fail |
+| GPU kernel, Radeon | 1 | 26.56 µs | `dxc`, 26.30 µs | 1.010 | 3.61 | 0.73 | fail |
+| | 2 | 26.10 µs | `c-glslang`, 25.74 µs | 1.014 | 3.45 | 0.78 | fail |
+
+- **`chains`.** Medians per placement, in ms:
+
+  | Arm | Run 1 | Run 2 |
+  |---|---|---|
+  | `xax`, slots 0 to 3 | 75.6, 74.1, 75.6, 74.8 | 68.6, 69.2, 70.3, 69.6 |
+  | `gcc-O2-soa`, pads 0, 16, 32, 48 | 75.7, 78.3, 80.7, 78.8 | 71.7, 73.8, 74.2, 71.9 |
+  | `gcc-O3-soa`, pads 0, 16, 32, 48 | 75.9, 82.5, 81.5, 78.8 | 71.6, 73.0, 73.9, 71.7 |
+
+  The four XAX placements differ by at most 1.7 ms, because ADR-527 gives the walk loop the same place in each. In run 1
+  the lead over gcc's best placement alone is under 2%, and that run was noisier: the plain `gcc-O3` arm took 155 ms in it and
+  101 ms in run 2. `xax` is 0.75x and 0.77x `rustc-O3`. The XAX binaries are `k` = 0, 1, 6 and 2.
+- **WASI.** Without the `null` arm's 39.7 and 38.2 ms, `xax` is 1.02x and 1.12x clang. Peak working set: `xax` 53 MiB, both
+  baselines 60 MiB. Module: `xax` 9,863 bytes (38,697 in §15.49), clang 27,873, rustc 51,043.
+- **Browser.** Chrome 159. The whole page takes 0.62 and 0.57 s with `xax`, 0.64 and 0.58 s with Emscripten. Page and
+  scripts: `xax` 12,453 bytes, Emscripten 24,295, wasm-bindgen 33,476. Linear memory as in §15.49.
+- **GPU.** With 256 dispatches in one sample the RTX 3060 separates the arms: §15.49's 1.00 came from its timestamp steps, so
+  1.04 is not a regression. On the Radeon no baseline is significantly faster than `xax`. A sample now includes a barrier for
+  each dispatch, so its times do not compare with §15.49's. The XAX kernel checks every access; the baselines check none.
+- **NOT RUN.** Firefox; any other machine.
+- **Evidence** (`compiler/benchmarks/`): the files named in §15.50, dated 2026-12-25 for `chains`, whose raw samples are
+  `windows_chains/samples_r4_0061_run1.txt` and `_run2.txt`.
 
 ## Part III — Host setup
 

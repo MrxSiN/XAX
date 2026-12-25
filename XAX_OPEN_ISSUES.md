@@ -3339,6 +3339,12 @@ ADR-501 added a deeper prefetch and did not adopt loop rotation. The declared co
 placements: the pooled XAX median is 0.985x and 0.989x the fastest gcc twin, and only the first run is significant, so
 the workload does not pass and this record stays open. Placement still moves both sides by more than that.
 
+#### Declared run with the placement rule (2026-12-25, release 0061)
+
+ADR-527 puts short loops of PE images at offset 32 of a 64-byte line. The declared comparison ([`XAX_BENCHMARKS.md` §15.51](XAX_BENCHMARKS.md#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301))
+passes in both runs over four placements of each arm: 0.954x and 0.956x the fastest gcc twin. The last closure criterion
+is met. The other two were not checked again, so this record stays open.
+
 #### Static comparison with the 0043 seed (2026-11-26)
 
 No timing; Windows 11, `llvm-objdump` of `chains.exe` beside `gcc -O2 chains_soa.c`.
@@ -3446,7 +3452,7 @@ rounds, rotating order; 1,048,576 lookups and 9,437,420 steps per run.
 
 - [ ] Native transactions (with the reference following) for the slot rule at least.
 - [ ] The workload batch without its two workarounds.
-- [ ] A recorded comparison in which the XAX arm leads every arm including `chains_soa.c`, repeated over more than one placement of each arm.
+- [x] A recorded comparison in which the XAX arm leads every arm including `chains_soa.c`, repeated over more than one placement of each arm.
 
 ### References
 

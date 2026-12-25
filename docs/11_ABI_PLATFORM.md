@@ -777,6 +777,8 @@ The family lowers the `xax-host-v1` memory members (§19.2b) with `memory.grow` 
 
 Target `wasm32-wasi-v1` adds `call_foreign` under the `wasm32-import` ABI: a declaration's `library` is the wasm import module and its `name` the field. Value types follow the wasm32 general profile (pointers are i32 linear-memory addresses). The module exports `_start` and `memory`; the entry takes and returns no machine values; termination is the program's explicit `proc_exit`. The WASI host is a platform-required runtime (UR-002); no JavaScript glue is generated or required.
 
+Control flow ([ADR-525](../XAX_DECISIONS.md)). Every module of the Wasm family writes a function whose control-flow graph is reducible with nested `block`, `loop` and `if`, and any other function as one loop over block numbers. The two forms have the same results, traps, host calls and memory. The number, order and use of a function's locals are not part of the contract.
+
 Bounded package: `xax_platform.wasi_preview1_api` (`args_sizes_get`, `fd_write`, `proc_exit`). `fd_write` iovec buffer words are exposed addresses (`pointer_address`, ADR-081); its declaration takes the buffer storage's memory effect as a second memory input/output so the buffer cannot end before the call. APIs that need provenance-carrying pointers reloaded from memory wait on OI-37.
 
 ## 18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)
@@ -937,6 +939,12 @@ Control flow ([ADR-515](../XAX_DECISIONS.md)). A graph in the structured class i
 
 Each loop is entered through a selection that every live invocation takes, so no value computed in the loop dominates
 the code after it. Both lowerings keep values in Function variables and have the same bindings, traps and race rule.
+
+Checked accesses in loops ([ADR-526](../XAX_DECISIONS.md)). A structured loop with no loop inside it, a header test
+`counter < bound`, a counter that moves by multiples of 4 and a bound that is fixed in the loop is written twice when
+its body has 4-byte accesses at the counter. A test before the loop picks the copy without those checks when the
+counter is a multiple of 4 and the bound lies within every view they read or write. Otherwise the checked loop runs.
+Buffers, status word and the access that traps are the same either way.
 
 ## 24. Concurrent and reentrant entry (ADR-504)
 

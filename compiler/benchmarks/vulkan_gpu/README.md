@@ -60,6 +60,9 @@ uses these files; its commands and the link to its result are there.
   descriptor sets (one output and one status buffer for each arm, one shared input); records one command buffer for each
   rotation of the arms; runs 256 warm-up and 31 timed rounds; checks every arm's output; writes the report; and destroys
   every Vulkan object it created. On a failed step it ends without destroying them.
+  Since 2026-12-25 each timestamp pair covers 256 dispatches of the arm, with a compute-to-compute barrier between
+  them, because one dispatch took five ticks of the RTX 3060's 1.024 µs timestamp clock. Divide a sample by 256 for one
+  dispatch. XAX_BENCHMARKS.md 15.49 used the one-dispatch host of commit `cc1628a0`.
 - `vkbench_device1.batch`: one `const` edit of the host store: device index 1.
 - `null_kernel.batch`: the kernel's bindings and launch adapter with an empty body (the null arm).
 - `hash_records.comp`, `hash_records.hlsl`: the baseline arms. They are GLSL and HLSL because they stand for the vendor
@@ -101,3 +104,7 @@ EXECUTED 2026-12-24, Windows 11 Pro 10.0.26300, correctness only:
 
 NOT RUN: any timing (no timestamp value is reported or used), Vulkan validation layers (not installed), so object
 destruction is checked only by the run ending with status 0.
+
+EXECUTED 2026-12-25, the 256-dispatch host, Windows 11 Pro 10.0.26300, correctness only: built with the Windows seed
+(11,776 bytes, device 0 `2218762c…`, device 1 `ebb5fb5b…`), exit 0 on both devices, so every arm's output and status
+word passed the host's check. The arms were the seed's `xax`, three scratch GLSL variants built with glslang, and `null`.

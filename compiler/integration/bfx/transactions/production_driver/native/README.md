@@ -371,3 +371,28 @@ results count for nothing.
 
 NOT RUN: Android artifacts on a device, the JNI forms from Java, and the ThreadsHideAds programs (their sources are not
 in BBC).
+
+## Release 0061: Wasm control flow, SPIR-V loops, short-loop placement (2026-12-25)
+
+Release 0061's four driver transactions follow with `rebuild.sh`, in ledger order: `0061-wasm-local-reuse`,
+`-wasm-structured`, `-spirv-versioned-loops` and `-short-loop-placement`. The x86-64 twin of the last changes a store
+BBC does not hold. None names BBC's entry, so every batch applied whole, to `bbc.xax` and to its request, with the
+release's Linux seed as `XAXC`. EXECUTED, Linux x86-64: both pass `xaxc verify` (`bbc.xax` `ff722dc9…`, 79,289,855
+bytes; `bbc_request.xax` `a3ff21b3…`, 79,290,164 bytes).
+
+EXECUTED, Windows 11: the release's Windows seed (`0061`, `8490916f…`) builds `bbc.exe` `212e53be…` (29,309,440 bytes)
+from the request. Against the 0060 `bbc.exe` `2f97897d…`, built again from 0060's request with 0060's seed:
+
+- All 132 `bind` outputs are equal (BBC's 11 `.bf` files, the six targets, `-O0` and `-O1`).
+- Of BBC's four `tests/*.bf` compiled at `-O1` for the six targets, the 16 Android artifacts are equal. The 8 Windows
+  ones differ, because ADR-527 moves short loops: instruction by instruction, each has the same instructions, jump
+  targets and constant data, and only filler differs. The four `windows-x86_64` programs give the same output and exit
+  status as before.
+- BBC's check tool, `tools/xax_bbc_check_windows.xax` built by the same seed, gives for `windows-x86_64` 186 of 186
+  compiles, every run with the expected output and exit status, and 5 of 5 error paths. A program that does nothing
+  stood in for `adb`, so its Android run results count for nothing.
+- With `--cells int32`, all 132 `bind` outputs are equal, and the 22 `windows-x86_64` programs (`-O0` and `-O1`) give the
+  same output and exit status. `check` and `emit-bfx` on the 11 `.bf` files and BBC's `tests/compile` requests, and
+  `info` on its `.bfx` files, give the same output and exit status (90 calls).
+
+NOT RUN: Android artifacts on a device (their bytes did not change), and BBC's `tests/bfx` and `stream_chunks` cases.
