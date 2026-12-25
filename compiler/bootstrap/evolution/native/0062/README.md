@@ -89,6 +89,7 @@ accepted without the profile (verification level 1), and rejected with levels 2 
 | Group | Cases | Verdict |
 |---|---|---|
 | Level | 0 to 3; 4, 5, 127, 200 | accepted; `RESTRICTED-PROFILE` |
+| Malformed request | wrong or missing references, a cut body, an overlong count in the request, its package or its entry | a structural rejection, not `RESTRICTED-PROFILE` |
 | Target | a JVM target | `RESTRICTED-PROFILE` |
 | Recursion | a mutual recursion group | `RESTRICTED-RECURSION` |
 | Indirect | a foreign entry address; an interface address, a `call.indirect` of it, a `call.indirect` of a parameter | accepted; `RESTRICTED-INDIRECT` |
@@ -121,8 +122,6 @@ and restricted batches in that order; the compiler is the pinned 0061 seed's bui
 
 NOT RUN: any AArch64, RISC-V, wasm32 or SPIR-V program under the profile; only their verdicts follow from the same graph
 rules.
-
-## Entry types and entry results (ADR-541)
 
 ## Entry types and entry signatures (ADR-541)
 

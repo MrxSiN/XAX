@@ -162,6 +162,43 @@ class RestrictedProfileTests(unittest.TestCase):
             self.assertIsNotNone(record, level)
             self.assertIn(b"RESTRICTED-PROFILE", record)
 
+    def test_malformed_requests_keep_their_structural_rule(self):
+        """The profile and the entry rules read a request before the structural rules have judged it, so they must not
+        judge, or loop on, a malformed request, package or function."""
+        entry, objects = main(lambda program, block, rest: (block.const(B32, 1), rest))
+        reader = X.StoreReader(snapshot(entry, objects, 3))
+        everything = {item.cid: item for item in reader.objects()}
+        request = next(o for o in everything.values() if o.kind == Kind.BUILD and o.body[0] == 2)
+        name = 3 + request.body[2]                    # form, package, length, name
+        package_, target, profile = request.body[1], request.body[name], request.body[name + 1]
+
+        def body(p, t, b):
+            return request.body[:1] + bytes((p,)) + request.body[2:name] + bytes((t, b)) + request.body[name + 2:]
+        huge = b"\xff\xff\xff\xff\x0f"
+        cases = [(request, body(p, t, b)) for p in (*range(len(request.references)), 90)
+                 for t in (target, package_, profile, 90) for b in (profile, package_, target, 90)
+                 if (p, t, b) != (package_, target, profile)]
+        cases += [(request, request.body[:n]) for n in range(2, len(request.body))]
+        cases.append((request, request.body[:2] + huge + request.body[3:]))
+        app = everything[request.references[package_]]
+        modules = 1 + app.body[0]                     # after the name: one module, no dependencies, one build entry
+        cases += [(app, app.body[:at] + huge + app.body[at + 1:]) for at in (0, modules, modules + 2, modules + 3, modules + 4)]
+        cases += [(entry, entry.body[:at] + huge + entry.body[at + 1:]) for at in (0, 2)]
+        for item, changed in cases:
+            new = {item.cid: SemanticObject.create(item.kind, changed, item.references, item.schema_version)}
+            while True:                               # every referrer up to the root names the changed objects
+                stale = [o for cid, o in everything.items() if cid not in new and any(r in new for r in o.references)]
+                if not stale:
+                    break
+                for o in stale:
+                    new[o.cid] = SemanticObject.create(o.kind, o.body, [new[r].cid if r in new else r for r in o.references],
+                                                       o.schema_version)
+            store, record = self.work / "malformed.xax", self.work / "record"
+            store.write_bytes(X.write_store(new[reader.root_cid].cid, [new.get(c, o) for c, o in everything.items()]))
+            status = subprocess.run([COMPILER, "verify", store, record], timeout=20).returncode
+            self.assertEqual(status, 1, (item.kind, changed.hex()))
+            self.assertNotIn(b"XAX.BOUNDS.RESTRICTED", record.read_bytes(), (item.kind, changed.hex()))
+
     def test_target_whose_lowering_may_allocate(self):
         graph = GraphBuilder()
         graph.track(B32)
