@@ -101,6 +101,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
     - [15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)](#1550-the-chains-wasi-browser-and-gpu-runs-again-with-the-release-0061-compiler-declared-2026-12-25-issues-298-299-300-and-301)
     - [15.51 Results of the runs with the release 0061 compiler (MEASURED 2026-12-25, issues #298, #299, #300 and #301)](#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301)
+    - [15.52 Compiler time with block merging and loop membership done once (declared 2026-12-25, issue #502)](#1552-compiler-time-with-block-merging-and-loop-membership-done-once-declared-2026-12-25-issue-502)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1753,6 +1754,48 @@ large gaps of §15.49 are gone. No replacement level changes: `windows-x86_64-pe
 - **NOT RUN.** Firefox; any other machine.
 - **Evidence** (`compiler/benchmarks/`): the files named in §15.50, dated 2026-12-25 for `chains`, whose raw samples are
   `windows_chains/samples_r4_0061_run1.txt` and `_run2.txt`.
+
+#### 15.52 Compiler time with block merging and loop membership done once (declared 2026-12-25, issue #502)
+
+Declared before any cited run. It compares two XAX compilers and makes no claim against another language.
+
+| Item | Declaration |
+|---|---|
+| Question | Time and peak resident memory of `xaxc build`, `verify` and `edit` before and after ledger `0062-loop-members` and `0062-merge-blocks-once` |
+| Arms | `before`: the release 0061 Linux seed. `after`: that seed's build of the driver with only these two ledger entries added (C1, equal to C2) |
+| Input | The same for both arms: the release 0061 driver store and the snapshot of its request (`edit` replaces function `F0` with itself, as `evidence/run.sh` does) |
+| Tool | GNU `time -f "%e %U %M %x"`, one process at a time |
+| Samples | 5 per arm and command, arms alternating within each round, every sample reported |
+| Result | Median user and wall seconds; median peak RSS in KiB; the size of both compilers. No sample is dropped or repeated |
+| Correctness | Both arms must write byte-identical outputs |
+| Limits | One WSL 2 virtual machine on the owner's PC. User time is the time figure to read; wall time may include other load |
+
+**Result (MEASURED 2026-12-25).** The compiler builds itself in 43% less user time. `verify` and `edit` change little. All
+outputs of the two arms were byte-identical in every round, and every exit status was 0.
+
+| Command | Arm | User s (median) | Wall s (median) | Peak RSS KiB (median) |
+|---|---|---:|---:|---:|
+| `build` | before | 89.77 | 91.65 | 2941248 |
+| `build` | after | 50.86 | 51.71 | 2930392 |
+| `verify` | before | 16.70 | 18.26 | 1708608 |
+| `verify` | after | 16.17 | 18.14 | 1691288 |
+| `edit` | before | 17.83 | 19.01 | 2405888 |
+| `edit` | after | 17.68 | 18.12 | 2391312 |
+
+The compiler grows from 25,438,986 to 25,442,314 bytes. All samples, in the order of the rounds:
+
+| Command | Arm | User s | Wall s |
+|---|---|---|---|
+| `build` | before | 89.61, 89.77, 89.55, 90.44, 95.35 | 91.30, 91.65, 91.25, 92.23, 97.94 |
+| `build` | after | 50.71, 50.76, 50.86, 50.94, 52.31 | 51.58, 51.71, 51.68, 54.51, 53.61 |
+| `verify` | before | 16.24, 16.70, 16.19, 16.77, 17.84 | 15.86, 18.58, 18.26, 18.98, 18.07 |
+| `verify` | after | 16.17, 16.17, 16.09, 16.10, 16.41 | 18.14, 18.08, 18.29, 15.77, 18.82 |
+| `edit` | before | 17.80, 17.83, 17.73, 18.55, 22.74 | 20.29, 18.04, 18.13, 19.01, 23.40 |
+| `edit` | after | 17.69, 17.65, 17.68, 17.62, 18.97 | 18.20, 18.00, 17.88, 18.12, 20.31 |
+
+Other work on the same PC (making Git worktrees) overlapped the fourth and fifth rounds; the first `edit` sample of round 5
+shows it. An earlier start of the run used a rejected `edit` batch; it was stopped after two samples, and none of its samples
+is used. SHA-256: `before` `2cfba12ac70d583a…`, `after` `c858215d6b854eaa…`.
 
 ## Part III — Host setup
 
