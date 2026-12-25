@@ -478,6 +478,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-537 — Protocols and callbacks, and an actuator interlock library (issues #458 and #462, release 0062, 2026-12-25)](#adr-537--protocols-and-callbacks-and-an-actuator-interlock-library-issues-458-and-462-release-0062-2026-12-25)
   - [ADR-534 — Wrapping-arithmetic contracts are decided at any width by evaluating a grid (issue #356, release 0062, 2026-12-25)](#adr-534--wrapping-arithmetic-contracts-are-decided-at-any-width-by-evaluating-a-grid-issue-356-release-0062-2026-12-25)
   - [ADR-533 — An XAX program checks a release record's signature where the pinned release is used (issue #354, 2026-12-25)](#adr-533--an-xax-program-checks-a-release-records-signature-where-the-pinned-release-is-used-issue-354-2026-12-25)
+  - [ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)](#adr-528--the-generated-methods-of-every-jvm-library-class-are-private-release-0062-2026-12-25)
   - [ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)](#adr-527--short-innermost-loops-start-in-the-middle-of-a-cache-line-in-pe-images-issue-298-release-0061-2026-12-25)
   - [ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)](#adr-526--a-spir-v-loop-whose-counter-bounds-its-accesses-is-written-twice-once-without-the-checks-issue-301-release-0061-2026-12-25)
   - [ADR-525 — Wasm functions get structured blocks and loops; the dispatch loop stays as the fallback (issues #299 and #300, release 0061, 2026-12-25)](#adr-525--wasm-functions-get-structured-blocks-and-loops-the-dispatch-loop-stays-as-the-fallback-issues-299-and-300-release-0061-2026-12-25)
@@ -5058,6 +5059,19 @@ What each ADR-493 subset still lacks:
 | Alternatives | `ssh-keygen -Y verify` in `rotate.sh`: adds shell logic for choosing the release and the prefix, and needs OpenSSH where the build runs. Failing on an unsigned release: blocks the dry rebuild that confirms a release before the owner signs it. |
 | Limits | The tool is built by the seed it helps to check. Status 2 authenticates nothing of the unsigned release, and an appended line or a deleted newest `.sig` gives the same status. The `.sig` for releases 0060, 0060-2 and 0061 does not exist. BBC and XAX-MCP need their own change at their next pin. |
 | Evidence | EXECUTED 2026-12-25 with the 0061 seeds: `tests/test_xax_signed_tool.py` (12 tests) on Linux x86-64 (WSL 2), covering good, tampered, wrong-signer, missing and malformed cases with throwaway keys and the committed 0059 signature; 15 cases with the Windows build natively on Windows 11; `rotate.sh signed` there with a good tree, a changed seed and a changed record. Both committed stores pass `xaxc verify` and the reference verifier; the batch and the request derivation reproduce `xax_signed.xax` byte for byte. NOT RUN: macOS, AArch64. |
+
+## ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-25). The owner may amend it. It amends rule (2) of [ADR-516](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23). |
+| Question | [ADR-516](#adr-516--jvm-library-exports-and-android-entries-of-a-class-with-linear-memory-hold-the-class-lock-release-0060-2026-12-23) states the access of the generated methods for library classes with linear memory. Which rule holds for the others? |
+| Decision | In every `JVM_LIBRARY_JAR`, the generated `f<index>` methods are `private static`. Java code enters a library through `entry` and its exported methods. The `synchronized` rule stays as it is, for classes with linear memory only. A `JVM_EXECUTABLE_JAR` is unchanged. |
+| Rationale | The names `f<index>` follow the order of the functions in the build and were never a stable interface; `jvm-export-v1` ([ADR-434](#adr-434--jvm-library-jars-export-stable-class-and-method-names-2026-11-28)) names the stable ones. One rule for all library classes is shorter to state. |
+| Compatibility | Java code that calls `f<index>` of a library without linear memory no longer links. It exports the function with `jvm-export-v1` instead. |
+| Alternatives | Keeping the methods public and documenting them as internal: callers would still depend on them. |
+| Implementation | One driver batch changes the function that gives a method its access flags. The Python reference is not extended, so its bytes differ from the native compiler's for these classes. |
+| Evidence | The [release 0062 notes](compiler/bootstrap/evolution/native/0062/README.md). |
 
 ## ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)
 
