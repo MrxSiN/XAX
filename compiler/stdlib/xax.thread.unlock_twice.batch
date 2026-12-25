@@ -1,16 +1,18 @@
-R 962c5f08dad4c68af6df93a7bafbddfa5e55c61d7fbe750b3c6739fb6167e881
-F4
+R 2ac6ea9952d8ab389318dee37ea80bda3ca1c37799e69ee427dfb0e531b19fc7
+F3
 define @bad
 (T0)->(T0)
 B0(P0:T0)
-N0 call.direct entity=F1 -> T1
-N1 call.direct entity=F5 P0 N0 -> T0,T2,T1
-N2 call.direct entity=F3 P0 N1 N1.R1 N1.R2 -> T1
-N3 call.direct entity=F3 P0 N1 N1.R1 N2 -> T1
-N4 call.direct entity=F6 N3
+N0 call.direct entity=F6 -> T1
+N1 call.direct entity=F1 P0 N0 -> T0,T2
+N2 call.direct entity=F7 P0 N1 N1.R1 -> T1
+N3 call.direct entity=F7 P0 N1 N1.R1 -> T1
+N4 call.direct entity=F4 N2
+N5 call.direct entity=F4 N3
 ret P0
 T0 bits64
 T1 form4 5c2f6ea5110efd6af44e1d8e8c7e02c0cbf8345ea10f0413b401a03307720ada
-T2 form4 0b3b50c58c5ce10c392622691bd3f5569b6009a43cc472504bdb25b48adfb0d3
+T2 form4 8ce259f4aed84302f36e938d06fd828030440d3496c351455167d448ee575d88
+T3 form2 acacf6ba2ee8c5769cb329e8d9ae473adc6ce9c64c52625d0672f0f68759e70b
 end
-replace F4 @bad
+replace F3 @bad

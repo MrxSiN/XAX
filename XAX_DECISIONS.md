@@ -5011,6 +5011,19 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
 
+## ADR-545 — Threads: an agent with the states free and holding, one agent for a thread, and a Windows form (issues #350 and #456, release 0062, 2026-12-26)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's instruction of 2026-12-25 (ADR-544): the designs are the agent's call. Amends [ADR-530](#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25). |
+| Problem | ADR-530's held lock was not tied to its cell, and a thread could lock a second cell while it held one. ADR-544 asks for an agent with the states free and holding. Its design is not enough alone: `begin` made any number of agents, so a thread could hold two locks through two agents. |
+| Decision | (1) One linear contract-owned resource with two states: `lock` takes free and gives holding, `unlock` the reverse; `end`, `new`, `both` and `lock` take free. The separate held resource is gone. (2) `begin` ends the process when the thread already has an agent. The bit is the thread's own state in the operating system: glibc's cancel state, on Windows whether the thread is a fiber. A new thread starts without it. (3) The holding agent carries no data, so the cell is checked when the program runs: `unlock` ends the process unless this thread holds that cell (Linux: the holder writes its thread id into the cell's second direction and `unlock` reads it back; Windows: `ReleaseMutex` fails for a mutex that the thread does not own). (4) The same interface is built for Windows on `CreateThread`, `WaitForSingleObject`, a mutex and a pipe. |
+| Why no deadlock | A thread that waits in a library operation passed a free agent, and it has one agent, so it holds no cell. A thread that holds a cell is therefore in no library wait, and no cycle of waiting threads can form. |
+| Alternatives | A static rule that only a thread's first function may call `begin`: it needs a thread entry type and a whole-store rule, and foreign callbacks would still be outside it. One lock operation that calls a function with the value: it still needs the one-agent rule, and it changes the interface that ADR-544 names. Tying the cell statically: a resource carries no data. |
+| Guarantee | For code that uses only the exports, with cell handles made by `new`: a thread never waits in the library while it holds a cell, an `unlock` never reaches a cell that another thread may hold, and every `lock` on a returning path is followed by one `unlock` of the same cell or by the end of the process. |
+| Limits | The second agent and the wrong cell are refused when the program runs, not by `verify`. A holder that loops forever, or waits through a declaration of its own, keeps its cell. No moved views and no shares. Details: [`compiler/stdlib`](compiler/stdlib/README.md#xaxthread). |
+| Evidence | EXECUTED 2026-12-26: `tests/test_xax_thread.py` in WSL 2 with the pinned 0061 Linux seed (Linux images, and Windows images started on Windows 11 through WSL interop); the Windows images also built by the pinned Windows seed and run from Git Bash on Windows 11 (exit 0, and 134 for the three refused runs). Android and AArch64: NOT RUN. |
+
 ## ADR-530 — The first thread library: structured start and join, and a mutex whose value is copied (issue #350, release 0062, 2026-12-25)
 
 | Field | Record |
