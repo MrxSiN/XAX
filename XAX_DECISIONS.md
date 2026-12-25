@@ -483,6 +483,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-533 — An XAX program checks a release record's signature where the pinned release is used (issue #354, 2026-12-25)](#adr-533--an-xax-program-checks-a-release-records-signature-where-the-pinned-release-is-used-issue-354-2026-12-25)
   - [ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)](#adr-528--the-generated-methods-of-every-jvm-library-class-are-private-release-0062-2026-12-25)
   - [ADR-529 — The wrap-intent profile is declared by the program, and the ADR-498 lowerings have a conformance test (issue #349, release 0062, 2026-12-25)](#adr-529--the-wrap-intent-profile-is-declared-by-the-program-and-the-adr-498-lowerings-have-a-conformance-test-issue-349-release-0062-2026-12-25)
+  - [ADR-541 — Verifier hardening at foreign entry types and at entry signatures (release 0062, 2026-12-25)](#adr-541--verifier-hardening-at-foreign-entry-types-and-at-entry-signatures-release-0062-2026-12-25)
   - [ADR-540 — `restricted-v1` in the production compiler (issue #353, OI-71, release 0062, 2026-12-25)](#adr-540--restricted-v1-in-the-production-compiler-issue-353-oi-71-release-0062-2026-12-25)
   - [ADR-536 — Proved termination: a program can declare that every function of it ends (issue #456, release 0062, 2026-12-25)](#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25)
   - [ADR-535 — A profile's `import:` grants bound what `build` accepts (issue #457, release 0062, 2026-12-25)](#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25)
@@ -5223,8 +5224,6 @@ The rules:
 | Why from the image | AArch64 instructions have a fixed width, so the prologues and the call graph are read exactly. Recording rows at emission would change the three AArch64 lowering paths and the image writer. |
 | Not covered | No rows, so no bound, for: an image with `PT_INTERP` or `PT_DYNAMIC` (C imports), an Android shared object or APK (entered from foreign code, with many entries), a bare-metal image, an image over 4 MiB or with more than 65,536 functions, code where one function falls into the next, or a `bl` that leaves the code. Kernel start-up and signal stacks are not counted. A load or store that addresses memory below `sp` through a register offset or through another register is not looked for. The bound assumes that every function restores `sp` before it returns. The compiler lowers no `call.indirect` for AArch64 (it declines the build), so no program reaches class 3 yet. |
 | Evidence | EXECUTED on x86-64 Linux under `qemu-aarch64` 8.2.2, not on a device: `compiler/tests/test_xax_bounded_stack.py` compares the entry's bound with the lowest `sp` that qemu logs (call chains, a loop, `stack.alloc`, stack arguments), and checks self and mutual recursion. The same file single-steps x86-64 builds: the stack used is the entry's bound less the 8 bytes that ADR-462 counts for a return address a process entry does not have. |
-
-## ADR-541 — Verifier hardening at foreign entry types and at entry results (release 0062, 2026-12-25)
 
 ## ADR-541 — Verifier hardening at foreign entry types and at entry signatures (release 0062, 2026-12-25)
 
