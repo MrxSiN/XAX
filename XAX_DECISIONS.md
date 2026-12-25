@@ -475,6 +475,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-530 — The first thread library: structured start and join, and a mutex whose value is copied (issue #350, release 0062, 2026-12-25)](#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)
+  - [ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)](#adr-544--what-covered-means-for-every-open-row-of-the-safety-audit-issue-358-release-0062-2026-12-25)
   - [ADR-543 — A Wasm chain of `x == constant` tests becomes one set test (issues #299 and #300, release 0062, 2026-12-25)](#adr-543--a-wasm-chain-of-x--constant-tests-becomes-one-set-test-issues-299-and-300-release-0062-2026-12-25)
   - [ADR-542 — The register path takes functions with up to sixteen machine parameters and arguments (issue #520, release 0062, 2026-12-25)](#adr-542--the-register-path-takes-functions-with-up-to-sixteen-machine-parameters-and-arguments-issue-520-release-0062-2026-12-25)
   - [ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)](#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)
@@ -5023,6 +5024,61 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Guarantee | Platform library over existing verifier rules, for code that uses only the exports with thread functions of the shape `(bits<64>) -> bits<64>`: no checked XAX access of one thread reaches storage of another; no thread outlives the call that started it; every `lock` on a returning path is followed by exactly one `unlock` of a held lock. |
 | Limits | A held lock is not tied to its cell and a cell handle is a plain integer ([`compiler/stdlib`](compiler/stdlib/README.md#xaxthread)). No deadlock freedom, no detached threads, no moved or shared views, two threads for each `both`, Linux x86-64 only. The shape of a thread function is not part of the `code-entry:sysv-x86_64-c` type and is not checked (ADR-504's `code-entry:thread-v1` type would). A thread function cannot use a declaration that needs an effect token. Foreign declarations, raw access and exposed addresses are trusted or unchecked as before; nothing here claims that an arbitrary XAX program is free of data races. |
 | Evidence | EXECUTED 2026-12-25, Linux x86-64 (WSL2), the pinned 0061 seed: `tests/test_xax_thread.py`, the harness with six threads (strace shows six `clone3` calls) in 300 repeated runs with exit 0, and nine rejected breach batches. Windows, AArch64 and Android: NOT RUN. |
+
+## ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's instruction of 2026-12-25: release 0062 waits until every row of #358 is covered, and a missing design is part of the work. The designs are the agent's call. This record covers no row; a row changes only with the evidence named here. |
+| Problem | 26 of 36 rows were partial or missing at release 0060. Several had no criterion or no design, so their issues could not be closed on evidence. |
+| Decision | Each row below is covered when its criterion is met by committed fixtures and tests, for the stated scope only. ADR-545 to ADR-555 record each implementation. |
+| Common rules | A guarantee stops at the foreign boundary ([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md)). A profile is declared by the program or the build request, and rejects what it cannot prove. A target that does not implement a profile rejects it. Emulator runs are labelled so and are no hardware evidence. The bootstrap reference gets no new rules: the production verifier is the authority. |
+| Alternatives | Calling a row covered because a part exists, or narrowing a criterion after the work: both make the table useless. |
+
+| Row | Covered when |
+|---:|---|
+| 4 Arithmetic | Operations 79 to 95 lower on every target that runs general code (x86-64 and AArch64 images of every container, JVM, WebAssembly), and one conformance test compares each with exact arithmetic. SPIR-V rejects them by a named rule or lowers them. |
+| 5 Stack | The bounded-stack profile is enforced on x86-64 and AArch64, for executables and shared objects. A foreign declaration may state its stack need, which is trusted; without it the profile rejects the call. |
+| 7 Concurrency | The spawn and join contracts of ADR-504 with moved views and read shares are checked by the verifier, with a rejection store for each rule; real threads run on Linux and Windows. Deadlock: see the lock design below. |
+| 8 Liveness | ADR-536's rule also accepts decreasing recursion and a declared non-termination effect, and a blocking declaration needs a progress class. |
+| 9 Real time | `restricted-v1` with a bound for each loop, a cycle estimate for one target labelled as an estimate, an interrupt entry contract, and one bare-metal program built and run under it. |
+| 10 Quota, 34 Isolation | The budget design below, with rows 5 and the seccomp library. |
+| 11 Storage, 13 Network, 14 Permission | The capability values of ADR-507 are enforced; storage and network libraries take them (below). |
+| 15 Privacy, 23 Cryptography, 24 Side channels | Secret memory and secret results; every declassification listed and forbidden by policy where asked; the constant-time profile on x86-64 and AArch64 checked by traces; the speculation design below. |
+| 16 Protocol | The suspended protocol design below, so that a foreign callback can take a step. |
+| 17 Input | One length-prefixed and one text parser library, each run natively over a hostile-input corpus, with exact accept and reject sets. |
+| 18 Hardware, 25 Actuation | One device contract and one actuator target package in a production target; the rejections of ADR-493; a run of each, on hardware or labelled as emulated. |
+| 19 GPU, 20 Energy | The ADR-493 criteria, unchanged, with runs on physical devices. |
+| 22 Interoperability | Import sites are listed for every image kind XAX writes, and each foreign edge has a rejection fixture. |
+| 26 Compile time | The native compiler evaluates calls of pure functions at compile time under fuel and memory limits that the build request states and its identity covers. Exceeding either rejects. A result may decide a verdict without being folded into code. |
+| 28 Verification | The release design below: a checker proved sound decides, for each function in the stated subset of the repository stores, what the verifier accepted. |
+| 30 Supply chain, 35 Update | The independent checker reads every object kind; an artifact can carry a producer signature; a consumer refuses an unsigned, altered or older release than the one it holds. |
+| 33 Distributed | The ADR-493 criterion, unchanged: one declaration builds both ends. |
+| 36 Application | ADR-452's obligation object, evidence key and profile gate: `build` refuses an artifact whose required contract is not proved or compiled into a run-time check. A range contract on `bits<N>` counts as a precondition. |
+
+### ADR-544 designs that were missing
+
+- **Deadlock.** The linear agent resource of ADR-530 gets two states, free and holding. `lock` takes free and gives
+  holding; `unlock` reverses it; joining, sending and receiving need free. A thread holds at most one lock and never
+  waits while it holds one, so no cycle of waiting threads can form through the library. The held value names its cell.
+- **Budgets.** A program declares `xax-budget-v1`. A loop then needs a termination proof (ADR-536) or a charge on every
+  cycle; allocation and output go only through the budget library. The limits for steps, heap bytes and output bytes
+  come from the host at entry. Exceeding one ends the program with a status of its own.
+- **Storage.** A directory capability names an open directory and a set of rights (read, write, create). Opening is
+  relative to it, refuses a path that leaves it, and narrows only. The verifier checks the
+  rights; that a path stays inside its directory is the library's guarantee. Replacing a file is one operation: write a new file,
+  flush, rename; a crash leaves the old or the new content.
+- **Network.** A connect capability names one address and port, a listen capability one port. A connection is a linear
+  protocol resource: connecting, open, closed. A lost peer is a value that the program must
+  handle. The verifier checks the class and rights; the one address is the library's guarantee.
+- **Speculation.** A target profile adds a barrier, or masks the index, after each bounds check whose access can be
+  reached by a mispredicted branch. A listing test finds no unmasked access. The cost is measured.
+- **Suspended protocol.** `suspend` consumes a protocol value and gives an integer ticket; `resume` takes the ticket
+  in one indivisible step, and gives the value in its recorded state or an error. A second, late or wrong callback gets
+  the error. The owner of the session ends whatever was not resumed.
+- **Proved verdicts.** The Lean checker of ADR-524 is proved sound for its model. A tool translates each function in the
+  subset into the model and runs the checker. A function that the verifier accepts and the checker rejects stops the
+  release. This proves verdicts, not the verifier's code; the translation is trusted.
 
 ## ADR-543 — A Wasm chain of `x == constant` tests becomes one set test (issues #299 and #300, release 0062, 2026-12-25)
 
