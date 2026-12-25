@@ -238,6 +238,12 @@ def corpus(directory: Path):
             cases.append((f"verify resource callees: {diagnostic.rule} {rejected}", "negative", "verify", {"store": data}, ["out"], None))
             BOOTSTRAP_DIAGNOSTICS[cases[-1][0]] = _diagnostic_key(diagnostic)
 
+    # The driver's images of these cases are not the reference's bytes, so there is no reference outcome: SPIR-V modules
+    # (ADR-515) and Wasm modules (ADR-525) have structured control flow, and a Windows program places short loops
+    # (ADR-527). The V2 corpus pins them, and ``test_xax_selfhost_general_build`` compares what they do or their code.
+    OTHER_BYTES = ("build: a SPIR-V ", "build: a browser page ", "build: a wasi Wasm ", "build: a plain Wasm ",
+                   "build: a legacy Wasm ", "build: a Windows PE32+ hosted ")
+
     def build(name, reader, kind):
         # The reference is the bootstrap's own path (``build`` asks the XAX programs first since S15e.3-S15e.7).
         from unittest import mock
@@ -267,6 +273,8 @@ def corpus(directory: Path):
              mock.patch.dict(os.environ, BOOTSTRAP_PATHS):
             expected = build_expected(reader)
         reference = (["image", sha(expected[1]), sha(expected[2])] if expected[0] == "image" else ["rejected", expected[1].code, expected[1].rule])
+        if expected[0] == "image" and name.startswith(OTHER_BYTES):
+            reference = None
         cases.append((name, kind, "build", {"store": reader.data}, ["artifact", "provenance"], reference))
 
     objects, entry = _parts(status)
@@ -347,9 +355,6 @@ def corpus(directory: Path):
                 break
         spirv_objects = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT) and item.cid != spirv_target.cid)
         build(f"build: a SPIR-V {kernel_name} kernel", _program(spirv_objects, {b"image": kernel}, spirv_target), "positive")
-        # ADR-515: the driver's modules are structured, the reference's are not, so there are no reference bytes; the V2
-        # corpus pins these modules and ``test_spirv_modules_execute`` runs the kernels.
-        cases[-1] = (*cases[-1][:5], None, *cases[-1][6:])
     # S15e.4 (ADR-322): browser pages, lowered by the general x86-64 program in the driver.
     from wasm_corpus import wasm_case
 

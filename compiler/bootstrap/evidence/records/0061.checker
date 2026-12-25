@@ -1,0 +1,11 @@
+xax-checker-v1
+release 0061
+checker compiler/bootstrap/oi27_independent_checker.go sha256=092460f156298e67 go1.22.10 linux/amd64
+host WSL 2 (Linux x86-64), 2026-12-25
+container xax_compiler_driver_general.xax pass objects=16944
+container seed/xax_compiler_request.xax pass objects=16946
+container integration/bfx/bbc.xax pass objects=22412
+container stdlib/* pass 13 of 13
+verify not-qualified: the checker stops at the driver store with "unsupported type form 2"
+declared_rejections rejected 107 of 107 (the checker rejects forms it does not know, so not evidence of semantic coverage)
+label EXECUTED
