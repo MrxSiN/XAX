@@ -5,7 +5,7 @@
     {
       "id": "windows-x86_64-pe",
       "name": "x86-64 Windows",
-      "summary": "Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: ahead of rustc, level with the fastest gcc build (R6 withheld). An AI maintained one app there through a native edit (R4).",
+      "summary": "Native PE32+ executables run on Windows 11. The production compiler runs there and builds itself byte for byte (ADR-397). Measured against gcc and rustc on one workload: ahead of both (0.95x the fastest gcc build); the row stays at R4 because it lacks R5. An AI maintained one app there through a native edit (R4).",
       "level": "R4",
       "runtime_requirement": "none; kernel32 imports only where the program declares foreign calls",
       "fields": {
@@ -65,15 +65,15 @@
         ],
         "performance": [
           "MEASURED",
-          "compiler/benchmarks/windows_chains_soa_evidence.json"
+          "compiler/benchmarks/windows_chains_r4_2026-12-25_run1.json"
         ],
         "memory": [
           "MEASURED",
-          "compiler/benchmarks/windows_chains_soa_evidence.json"
+          "compiler/benchmarks/windows_chains_r4_2026-12-25_run1.json"
         ],
         "code_size": [
           "MEASURED",
-          "compiler/benchmarks/windows_chains_soa_evidence.json"
+          "compiler/benchmarks/windows_chains_r4_2026-12-25_run1.json"
         ],
         "autonomous_maintenance": [
           "EXECUTED",
@@ -91,13 +91,14 @@
         "kernel32 packages cover 12 calls including a Win64 callback and linear thread-handle lifecycle; the compiler's file adapters are its own hosting layer, not a package; no sockets or PE exports",
         "float/aggregate functions still use the legacy allocator or frame path (ADR-095)",
         "record links / pointer_rebase executed under Wine only (ADR-098), not on a Windows host",
-        "R6 (performance leadership, ADR-482) withheld: on the Windows host the chains workload is 0.985x and 0.989x the fastest other arm (a C twin with the same data layout, gcc) in the two declared runs, and only the first is significant, so the workload fails; it leads rustc -O3 (0.77x). Code placement moves it by more than the lead (OI-58, XAX_BENCHMARKS.md section 15.49); one workload, one laptop",
+        "R6 (performance leadership, ADR-482) not held because levels are cumulative and R5 is missing. The chains workload passes its leadership verdict in both declared runs: 0.954x and 0.956x the fastest other arm (a C twin with the same data layout, gcc) and 0.75x and 0.77x rustc -O3 (XAX_BENCHMARKS.md section 15.51); one workload, one laptop",
         "R4 scope: one maintenance cycle (xbench, one native edit, Windows seed only). R5 not held: the same application is not yet XAX-only: its tests are shell commands, not XAX",
         "no PDB/unwind data; SIMD absent"
       ],
       "competitive": [
-        false,
-        "compiler/benchmarks/windows_chains_soa_evidence.json"
+        true,
+        "compiler/benchmarks/windows_chains_r4_2026-12-25_run1.json",
+        "compiler/benchmarks/windows_chains_r4_2026-12-25_run2.json"
       ]
     },
     {
@@ -289,11 +290,11 @@
       "fields": {
         "performance": [
           "MEASURED",
-          "compiler/benchmarks/wasi_jsonmin_evidence.json"
+          "compiler/benchmarks/wasi_jsonmin_0061_run1.json"
         ],
         "memory": [
           "MEASURED",
-          "compiler/benchmarks/wasi_jsonmin_evidence.json"
+          "compiler/benchmarks/wasi_jsonmin_0061_run1.json"
         ],
         "semantic_expressibility": [
           "STRUCTURAL",
@@ -338,7 +339,7 @@
       },
       "blockers": [
         "seven WASI imports executed (args_get, args_sizes_get, clock_time_get, fd_read, fd_write, proc_exit, random_get); no path or file opening, sockets or environment",
-        "the practical application is a small stream counter (wc style); a jsonmin-class program builds and runs (ADR-519) but takes 2.7x the time of a wasi-sdk clang build, process start included (R6 not met, XAX_BENCHMARKS.md section 15.49)",
+        "the practical application is a small stream counter (wc style); a jsonmin-class program builds and runs (ADR-519) and takes 1.01x and 1.04x the time of a wasi-sdk clang build in two runs, process start included (R6 not met, XAX_BENCHMARKS.md section 15.51)",
         "runtime evidence is Node.js only; the starter request store was made once with the Python reference constructor (no native request constructor exists), and only the Windows seed built the module",
         "provenance-carrying pointers in memory (OI-37) absent",
         "recursive functions cannot use stack allocations or aggregates (no shadow stack yet; scalar recursion executes, ADR-125)"
@@ -746,11 +747,11 @@
       "fields": {
         "performance": [
           "MEASURED",
-          "compiler/benchmarks/web_jsonmin_evidence.json"
+          "compiler/benchmarks/web_jsonmin_0061_run1.json"
         ],
         "memory": [
           "MEASURED",
-          "compiler/benchmarks/web_jsonmin_evidence.json"
+          "compiler/benchmarks/web_jsonmin_0061_run1.json"
         ],
         "semantic_expressibility": [
           "EXECUTED",
@@ -798,7 +799,7 @@
         "life8x8 is authored by two native xaxc edit batches over a base store written by the reference builder (no browser construct carrier yet)",
         "four bindings (query, body text read/write, body click); no element addressing, timers, fetch, canvas, or WebGPU",
         "no Web IDL importer (OI-32); no static storage, so cross-event state lives in the DOM",
-        "the jsonmin page takes 4.2x the time of an Emscripten build and 3.1x a wasm-bindgen build (R6 not met, XAX_BENCHMARKS.md section 15.49); its recursion overflows the browser stack past 262 nested arrays or 193 nested objects (ADR-522)",
+        "the jsonmin page takes 1.08x to 1.12x the time of an Emscripten build and 0.8x that of a wasm-bindgen build (R6 not met, XAX_BENCHMARKS.md section 15.51); its recursion overflows the browser stack past 262 nested arrays or 193 nested objects (ADR-522)",
         "recursive functions cannot use stack allocations or aggregates (no shadow stack yet; scalar recursion executes, ADR-125)"
       ]
     },
@@ -811,8 +812,8 @@
       "fields": {
         "performance": [
           "MEASURED",
-          "compiler/benchmarks/vulkan_gpu_fingerprint_rtx3060_run1.json",
-          "compiler/benchmarks/vulkan_gpu_fingerprint_radeon_run1.json"
+          "compiler/benchmarks/vulkan_gpu_fingerprint_0061_rtx3060_run1.json",
+          "compiler/benchmarks/vulkan_gpu_fingerprint_0061_radeon_run1.json"
         ],
         "semantic_expressibility": [
           "EXECUTED",
@@ -874,10 +875,10 @@
       "blockers": [
         "the committed hardware harness covers one integer kernel (a 16384-record fingerprint) on one Windows host; seven fixture kernels also ran on both GPUs from a scratch harness, and the earlier kernels (collatz, mix, trap) ran only on Mesa llvmpipe (OI-44)",
         "SPIR-V/Vulkan only; no PTX, Metal, or DXIL package",
-        "kernels outside the structured class of ADR-515 keep the dispatch-loop lowering; the pinned 0059 seed uses it for every kernel",
+        "kernels outside the structured class of ADR-515 keep the dispatch-loop lowering",
         "integer words only: no floats, 64-bit integers, calls, workgroup memory, barriers, or atomics",
         "the XAX Vulkan hosts are Windows-only; the SPIR-V build request they are paired with is made with Python reference constructors (the native edit interface cannot retarget a request)",
-        "R6 not met: on the Radeon the kernel takes 3.5x to 3.6x the time of the glslang and DXC kernels, which check no bounds; on the RTX 3060 all four medians are equal at the resolution of its timestamps (XAX_BENCHMARKS.md section 15.49); no memory evidence"
+        "R6 not met: the kernel takes 1.01x the time of the fastest glslang or DXC kernel on the Radeon and 1.04x on the RTX 3060; those kernels check no bounds (XAX_BENCHMARKS.md section 15.51); no memory evidence"
       ],
       "not_applicable": {
         "dynamic_linking": "a SPIR-V module is loaded whole by the Vulkan driver; there is no symbol-level dynamic linking"

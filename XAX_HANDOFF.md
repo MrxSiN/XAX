@@ -5709,3 +5709,50 @@ pull request merges to `main` when its checks pass; the owner signs the records 
   3. #502 (two optimizer steps repeat whole-function work) and the other open issues.
   4. The open items of `XAX_OPEN_ISSUES.md`: check each and propose an order. OI-71 belongs to release 0070.
   5. The Python tools as native XAX.
+
+## Release 0061 validated: the four slow workloads — 2026-12-25
+
+This section supersedes the previous one's next steps 1 and 2. Release 0060 is on `main` (`8960ccc8`), and its pins are
+merged in BBC (#38) and XAX-MCP (#17). Release 0061 is validated on `release/0061`: B0 to B6 hold in
+`compiler/bootstrap/evidence/records/0061.record`. The owner merges the release pull request to `main` and signs the records.
+
+- Landed in `release/0061`:
+
+  | Pull request | Content |
+  |---|---|
+  | [#521](https://github.com/MrxSiN/XAX/pull/521) | #301: the GPU host times 256 dispatches in one sample |
+  | [#522](https://github.com/MrxSiN/XAX/pull/522) | #299, #300: Wasm blocks and loops instead of one dispatch loop (ADR-525) |
+  | [#523](https://github.com/MrxSiN/XAX/pull/523) | #301: SPIR-V loops written twice, with the checks tested once before the loop (ADR-526) |
+  | [#524](https://github.com/MrxSiN/XAX/pull/524) | #298: placement of short loops in PE images (ADR-527); the declaration of the runs |
+  | [#525](https://github.com/MrxSiN/XAX/pull/525) | The rotation: seeds, records, BBC's driver |
+
+- Results (MEASURED, two runs each, [`XAX_BENCHMARKS.md` §15.51](XAX_BENCHMARKS.md#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301)), as a ratio to the fastest baseline:
+
+  | Workload | Release 0060 | Release 0061 | Leadership verdict |
+  |---|---:|---:|---|
+  | Windows `chains` | 0.985, 0.989 | 0.954, 0.956 | pass in both runs |
+  | WASI `jsonmin` | 2.67, 2.66 | 1.009, 1.043 | not passed |
+  | Browser `jsonmin` | 4.22, 4.20 | 1.115, 1.079 | not passed |
+  | GPU kernel, Radeon | 3.61, 3.45 | 1.010, 1.014 | not passed |
+  | GPU kernel, RTX 3060 | 1.00 (timestamp steps) | 1.042, 1.043 | not passed |
+
+  No level changes: `windows-x86_64-pe` has a passing workload but lacks R5, and levels are cumulative.
+- Seeds: Linux `2cfba12a…` (25,438,986 bytes), Windows `8490916f…` (25,543,680 bytes); both confirmed on their hosts.
+- Checks:
+
+  | Check | Label | Result |
+  |---|---|---|
+  | Ledger replay, Linux | EXECUTED | 475 of 475, from the checkpoint of release 0060 |
+  | Full Linux suite on the candidate seed | EXECUTED | 1,751 passed, 495 skipped, 22 failed with subtests counted: 21 needed the rotation's records, one compared a PE image byte for byte with the reference and is corrected (ADR-527). The affected files were run again; the full suite was not |
+  | Per-function validation, fuzzing, Go checker | EXECUTED | 188 of 188 on x86-64 and on emulated AArch64; nothing open; container pass, semantic pass not qualified |
+  | BBC with the new driver (`bbc.exe` `212e53be…`) | EXECUTED | 186 of 186 Windows compiles run correctly; `bind` outputs equal release 0060's; compiled Windows programs differ in filler only |
+  | XAX-MCP's gen9 server built with the new seed | EXECUTED | Snapshot equal; all 73,417 instructions equal, only filler differs. Its CI steps were not run with this seed |
+
+- To run the suite on a candidate, validate the rotation in a scratch clone first: the tests read the last *validated* pin.
+- NOT RUN: ledger replay on Windows; the full suite on Windows; Android programs on a phone; real AArch64 or RISC-V hardware; Firefox.
+- Next, in order:
+  1. After the release merge: BBC's pin pull request (form of BBC#38) and XAX-MCP's (form of XAX-MCP#17). Both need the
+     merge commit on `main`.
+  2. The rest of #300 (browser, 1.08x to 1.12x) and #301 (RTX 3060, 1.04x), if the owner wants a lead there.
+  3. #502 and the other open issues, the open items of `XAX_OPEN_ISSUES.md`, then the Python tools as native XAX. OI-71
+     belongs to release 0070.
