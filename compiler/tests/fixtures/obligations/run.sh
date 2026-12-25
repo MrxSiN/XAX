@@ -1,6 +1,6 @@
 #!/bin/sh
 # sh run.sh: the behavioural-obligation conformance fixtures (README.md; ADR-452).
-# Applies obligations.batch, edges.batch and limits.batch to the ledger tool's seed store and verifies the results. Then:
+# Applies obligations.batch, edges.batch, poly.batch and limits.batch to the ledger tool's seed store and verifies the results. Then:
 # every harness row on the native oracle, compared with expected.txt, every obligation in the oracle's check mode (one
 # process per obligation), compared with check-expected.txt, and the oracle's own limits, at and past each one, compared
 # with limits-expected.txt; all byte for byte. The logic is XAX (the batches and the oracle); this script only starts processes, which no XAX host function can do.
@@ -21,6 +21,8 @@ trap 'rm -rf "$work"' EXIT
 "$xaxc" verify "$work/edges.xax" "$work/edges.record"
 "$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/limits.batch" "$work/limits.xax"
 "$xaxc" verify "$work/limits.xax" "$work/limits.record"
+"$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/poly.batch" "$work/poly.xax"
+"$xaxc" verify "$work/poly.xax" "$work/poly.record"
 # Not verified: xaxc verify declines a call of 62 or more values (exit 2) and a stack.alloc this large, and the oracle
 # reads a store without verifying it.
 "$xaxc" edit "$bootstrap/evolution/ledger-tool/seed.xax" "$here/limits-unverified.batch" "$work/limits-unverified.xax"
@@ -47,6 +49,19 @@ checks() {  # <store> <list> <out>
     done < "$here/$2.txt"
 }
 
+# Every refuting input of a list is executed again with run: the line holds what the subject returns for it and what the
+# postcondition returns for the input and those results (0, or the refutation is wrong).
+replay() {  # <store> <list> <report file> <out>
+    while read -r tag code word in rest; do
+        [ "$word $in" = "refuted in" ] || continue
+        inputs=${rest% out *}
+        set -- "$1" "$2" "$3" "$4" $(grep "^$tag " "$here/$2.txt")
+        results=$("$work/xax_oracle$exe" run "$work/$1.xax" "$6" $inputs | tr -d '\r' | tr '\n' ' ')
+        verdict=$("$work/xax_oracle$exe" run "$work/$1.xax" "$7" $inputs $results | tr -d '\r')
+        echo "$tag replay $inputs -> ${results}post $verdict" >> "$4"
+    done < "$3"
+}
+
 # The limits, direct runs (<tag> <store> <function> <argument>): a line is <tag> <exit> <output bytes> <start of it>.
 runs() {  # <list> <out>
     while read -r tag store cid a; do
@@ -59,6 +74,7 @@ runs() {  # <list> <out>
 # Every part writes its own file, so the parts run side by side, at most one harness per processor at a time. A part
 # that fails leaves lines out, which the comparison reports.
 checks fx checks "$work/c1" & checks edges edges "$work/c2" &
+{ checks poly poly "$work/c3"; replay poly poly "$work/c3" "$work/r3"; } &
 checks limits limits "$work/l1" & checks limits-unverified limits-unverified "$work/l2" & runs limits-run "$work/l3" &
 jobs=${NUMBER_OF_PROCESSORS:-$(nproc)} n=0 parts=
 while read -r tag cid; do
@@ -69,7 +85,7 @@ while read -r tag cid; do
 done < "$here/harnesses.txt"
 wait
 cat $parts > "$work/transcript"
-cat "$work/c1" "$work/c2" > "$work/checks"
+cat "$work/c1" "$work/c2" "$work/c3" "$work/r3" > "$work/checks"
 cat "$work/l1" "$work/l2" "$work/l3" > "$work/limits"
 
 failed=0
