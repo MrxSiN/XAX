@@ -101,6 +101,7 @@ requirement or a target, except the rules marked normative in §15.0 and §15.0a
     - [15.49 Results of the chains, WASI, browser and GPU runs (MEASURED 2026-12-24, issues #298, #299, #300 and #301)](#1549-results-of-the-chains-wasi-browser-and-gpu-runs-measured-2026-12-24-issues-298-299-300-and-301)
     - [15.50 The chains, WASI, browser and GPU runs again, with the release 0061 compiler (declared 2026-12-25, issues #298, #299, #300 and #301)](#1550-the-chains-wasi-browser-and-gpu-runs-again-with-the-release-0061-compiler-declared-2026-12-25-issues-298-299-300-and-301)
     - [15.51 Results of the runs with the release 0061 compiler (MEASURED 2026-12-25, issues #298, #299, #300 and #301)](#1551-results-of-the-runs-with-the-release-0061-compiler-measured-2026-12-25-issues-298-299-300-and-301)
+    - [15.52 Compiler time with block merging and loop membership done once (declared 2026-12-25, issue #502)](#1552-compiler-time-with-block-merging-and-loop-membership-done-once-declared-2026-12-25-issue-502)
 - [Part III — Host setup](#part-iii--host-setup)
   - [Host setup for the full test and benchmark suite](#host-setup-for-the-full-test-and-benchmark-suite)
 
@@ -1753,6 +1754,21 @@ large gaps of §15.49 are gone. No replacement level changes: `windows-x86_64-pe
 - **NOT RUN.** Firefox; any other machine.
 - **Evidence** (`compiler/benchmarks/`): the files named in §15.50, dated 2026-12-25 for `chains`, whose raw samples are
   `windows_chains/samples_r4_0061_run1.txt` and `_run2.txt`.
+
+#### 15.52 Compiler time with block merging and loop membership done once (declared 2026-12-25, issue #502)
+
+Declared before any cited run. It compares two XAX compilers and makes no claim against another language.
+
+| Item | Declaration |
+|---|---|
+| Question | Time and peak resident memory of `xaxc build`, `verify` and `edit` before and after ledger `0062-loop-members` and `0062-merge-blocks-once` |
+| Arms | `before`: the release 0061 Linux seed. `after`: that seed's build of the driver with only these two ledger entries added (C1, equal to C2) |
+| Input | The same for both arms: the release 0061 driver store and the snapshot of its request (`edit` replaces function `F0` with itself, as `evidence/run.sh` does) |
+| Tool | GNU `time -f "%e %U %M %x"`, one process at a time |
+| Samples | 5 per arm and command, arms alternating within each round, every sample reported |
+| Result | Median user and wall seconds; median peak RSS in KiB; the size of both compilers. No sample is dropped or repeated |
+| Correctness | Both arms must write byte-identical outputs |
+| Limits | One WSL 2 virtual machine on the owner's PC. User time is the time figure to read; wall time may include other load |
 
 ## Part III — Host setup
 
