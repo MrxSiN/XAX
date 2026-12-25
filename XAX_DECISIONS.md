@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)](#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)
   - [ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)](#adr-527--short-innermost-loops-start-in-the-middle-of-a-cache-line-in-pe-images-issue-298-release-0061-2026-12-25)
   - [ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)](#adr-526--a-spir-v-loop-whose-counter-bounds-its-accesses-is-written-twice-once-without-the-checks-issue-301-release-0061-2026-12-25)
   - [ADR-525 — Wasm functions get structured blocks and loops; the dispatch loop stays as the fallback (issues #299 and #300, release 0061, 2026-12-25)](#adr-525--wasm-functions-get-structured-blocks-and-loops-the-dispatch-loop-stays-as-the-fallback-issues-299-and-300-release-0061-2026-12-25)
@@ -4994,6 +4995,16 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)
+
+| Field | Content |
+|---|---|
+| Problem | [ADR-524](#adr-524--a-machine-checked-model-of-the-core-memory-rules-in-lean-4-issue-348-release-0060-2026-12-24) proves a model. Nothing showed that the verifier rejects what the model rejects. |
+| Decision | Test the link by execution. A lasting test keeps a small generator and a path interpreter and requires that no program the pinned seed accepts makes an invalid memory use. The larger comparison with the Lean checker is run by hand and recorded in [`compiler/assurance/`](compiler/assurance/README.md#comparison-with-the-verifier). Rows 17, 18 and 22 of #358 are recorded in [`docs/SAFETY_SCOPE.md`](docs/SAFETY_SCOPE.md#2-domains); for row 22 the committed `foreign-*` stores get an automated test. |
+| Why | An interpreter needs only the pinned seed, so it runs where Lean is not installed, and it judges programs the model cannot express (values used across blocks). |
+| Alternatives | Running the Lean checker in the test suite: needs the toolchain in every test host. Extracting the checker from the verifier's graph into Lean: the step that would close the gap, and far larger than a test. |
+| Limits | A test, not a proof: stack storage, four-byte accesses, bounded paths. The row stays Partial and #348 stays open. |
 
 ## ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)
 

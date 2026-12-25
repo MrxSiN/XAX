@@ -135,6 +135,14 @@ with no meaning for its width, a raw access without a waiver, and an atomic oper
 That a partial operation traps at run time (a zero divisor, a failed checked access) is not a rejection; the
 conformance and differential tests cover it.
 
+### 2.2 Execution differential
+
+`compiler/tests/test_xax_verify_execution.py` builds 400 random functions that pass one to three stack storages
+through loops, joins and irreducible graphs, verifies each with the pinned seed and walks the paths of each in a small
+interpreter. No accepted program may make an invalid memory use ([ADR-538](../XAX_DECISIONS.md#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)). It covers G1, G3, G4 and G6 for stack
+storage with a fixed access size, up to a bound on path length; it is a test, not a proof. A larger comparison with the
+Lean model of §4 is recorded in [`compiler/assurance/`](../compiler/assurance/README.md#comparison-with-the-verifier).
+
 ## 3. Assumptions
 
 - **The target.** The target package describes the machine: widths, alignment, the operations it lists. A target
@@ -192,7 +200,7 @@ Tracked in [#348](https://github.com/MrxSiN/XAX/issues/348)
 ([ADR-511](../XAX_DECISIONS.md#adr-511--verifier-assurance-a-rejection-corpus-for-every-guarantee-issue-348-release-0060-2026-12-23)):
 
 - a mechanized proof about the verifier's code, or a proved link from it to the model of
-  [`compiler/assurance/`](../compiler/assurance/README.md);
+  [`compiler/assurance/`](../compiler/assurance/README.md): the link is tested (§2.2), not proved;
 - a mechanized proof of G5, and of G1–G6 for calls, foreign edges, heap views, arenas, records, links, raw and atomic
   operations and resource operations, which the model leaves out;
 - several cases for every rule: the corpus covers each guarantee and the `ATOMIC-*` and `RESOURCE-*` families, not every
