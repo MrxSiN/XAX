@@ -31,8 +31,8 @@ vacuous 2 unknown vacuous 256
 half 0 proven-exhaustive 256 128
 bits1 0 proven-exhaustive 2 2
 no_params 0 proven-exhaustive 1 1
-domain_17 2 unknown domain
-domain_32 2 unknown domain
+domain_17 0 proven-validator 2 2
+domain_32 0 proven-validator 2 2
 two_results 0 proven-exhaustive 256 256
 two_refuted 1 refuted in 0 out 0 1
 post_arity 2 unknown signature
@@ -45,3 +45,26 @@ decline_subject 2 unknown in 0 subject decline 66
 stack_reset 0 proven-exhaustive 256 256
 aggregate_reset 0 proven-exhaustive 65536 65536
 entry_block 0 proven-exhaustive 256 256
+commute 0 proven-validator 4 4
+binomial 0 proven-validator 9 9
+binomial_wrong 1 refuted in 1 1 out 4
+same_function 0 proven-validator 3 3
+last_point 1 refuted in 3 out 9
+two_results 0 proven-validator 4 4
+two_wrong 1 refuted in 0 1 out 1 18446744073709551615
+grid_max 0 proven-validator 65536 65536
+degree_max 0 proven-validator 65536 65536
+degree_over 2 unknown domain
+all_values 0 proven-validator 1024 1024
+all_values_wrong 1 refuted in 3 0 0 out 113
+op_outside 2 unknown domain
+trapping_op 2 unknown domain
+not_equality 2 unknown domain
+constant_verdict 2 unknown domain
+eq_not_returned 2 unknown domain
+two_equalities 2 unknown domain
+with_pre 2 unknown domain
+binomial_wrong replay 1 1 -> 4 post 0
+last_point replay 3 -> 9 post 0
+two_wrong replay 0 1 -> 1 18446744073709551615 post 0
+all_values_wrong replay 3 0 0 -> 113 post 0

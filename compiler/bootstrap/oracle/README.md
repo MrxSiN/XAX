@@ -26,16 +26,19 @@ The store is not verified here; run `xaxc verify` on it first, as `execute` veri
 
 ## Check mode (ADR-523)
 
-`check` decides one behavioural obligation by enumeration
+`check` decides one behavioural obligation by running it on a finite set of inputs
 ([ADR-523](../../../XAX_DECISIONS.md#adr-523--the-oracle-checks-behavioural-obligations-by-enumeration-issue-356-release-0060-2026-12-24);
+[ADR-534](../../../XAX_DECISIONS.md#adr-534--wrapping-arithmetic-contracts-are-decided-at-any-width-by-evaluating-a-grid-issue-356-release-0062-2026-12-25);
 [ADR-452](../../../XAX_DECISIONS.md#adr-452--behavioural-obligations-outside-program-identity-proposal-2026-12-10)).
-It runs the whole domain in one process: for every input, `pre(inputs)` (if given), then `subject(inputs)`, then
+It runs the whole set in one process: for every input, `pre(inputs)` (if given), then `subject(inputs)`, then
 `post(inputs, results)`. Run `xaxc verify` on the store first; `check` does not verify it.
 
 - **Signatures.** Every parameter and result is `bits<1..64>`. The subject is a function that is not a recursion-group
   member, with at most 16 parameters and 16 results. `post` takes the subject's parameter types followed by its result
   types and returns one `bits<1>`; `pre` takes the parameter types and returns one `bits<1>`.
-- **Domain.** All values of the parameter types: at most 16 bits in all (65,536 inputs).
+- **Inputs, at most 16 parameter bits.** All values of the parameter types (65,536 inputs at most), for any subject.
+- **Inputs, more than 16 parameter bits.** Only for the [polynomial class](#more-than-16-bits-the-polynomial-class): a
+  grid of at most 65,536 points that decides the obligation for every input.
 - **Order.** Inputs are unsigned and the first parameter is the most significant.
 - **Fuel.** Each of the three calls gets its own 100,000 block entries and nodes, as `run` does. All calls of one
   check share 268,435,456 (about half a minute); past that the report is `unknown ... fuel` at the input it stopped on.
@@ -43,17 +46,40 @@ It runs the whole domain in one process: for every input, `pre(inputs)` (if give
 
 | Exit | Report | Meaning |
 |---|---|---|
-| 0 | `proven-exhaustive <inputs> <inputs where pre is 1>` | every input where `pre` is 1 returns and satisfies `post` |
+| 0 | `proven-exhaustive <inputs> <inputs where pre is 1>` | every input where `pre` is 1 returns and satisfies `post`; all of them were run |
+| 0 | `proven-validator <points> <points>` | polynomial class: every input of the parameter types returns and satisfies `post`; the grid points were run and the rest follows from the degree bound |
 | 1 | `refuted in <in>... out <out>...` | the first input where `post` is 0 |
 | 1 | `refuted in <in>... <pre\|subject\|post> trap <payload>` | the first input where that call traps |
 | 2 | `unknown in <in>... <pre\|subject\|post> <decline N\|fuel\|error>` | the oracle could not evaluate that call |
 | 2 | `unknown vacuous <inputs>` | `pre` is 0 everywhere, so nothing was checked |
-| 2 | `unknown domain` | more than 16 parameter bits |
+| 2 | `unknown domain` | more than 16 parameter bits, and outside the polynomial class or over 65,536 grid points: not decided, nothing was run |
 | 2 | `unknown signature` | a CID is missing or is not a function, or a signature does not fit |
 | 3 | `error` | not two or three 64-character CIDs |
 
-Only exit 0 is a proof. It is partial correctness (termination within the fuel on each checked input, nothing about
-larger inputs or types), over a finite domain, and relative to this oracle: an oracle fault is not detected by it.
+Each answer means one of three things:
+
+- **Proved** (exit 0). The statement holds for every input of the subject's parameter types on which `pre` is 1. It is
+  partial correctness (termination within the fuel), says nothing about other types or other functions, and is relative
+  to this oracle and a verified store: an oracle fault is not detected by it.
+- **Refuted** (exit 1). The reported input fails. It was run: `run` on the subject and then on `post` repeats it.
+- **Not decided** (exit 2, any `unknown`). Neither. It is not a pass, and nothing was sampled.
+
+### More than 16 bits: the polynomial class
+
+With no `pre`, `check` also decides a `subject` and `post` that are straight-line wrapping arithmetic, at any width:
+
+- each ends its entry block with `ret` and uses only `constant`, `add.wrap`, `sub.wrap` and `mul.wrap`, the operands
+  and result of one operation having one width;
+- `post`'s last node is one equality `int.compare`, and `post` returns it.
+
+For each parameter the oracle bounds the degree d of the compared difference (`mul.wrap` adds degrees, `add.wrap` and
+`sub.wrap` take the larger) and runs that parameter over 0 to d, or over all its values if there are no more. A
+polynomial over Z/2^w of those degrees that is 0 on that grid is 0 everywhere
+([ADR-534](../../../XAX_DECISIONS.md#adr-534--wrapping-arithmetic-contracts-are-decided-at-any-width-by-evaluating-a-grid-issue-356-release-0062-2026-12-25)
+gives the argument). A refutation is the first failing grid point in canonical order.
+
+Not in the class, so `unknown domain`: comparisons other than the last equality, bit operations, shifts, divisions,
+width changes, calls, branches, loops and any precondition.
 
 **Slice 1** covers:
 
@@ -124,7 +150,8 @@ Each is enforced by the oracle itself, so a run or a check past one is never a p
 | 57,344 bytes of aggregates and sums in one run | `decline 0` | `@op4` |
 | 100,000 block entries and nodes in one call | `fuel` | `@run` |
 | 268,435,456 block entries and nodes in one check | `fuel` | `@chk_eval` |
-| `check`: 16 parameters, 16 results, 16 parameter bits | `unknown signature` or `unknown domain` | `@chk_subj` |
+| `check`: 16 parameters, 16 results | `unknown signature` or `unknown domain` | `@chk_subj` |
+| `check`: 16 parameter bits, or past them a grid of 65,536 points | `unknown domain` | `@chk_plan` |
 | a store of at most 268,434,430 bytes (256 MiB less `check`'s 1 KiB) | exit 3 | `@main` |
 | 1,024 command-line arguments, each under 4 KiB, 48 KiB in all | exit 3 | `@main` |
 
@@ -176,7 +203,8 @@ request tool's `driver.batch` did for that tool. The rest of the program is unch
   operations 20-24 and 56), then slice 6's `slice6-snode.batch` and `slice6-indirect.batch`
   (`function.address` and `call.indirect`), then slice 7's `slice7-checked.batch`, `slice7-kind.batch`,
   `slice7-known.batch` and `slice7-trap.batch`, then `slice8-check.batch` (check mode),
-  `slice9-limits.batch` and `slice9-exit.batch` (the limits) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
+  `slice9-limits.batch` and `slice9-exit.batch` (the limits), then `slice10-poly.batch` and `slice10-domain.batch`
+(the polynomial class) (`tests/test_native_oracle.py`), and `xax_oracle_windows.xax` is `generate.sh`'s output for it
   (`tests/test_windows_generator.py`). Change the program by a further batch on `xax_oracle.xax`, then regenerate the
   Windows store.
 
@@ -326,3 +354,10 @@ because `xaxc edit` given all seven replacements at once produced a store with a
 rejected (`ID-REFERENCE-RESOLVED`). `run.sh` of [the fixtures](../../tests/fixtures/obligations/README.md) checks each
 limit on Windows 11 and Linux x86-64 (WSL 2). The store bound was run by hand on Windows 11: a store padded to
 268,434,430 bytes is read, and one of 268,434,431 bytes exits 3 in `run` and in `check`.
+
+**Slice 10, the polynomial class (EXECUTED, 2026-12-25):** `slice10-poly.batch` adds `@poly_deg` (the degree walk) and
+`@chk_plan` (the radix of every parameter) and changes `@chk_prove` to take one radix per parameter instead of one bit
+width. `slice10-domain.batch` then stops `@chk_subj` from declining over 16 parameter bits. A scratch script (not
+committed) numbered the nodes and block parameters of the first batch; the logic was written by hand and copies nothing
+from the compiler. Results, Windows 11 and Linux x86-64 (WSL 2), are in
+[the fixtures](../../tests/fixtures/obligations/README.md).
