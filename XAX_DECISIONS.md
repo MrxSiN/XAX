@@ -474,6 +474,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-472 — Native path and argument values (OI-70 ADR-C, 2026-12-16)](#adr-472--native-path-and-argument-values-oi-70-adr-c-2026-12-16)
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
+  - [ADR-542 — The register path takes functions with up to sixteen machine parameters and arguments (issue #520, release 0062, 2026-12-25)](#adr-542--the-register-path-takes-functions-with-up-to-sixteen-machine-parameters-and-arguments-issue-520-release-0062-2026-12-25)
   - [ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)](#adr-538--the-verifier-is-compared-with-the-model-and-with-execution-issue-348-release-0062-2026-12-25)
   - [ADR-537 — Protocols and callbacks, and an actuator interlock library (issues #458 and #462, release 0062, 2026-12-25)](#adr-537--protocols-and-callbacks-and-an-actuator-interlock-library-issues-458-and-462-release-0062-2026-12-25)
   - [ADR-534 — Wrapping-arithmetic contracts are decided at any width by evaluating a grid (issue #356, release 0062, 2026-12-25)](#adr-534--wrapping-arithmetic-contracts-are-decided-at-any-width-by-evaluating-a-grid-issue-356-release-0062-2026-12-25)
@@ -4999,6 +5000,18 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Rationale | ADR-471's `argument_copy(index, ptr, view) -> (length, ptr, view)` cannot be declared: a foreign call ends every heap-view token it takes (`_end_heap_views`), and a view a foreign call returns is not a proven view that a later `free` accepts. The startup shapes already carry the same information. ADR-471 (5)'s entry copy would need static data the images do not have; restricting the members to the entry on Linux costs nothing for `main` and keeps one Linux lowering. |
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
+
+## ADR-542 — The register path takes functions with up to sixteen machine parameters and arguments (issue #520, release 0062, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-25). The owner may amend it. |
+| Problem | The x86-64 general backend sent a function with a fifth machine parameter, or a call that passes five values, to the frame path: no register allocation and no inlining. In issue #520's program an unused fifth parameter makes the loop 1.8 times slower and a call with five values 2.5 times slower. |
+| Decision | (1) The register path accepts up to 16 machine parameters and up to 16 arguments of a direct or indirect call, the size of its operand tables. (2) A call of an XAX function passes its first four arguments in registers and the others in 8-byte slots above the 32-byte shadow space, on every x86-64 target, as the frame path already does. (3) The frame reserves those slots for direct, indirect and foreign calls below its save area; an indirect call's callee takes none. (4) The function that stores the stack arguments of a foreign call now also stores those of the other calls, before the argument registers are loaded. (5) The entry block moves the function's own later arguments from the caller's slots to where they are allocated. |
+| Scope | Internal calls of the x86-64 Linux and Windows targets. The convention of foreign calls and of exports is unchanged. More than 16 stays on the frame path. |
+| Alternatives | More argument registers for internal calls: changes the convention that function pointers, foreign entries and both paths share. Raising the limit only for unused parameters: does not cover a call with five values. |
+| Evidence | EXECUTED 2026-12-25 with the compiler that the 0061 seed builds from the changed driver: `compiler/tests/test_xax_many_arguments.py` (1 to 20 arguments of mixed width and kind, direct and indirect calls, compared with exact arithmetic) on Linux, and 200 programs of its generator natively on Windows 11; 367 further programs and 62 random ones give the 0061 seed's results; the compiler rebuilds itself to the same bytes. MEASURED on Windows 11 (native, median of five runs): issue #520's five-parameter program 1,543 ms, before 3,943 ms; its four-parameter program 1,534 ms, before 1,542 ms. |
+| Falsification condition | Reconsider the limit if a real program needs more than 16 arguments in a hot loop. |
 
 ## ADR-538 — The verifier is compared with the model and with execution (issue #348, release 0062, 2026-12-25)
 
