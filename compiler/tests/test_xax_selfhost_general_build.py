@@ -17,6 +17,7 @@ Android program's libxposed JVM profile, given its input files.
 from __future__ import annotations
 
 import base64
+import bisect
 import dataclasses
 import hashlib
 import json
@@ -25,6 +26,7 @@ import platform
 import random
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -249,6 +251,31 @@ def _assert_same_wasm(test, pairs):
     for (case, *_), (ours, theirs) in zip(pairs, json.loads(done.stdout), strict=True):
         with test.subTest(case=case):
             test.assertEqual(ours, theirs)
+
+
+def _pe_code(image):
+    """A PE image's instructions without filler (NOPs, and ``int3`` before constant tables). An address in the code is
+    the number of the instruction it reaches; any other is its section and the offset there."""
+    header = struct.unpack_from("<I", image, 60)[0]
+    count, optional = struct.unpack_from("<H", image, header + 6)[0], struct.unpack_from("<H", image, header + 20)[0]
+    base = struct.unpack_from("<Q", image, header + 48)[0]
+    sections = [struct.unpack_from("<II", image, header + 24 + optional + 40 * k + 8) for k in range(count)]
+    with tempfile.NamedTemporaryFile(suffix=".exe") as file:
+        file.write(image)
+        file.flush()
+        listing = subprocess.run(["objdump", "-d", "-z", "-M", "intel", "--no-show-raw-insn", file.name], capture_output=True, text=True, check=True).stdout
+    lines = [(int(at, 16), re.sub(r"\s*<.*?>", "", text)) for at, text in re.findall(r"^\s*([0-9a-f]+):\t(.*)$", listing, re.M)]
+    kept = [(at, text) for at, text in lines if not re.match(r"nop|int3|xchg +ax,ax|data16|cs nop", text)]
+    starts = [at for at, _ in kept]
+
+    def place(match):
+        rva = int(match[0], 16) - base
+        for number, (size, start) in enumerate(sections):
+            if start <= rva < start + size:
+                return f"i{bisect.bisect_left(starts, rva + base)}" if number == 0 else f"s{number}+{rva - start:x}"
+        return match[0]
+
+    return [re.sub(r"\b(0x)?1[48][0-9a-f]{7}\b", place, re.sub(r"\[rip[^\]]*\]", "[rip]", text)) for _, text in kept]
 
 
 def _page_parts(page):
@@ -662,7 +689,8 @@ class GeneralBuildTests(unittest.TestCase):
 
     def test_windows_pe_executables(self):
         """S15e.3 (ADR-317): the Windows PE32+ profile is lowered by the XAX general x86-64 program: the executable is
-        the bootstrap's bytes with its provenance; a Linux process entry is the bootstrap's rejection."""
+        the bootstrap's bytes with its provenance, apart from the filler before short loops (ADR-527); a Linux process
+        entry is the bootstrap's rejection."""
         from test_xax_linux import _status_program
         from test_xax_pe import hosted_fixture, thread_callback_fixture
         from xax_pe import compile_pe_executable
@@ -674,7 +702,13 @@ class GeneralBuildTests(unittest.TestCase):
                 program = _program(tuple(item for item in objects if item.cid != target.cid), {b"image": entry}, target)
                 outcome = self.assertBuild(program)
                 self.assertEqual(outcome[0], "image")
-                self.assertEqual(outcome[1], compile_pe_executable(reader, entry.cid, target, frontend="python"))
+                expected = compile_pe_executable(reader, entry.cid, target, frontend="python")
+                if name == "hosted":  # ADR-527: the driver places the short loop, the bootstrap does not
+                    code = _pe_code(outcome[1])
+                    self.assertGreater(len(code), 100)
+                    self.assertEqual(code, _pe_code(expected))
+                else:
+                    self.assertEqual(outcome[1], expected)
         program, _entry, _target, _ = _status_program(lambda b: b.const(X.bits_type(32), 7))
         objects, entry = _parts(program)
         self.assertEqual(self.assertBuild(_program(objects, {b"image": entry}, X.x86_64_windows_pe_target()))[0], "rejected")
