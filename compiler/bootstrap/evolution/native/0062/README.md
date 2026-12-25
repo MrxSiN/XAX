@@ -24,6 +24,15 @@ entry `0062-call-pass-through-record` they exit with status 1 and write `XAX.MEM
 
 The ledger entry `0062-jvm-library-methods` makes the generated methods of every JVM library class private.
 
+## `wasm-set-test`: chains of `x == constant` on Wasm (ADR-543, issues #299 and #300)
+
+`wasm-set-test.xax` is a program store (a build snapshot for `wasm32-core-module-v2`), not a ledger transaction. Its
+entry `(bits<32> k)` loops over 260 values and folds thirteen `or` chains into one result: white space, constants first,
+narrow and wrapped values, windows of 31 and 32, and the shapes that keep their compares (two leaves, two values, an
+ordered compare, a balanced tree, 64 bits). It was made by a scratch script over the reference's graph builder (not
+committed). `GeneralBuildTests.test_raw_images` compares its results with the Python reference's module and checks that
+a set test is in the driver's module.
+
 ## Evidence
 
 EXECUTED 2026-12-25 in WSL 2 (Ubuntu 24.04) with C1, the compiler that the pinned 0061 seed builds from the driver with
