@@ -183,7 +183,7 @@ class RestrictedProfileTests(unittest.TestCase):
         app = everything[request.references[package_]]
         modules = 1 + app.body[0]                     # after the name: one module, no dependencies, one build entry
         cases += [(app, app.body[:at] + huge + app.body[at + 1:]) for at in (0, modules, modules + 2, modules + 3, modules + 4)]
-        cases += [(entry, entry.body[:at] + huge + entry.body[at + 1:]) for at in (0, 2)]
+        cases += [(entry, entry.body[:at] + huge + entry.body[at + 1:]) for at in range(len(entry.body))]
         for item, changed in cases:
             new = {item.cid: SemanticObject.create(item.kind, changed, item.references, item.schema_version)}
             while True:                               # every referrer up to the root names the changed objects
