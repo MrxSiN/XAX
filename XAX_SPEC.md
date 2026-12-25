@@ -680,7 +680,13 @@ The profile inserts no runtime mechanism and changes no meaning: a program it ac
 profile. A backend that would introduce recursion, an unbounded cycle or an allocation into a program built under the
 profile MUST reject instead.
 
-A build request MAY select the strict profile `wrap-intent-v1` ([ADR-498](XAX_DECISIONS.md#adr-498--checked-and-saturating-integer-operations-signed-division-and-the-wrap-intent-profile-issue-349-release-0060-2026-12-23)). In the program's reachable closure after specialization, a node whose operation is `add.wrap`, `sub.wrap` or `mul.wrap` rejects with `OVERFLOW-WRAP-UNMARKED`; a program marks a wanted wrap with `add.wrap.intended`, `sub.wrap.intended` or `mul.wrap.intended` (§4.2). No proof that a plain wrap cannot wrap is accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
+A program MAY declare the strict profile `wrap-intent-v1` by a module member: a `TARGET` object without references whose
+identity is `xax-wrap-intent-v1` ([ADR-529](XAX_DECISIONS.md#adr-529--the-wrap-intent-profile-is-declared-by-the-program-and-the-adr-498-lowerings-have-a-conformance-test-issue-349-release-0062-2026-12-25)). The declaration is part of the program's
+root, so a build request cannot drop it. In a program that declares it, a node whose operation is `add.wrap`, `sub.wrap`
+or `mul.wrap`, in any function of the store, rejects with `OVERFLOW-WRAP-UNMARKED`; a program marks a wanted wrap with
+`add.wrap.intended`, `sub.wrap.intended` or `mul.wrap.intended` (§4.2). An identity that starts with `xax-wrap-intent`
+and is not exactly that carrier rejects with `OVERFLOW-WRAP-CARRIER`. No proof that a plain wrap cannot wrap is
+accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
 
 ## 8. Compile-time execution, specialization, and metaprogramming
 
