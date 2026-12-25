@@ -369,6 +369,13 @@ Privilege escalation through undeclared build behavior MUST be rejected.
 
 Trusting package content and authorizing package execution are separate decisions.
 
+A `write_artifact` grant whose namespace begins `import:` limits what the artifact may import. With one in the profile,
+`build` MUST reject a foreign-function declaration that needs a class of authority (`filesystem`, `network`, `process`,
+`memory-map`, `time`, `random`, `device`, `io`) that no such grant names, or that names none; `import:all` covers every
+class. A target that the check does not cover MUST be rejected. It checks declarations and confines no process. The
+classes each declaration needs, the targets and the limits are
+[ADR-535](../XAX_DECISIONS.md#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25).
+
 ## 12. Artifact integrity, signatures, provenance, and trust
 
 Content addressing verifies immutable content once an expected root is known; it does not identify or trust the producer. XAX therefore permits optional signatures and provenance records.

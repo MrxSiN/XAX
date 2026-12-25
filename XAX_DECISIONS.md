@@ -482,6 +482,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-528 — The generated methods of every JVM library class are private (release 0062, 2026-12-25)](#adr-528--the-generated-methods-of-every-jvm-library-class-are-private-release-0062-2026-12-25)
   - [ADR-529 — The wrap-intent profile is declared by the program, and the ADR-498 lowerings have a conformance test (issue #349, release 0062, 2026-12-25)](#adr-529--the-wrap-intent-profile-is-declared-by-the-program-and-the-adr-498-lowerings-have-a-conformance-test-issue-349-release-0062-2026-12-25)
   - [ADR-536 — Proved termination: a program can declare that every function of it ends (issue #456, release 0062, 2026-12-25)](#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25)
+  - [ADR-535 — A profile's `import:` grants bound what `build` accepts (issue #457, release 0062, 2026-12-25)](#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25)
   - [ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)](#adr-527--short-innermost-loops-start-in-the-middle-of-a-cache-line-in-pe-images-issue-298-release-0061-2026-12-25)
   - [ADR-526 — A SPIR-V loop whose counter bounds its accesses is written twice, once without the checks (issue #301, release 0061, 2026-12-25)](#adr-526--a-spir-v-loop-whose-counter-bounds-its-accesses-is-written-twice-once-without-the-checks-issue-301-release-0061-2026-12-25)
   - [ADR-525 — Wasm functions get structured blocks and loops; the dispatch loop stays as the fallback (issues #299 and #300, release 0061, 2026-12-25)](#adr-525--wasm-functions-get-structured-blocks-and-loops-the-dispatch-loop-stays-as-the-fallback-issues-299-and-300-release-0061-2026-12-25)
@@ -5123,6 +5124,40 @@ What each ADR-493 subset still lacks:
 | Border to `restricted-v1` | The profile (ADR-470) is a build request's policy over the reachable closure, needs a number for each loop and also restricts allocation and unused results. This is a program's own declaration over every function of the store and needs only finiteness. No profile is added here. |
 | Alternatives | A diverge effect: ADR-504 rejected it. A build-request policy: the program could be rebuilt without the property it relies on. A check tool over store files: it would need its own store and graph decoder. |
 | Evidence | See [the fixture notes](compiler/bootstrap/evolution/native/0062/README.md). The reference and the independent checker do not know the carrier and accept such programs. |
+
+## ADR-535 — A profile's `import:` grants bound what `build` accepts (issue #457, release 0062, 2026-12-25)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-25). The owner may amend it. Enforces, at build time, the part of ADR-507 that needs declarations only; capability values and narrowing stay design only. |
+| Problem | #358 rows 14, 11 and 13 (permission, storage, network): any program may declare any system call or foreign function, and no build refused one. |
+| Decision | The grant is a profile grant that already exists: `write_artifact("import:<class>")`, declared by a selected package (`BUILD-GRANT-DECLARED`). One such grant turns the rule on for the artifact; with none, the build is as before. Classes: `filesystem`, `network`, `process`, `memory-map`, `time`, `random`, `device`, `io` (use of inherited or already open descriptors) and `all`, which covers every other. Any other word grants nothing. The grants of the profile are taken together. After the request is accepted, `build` reads every object of the snapshot and rejects with `XAX.BUILD.CAPABILITY` at the first need that is not granted. |
+| Alternatives | A new build capability kind: the decoders, the rendered kind list and the reference would change and nothing would be stronger. A new request field (the `CAP-GRANT` of ADR-507): a second grant mechanism. Requiring a grant of every build: existing requests would stop building. |
+
+The rules:
+
+| Rule | A grant is needed |
+|---|---|
+| `CAP-IMPORT` | For each `foreign-function-v1` declaration. A Linux system call needs the class of its number (table below), whatever the declaration says of its effects; a number that is not listed, or is not a literal, needs `all`. `linux-x86_64-startup-v1` needs `process`. `xax-host-v1` needs `filesystem` (`host.file`), `process` (`host.process`), `memory-map` (`host.memory`, `host`, `xax`), else `all`. A `com:` library needs `all`. A Win32 `kernel32.dll` `ExitProcess` needs `process`, `GetStdHandle` `io`, `GetProcessHeap` `memory-map`. Every other declaration needs the classes of the effect domains of its input and output types: io, device, filesystem, network, time, random; syscall, privileged and unsafe need `all`; memory alone is `memory-map`. One that names no effect domain needs `all`, and so does one with a type that the snapshot does not hold, that is or reaches a call-interface pointer, or that nests other types more than two references deep. |
+| `CAP-INDIRECT` | `all`, when the snapshot holds the `opaque<FUNCTION>` type of a function pointer. |
+| `CAP-UNSAFE` | `all`, when the snapshot holds an `effect<unsafe>` type. |
+| `CAP-TARGET` | The rule covers Linux x86-64, AArch64 Linux and Windows x86-64 PE targets. Another target with an `import:` grant is rejected, `all` included. |
+
+| Class | Linux x86-64 numbers | AArch64 Linux numbers |
+|---|---|---|
+| `io` | 0 1 3 5 8 17-20 32 33 72 74 75 77 217 | 23-25 46 57 61-68 80 82 83 |
+| `filesystem` | 2 4 6 21 76 79 80 82-90 92 137 257 258 262-269 316 332 437 | 17 33-37 43 45 48 49 53 54 56 78 79 88 276 291 437 |
+| `network` | 41-55 288 299 307 | 198-212 242 243 269 |
+| `process` | 39 57 60 61 186 231 | 93 94 124 172 178 260 |
+| `time` | 35 96 201 228-230 | 101 113-115 169 |
+| `random` | 318 | 278 |
+| `memory-map` | 11; 9 only as the private anonymous read-write mapping | 215; 222 only as that mapping |
+
+| Field | Record |
+|---|---|
+| Trust | The declaration of a foreign function is trusted: its effect domains, its pointer and length arguments, what it returns and writes, its allocator contract. So is every foreign library, the target lowering's own system calls, and the descriptors the process inherits. For a system call the number is checked; the rest of the declaration is trusted like any other. |
+| Limits | A check of the build, not a sandbox (`xax.sandbox.seccomp`, ADR-465, confines a process). Only `build` checks: `verify`, `resolve`, `lower` and the Python reference do not. Every object of the snapshot counts, reachable or not. The rule does not separate dependencies. `network` can receive a descriptor from a peer process. There are no capability values, no narrowing and no capability set in the build report: ADR-507 and the closure record stay as they are. |
+| Evidence | 2026-12-25, a candidate compiler that the 0061 seed built from the changed driver store (not yet the released seed). EXECUTED on Linux x86-64: `compiler/tests/test_xax_selfhost_capability.py`, 15 tests, with `XAXC` naming the candidate; the candidate builds its own driver store to the same bytes; `test_xax_selfhost_s15c`, `_general_build`, `_general_resolve` and `_general_commands` pass with the candidate in the seed's place. EXECUTED on Windows 11: the PE case, cross-built on Linux, exited 7. AArch64 Linux cases are build only; NOT RUN on AArch64. With the released seed the new tests fail until a release holds the rule. |
 
 ## ADR-527 — Short innermost loops start in the middle of a cache line in PE images (issue #298, release 0061, 2026-12-25)
 
