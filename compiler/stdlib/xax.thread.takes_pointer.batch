@@ -1,0 +1,17 @@
+R 962c5f08dad4c68af6df93a7bafbddfa5e55c61d7fbe750b3c6739fb6167e881
+F4
+define @bad
+(T0)->(T1)
+B0(P0:T0)
+N0 stack.alloc -> T0,T2,T3 [8,8]
+N1 constant 0 -> T1
+N2 store.bits.le N0 N1 N0.R2 -> T3 [8,8]
+N3 load.bits.le P0 N2 -> T1,T3 [8,8]
+N4 stack.end N0.R1 N3.R1
+ret N3
+T0 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T1 bits64
+T2 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+replace F4 @bad

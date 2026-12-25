@@ -1,0 +1,15 @@
+R 962c5f08dad4c68af6df93a7bafbddfa5e55c61d7fbe750b3c6739fb6167e881
+F4
+define @bad
+(T0,T1)->(T0)
+B0(P0:T0,P1:T1)
+N0 call.direct entity=F1 -> T2
+N1 constant 0 -> T0
+N2 call.direct entity=F3 P0 N1 P1 N0 -> T2
+N3 call.direct entity=F6 N2
+ret P0
+T0 bits64
+T1 form4 0b3b50c58c5ce10c392622691bd3f5569b6009a43cc472504bdb25b48adfb0d3
+T2 form4 5c2f6ea5110efd6af44e1d8e8c7e02c0cbf8345ea10f0413b401a03307720ada
+end
+replace F4 @bad

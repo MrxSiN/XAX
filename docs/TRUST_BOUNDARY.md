@@ -53,7 +53,9 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
 - **Aliasing:** two pointers the contract declares distinct are used as distinct.
 - **Effects:** the callee performs only the effects the contract names; no hidden allocation, locking or I/O.
 - **Unwinding:** no foreign exception crosses into XAX code except through an explicit adapter (§6.3); see §6.
-- **Concurrency:** the callee does not run XAX code on another thread.
+- **Concurrency:** the callee does not run XAX code on another thread. A thread start is the declared exception: it runs
+  a function that was verified as a foreign entry, with a machine value as its argument
+  ([ADR-530](../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
 
 A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
 
