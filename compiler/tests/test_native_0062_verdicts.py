@@ -19,6 +19,7 @@ STORES = BOOTSTRAP / "evolution/native/0062"
 VERDICTS = {  # store: the rule that rejects it, or None
     "stack-lifetime-paths-ok": None,
     "stack-lifetime-paths": "MEMORY-LIFETIME-EXPLICIT-END",
+    "call-pass-through": "MEMORY-CALL-PASS-THROUGH",
 }
 
 
