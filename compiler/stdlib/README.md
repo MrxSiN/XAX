@@ -113,6 +113,52 @@ row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: t
 built from one protocol declaration, and typestate through callbacks
 ([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
 
+## `xax.actuator.interlock`
+
+An interlock for one actuator on Linux x86-64 (the physical subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+described in [ADR-537](../../XAX_DECISIONS.md#adr-537--protocols-and-callbacks-and-an-actuator-interlock-library-issues-458-and-462-release-0062-2026-12-25)). The actuator is a
+contract-owned linear resource of kind 462: state 1 disarmed, state 2 armed. The device is a descriptor that reads
+two-byte messages: an operation (0 disarm, 1 arm, 2 command) and a value.
+
+Every export but `detach` takes the descriptor, an 8-byte message view and the device effect, and returns a status (0
+written, 2 not written completely), the view and the effect.
+
+| Export | Takes | Gives | Effect on the device |
+|---|---|---|---|
+| `attach` | none | 1 | writes disarm |
+| `arm` | 1 | 2 | writes arm |
+| `command` | 2, value | 2 | writes the value when it is at most 100; else status 1 and nothing is written |
+| `disarm` | 2 | 1 | writes disarm |
+| `detach` | 1 | none | closes the descriptor; the result is the `close` result |
+
+A state advances whatever the status. After a failed `arm` the program still has to disarm; after a failed `attach` or
+`disarm` only the device can make itself safe. The limit 100 is a constant in `command`; another limit is one batch that
+replaces the function (ADR-464).
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.actuator.interlock.harness.xax` | `xax.actuator.interlock.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `74e2c747…`; verify accepts |
+| `xax.actuator.interlock.xax` | the harness's five functions, packaged by `xax_build.package` | harness | root `841e99aa…`; verify accepts |
+| (not committed) | `…control.batch` on the harness | `74e2c747…` | exit 50: one command, written correctly |
+| (not committed) | `…unarmed.batch` | `74e2c747…` | rejects with `GRAPH-CALL-CONTRACT`: command after `disarm`, with the disarmed value |
+| (not committed) | `…after_disarm.batch` | `74e2c747…` | rejects with `RESOURCE-LINEAR-CONTINUATION`: command with the value `disarm` took |
+| (not committed) | `…detach_armed.batch` | `74e2c747…` | rejects with `GRAPH-CALL-CONTRACT` |
+| (not committed) | `…no_disarm.batch` | `74e2c747…` | rejects with `RESOURCE-EACH-CONTROL-PATH`: one path returns armed |
+| (not committed) | `…generic_release.batch` | `74e2c747…` | rejects with `RESOURCE-TERMINAL-ALLOWED` |
+| (not committed) | `…generic_transition.batch` | `74e2c747…` | rejects with `RESOURCE-STATE-TRANSITION` |
+| (not committed) | `…generic_acquire.batch` | `74e2c747…` | rejects with `RESOURCE-ACQUIRE-ALLOWED` |
+| (not committed) | `…windows.batch` | `74e2c747…` | `xaxc build` rejects with `NATIVE-FOREIGN-ABI` |
+
+The harness reads three bytes (a value, then a 16-bit value) and uses standard output as the device. It commands both
+values and disarms; when the first is not written it disarms at once and exits with 16 plus the status.
+`tests/test_xax_actuator.py` checks every byte written.
+
+Limits: the hardware side is trusted, the device's interlock and watchdog included. A trap, fault, hang, process exit or
+power loss runs no disarm. A state is not tied to a descriptor, and `attach` may be called twice. A program that calls
+the package's declarations itself gets neither the states nor the limit. No actuator hardware has run it. The physical
+row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: there is no actuator target package.
+
 ## `xax.platform.thermal`
 
 A gate before each unit of work (the energy and thermal subset of
@@ -138,7 +184,8 @@ The harness reads a mode byte and a path from standard input, runs up to four un
 16 times the verdict plus the number of units run. In mode 1 the third unit writes `3` to the source.
 `tests/test_xax_thermal.py` covers: all units under the limit; no unit over the limit, at the start and after a change;
 no unit after a failed query; and the Windows rejection. The run against the real platform report is skipped on a host
-with no cooling device.
+with no cooling device. On 2026-12-25 the real query ran under WSL 2 (kernel 6.18, `cooling_device0`, type
+`Processor`, `cur_state` 0): verdict 0, four units. That is a virtual machine's report, not hardware evidence.
 
-The energy and thermal row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: no real platform
-report has let a unit run yet (NOT RUN). Joules, watts, temperatures and the heat of one unit are excluded.
+The energy and thermal row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: no report of physical
+hardware has let a unit run yet (NOT RUN). Joules, watts, temperatures and the heat of one unit are excluded.
