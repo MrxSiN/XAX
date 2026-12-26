@@ -5943,3 +5943,36 @@ above; the rules and the order of the release steps in the sections above still 
 - NOT RUN: full suite, fuzz run, seeds, Windows seed runs and the declared runs for #299 and #300. BBC's stores still lack
   `0062-walk-counts` and later changes.
 - Rows of #358: only 30 and 35 gained evidence, through #556. The table in the issue is not updated.
+
+## Release 0062 paused: operand and view checks landed, ten packages restarted — 2026-12-26
+
+Work stopped at the owner's request. `release/0062` is at be9a4961 and holds #557 to #561. The pinned seed is unchanged and nothing is
+rotated. This section replaces the package table and the "first driver change" note of the section above; its rules, fixed numbers and
+the order of the release steps still apply.
+
+- Merged: #558 (schema reference), #559 (ADR-556, driver), #560 (ADR-558, view element types, driver), #561 (foreign-edge fixtures).
+- Open: [#562](https://github.com/MrxSiN/XAX/pull/562), checked, saturating and signed integers on WebAssembly (ADR-548, driver). Its
+  gate had not finished when this was written.
+- ADR-558 is taken; the next free number is ADR-559.
+- Base for every package batch: the driver of #562. A compiler built from it has C2 = C3 (sha256 `596263042df3…`). EXECUTED with it on
+  Linux x86-64: `test_view_element_types`, `test_xax_foreign_edges`, `test_native_0062_operand_types` and `test_checked_arithmetic` pass.
+- Packages. Every branch is local and every state below is a worker's report, NOT reviewed, except `protocols`. None is ready to land:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `bounds` | Step 1a (a758dc89): compiler C2 = C3, its 14 tests pass | Compare the committed stores, rerun two test files that lacked a path setting, review. Lands before `realtime` |
+  | `realtime` | Batch 1 (b686b617), on top of `bounds`: C2 = C3, 26 restricted and 12 termination tests pass, 565 stores equal | Three large stores; two failures in the `bounds` test, one expected (tag 4 is now known), one not examined |
+  | `caps` | Batch A (9d0f7bda): cause of the old failure found; 8 tests passed before the last change | Build the current batch, tests, store comparison |
+  | `secrets` | Step 1 (90a1a09e): last fix (entry check in `lower`) not built | Build, tests, store comparison |
+  | `threads` | Step 2 (85cf0f59): the batch applies; no compiler, tests never run | Build, tests, thread runs on Linux and Windows |
+  | `contracts` | Batch B1 (5b0a050e): not regenerated on the new base; checker decoder written, not compiled | Regenerate, build, tests |
+  | `simd` | Step 1 (54104203): design changed, vector load and store reuse operations 38 and 39; no current batch | Regenerate, build, tests, ADR-557 |
+  | `devices` | Board image (71fd40ed): the batches apply and a compiler builds, but it still declines every board build | Find the remaining check, then compare with the reference writer |
+  | `arith` | Widths 33 to 63 on x86-64: batch exists and MUST NOT land as it is; AArch64 Linux widths checked | Finish the x86-64 step, then the other targets |
+  | `assurance` | Row 28 (8a05d7fd): soundness proof builds without `sorry`; of 4,400 functions 1,346 accepted, 0 rejected, 3,054 outside the subset | Restrict the count to stores that `verify` accepts, review; then direct calls |
+  | `protocols` | Step 4a (409bda76): reviewed, landed as #561 | Import sites for every image kind (driver change) |
+
+- Row 28 adds a release check written in Lean, while ADR-524 uses Lean for proofs only. That needs a recorded decision in ADR-555.
+- NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
+  and all later driver changes.
+- The table in #358 is not updated.
