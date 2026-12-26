@@ -66,6 +66,57 @@ The qemu trace holds instruction addresses only. Data addresses on AArch64 are c
 - The processor's data-independent timing modes (Intel DOITM, Arm DIT) are not set. Real hardware timing is NOT RUN.
 - The harness itself is a test program. It does not erase its buffers (`xax.platform.random` has `zeroize`).
 
+## `xax.ipc.reservation`
+
+One declaration of a three-step protocol between two Linux x86-64 processes, from which both ends are built
+([ADR-553](../../XAX_DECISIONS.md#adr-553--a-protocol-value-can-be-suspended-into-a-gate-and-resumed-by-a-foreign-callback-issue-458-release-0062-2026-12-26); the distributed subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)). No verifier rule is new.
+
+| Step | Sender | Value |
+|---|---|---|
+| `reserve` | client | the quantity asked, 1 to 100 |
+| `grant` | server | 0 to the quantity asked |
+| `commit` | client | 0 (give up) or 1 (take it) |
+
+Each step is **one function that both ends call**: its sending role, message and range are constants in it, so the two
+ends cannot differ in order of fields, shape or range. The order of the steps is the state of a contract-owned channel
+resource, 1 to 4, which `xaxc verify` checks in each process.
+
+| Export | Takes | Gives |
+|---|---|---|
+| `pair` | effect | the pair word, channel 1, channel 1, effect |
+| `client_end`, `server_end` | the pair word | an end word |
+| `reserve` | end, value, channel 1, effect | result, channel 2, effect |
+| `grant` | end, value, quantity asked, channel 2, effect | result, channel 3, effect |
+| `commit` | end, value, channel 3, effect | result, channel 4, effect |
+| `close` | end, channel 4, effect | the `close` result, effect |
+| `drop` | end, channel 1, effect | the `close` result (the other process's end after `fork`) |
+
+A step's result is `status * 2^32 + value`. The end whose role sends passes the value; the other passes any value and
+receives it. Status: 0 done; 1 short message; 2 peer gone; 3 wrong protocol, step or reserved bits; 4 value out of
+range (and then the value is 0). A sender's value out of range goes out as the message 0, which every receiver refuses
+with status 3. A step that fails still advances the state, so every path reaches the close. A message is 8 bytes:
+`protocol * 2^32 + step * 2^16 + value`, with bits 24 to 31 zero.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.ipc.reservation.harness.xax` | `xax.ipc.reservation.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `25629df4…`; writes the bytes 0, 0 |
+| `xax.ipc.reservation.xax` | the harness's eight library functions, packaged by `xax_build.package` | harness | root `0c8f1b86…`; verify accepts |
+| (not committed) | `…<name>.batch` on the harness | `25629df4…` | below |
+
+The harness forks, runs the client in one process and the server in the other, and writes two bytes: each side's code.
+`tests/test_xax_reservation.py` states each expected pair. The variants are: the edges of the ranges (`ask_most`,
+`over_ask`, `grant_all`, `over_grant`); a peer with its own declarations that sends a short message, another step, a
+reserved bit or a value out of range (`short`, `wrong_step`, `reserved`, `out_of_range`, `bad_request`); a peer that
+closes at once (`closed`); and six that `xaxc verify` rejects: `out_of_order` and `skipped_step`
+(`GRAPH-CALL-CONTRACT`), `no_close` (`RESOURCE-LINEAR-CONTINUATION`) and `generic_acquire`, `generic_release`,
+`generic_transition` (`RESOURCE-ACQUIRE-ALLOWED`, `RESOURCE-TERMINAL-ALLOWED`, `RESOURCE-STATE-TRANSITION`).
+
+Trusted: the operating system's transport and the foreign declarations. The peer is not trusted for shape. A state is
+not tied to a descriptor, and an end word is an integer: a program that passes another word sends or receives on that
+descriptor in that role. The bound of `grant` is the quantity each end passes. The quantity is not authenticated; no
+timeout, so a silent peer blocks. Another protocol is another instance of the library with its own steps.
+
 ## `xax.ipc.request_reply`
 
 A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86-64 `AF_UNIX` stream socket pair
@@ -109,9 +160,8 @@ trusted, the peer is not trusted for shape, and the two descriptors are assumed 
 descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these
 exports; they are not a proof that no program can send or receive out of order.
 No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
-row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
-built from one protocol declaration, and typestate through callbacks
-([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
+row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) is met by `xax.ipc.reservation` above, not by this library:
+here the two ends are written separately.
 
 ## `xax.protocol.suspended`
 

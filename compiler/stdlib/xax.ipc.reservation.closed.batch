@@ -1,0 +1,61 @@
+R 25629df4d3ef59f98aa579d9e6f4d266fb519aa054f0fb6f668e98f9f875dd3a
+F4
+define @bad
+(T0)->(T1,T0)
+B0(P0:T0)
+N0 call.direct entity=F3 P0 -> T2,T3,T3,T0
+N1 call.direct entity=F0 N0 -> T2
+N2 call.direct entity=F9 N0 -> T2
+N3 call.foreign entity=595ae6acbb8e35f5e7ed67891f9346b8f3809b652d77a1f42b61295c115b0bbc N0.R3 -> T2,T0
+N4 constant 0 -> T2
+N5 int.compare N3 N4 -> T4 [1]
+cbr N5 B1(N3,N1,N2,N0.R1,N0.R2,N3.R1) B2(N3,N1,N2,N0.R1,N0.R2,N3.R1)
+B1(P1:T2,P2:T2,P3:T2,P4:T3,P5:T3,P6:T0)
+N6 call.direct entity=F10 P2 P4 P6 -> T2,T0
+N7 call.direct entity=F10 P3 P5 N6.R1 -> T2,T0
+N8 constant 0 -> T2
+N9 int.truncate N8 -> T1
+N10 call.foreign entity=e95cd7b019386a70b65af0da37f683709987eb13d768a51eeadfe45080de5662 N9 N7.R1 -> T0
+N11 constant 0 -> T1
+ret N11 N10
+B2(P7:T2,P8:T2,P9:T2,P10:T3,P11:T3,P12:T0)
+N12 call.direct entity=F10 P9 P11 P12 -> T2,T0
+N13 stack.alloc -> T5,T6,T7 [8,8]
+N14 constant 0 -> T2
+N15 store.bits.le N13 N14 N13.R2 -> T7 [8,8]
+N16 call.foreign entity=7c98663d1b4c2fbfe99702c862588e720bbb799864c067e27f4ffdfc5f20a93e P7 N13 N12.R1 N15 -> T2,T0,T7
+N17 call.direct entity=F5 P8 P10 N16.R1 -> T2,T0
+N18 load.bits.le N13 N16.R2 -> T2,T7 [8,8]
+N19 constant 256 -> T2
+N20 udiv N18 N19 -> T2
+N21 constant 256 -> T2
+N22 udiv N20 N21 -> T2
+N23 constant 256 -> T2
+N24 mul.wrap N22 N23 -> T2
+N25 sub.wrap N20 N24 -> T2
+N26 stack.end N13.R1 N18.R1
+N27 constant 256 -> T2
+N28 mul.wrap N25 N27 -> T2
+N29 add.wrap N17 N28 -> T2
+N30 stack.alloc -> T5,T6,T7 [8,8]
+N31 store.bits.le N30 N29 N30.R2 -> T7 [8,8]
+N32 call.foreign entity=4e8182c488f598db351d2bf24f7df955232897d1ee6cecd76e47d648fac791c6 N30 N17.R1 N31 -> T2,T0,T7
+N33 stack.end N30.R1 N32.R2
+N34 constant 1 -> T2
+N35 constant 0 -> T2
+N36 int.compare N29 N35 -> T4 [1]
+N37 int.zero.extend N36 -> T2
+N38 sub.wrap N34 N37 -> T2
+N39 int.truncate N38 -> T1
+N40 call.foreign entity=e95cd7b019386a70b65af0da37f683709987eb13d768a51eeadfe45080de5662 N39 N32.R1 -> T0
+ret N39 N40
+T0 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T1 bits32
+T2 bits64
+T3 form4 b98bae18ee4fb748507e5b1eb60de27a3acc827a01386f282e14f248f3210a7e
+T4 bits1
+T5 form2 59bac6e0a7dd2b413a7afe42265004d671afefd4551f699df1c1ead6e303d6a6
+T6 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
+T7 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+replace F4 @bad
