@@ -5906,3 +5906,40 @@ seed are unchanged since the section above, and nothing is rotated. The plan and
 
 - No row of #358 changed except through #553 and #554.
 - NOT RUN: full suite, fuzz run, seeds, Windows seed runs and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and later changes.
+
+## Release 0062 paused: signature tool step landed, ten packages in work — 2026-12-26
+
+Work stopped at the owner's request. `release/0062` is at 21598f5f (#553, #554, #555 and #556 merged). The driver store, the ledger and
+the pinned seed are unchanged, and nothing is rotated. This section replaces the package table and the pull request list of the section
+above; the rules and the order of the release steps in the sections above still apply.
+
+- Merged elsewhere: BBC#39 and XAX-MCP#18 pin release 0061.
+- Owner decision: BBC#15 is release 0063 work. Left of it: compiling `g29-main.bf`, about 1.27 million folded instructions
+  ([OI-54](XAX_OPEN_ISSUES.md#oi-54--function-views-past-218-values-bbcs-hanoi--o0)), and a 32-bit x86 Windows DLL target
+  ([ADR-441](XAX_DECISIONS.md#adr-441--no-32-bit-x86-windows-target-for-now-issue-269-2026-12-02)).
+- Fixed numbers: ADR-556 is verifier hardening for the operands of platform table operations, ADR-557 is 128-bit integer SIMD
+  ([#551](https://github.com/MrxSiN/XAX/issues/551)). Kernel operations 96 and up belong to SIMD.
+- The first driver change to land is ADR-556, then the WebAssembly step of `arith`. One driver change per pull request.
+- Packages. Every branch is local; "WIP" is an unreviewed commit of unfinished work:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `protocols` | ADR-556: the driver is being read, no batch yet. Step 4a (409bda76) reviewed, its tests pass | Write the ADR-556 batch; land it, then 4a; then import sites |
+  | `arith` | Step 1, WebAssembly (6dddf679): reviewed, batch regenerated, tests pass with the new compiler and fail with the old one | Land it after ADR-556. Width gaps on x86-64 have a batch, not tested; then bare images, Android, JVM, SPIR-V and RISC-V rules |
+  | `assurance` | Step 1 merged (#556): rows 30 and 35. A schema reference correction (2e24fffa) is committed, NOT reviewed | Row 28: the proof of the Lean checker; a count of repository functions in its subset was running |
+  | `bounds` | Step 1a (stack need of a foreign declaration): batch, compiler, tests and documents written. WIP, NOT reviewed | Finish its checks, review; then the reports |
+  | `contracts` | Batch B1 (build forms 8 and 9): verifies, a compiler builds from it, tests being written. WIP | Finish its tests, review; then the evaluator |
+  | `caps` | Batch A: a compiler builds from it; a test failure was being traced. WIP | Finish A, then grants and imports |
+  | `secrets` | Step 1: batch regenerated, compiler and tests not run on it. WIP | Build, test, review |
+  | `threads` | Step 2 (spawn and join): a batch and a compiler exist, not tested | Test, review; then read shares |
+  | `simd` | Step 1 (types and rules): design fixed, generator and tests in part. WIP | Finish the generator; draft ADR-557 |
+  | `devices` | Generator of the board image batch in part | Finish the batch; the board part of `realtime` waits for it |
+  | `realtime` | Not resumed; batch 1 as in the section above | Tests of batch 1 |
+  | `gpu` | Finished (#553) | None |
+
+- The independent checker's `read` mode runs over every committed store. A package that commits a new type form, build form or operation
+  extends that decoder in the same change (`secrets`, `contracts`, `simd`).
+- The pull request gate uses the pinned seed, so it skips the WebAssembly tests of `arith`; run them with the candidate compiler.
+- NOT RUN: full suite, fuzz run, seeds, Windows seed runs and the declared runs for #299 and #300. BBC's stores still lack
+  `0062-walk-counts` and later changes.
+- Rows of #358: only 30 and 35 gained evidence, through #556. The table in the issue is not updated.
