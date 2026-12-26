@@ -645,6 +645,9 @@ with `BLR`. A local output slot for `JNIEnv*` remains explicit XAX stack memory,
 including exact owner/effect proof across the indirect call. There is no JNI
 wrapper runtime or generic dispatcher.
 
+Each JNI and libxposed table operation takes the exact opaque type of its table or handle
+([`XAX_SPEC.md` §11.4](../XAX_SPEC.md#114-opaque-operations), ADR-556).
+
 `JNI_OnLoad` exists only when explicitly exported. Modules without it have no
 JNI-specific code or startup work.
 
