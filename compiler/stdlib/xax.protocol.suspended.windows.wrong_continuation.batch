@@ -1,0 +1,20 @@
+R 577087fc46fce09419fb64b824cd2c16d068e017dafd6506f6f541cef87ecbf5
+F10
+define @v0
+object 4 0x065163616c6c2d696e746572666163653a0154850b70e7afc9abcc7b68de1618cc1ae150e9510ba2268bb68e1470fea34e02018c19ff215f417b48484c90f25f7bbb2482d1efe6743c38f9f5fefe7b48684b52
+end
+define @bad
+(T0)->(T0)
+B0(P0:T0)
+N0 function.address entity=F13 -> T1
+N1 call.direct entity=F1 P0 N0 -> T0
+N2 constant 4294967296 -> T0
+N3 int.compare N1 N2 -> T2 [3]
+N4 int.zero.extend N3 -> T0
+N5 mul.wrap N1 N4 -> T0
+ret N5
+T0 bits64
+T1 form2 5a471184e333a96f9207b1a4961d90587f71ff70452a3a277f895f5cb0e8baf1
+T2 bits1
+end
+replace F10 @bad

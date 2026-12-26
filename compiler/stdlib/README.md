@@ -113,6 +113,54 @@ row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: t
 built from one protocol declaration, and typestate through callbacks
 ([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
 
+## `xax.protocol.suspended`
+
+A protocol value suspended into a gate and resumed by a callback of the platform, on Linux x86-64 and Windows x86-64
+([ADR-553](../../XAX_DECISIONS.md#adr-553--a-protocol-value-can-be-suspended-into-a-gate-and-resumed-by-a-foreign-callback-issue-458-release-0062-2026-12-26)). No verifier rule is new.
+
+The library carries a demonstration protocol: `start` gives **asked**, `answer` turns asked into **answered**, and the
+value ends by a `close` or `cancel` declaration. A **gate** is a linear token, empty or armed, that goes with a gate
+handle. A **ticket** is an integer that names one suspension of one gate.
+
+| Export | Takes | Gives |
+|---|---|---|
+| `open` | effect | handle, empty gate, effect |
+| `suspend` | handle, empty gate, asked, effect | ticket, armed gate, effect |
+| `resume_asked` | ticket, continuation `asked -> answered` | the next ticket, or 1 (no gate) or 2 (not this suspension) |
+| `resume_answered` | ticket, continuation `answered -> bits<64>` | 0, or 1 or 2 |
+| `settle` | handle, armed gate, effect | 0 (nothing was left), 1 (ended an asked value) or 2 (answered), empty gate, effect |
+| `retire` | empty gate | none |
+| `start`, `answer` | none; asked | asked; answered |
+
+A callback is an ordinary foreign entry that receives the ticket and calls `resume_asked` or `resume_answered`.
+`settle` waits for a callback that is running. A next ticket is at least `2^32`; 1 and 2 are errors.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.protocol.suspended.harness.xax` | `xax.protocol.suspended.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `4238f73e…`; exit 0 |
+| `xax.protocol.suspended.windows.harness.xax` | `….windows.batch` on `…/xax_request_windows.xax` | `445fbf6a…` | root `577087fc…`; exit 0 on Windows |
+| `xax.protocol.suspended.xax`, `….windows.xax` | the harness's eight library functions, packaged by `xax_build.package` | harness | roots `8031742a…`, `9ff72f40…`; verify accepts |
+| (not committed) | `…<breach>.batch` on the harness | the harness root | `xaxc verify` rejects with the rule below |
+| (not committed) | `…mutant.batch` on the harness | the harness root | accepted; exits nonzero, because its `resume` takes any message |
+
+| Breach | What the program tries | Rule |
+|---|---|---|
+| `drops` | the last continuation leaves the value open | `RESOURCE-LINEAR-CONTINUATION` |
+| `value_twice` | a continuation uses the resumed value twice | `RESOURCE-LINEAR-CONTINUATION` |
+| `used_after_suspend` | the owner uses the value it suspended | `RESOURCE-LINEAR-CONTINUATION` |
+| `no_settle` | the owner returns with an armed gate | `RESOURCE-LINEAR-CONTINUATION` |
+| `suspend_armed_gate` | a second `suspend` into an armed gate | `GRAPH-CALL-CONTRACT` |
+| `wrong_continuation` | a continuation for the other state | `GRAPH-CALL-CONTRACT` |
+| `generic_acquire`, `generic_release`, `generic_transition` | the generic resource operations on the protocol value | `RESOURCE-ACQUIRE-ALLOWED`, `RESOURCE-TERMINAL-ALLOWED`, `RESOURCE-STATE-TRANSITION` |
+
+The harness suspends values in two gates. A callback takes one step, and then a second call, a call for the other state,
+a call after `settle` and a call with an old ticket each get the error. Four threads with one ticket give one success.
+On Linux the callback is called by libc's `dl_iterate_phdr`, once for each loaded object; on Windows it is the start
+routine of new threads. `tests/test_xax_suspended.py` runs all of this.
+
+Trusted: the foreign declarations (those of `start`, `answer`, `close`, `cancel` and the resume step make the values),
+and the kernel's `eventfd` or completion port. Limits are those of ADR-553.
+
 ## `xax.thread`
 
 Threads and one mutex for Linux x86-64 through `libc.so.6` and system calls

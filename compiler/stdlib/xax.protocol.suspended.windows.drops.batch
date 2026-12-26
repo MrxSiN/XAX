@@ -1,0 +1,11 @@
+R 577087fc46fce09419fb64b824cd2c16d068e017dafd6506f6f541cef87ecbf5
+F13
+define @bad
+(T0)->(T1)
+B0(P0:T0)
+N0 constant 0 -> T1
+ret N0
+T0 form4 54850b70e7afc9abcc7b68de1618cc1ae150e9510ba2268bb68e1470fea34e02
+T1 bits64
+end
+replace F13 @bad
