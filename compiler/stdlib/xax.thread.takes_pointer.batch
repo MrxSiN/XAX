@@ -1,5 +1,5 @@
-R 962c5f08dad4c68af6df93a7bafbddfa5e55c61d7fbe750b3c6739fb6167e881
-F4
+R 2ac6ea9952d8ab389318dee37ea80bda3ca1c37799e69ee427dfb0e531b19fc7
+F3
 define @bad
 (T0)->(T1)
 B0(P0:T0)
@@ -14,4 +14,4 @@ T1 bits64
 T2 form4 34a90e6582f27450d8fa1564f4f4d8342f8ccf58a047d8e9b6bec6e5f7ffe4b6
 T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
 end
-replace F4 @bad
+replace F3 @bad
