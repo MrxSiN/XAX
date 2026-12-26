@@ -112,7 +112,7 @@ state
 [flags || instance || transition_count || transition_state[...] for the general form]
 ```
 
-Form 4 represents `resource<kind,state,flags,instance>`. Flag bits are 1 affine, 2 partitionable, 4 releasable, and 8 acquirable; zero is strictly linear. Transition states are sorted, duplicate-free, positive, and distinct from the current state. The short two-field encoding remains exactly the initial releasable `resource<stack-storage,live>` owner capability. Resources are distinct from pointer views and effect frontiers.
+Form 4 represents `resource<kind,state,flags,instance>`. Flag bits are 1 affine, 2 partitionable, 4 releasable, 8 acquirable, and 16 contract-owned (ADR-503), which excludes every other flag; zero is strictly linear. Transition states are sorted, duplicate-free, positive, and distinct from the current state. The short two-field encoding remains exactly the initial releasable `resource<stack-storage,live>` owner capability. Resources are distinct from pointer views and effect frontiers.
 
 ```text
 form = 5
@@ -534,7 +534,7 @@ Kind 10 uses a leading form tag:
     deterministic_bool
 ```
 
-Mode IDs are 1 hermetic-reproducible, 2 hermetic-nondeterministic, and 3 ambient. Capability IDs are 1 read-object, 2 read-external, 3 write-artifact, 4 network, 5 clock, 6 random, 7 sign, 8 invoke-tool, and 9 publish. Artifact kind 1 is a direct native/load-image or WebAssembly module selected by the explicit target package. Artifact kind 2 is an accelerator deployment artifact selected by an accelerator target package.
+Mode IDs are 1 hermetic-reproducible, 2 hermetic-nondeterministic, and 3 ambient. Capability IDs are 1 read-object, 2 read-external, 3 write-artifact, 4 network, 5 clock, 6 random, 7 sign, 8 invoke-tool, and 9 publish. Artifact kind 1 is a direct native/load-image or WebAssembly module selected by the explicit target package. Artifact kind 2 is an accelerator deployment artifact selected by an accelerator target package. Artifact kinds 3 and 4 are an unsigned and a signed Android APK, 5 and 6 a JVM library JAR and a JVM executable JAR (ADR-112), and 7 a Windows PE32+ DLL (ADR-259).
 
 Optimization objective ID 1 is code size. M12 optimization-policy integer fields are deterministic compiler-work/memory bounds; they do not encode wall-clock deadlines. Observed profile data is deliberately absent from form 7 and remains non-semantic tooling input. Collections are canonical sorted sets. Snapshot verification requires the exact transitive package closure; build identity includes snapshot, request, compiler, and lowering identities.
 
