@@ -219,7 +219,7 @@ row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: t
 
 The host side of one Vulkan compute dispatch (the GPU subset of
 [ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
-[ADR-551](../../XAX_DECISIONS.md#adr-551--a-xax-gpu-launch-library-with-one-export-issue-462-release-0062-2026-12-26)),
+[ADR-551](../../XAX_DECISIONS.md#adr-551--a-gpu-launch-library-and-a-windows-thermal-gate-issue-462-release-0062-2026-12-26)),
 for Windows x86-64. Guarantee: platform library, by construction, for a kernel built by `xaxc build` under
 `spirv-vulkan-compute-v1` ([`XAX_SPEC.md` section 21.9f](../../XAX_SPEC.md#219f-spir-v-compute-for-vulkan)) with exactly
 two view triples of 65,536 bytes, input then output.
@@ -339,5 +339,65 @@ no unit after a failed query; and the Windows rejection. The run against the rea
 with no cooling device. On 2026-12-25 the real query ran under WSL 2 (kernel 6.18, `cooling_device0`, type
 `Processor`, `cur_state` 0): verdict 0, four units. That is a virtual machine's report, not hardware evidence.
 
-The energy and thermal row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: no report of physical
-hardware has let a unit run yet (NOT RUN). Joules, watts, temperatures and the heat of one unit are excluded.
+This store's real query has only run in a virtual machine. The row's run on physical hardware is the Windows gate below.
+
+## `xax.platform.thermal.pdh`
+
+The gate of `xax.platform.thermal` for Windows x86-64
+([ADR-551](../../XAX_DECISIONS.md#adr-551--a-gpu-launch-library-and-a-windows-thermal-gate-issue-462-release-0062-2026-12-26)). Guarantee: platform
+library: a caller that starts a unit only on verdict 0 starts none while the named counter is above its limit or cannot
+be read.
+
+`gate(limit, path view, scratch view, platform effect)` reads one Windows performance counter, named in English by a
+UTF-16 path in a 512-byte view, and returns a verdict, the two views and the effect. It uses a 4 KiB scratch view and
+opens and closes a PDH query on every call.
+
+| Verdict | Meaning |
+|---:|---|
+| 0 | the report is at most `limit`: start the unit |
+| 1 | the report is above `limit` (compared unsigned, so a negative value is above) |
+| 2 | no report: the path does not end in the view or holds `*`, the query failed at any step, or the counter's status is not valid data (a rate counter has none after one sample) |
+
+The caller stops on 1 and 2. A platform report here is a counter such as
+`\Thermal Zone Information(<zone>)\Throttle Reasons` with limit 0; `typeperf -qx "Thermal Zone Information"` lists
+the zones of a host.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.platform.thermal.pdh.harness.xax` | `xax.platform.thermal.pdh.batch` on `../integration/windows_helpers/hash_request.xax` | `7afd44ec…` | root `6d906403…`; verify accepts |
+| `xax.platform.thermal.pdh.xax` | the harness's `gate`, packaged by `xax_build.package` | harness | root `e408b80e…`; verify accepts |
+| (not committed) | `xax.platform.thermal.pdh.linux.batch` on the harness: the Linux x86-64 target | `6d906403…` | `xaxc build` rejects with `NATIVE-FOREIGN-ABI` |
+
+The harness reads 1,032 bytes from standard input (limit, mode, path A, path B), runs up to four units, and exits with
+16 times the verdict plus the number of units run. In mode 1 it replaces path A by path B after the third unit. It
+writes the 16-byte value record of the last query.
+
+### Runs
+
+`tests/test_xax_thermal_pdh.py` builds the harness with the Linux seed and runs it on the Windows host behind WSL; it
+skips the runs elsewhere. Except for the real query, the counters are **injected** sources, ordinary counters standing
+in for a report: the identifiers of the idle process (always 0) and of the system process (always 4).
+
+| Run | Source | Verdict, units |
+|---|---|---|
+| under the limit, and equal to it | injected | 0, 4 |
+| above the limit, at the start; raised after the third unit | injected | 1, 0; 1, 3 |
+| absent instance or object, a rate counter, wildcards, empty or unterminated path | injected | 2, 0 |
+| the counter disappears after the third unit | injected | 2, 3 |
+| `Throttle Reasons` of each zone the host lists, limit 0 | **real** | 0, 4 |
+
+EXECUTED 2026-12-26, Windows 11 Pro 10.0.26300, ASUS ROG Zephyrus G15 GA503QM, one zone (`\_TZ.THRM`): all runs as in
+the table; the real query read 0. The Windows seed and the Linux seed build the same harness, `b8b847e9…`.
+
+### What a reading of 0 shows
+
+It shows that, at the moment of the query, Windows answered for that one zone with no reason for throttling. It does not
+show that the machine or a part of it is cool: on the run host the same zone's `Temperature` counter read 368 (kelvin,
+about 95 °C) together with `Throttle Reasons` 0. It says nothing about other zones, about parts with no zone, about
+throttling that firmware or hardware does without reporting it there, or about the time between two queries. No run has
+seen this counter above 0, so that this host's zone ever reports a reason is not shown. The report is trusted
+([ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)):
+a provider that always answers 0 looks like a cool machine.
+
+Other limits: joules, watts, temperatures and the heat of one unit are excluded. A caller that ignores the verdict, or
+names a counter that is not a thermal report, gets nothing. A path of another computer is not refused.
