@@ -1,0 +1,24 @@
+R e68923165c6e228b913a8432391698561a6d29d1ed981cfc02c649f2772e82e4
+F0
+define @view64k
+object 4 0x048102010480800400
+end
+define @kernel
+(T0,T1,T2,T3,T1,T2,T3)->(T1,T2,T3,T1,T2,T3)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T1,P5:T2,P6:T3)
+N0 constant 4 -> T0
+N1 mul.wrap P0 N0 -> T0
+N2 constant 8 -> T0
+N3 mul.wrap P0 N2 -> T0
+N4 checked.load.bits.le P1 N3 P3 -> T0,T3 [4,1]
+N5 constant 2654435761 -> T0
+N6 mul.wrap N4 N5 -> T0
+N7 add.wrap N6 P0 -> T0
+N8 checked.store.bits.le P4 N1 N7 P6 -> T3 [4,1]
+ret P1 P2 N4.R1 P4 P5 N8
+T0 bits32
+T1 form2 4212a370a8bc08bf6d7e194762a534cbd58252e151bb2a165dadf6ec810aadff
+T2 form4 3f5c8e3779860667ed838f1c7bb30d71b46ddd4f748ba76b5572e95efbed172c
+T3 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+end
+replace F0 @kernel

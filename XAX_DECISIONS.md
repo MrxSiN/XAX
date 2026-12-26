@@ -475,6 +475,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-473 — H1 lowering: `xax-host-v1` members, per-mode open, CRT file calls on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-473--h1-lowering-xax-host-v1-members-per-mode-open-crt-file-calls-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-530 — The first thread library: structured start and join, and a mutex whose value is copied (issue #350, release 0062, 2026-12-25)](#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)
+  - [ADR-551 — A XAX GPU launch library with one export (issue #462, release 0062, 2026-12-26)](#adr-551--a-xax-gpu-launch-library-with-one-export-issue-462-release-0062-2026-12-26)
   - [ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)](#adr-544--what-covered-means-for-every-open-row-of-the-safety-audit-issue-358-release-0062-2026-12-25)
   - [ADR-543 — A Wasm chain of `x == constant` tests becomes one set test (issues #299 and #300, release 0062, 2026-12-25)](#adr-543--a-wasm-chain-of-x--constant-tests-becomes-one-set-test-issues-299-and-300-release-0062-2026-12-25)
   - [ADR-542 — The register path takes functions with up to sixteen machine parameters and arguments (issue #520, release 0062, 2026-12-25)](#adr-542--the-register-path-takes-functions-with-up-to-sixteen-machine-parameters-and-arguments-issue-520-release-0062-2026-12-25)
@@ -5024,6 +5025,18 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Guarantee | Platform library over existing verifier rules, for code that uses only the exports with thread functions of the shape `(bits<64>) -> bits<64>`: no checked XAX access of one thread reaches storage of another; no thread outlives the call that started it; every `lock` on a returning path is followed by exactly one `unlock` of a held lock. |
 | Limits | A held lock is not tied to its cell and a cell handle is a plain integer ([`compiler/stdlib`](compiler/stdlib/README.md#xaxthread)). No deadlock freedom, no detached threads, no moved or shared views, two threads for each `both`, Linux x86-64 only. The shape of a thread function is not part of the `code-entry:sysv-x86_64-c` type and is not checked (ADR-504's `code-entry:thread-v1` type would). A thread function cannot use a declaration that needs an effect token. Foreign declarations, raw access and exposed addresses are trusted or unchecked as before; nothing here claims that an arbitrary XAX program is free of data races. |
 | Evidence | EXECUTED 2026-12-25, Linux x86-64 (WSL2), the pinned 0061 seed: `tests/test_xax_thread.py`, the harness with six threads (strace shows six `clone3` calls) in 300 repeated runs with exit 0, and nine rejected breach batches. Windows, AArch64 and Android: NOT RUN. |
+
+## ADR-551 — A XAX GPU launch library with one export (issue #462, release 0062, 2026-12-26)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-26). Meets the ADR-493 GPU criterion for the stated scope. No specification, verifier or compiler change. |
+| Problem | ADR-493 asks for a XAX launch library with fixtures and a physical-device run. ADR-513 added only kernel fixtures. |
+| Decision | `xax.gpu.launch` ([`compiler/stdlib`](compiler/stdlib/README.md#xaxgpulaunch)) has one export for Windows x86-64 that does a whole dispatch: it takes linear views for the module, the input, the output and a scratch area, owns every Vulkan object and mapping for the length of the call, waits for the queue to be idle, and only then copies the output back. Results are a status word: the kernel's own, or the library's refusal. |
+| Rationale | With nothing alive after the call there is no launch state a caller could forge, pair wrongly or skip: "read only after completion" follows from the caller not holding the output view during the call, which `verify` already checks. |
+| Alternatives rejected | Separate submit, wait and read with a resource for the launch state: the handles and mapped addresses must then live in memory the caller owns and can write between the calls. Parsing the SPIR-V module in the library to check its bindings: a second decoder to trust, for a module the build already checks. |
+| Limits | One dispatch per call, which pays instance and device creation every time (no timing was taken). Two views of 64 KiB. The module's provenance is trusted. See the README. |
+| Evidence | EXECUTED 2026-12-26: `tests/test_xax_gpu_launch.py` and `tests/test_xax_gpu_kernel_fixtures.py` on Linux x86-64 with the pinned seed; the reference verifier gives the same rule for each rejection; the device matrix on an RTX 3060 Laptop GPU and an AMD Radeon iGPU, Windows 11, all runs as expected. NOT RUN: Android, timing, Vulkan validation layers. |
 
 ## ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)
 

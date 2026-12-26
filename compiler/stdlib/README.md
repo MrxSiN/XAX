@@ -215,6 +215,102 @@ power loss runs no disarm. A state is not tied to a descriptor, and `attach` may
 the package's declarations itself gets neither the states nor the limit. No actuator hardware has run it. The physical
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: there is no actuator target package.
 
+## `xax.gpu.launch`
+
+The host side of one Vulkan compute dispatch (the GPU subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23),
+[ADR-551](../../XAX_DECISIONS.md#adr-551--a-xax-gpu-launch-library-with-one-export-issue-462-release-0062-2026-12-26)),
+for Windows x86-64. Guarantee: platform library, by construction, for a kernel built by `xaxc build` under
+`spirv-vulkan-compute-v1` ([`XAX_SPEC.md` section 21.9f](../../XAX_SPEC.md#219f-spir-v-compute-for-vulkan)) with exactly
+two view triples of 65,536 bytes, input then output.
+
+`launch(count, device, length, module triple, input triple, output triple, work triple)` returns one status and the
+four triples. Every view is 65,536 bytes. It creates three buffers (input, output, status word), copies the input and
+the output view in, dispatches `count` invocations on physical device `device`, waits for the queue to be idle, and
+copies the output buffer back only when the wait succeeded and the status word is 0. It then destroys everything it
+made. No Vulkan handle or mapped address outlives the call, so there is no launch state for a caller to misuse, and
+the output view cannot be read before the wait: the call holds it. The work view is scratch; nothing in it is trusted
+on entry, and on return bytes 2048 to 2871 hold the `VkPhysicalDeviceProperties` of the device used (zero vendor and
+device identifiers when none was reached).
+
+| Status | Meaning |
+|---|---|
+| 0 | the dispatch completed and the output view holds the result; an element the kernel did not write is unchanged |
+| `0x10000`, `0x20000` | the kernel's status word (section 21.9f); the output view is unchanged |
+| `0x80000001` | `count` is 2^30 or more, or needs more workgroups than the device allows |
+| `0x80000002` | the module length is not 20 to 65,536 bytes in steps of 4, or the magic word is wrong |
+| `0x80000003` | no instance, no such device, no compute queue or no logical device |
+| `0x80000004` | creating, recording or submitting failed |
+| `0x80000005` | the wait failed: nothing is read and nothing is destroyed, because the queue may still run |
+
+### Stores and batches
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.gpu.launch.harness.xax` | `xax.gpu.launch.batch` on `../integration/windows_helpers/hash_request.xax` | `7afd44ec…` | root `42d05cfa…`; verify accepts |
+| `xax.gpu.launch.xax` | the harness's `launch`, packaged by `xax_build.package` | harness | root `6e7b2bfd…`; verify accepts |
+| (not committed) | `xax.gpu.launch.control.batch` on the harness | `42d05cfa…` | verify accepts: a minimal correct caller |
+| (not committed) | `…same_view.batch` | `42d05cfa…` | rejects with `HEAP-VIEW-CALL-OWNER`: one view as input and output |
+| (not committed) | `…work_is_module.batch` | `42d05cfa…` | rejects with `HEAP-VIEW-CALL-OWNER`: one view as module and work view |
+| (not committed) | `…early_read.batch` | `42d05cfa…` | rejects with `MEMORY-EFFECT-LINEAR`: the output is read with the memory the launch took |
+| (not committed) | `…module_extent.batch`, `…input_extent.batch`, `…output_extent.batch`, `…work_extent.batch` | `42d05cfa…` | reject with `GRAPH-CALL-CONTRACT`: a 2 KiB view |
+
+`tests/test_xax_gpu_launch.py` runs these with the pinned Linux seed, and builds the harness and the two kernels of the
+device runs. It runs nothing on a GPU.
+
+### Device runs
+
+The harness reads from standard input four 32-bit words (device index, count, the oracle's stride, 0) and then the
+module. It fills the input with `x = x * 1664525 + 1013904223` from 12345 and the output with `j ^ 0xA5A5A5A5`, calls
+`launch`, and compares the output with a CPU computation: `in[(j * stride) % 16384] * 2654435761 + j` where `j` is
+below `count` and the status is 0, else the pattern. It writes 32 bytes (status, vendor, device identifier, count,
+mismatches, device index, module length, 0) and the 256-byte device name. Exit status: 0 equal; 2 the kernel trapped;
+3 a mismatch; 10 plus the low bits of the status when the library refused.
+
+```text
+$x = "..\bootstrap\windows\xaxc-windows-x86_64.exe"
+& $x resolve xax.gpu.launch.harness.xax hs.xax ; & $x build hs.xax h.exe h.prov
+$k = "..\tests\fixtures\gpu_kernel\map.batch"          # or stride.batch
+& $x edit ..\benchmarks\vulkan_gpu\kernel_base_request.xax $k k.xax
+& $x resolve k.xax ks.xax ; & $x build ks.xax k.spv k.prov
+$head = [byte[]]::new(16); $i = 0; foreach ($w in 0, 16384, 1, 0) { [BitConverter]::GetBytes([uint32]$w).CopyTo($head, $i); $i += 4 }
+[IO.File]::WriteAllBytes("$PWD\in.bin", $head + [IO.File]::ReadAllBytes("$PWD\k.spv"))
+(Start-Process .\h.exe -RedirectStandardInput in.bin -RedirectStandardOutput out.bin -Wait -NoNewWindow -PassThru).ExitCode
+```
+
+EXECUTED 2026-12-26, Windows 11 Pro 10.0.26300, correctness only, on an NVIDIA GeForce RTX 3060 Laptop GPU
+(`10de:2520`, driver 32.0.16.2101, device 1) and an AMD Radeon integrated GPU (`1002:1638`, driver 31.0.21925.1001,
+device 0). Compiler: the pinned seeds; the Windows and the Linux seed build the same bytes: `h.exe` `5aa4ca9b…`,
+`map.spv` `b004d78a…` (1,780 bytes), `stride.spv` `4e21a0b9…` (1,796 bytes). `spirv-val --target-env vulkan1.1`
+(SPIRV-Tools 2022.4) accepts both modules.
+
+| Run, on each device | Exit | Result |
+|---|---:|---|
+| `map`, count 16384 | 0 | all 16384 words equal the CPU computation |
+| `map`, count 100; count 0 | 0 | the other words keep the pattern |
+| `map`, count 16385; count 2^30 - 1 | 2 | status `0x20000` (failed checked access); output unchanged |
+| `stride` (reads `in[2 * i]`), count 16384 | 2 | status `0x20000`; output unchanged |
+| `map`, count 2^30; count 2^32 - 1 | 11 | refused |
+| module of 1,779 bytes; of 16 bytes; without the magic word | 12 | refused |
+| `map` with the oracle's stride set to 2 (control) | 3 | 16383 mismatches, so the comparison can fail |
+| device index 9 (once) | 13 | refused |
+
+The inputs of the matrix were made with a scratch script that is not committed. NOT RUN: a refused count above the
+device's workgroup limit (both devices took 2^30 - 1), the statuses `0x80000004` and `0x80000005`, Vulkan validation
+layers (not installed), any timing, and any Android device (XAX writes no executable that Android's loader takes and
+that can import `libvulkan.so`; an APK host does not exist).
+
+### Limits
+
+- The module is bytes from the caller. The library does not parse it: the guarantee holds only for a module
+  `xaxc build` wrote for a kernel of the shape above. A kernel with other views can report status 0 although it
+  trapped, or be stopped only by `robustBufferAccess`.
+- Views are fixed at 64 KiB. Another extent or view count is a change of the library (ADR-464).
+- The status is the only report. A caller that ignores it sees its old output.
+- A program that declares the Vulkan functions itself gets none of this.
+- Trusted: the Vulkan loader and driver, its shader compiler and the GPU
+  ([`docs/TRUST_BOUNDARY.md`](../../docs/TRUST_BOUNDARY.md)).
+
 ## `xax.platform.thermal`
 
 A gate before each unit of work (the energy and thermal subset of
