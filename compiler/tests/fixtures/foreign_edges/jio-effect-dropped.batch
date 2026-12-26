@@ -1,0 +1,40 @@
+R 2bf2b8c1eb65dd3ac14d7b7521db86090cabd131c2bbc47f0b79f87b7afc2944
+F5
+define @edge
+(T0,T1,T2,T3,T4)->(T0,T4)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4)
+N0 call.direct entity=F4 P1 P4 -> T5,T4
+N1 call.direct entity=F16 N0 P1 P2 P3 P0 N0.R1 -> T0,T4
+N2 call.direct entity=F6 P1 N1.R1 -> T5,T4
+N3 call.direct entity=F13 N2 P1 N2.R1 -> T0,T4
+N4 call.direct entity=F3 P1 N3.R1 -> T5,T4
+N5 call.direct entity=F8 N4 P1 N4.R1 -> T4
+N6 constant 255 -> T0
+N7 bit.and N3 N6 -> T0
+N8 constant 0 -> T0
+N9 int.compare N7 N8 -> T6 [2]
+N10 constant 256 -> T0
+N11 int.compare P0 N10 -> T6 [1]
+N12 constant 0 -> T0
+N13 int.zero.extend N9 -> T0
+N14 sub.wrap N12 N13 -> T0
+N15 constant 0 -> T0
+N16 int.zero.extend N11 -> T0
+N17 sub.wrap N15 N16 -> T0
+N18 constant 1 -> T0
+N19 bit.or N17 N18 -> T0
+N20 constant 4294967295 -> T0
+N21 bit.xor N14 N20 -> T0
+N22 bit.and N1 N21 -> T0
+N23 bit.and N19 N14 -> T0
+N24 bit.or N22 N23 -> T0
+ret N24 N4.R1
+T0 bits32
+T1 form2 1e994b2a32aeab8dd5e10bc3e1d03cec87252288b708ca583dc23596647f5f93
+T2 form2 9d609cf033d2885420d2d42e78bde756f5f41393a42a23c2403997580893fa25
+T3 form2 8cd1958fcea95d3d66a86e907b6fe5d38002f6e7443e8b48845f851c8663d660
+T4 form3 d8fc6fdab7f2670ea0be4a311255f514df101cd119def389929bdb11e4874cb1
+T5 form2 fff9644b406575521b437131fd317f2ee30360aa5a484a25e524892a121907ac
+T6 bits1
+end
+replace F5 @edge

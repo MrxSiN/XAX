@@ -1,0 +1,60 @@
+R 25548c1e9882249dfba8974a512b0f3d151591f77f0927de05d54d95da024073
+F6
+define @edge
+(T0,T1,T2,T3,T4,T4,T4)->(T2,T3,T4,T4,T4)
+B0(P0:T0,P1:T1,P2:T2,P3:T3,P4:T4,P5:T4,P6:T4)
+N0 constant 1 -> T5
+N1 constant 2147246080 -> T5
+N2 call.foreign entity=c34c368946b415d4cf9716090ea01a3a2036c90ab2c077ed053577c96fc2d8d5 N0 N1 P4 -> T6,T7,T4
+N3 heap.view N2 N2.R1 N2.R2 -> T6,T8,T4 [2147246080,1]
+N4 constant 1 -> T5
+N5 constant 2147246080 -> T5
+N6 call.foreign entity=c34c368946b415d4cf9716090ea01a3a2036c90ab2c077ed053577c96fc2d8d5 N4 N5 P5 -> T6,T7,T4
+N7 heap.view N6 N6.R1 N6.R2 -> T6,T8,T4 [2147246080,1]
+N8 constant 1 -> T5
+N9 constant 2147246080 -> T5
+N10 call.foreign entity=c34c368946b415d4cf9716090ea01a3a2036c90ab2c077ed053577c96fc2d8d5 N8 N9 P6 -> T6,T7,T4
+N11 heap.view N10 N10.R1 N10.R2 -> T6,T8,T4 [2147246080,1]
+N12 call.direct entity=F8 P0 P3 -> T9,T3
+N13 call.direct entity=F3 N12 P0 P0 N12.R1 -> T10,T3
+N14 call.direct entity=F7 P0 N13.R1 -> T9,T3
+N15 pointer.address N3 -> T5 [1]
+N16 constant 0 -> T10
+N17 call.direct entity=F0 N14 P0 P2 N16 N13 N15 N14.R1 -> T3
+N18 pointer.cast N3 -> T11
+N19 int.zero.extend N13 -> T5
+N20 constant 72057594037927936 -> T5
+N21 bit.or N19 N20 -> T5
+N22 call.direct entity=F5 N18 N3.R1 N3.R2 N7 N7.R1 N7.R2 N11 N11.R1 N11.R2 N21 -> T5,T11,T8,T4,T6,T8,T4,T6,T8,T4
+N23 int.truncate N22 -> T10
+N24 rotate.right N22 -> T5 [32]
+N25 int.truncate N24 -> T10
+N26 constant 0 -> T10
+N27 int.compare N23 N26 -> T12 [1]
+N28 int.zero.extend N27 -> T10
+N29 mul.wrap N28 N25 -> T10
+N30 call.direct entity=F4 P0 N17 -> T9,T3
+N31 call.direct entity=F9 N30 P0 N29 N30.R1 -> T2,T3
+N32 call.direct entity=F2 P0 N31.R1 -> T9,T3
+N33 pointer.address N22.R4 -> T5 [1]
+N34 constant 0 -> T10
+N35 call.direct entity=F0 N32 P0 N31 N34 N29 N33 N32.R1 -> T3
+N36 call.foreign entity=67b2dc465e44aac3c37c9f19219704bf51c3ca4ba882a5ba6ab34f6fda1b7b74 N3 N22.R2 N22.R3 -> T4
+N37 call.foreign entity=67b2dc465e44aac3c37c9f19219704bf51c3ca4ba882a5ba6ab34f6fda1b7b74 N22.R4 N22.R5 N22.R6 -> T4
+N38 call.foreign entity=67b2dc465e44aac3c37c9f19219704bf51c3ca4ba882a5ba6ab34f6fda1b7b74 N22.R7 N22.R8 N22.R9 -> T4
+ret N31 N35 N36 N37 N38
+T0 form2 1e994b2a32aeab8dd5e10bc3e1d03cec87252288b708ca583dc23596647f5f93
+T1 form2 d302de524da7864bc8b0fb2e1d04620b19eba18b7becfc3c813f8923b585a9be
+T2 form2 3d412ab5f0116cd8596545e86c1612ba8cd3668fd0bb90e02684b3a17d877f97
+T3 form3 d8fc6fdab7f2670ea0be4a311255f514df101cd119def389929bdb11e4874cb1
+T4 form3 2b2704e5644b2a600cc1c05f91f133f54c03637cddb3aaf658a635fff068bd0a
+T5 bits64
+T6 form2 ed7f465bd391df681fba3366051d89f1cf6dbd0fa4983971d7bb14a55f889d29
+T7 form4 933b152d7a3ae1cbd182fd6ece7825ad5a2536c7395b404382763b99acb94833
+T8 form4 366744ab786d3a9eec14040886e5bc8b89b71fa3d176352c399d5e20002dd28a
+T9 form2 fff9644b406575521b437131fd317f2ee30360aa5a484a25e524892a121907ac
+T10 bits32
+T11 form2 f615ad96e3f3b84a7bfab041dde4598988ff2ff45d2c382c57a507016ef60f6b
+T12 bits1
+end
+replace F6 @edge

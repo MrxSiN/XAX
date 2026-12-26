@@ -1,0 +1,12 @@
+R 395e1607b3412a9684c73732690f0b43c34a9b550898d4added1b6261c12f8ef
+F2
+define @edge
+(T0,T1,T2)->(T0)
+B0(P0:T0,P1:T1,P2:T2)
+N0 call.indirect entity=d7dc5806cb9947144ed952d45d8018d82aeeaa616b148fc168691ab75148b57d P1 P2 P0 -> T0
+ret N0
+T0 bits32
+T1 form2 fff9644b406575521b437131fd317f2ee30360aa5a484a25e524892a121907ac
+T2 bits64
+end
+replace F2 @edge
