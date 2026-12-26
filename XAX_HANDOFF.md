@@ -5877,3 +5877,32 @@ rotated. The plan, the packages and the order of the next steps are in the secti
 - `rotate-0062` holds two commits for the rotation (JVM tests, declared benchmark runs); move them to the final release head.
 - BBC's stores are carried up to `0062-request-bounds`. `0062-walk-counts` and every later driver change are still to do;
   `0062-aarch64-stack-bound` is left out on purpose, because it changes only the size report.
+
+## Release 0062 paused again: first packages delivered — 2026-12-26
+
+Work stopped at the owner's request. `release/0062` is at f7e11515 (#550 and #552 merged). The driver store, the ledger and the pinned
+seed are unchanged since the section above, and nothing is rotated. The plan and order of the two sections above still apply.
+
+- New owner instruction: every issue opened before the release is fixed in it. That adds
+  [#551](https://github.com/MrxSiN/XAX/issues/551) (128-bit integer SIMD, the issue's proposed first set). It is not started and needs an ADR for the
+  new operations. It starts after the open pull requests are merged. Look for new issues again before the rotation.
+- Open pull requests into `release/0062`, reviewed, waiting for their checks: #553 (GPU launch library and Windows thermal gate, rows 19 and
+  20), then #554 (suspended protocols, one declaration for two processes, two parsers; rows 16, 17 and 33). #554 contains #553.
+- Packages. Every branch is local; "WIP" is an unreviewed commit of unfinished work:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `threads` | Step 1 merged (#552) | Generator for the spawn and join rules is written in part |
+  | `protocols` | Steps 1 to 3 in #554. Step 4a (rejection fixtures for foreign edges) committed, tested by its author, NOT reviewed | Review 4a; import sites for every image kind (driver change) |
+  | `gpu` | Finished, in #553 | None |
+  | `secrets` | Step 1 (secret memory and results): the batch verifies and a compiler builds from it. WIP | Finish its tests, review |
+  | `arith` | WebAssembly batch: verifies and a compiler builds from it. WIP | Finish its tests, then the other targets |
+  | `bounds` | Step 1 (stack need of a foreign declaration): batch written. WIP | Reports for imports and AArch64, tests |
+  | `realtime` | Batch 1 (time contract of a foreign declaration): a compiler builds from it. WIP | Tests, then the interrupt entry rules |
+  | `caps` | Batch A (source, narrowing, return): written, in test. WIP | Finish A, then grants and imports |
+  | `contracts` | Batch B1 (build forms 8 and 9): written | Check B1, then the evaluator |
+  | `devices` | Reading the driver for the native board image | The board image batch; `realtime` waits for it |
+  | `assurance` | Step 1 (a consumer refuses an older release; the checker reads every object kind). WIP | Finish step 1, then the Lean soundness proof |
+
+- No row of #358 changed except through #553 and #554.
+- NOT RUN: full suite, fuzz run, seeds, Windows seed runs and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and later changes.
