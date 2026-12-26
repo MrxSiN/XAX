@@ -1,9 +1,12 @@
 from __future__ import annotations
 import json
+import random
 import shutil
 from pathlib import Path
 import tempfile
 import unittest
+
+from xax_compiler import Kind, SemanticObject, write_store
 
 from benchmarks.bench_oi27_bootstrap_diversity import (
     EVIDENCE, EXPECTED_M11_ROOT, EXPECTED_M14_ROOT, GO_SOURCE, M11, M14, TIMING,
@@ -62,6 +65,107 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
         for path in fixtures:
             with self.subTest(fixture=path.name):
                 self.assertEqual(checker(self.binary,"verify",path,"-").returncode,0 if path.name.startswith("accept_") else 1)
+
+    def test_read_mode_reads_every_store_of_the_repository(self):
+        """ADR-555: every object kind decodes; only the stores made to be refused are refused."""
+        root=Path(__file__).resolve().parents[1]
+        refused={"checked-reject-unknown-96.xax","wrong_kind_type.xax","snapshot_missing_signature.xax",
+                 "u002_GRAPH-VALUE-DEFINED.xax","reject_constant_unused_high_bits.xax","reject_metadata_record.xax",
+                 "reject_missing_result_index.xax","reject_package_empty_name.xax",
+                 "reject_package_without_modules.xax","reject_uleb_past_64_bits.xax",
+                 *(path.name for path in (root/"tests"/"fixtures"/"declared_rejections").glob("s*.xax"))}
+        seen=set()
+        for path in sorted(root.rglob("*.xax")):
+            result=checker(self.binary,"read",path,"-")
+            self.assertEqual(result.returncode,1 if path.name in refused else 0,(str(path),result.stderr))
+            seen.add(path.name)
+        self.assertLessEqual(refused,seen)
+
+    def _read(self,name,*objects):
+        """``read`` of a store rooted at the first object, holding all of them."""
+        return checker(self.binary,"read",self._path(name,write_store(objects[0].cid,objects)),"-")
+
+    def test_read_mode_accepts_and_refuses(self):
+        """One store for each rule of read mode; a refusal is exit 1 with its reason, never a crash."""
+        make=SemanticObject.create
+        def refs(*objects): return [o.cid for o in objects]
+        def at(wanted,*objects): return bytes([sorted(refs(*objects)).index(wanted.cid)])
+        bits=make(Kind.TYPE,bytes([1,8]))
+        graph=make(Kind.GRAPH_FRAGMENT,bytes([1,0, 0,0, 3,0]))
+        function=make(Kind.FUNCTION,bytes([0,0,0]),refs(graph))
+        module=make(Kind.MODULE,bytes([1,0]),refs(function))
+        policy=make(Kind.BUILD,bytes([4,0,0,0,0]))
+        value=make(Kind.BUILD,bytes([6,0,1,65,1,66,1,67]),refs(bits))
+        optimization=make(Kind.BUILD,bytes([7,1,1,1,1,1,1,1,1,1,0]))
+        package=lambda tail: make(Kind.PACKAGE,bytes([1,80,1,0])+tail,refs(module))
+        two=package(bytes([2,2,1,97,2,1,98, 0,0,0, 2,1,0,2,0]))
+        type_=lambda *body: make(Kind.TYPE,bytes(body))
+        carrier=make(Kind.TARGET,bytes([1,120]))
+        profile=make(Kind.BUILD,bytes([1,1,0,0,0]))
+        used=(two,carrier,profile)
+        closure=(*used,module,function,graph)
+        def request(*artifacts):
+            body=bytes([2])+at(two,*used)+bytes([0])+at(carrier,*used)+at(profile,*used)+bytes([0,0,len(artifacts),*artifacts])
+            return make(Kind.BUILD,body,refs(*used))
+        accepted={
+            "function":(module,function,graph), "trust-policy":(policy,), "signature":(value,bits),
+            "optimization":(optimization,), "two-dependencies":(two,module,function,graph),
+            "contract-owned":(type_(4,1,1,16,0,0),), "effect-instance":(type_(3,1,2),), "link":(type_(11),),
+            "tuple":(make(Kind.TYPE,bytes([8,2,0,0]),refs(bits)),bits),
+            "carrier":(carrier,), "request":(request(1),*closure),
+        }
+        for name,objects in accepted.items():
+            with self.subTest(accepted=name):
+                result=self._read(name,*objects)
+                self.assertEqual(result.returncode,0,result.stderr)
+        node=lambda *body: make(Kind.GRAPH_FRAGMENT,bytes([1,0,0,1,*body,3,0]))
+        refused={
+            "trailing bytes":(type_(1,8,0),),
+            "unused reference":(make(Kind.TYPE,bytes([1,8]),refs(module)),module,function,graph),
+            "where [3 4 5 6 8 11] is required":(make(Kind.MODULE,bytes([1,0]),refs(graph)),graph),
+            "reference list is not in order":(make(Kind.MODULE,bytes([1,1]),refs(function)),function,graph),
+            "reference index out of range":(make(Kind.FUNCTION,bytes([1,0,0]),refs(graph)),graph),
+            "type form 12":(type_(12),),
+            "alignment":(make(Kind.TYPE,bytes([2,1,0,3,3]),refs(bits)),bits),
+            "effect instance":(type_(3,1,0),),
+            "short resource form":(type_(4,2,1),),
+            "resource flags 17":(type_(4,1,1,17,0,0),),
+            "resource transitions":(type_(4,1,1,4,0,2,3,2),),
+            "sum without variants":(type_(10,0),),
+            "empty name or identity":(make(Kind.TARGET,bytes([0])),),
+            "target profile 9":(make(Kind.TARGET,bytes([1,120,9])),),
+            "operation 96":(node(96,0,0),),
+            "value names no parameter or result":(node(1,1, 1,0,0,0, 0),),
+            "edge target":(make(Kind.GRAPH_FRAGMENT,bytes([1,0,0,0,1,1,0])),),
+            "terminator 5":(make(Kind.GRAPH_FRAGMENT,bytes([1,0,0,0,5])),),
+            "trap payload":(make(Kind.GRAPH_FRAGMENT,bytes([1,0,0,0,4,1,0x80])),),
+            "truncated":(make(Kind.GRAPH_FRAGMENT,bytes([1,0,0,0,4,9])),),
+            "empty recursion group":(make(Kind.RECURSION_GROUP,bytes([0])),),
+            "recursion group member":(make(Kind.FUNCTION,bytes([0,1]),refs(make(Kind.RECURSION_GROUP,bytes([1,0,0,0]),refs(graph)))),
+                                      make(Kind.RECURSION_GROUP,bytes([1,0,0,0]),refs(graph)),graph),
+            "list is not strictly sorted":(package(bytes([2,2,1,98,2,1,97, 0,0,0, 0])),module,function,graph),
+            "build form 8":(make(Kind.BUILD,bytes([8])),),
+            "boolean is not 0 or 1":(make(Kind.BUILD,bytes([4,2,0,0,0])),),
+            "request without artifacts":(request(),*closure),
+        }
+        refused["boolean is not 0 or 1 "]=(make(Kind.CALL_CONTRACT,bytes([0,0,2,0])),)
+        for reason,objects in refused.items():
+            with self.subTest(refused=reason):
+                result=self._read("refused",*objects)
+                self.assertEqual(result.returncode,1,(result.stdout,result.stderr))
+                self.assertIn(reason.strip(),result.stderr)
+
+    def test_read_mode_never_crashes_on_a_changed_body(self):
+        """Random bodies under the references of real objects: always accepted or refused (exit 0 or 1)."""
+        rng=random.Random(555)
+        bits=SemanticObject.create(Kind.TYPE,bytes([1,8]))
+        for trial in range(300):
+            kind=Kind(rng.randint(1,11))
+            body=bytes(rng.choice((0,1,1,2,3,4,5,7,0x80,0xff)) for _ in range(rng.randint(0,40)))
+            referenced=[bits.cid] if trial%2 else []
+            top=SemanticObject.create(kind,body,referenced)
+            result=self._read("random",*((top,bits) if referenced else (top,)))
+            self.assertIn(result.returncode,(0,1),(int(kind),body,referenced,result.stderr))
 
     def test_hash_checker_catches_rehashed_inner_corruption(self):
         p=self._path("hashbug.xax",_rehashed_inner_corruption(M11.read_bytes()))

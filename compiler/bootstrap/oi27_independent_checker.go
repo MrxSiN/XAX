@@ -1,5 +1,5 @@
 // OI-27 release-only independent checker for the bounded M11/M14 bootstrap subset, with constant and package objects
-// (ADR-502). Semantic mode rejects everything outside that subset.
+// (ADR-502). Semantic mode rejects everything outside that subset. Read mode decodes every object kind (ADR-555).
 // It deliberately shares no Python implementation code with the primary seed.
 package main
 
@@ -1360,6 +1360,513 @@ func verifySemantics(s *store) error {
 	return nil
 }
 
+// Read mode (ADR-555): every object of all eleven kinds is decoded to the last byte, as XAX_PROTOTYPE_SCHEMA_V1 and
+// XAX_SPEC lay it out. Each reference must resolve, be used and name an allowed kind; lists with a stated order are in
+// it. No typing, linearity, effect, memory or target rule is checked: this is not verification.
+
+type reader struct {
+	cursor
+	o    *object
+	s    *store
+	used map[uint64]bool
+	err  error
+}
+
+func (r *reader) fail(format string, a ...any) {
+	if r.err == nil {
+		r.err = fmt.Errorf(format, a...)
+	}
+}
+func (r *reader) n() uint64 {
+	if r.err != nil {
+		return 0
+	}
+	v, e := r.uleb()
+	if e != nil {
+		r.fail("%v", e)
+	}
+	return v
+}
+
+// count is a list length; every element takes at least one byte, so it also bounds every loop below.
+func (r *reader) count() uint64 {
+	n := r.n()
+	if n > uint64(len(r.b)-r.p) {
+		r.fail("list count past the body")
+		return 0
+	}
+	return n
+}
+func (r *reader) each(f func()) uint64 {
+	n := r.count()
+	for i := uint64(0); i < n && r.err == nil; i++ {
+		f()
+	}
+	return n
+}
+func (r *reader) raw(n uint64) []byte {
+	if r.err != nil {
+		return nil
+	}
+	if n > uint64(len(r.b)-r.p) {
+		r.fail("truncated")
+		return nil
+	}
+	out, _ := r.take(int(n))
+	return out
+}
+func (r *reader) bytes() []byte { return r.raw(r.n()) }
+func (r *reader) name() []byte {
+	b := r.bytes()
+	if len(b) == 0 {
+		r.fail("empty name or identity")
+	}
+	return b
+}
+func (r *reader) boolean() {
+	if b := r.raw(1); len(b) == 1 && b[0] > 1 {
+		r.fail("boolean is not 0 or 1")
+	}
+}
+func (r *reader) within(lo, hi uint64, what string) uint64 {
+	v := r.n()
+	if v < lo || v > hi {
+		r.fail("%s %d is not %d..%d", what, v, lo, hi)
+	}
+	return v
+}
+
+// ref reads a reference index; no kind given means any kind.
+func (r *reader) ref(kinds ...uint64) *object {
+	i := r.n()
+	if r.err != nil {
+		return &object{}
+	}
+	if i >= uint64(len(r.o.refs)) {
+		r.fail("reference index out of range")
+		return &object{}
+	}
+	r.used[i] = true
+	t := r.s.byCID[r.o.refs[i]]
+	ok := len(kinds) == 0
+	for _, k := range kinds {
+		ok = ok || t.kind == k
+	}
+	if !ok {
+		r.fail("reference of kind %d where %v is required", t.kind, kinds)
+	}
+	return t
+}
+
+// form is a build object's leading tag.
+func (r *reader) build(form uint64) {
+	t := r.ref(10)
+	if r.err == nil && (len(t.body) == 0 || uint64(t.body[0]) != form) {
+		r.fail("reference is not build form %d", form)
+	}
+}
+func (r *reader) ascending(previous *[]byte, key []byte) {
+	if *previous != nil && bytes.Compare(*previous, key) >= 0 {
+		r.fail("list is not strictly sorted")
+	}
+	*previous = append([]byte{}, key...)
+}
+func (r *reader) capability() []byte {
+	k := r.within(1, 9, "capability kind")
+	return append([]byte{byte(k)}, r.bytes()...)
+}
+
+func (r *reader) typeBody() {
+	switch form := r.n(); form {
+	case 1: // bits
+		r.within(1, ^uint64(0), "bit width")
+	case 2: // pointer
+		r.within(1, ^uint64(0), "address space")
+		r.ref(4)
+		r.within(1, 3, "permission")
+		if a := r.n(); a == 0 || a&(a-1) != 0 {
+			r.fail("alignment is not a power of two")
+		}
+	case 3: // effect: an omitted instance is zero
+		r.within(1, 11, "effect domain")
+		if r.p < len(r.b) {
+			r.within(1, ^uint64(0), "effect instance")
+		}
+	case 4: // resource: two fields is the stack owner, kind 1 in state 1
+		kind := r.within(1, ^uint64(0), "resource kind")
+		state := r.within(1, ^uint64(0), "resource state")
+		if r.p == len(r.b) && (kind != 1 || state != 1) {
+			r.fail("short resource form")
+		}
+		if r.p < len(r.b) {
+			// affine, partitionable, releasable, acquirable; or contract-owned alone (ADR-503)
+			if flags := r.n(); flags > 16 {
+				r.fail("resource flags %d", flags)
+			}
+			r.n()
+			last := uint64(0)
+			r.each(func() {
+				t := r.n()
+				if t <= last || t == state {
+					r.fail("resource transitions")
+				}
+				last = t
+			})
+		}
+	case 5:
+		r.within(1, 7, "opaque kind")
+	case 6:
+		r.name()
+	case 7:
+		r.within(1, 2, "float format")
+	case 8: // tuple
+		r.each(func() { r.ref(4) })
+	case 9: // array
+		r.ref(4)
+		r.n()
+	case 10: // sum
+		if r.each(func() { r.ref(4) }) == 0 {
+			r.fail("sum without variants")
+		}
+	case 11: // link
+	default:
+		r.fail("type form %d", form)
+	}
+}
+
+// targetBody: identity, then nothing (a declaration carrier) or a native profile.
+func (r *reader) targetBody() {
+	number := func() { r.n() }
+	r.name()
+	if r.err != nil || r.p == len(r.b) {
+		return
+	}
+	profile := r.within(1, 5, "target profile")
+	architecture := r.within(1, 7, "architecture")
+	for i := 0; i < 4; i++ { // abi, image format, word and pointer bits
+		r.n()
+	}
+	if architecture == 1 || architecture == 3 {
+		r.n() // stack alignment
+		r.n() // shadow space
+		r.each(number)
+		r.n() // result register
+		r.each(number)
+	}
+	r.each(number) // operations
+	r.each(number) // terminators
+	if profile == 2 || profile == 5 {
+		r.each(number) // atomic widths
+		r.each(number) // scopes
+		r.each(number) // families
+		r.each(func() {
+			for i := 0; i < 7; i++ {
+				r.n()
+			}
+			r.each(number) // effect domains
+			r.n()
+			r.n()
+		})
+	}
+	if profile == 3 {
+		r.n() // lane width
+		r.n() // maximum groups
+		r.each(number)
+		r.each(func() { // memory space
+			for i := 0; i < 4; i++ {
+				r.n()
+			}
+			r.each(number)
+			r.each(number)
+			r.boolean()
+			r.boolean()
+		})
+	}
+	if profile >= 3 { // target operation contracts
+		r.each(func() {
+			r.n()
+			r.n()
+			r.n()
+			for side := 0; side < 2; side++ {
+				r.each(func() { r.n(); r.n(); r.n() })
+			}
+			r.each(number)
+			r.n()
+			r.n()
+			r.boolean()
+			r.boolean()
+			r.bytes()
+		})
+	}
+}
+
+var entityKinds = map[uint64]uint64{5: 3, 6: 5, 30: 6, 41: 3, 42: 6, 43: 11}
+
+func hasAttributes(op uint64) bool {
+	return op >= 7 && op <= 11 || op >= 20 && op <= 40 || op == 48 || op == 52 || op == 53 || op >= 55 && op <= 57 ||
+		op == 61 || op >= 63 && op <= 66 || op >= 73 && op <= 78
+}
+
+func (r *reader) graphBody() {
+	blocks := r.count()
+	if blocks == 0 || r.n() >= blocks {
+		r.fail("block count or entry")
+		return
+	}
+	params := make([]uint64, blocks)
+	results := make([][]uint64, blocks)
+	var values []value
+	operand := func() {
+		if r.err != nil {
+			return
+		}
+		v, e := readValue(&r.cursor)
+		if e != nil {
+			r.fail("%v", e)
+		}
+		values = append(values, v)
+	}
+	edge := func() {
+		if r.n() >= blocks {
+			r.fail("edge target")
+		}
+		r.each(operand)
+	}
+	for b := uint64(0); b < blocks && r.err == nil; b++ {
+		params[b] = r.each(func() { r.ref(4) })
+		r.each(func() {
+			op := r.within(1, 95, "operation")
+			if op == 4 {
+				r.n() // group member
+			}
+			if kind, ok := entityKinds[op]; ok {
+				r.ref(kind)
+			}
+			r.each(operand)
+			results[b] = append(results[b], r.each(func() { r.ref(4) }))
+			if hasAttributes(op) {
+				r.each(func() { r.n() })
+			}
+		})
+		switch r.within(1, 4, "terminator") {
+		case 1:
+			edge()
+		case 2:
+			operand()
+			edge()
+			edge()
+		case 3:
+			r.each(operand)
+		case 4: // empty, or a 16-bit reason and target bytes
+			if payload := r.bytes(); len(payload) != 0 {
+				c := cursor{b: payload}
+				if reason, e := c.uleb(); e != nil || reason > 0xffff {
+					r.fail("trap payload")
+				}
+			}
+		}
+	}
+	for _, v := range values {
+		if r.err != nil {
+			return
+		}
+		ok := v.block < blocks
+		if ok && v.tag == 0 {
+			ok = v.index < params[v.block]
+		} else if ok {
+			ok = v.index < uint64(len(results[v.block])) && v.result < results[v.block][v.index]
+		}
+		if !ok {
+			r.fail("value names no parameter or result")
+		}
+	}
+}
+
+func (r *reader) packageBody() {
+	r.name()
+	var last []byte
+	if r.each(func() { t := r.ref(2); r.ascending(&last, t.cid[:]) }) == 0 {
+		r.fail("package without modules")
+	}
+	last = nil
+	r.each(func() {
+		var key []byte
+		switch r.n() {
+		case 1:
+			t := r.ref(9)
+			key = append([]byte{1}, t.cid[:]...)
+		case 2: // the key is the tag and the length-prefixed identity
+			start := r.p
+			r.name()
+			key = append([]byte{2}, r.b[start:r.p]...)
+		default:
+			r.fail("dependency tag")
+		}
+		r.ascending(&last, key)
+	})
+	for _, kind := range []uint64{3, 4, 4} { // build entries, features, configurations
+		last = nil
+		r.each(func() {
+			r.ascending(&last, r.name())
+			r.ref(kind)
+		})
+	}
+	last = nil
+	r.each(func() { r.ascending(&last, r.capability()) })
+}
+
+func (r *reader) buildBody() {
+	var last []byte
+	strings := func() {
+		last = nil
+		r.each(func() { r.ascending(&last, r.name()) })
+	}
+	switch form := r.n(); form {
+	case 1: // profile
+		r.within(1, 3, "build mode")
+		r.n()
+		r.n()
+		var identity, granted []byte
+		r.each(func() { // sorted by identity, then capability
+			i, c := r.name(), r.capability()
+			if order := bytes.Compare(identity, i); identity != nil && (order > 0 || order == 0 && bytes.Compare(granted, c) >= 0) {
+				r.fail("list is not strictly sorted")
+			}
+			identity, granted = i, c
+		})
+	case 2: // request
+		r.ref(9)
+		r.bytes()
+		r.ref(6)
+		r.build(1)
+		for i := 0; i < 2; i++ { // features, configurations
+			last = nil
+			r.each(func() {
+				r.ascending(&last, r.bytes())
+				r.ref(5)
+			})
+		}
+		last = nil
+		if r.each(func() { r.ascending(&last, []byte{byte(r.within(1, 7, "artifact kind"))}) }) == 0 {
+			r.fail("request without artifacts")
+		}
+	case 3: // snapshot
+		r.build(2)
+		r.name()
+		r.build(4)
+		last = nil
+		r.each(func() { t := r.ref(9); r.ascending(&last, t.cid[:]) })
+		last = nil
+		r.each(func() { t := r.ref(10); r.ascending(&last, t.cid[:]) })
+		last = nil
+		r.each(func() { r.ascending(&last, r.raw(cidSize)) })
+	case 4: // trust policy
+		r.boolean()
+		r.boolean()
+		strings()
+		strings()
+	case 5: // provenance
+		r.build(3)
+		r.build(2)
+		r.ref(6)
+		r.build(1)
+		r.raw(3 * cidSize)
+		r.bytes()
+	case 6: // signature
+		r.ref()
+		r.name()
+		r.name()
+		r.name()
+	case 7: // optimization policy
+		for i := 0; i < 9; i++ {
+			r.n()
+		}
+		r.boolean()
+	default:
+		r.fail("build form %d", form)
+	}
+}
+
+func readObject(o *object, s *store) error {
+	r := &reader{cursor: cursor{b: o.body}, o: o, s: s, used: map[uint64]bool{}}
+	list := func(kinds ...uint64) {
+		at := uint64(0)
+		if r.each(func() {
+			start := r.p
+			if r.n() != at {
+				r.fail("reference list is not in order")
+			}
+			r.p = start
+			r.ref(kinds...)
+			at++
+		}) != uint64(len(o.refs)) {
+			r.fail("bad reference list")
+		}
+	}
+	signature := func() {
+		r.ref(7)
+		r.each(func() { r.ref(4) })
+		r.each(func() { r.ref(4) })
+	}
+	switch o.kind {
+	case 1:
+		list(2)
+	case 2:
+		list(3, 4, 5, 6, 8, 11)
+	case 3: // a graph with its interface, or one member of a recursion group (ADR-125)
+		if g := r.ref(7, 8); g.kind == 8 {
+			group := cursor{b: g.body}
+			if members, e := group.uleb(); e != nil || r.n() >= members {
+				r.fail("recursion group member")
+			}
+		} else {
+			r.p = 0
+			signature()
+		}
+	case 4:
+		r.typeBody()
+	case 5:
+		_, e := verifyConstant(o, s)
+		return e
+	case 6:
+		r.targetBody()
+	case 7:
+		r.graphBody()
+	case 8:
+		if r.each(signature) == 0 {
+			r.fail("empty recursion group")
+		}
+	case 9:
+		r.packageBody()
+	case 10:
+		r.buildBody()
+	case 11:
+		r.each(func() { r.ref(4) })
+		r.each(func() { r.ref(4) })
+		r.boolean()
+		r.boolean()
+	default:
+		r.fail("object kind %d", o.kind)
+	}
+	if r.err == nil && r.p != len(r.b) {
+		r.fail("trailing bytes")
+	}
+	if r.err == nil && len(r.used) != len(o.refs) {
+		r.fail("unused reference")
+	}
+	return r.err
+}
+
+// readStore decodes each object; parseStore has already resolved every reference.
+func readStore(s *store) error {
+	for _, o := range s.objects {
+		if e := readObject(o, s); e != nil {
+			return fmt.Errorf("object %x (kind %d): %w", o.cid, o.kind, e)
+		}
+	}
+	return nil
+}
+
 func report(path string, s *store, mode string) map[string]any {
 	sh := sha256.Sum256(s.raw)
 	b3 := blake3sum(s.raw)
@@ -1367,7 +1874,7 @@ func report(path string, s *store, mode string) map[string]any {
 }
 func main() {
 	if len(os.Args) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: checker <container|verify|rewrite|hash> <input> [output|expected-root]")
+		fmt.Fprintln(os.Stderr, "usage: checker <container|read|verify|rewrite|hash> <input> [output|expected-root]")
 		os.Exit(2)
 	}
 	mode, path := os.Args[1], os.Args[2]
@@ -1381,7 +1888,9 @@ func main() {
 		return
 	}
 	s, e := parseStore(data)
-	if e == nil && mode != "container" {
+	if e == nil && mode == "read" {
+		e = readStore(s)
+	} else if e == nil && mode != "container" {
 		e = verifySemantics(s)
 	}
 	if e == nil && len(os.Args) >= 4 && mode != "rewrite" && os.Args[3] != "-" {

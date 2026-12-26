@@ -6,7 +6,7 @@
 ```text
 xaxc resolve xax_signed.xax tool.snapshot     # xax_signed_windows.xax with the Windows seed
 xaxc build tool.snapshot xax_signed tool.provenance
-xax_signed <bootstrap directory> <allowed signers file>
+xax_signed <bootstrap directory> <allowed signers file> [<held record>]
 ```
 
 It reads `<bootstrap directory>/RELEASES`, the signers file and `<bootstrap directory>/signing/<release>.sig`. It
@@ -17,7 +17,8 @@ prints nothing; the answer is the exit status.
 | 0 | the last validated release's signature verifies |
 | 1 | rejected: a signature that does not verify, a malformed signature or record, or no validated release with a signature |
 | 2 | the last validated release has no signature file; the newest one that has a file verifies |
-| 3 | not two arguments, a file that cannot be read, or an input over its limit |
+| 3 | not two or three arguments, a file that cannot be read, an empty held record, or an input over its limit |
+| 4 | the signature verifies, but `RELEASES` does not start with the held record: it is older or has another history |
 
 Status 2 is the state between a release merge and the owner's signature. It says nothing about the unsigned release:
 its `candidate`, `confirmed` and `validated` lines and its seed hashes are not authenticated. A caller decides
@@ -26,6 +27,24 @@ and also compares both committed seeds with the pins; `rotate.sh build` runs tha
 
 The signers file is an argument. A consumer of a release passes its own copy, so that a changed checkout cannot
 also change the key.
+
+## Refusing an older release (ADR-555)
+
+`<held record>` is the consumer's own copy of `RELEASES`, taken from the last release it accepted. `RELEASES` is
+append-only, so a release that is not older holds that copy as its first bytes. Accept only status 0, then keep the new
+`RELEASES` as the next held copy:
+
+```sh
+xax_signed new/compiler/bootstrap signers held && cp new/compiler/bootstrap/RELEASES held
+```
+
+- Build the tool once, with a seed that you already trust, and keep it with the signers file and the held record. A
+  tool built by the seed that is being checked proves nothing about that seed.
+- After status 0, compare the seeds that you use with the hashes in the signed record.
+- The held record is compared only when the signature verifies. With status 1, 2 or 3 nothing is known about rollback:
+  do not accept them.
+- The whole held record counts, lines after the last signed one included. A consumer that holds unsigned lines that
+  a release later replaced gets status 4 and has to look.
 
 ## What is checked
 
@@ -43,7 +62,7 @@ also change the key.
 This is a strict subset of what `ssh-keygen -Y verify` accepts. A change that leaves the form (CRLF line ends, for
 example) is rejected.
 
-Limits: `RELEASES` up to 256 KiB, the signers file under 64 KiB, a signature file up to 4 KiB, each path under
+Limits: `RELEASES` and the held record up to 256 KiB, the signers file under 64 KiB, a signature file up to 4 KiB, each path under
 4,000 bytes.
 
 ## What it does not show
@@ -63,6 +82,9 @@ Limits: `RELEASES` up to 256 KiB, the signers file under 64 KiB, a signature fil
   file functions are those of [`../closure-tool`](../closure-tool/README.md), so the Windows host layer finds them.
 - `xax_signed.xax` is `../evolution/request-tool/request.sh` on the batch's result with the Linux target, and
   `xax_signed_windows.xax` is `../windows/generator/generate.sh xax_signed.xax xax_signed_windows.xax`.
+- [`held.batch`](held.batch) (ADR-555) is a second batch on that result: the third argument. `main` keeps two
+  argument-copy call sites, because the Windows host layer's generator takes no more, so the second site runs twice:
+  first for the held record's path, then for the signers file.
 - The committed store keeps its own copy of the driver's functions. A later driver change does not reach it.
 - Tests: `compiler/tests/test_xax_signed_tool.py`, with OpenSSH as the signer and keys made and discarded by the
   test.

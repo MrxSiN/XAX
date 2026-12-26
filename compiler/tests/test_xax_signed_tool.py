@@ -23,7 +23,7 @@ SIGNERS = BOOTSTRAP / "signing" / "allowed_signers"
 SEED = BOOTSTRAP / "seed" / "xaxc-linux-x86_64"
 LINUX_X86_64 = sys.platform.startswith("linux") and platform.machine().lower() in ("x86_64", "amd64")
 
-GOOD, REJECTED, UNSIGNED, FAILED = 0, 1, 2, 3
+GOOD, REJECTED, UNSIGNED, FAILED, NOT_AN_EXTENSION = 0, 1, 2, 3, 4
 FIRST = b"# a record\nvalidated 0001 evidence=11\n"
 RELEASES = FIRST + b"candidate 0002 x=22\nvalidated 0002 evidence=33\n"
 
@@ -52,8 +52,9 @@ class SignedToolTests(unittest.TestCase):
         return subprocess.run(["ssh-keygen", "-q", "-Y", "sign", "-f", str(self.work / key), "-n", namespace, *options],
                               input=message, capture_output=True, check=True).stdout
 
-    def check(self, releases: bytes | None, signatures: dict, signers: bytes | None = None) -> int:
-        """The tool's exit status for a bootstrap directory holding ``releases`` and ``signatures``."""
+    def check(self, releases: bytes | None, signatures: dict, signers: bytes | None = None, held: bytes | None = None) -> int:
+        """The tool's exit status for a bootstrap directory holding ``releases`` and ``signatures``; ``held`` is the
+        record the consumer already has (third argument)."""
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "signing").mkdir()
@@ -64,13 +65,75 @@ class SignedToolTests(unittest.TestCase):
             signers = self.signers if signers is None else signers
             if signers:
                 (root / "signers").write_bytes(signers)
-            return subprocess.run([str(self.tool), str(root), str(root / "signers")], capture_output=True, timeout=120, check=False).returncode
+            command = [str(self.tool), str(root), str(root / "signers")]
+            if held is not None:
+                (root / "held").write_bytes(held)
+                command.append(str(root / "held"))
+            return subprocess.run(command, capture_output=True, timeout=120, check=False).returncode
 
     def test_the_latest_release_is_signed(self):
         self.assertEqual(self.check(RELEASES, {"0001": self.sign(FIRST), "0002": self.sign(RELEASES)}), GOOD)
         self.assertEqual(self.check(RELEASES, {"0002": self.sign(RELEASES)}), GOOD)
         # lines after the last validated line (a new candidate) are outside the signed prefix
         self.assertEqual(self.check(RELEASES + b"candidate 0003 x=44\n", {"0002": self.sign(RELEASES)}), GOOD)
+
+    def test_a_consumer_takes_the_record_it_holds_or_a_later_one(self):
+        signed = {"0001": self.sign(FIRST), "0002": self.sign(RELEASES)}
+        for held in (FIRST, RELEASES, FIRST + b"candidate 0002 x=22\n"):
+            self.assertEqual(self.check(RELEASES, signed, held=held), GOOD, held)
+        later = RELEASES + b"validated 0003 evidence=44\n"
+        self.assertEqual(self.check(later, {"0003": self.sign(later)}, held=RELEASES), GOOD)
+
+    def test_a_consumer_refuses_an_older_or_different_record(self):
+        first = {"0001": self.sign(FIRST)}
+        # older than the record held, with its own good signature
+        self.assertEqual(self.check(FIRST, first, held=RELEASES), NOT_AN_EXTENSION)
+        # as long as the record held or longer, but another history
+        for held in (RELEASES.replace(b"x=22", b"x=23"), RELEASES.replace(b"evidence=11", b"evidence=12")[:len(FIRST)],
+                     b"v", RELEASES + b"\0"):
+            expected = GOOD if RELEASES.startswith(held) else NOT_AN_EXTENSION
+            self.assertEqual(self.check(RELEASES, {"0002": self.sign(RELEASES)}, held=held), expected, held)
+
+    def test_a_consumer_refuses_an_unsigned_or_altered_record(self):
+        first, good = self.sign(FIRST), self.sign(RELEASES)
+        self.assertEqual(self.check(RELEASES, {"0001": first}, held=FIRST), UNSIGNED)
+        self.assertEqual(self.check(RELEASES, {}, held=FIRST), REJECTED)
+        self.assertEqual(self.check(RELEASES.replace(b"x=22", b"x=23"), {"0002": good}, held=FIRST), REJECTED)
+        self.assertEqual(self.check(RELEASES, {"0002": self.sign(RELEASES, "other")}, held=FIRST), REJECTED)
+
+    def test_the_whole_held_record_is_compared(self):
+        """Every byte counts, lines after the signed one included, up to the size limit."""
+        tail = RELEASES + b"candidate 0003 x=44\n"
+        signed = {"0002": self.sign(RELEASES)}
+        self.assertEqual(self.check(tail, signed, held=tail), GOOD)
+        line = b"validated 0001 evidence=11\n"
+        long = b"#" * (262144 - len(line) - 1) + b"\n" + line
+        for record, signatures in ((tail, signed), (long, {"0001": self.sign(long)})):
+            for held in (record[:1], record[:-1], record):
+                self.assertEqual(self.check(record, signatures, held=held), GOOD, (len(record), len(held)))
+            for at in (0, len(record) - 2, len(record) - 1):
+                held = bytearray(record)
+                held[at] ^= 1
+                self.assertEqual(self.check(record, signatures, held=bytes(held)), NOT_AN_EXTENSION, (len(record), at))
+        self.assertEqual(self.check(long, {"0001": self.sign(long)}, held=long + b"\n"), FAILED)
+
+    def test_an_empty_or_unreadable_held_record_is_refused(self):
+        signed = {"0002": self.sign(RELEASES)}
+        self.assertEqual(self.check(RELEASES, signed, held=b""), FAILED)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "signing").mkdir()
+            (root / "RELEASES").write_bytes(RELEASES)
+            (root / "signing" / "0002.sig").write_bytes(signed["0002"])
+            (root / "signers").write_bytes(self.signers)
+            run = lambda *extra: subprocess.run([str(self.tool), str(root), str(root / "signers"), *extra],
+                                                capture_output=True, timeout=120, check=False).returncode
+            self.assertEqual(run(), GOOD)
+            self.assertEqual(run(str(root / "absent")), FAILED)
+            self.assertEqual(run("x" * 4000), FAILED)
+            self.assertEqual(run("x" * 130000), FAILED)
+            self.assertEqual(run(str(root)), FAILED)
+            self.assertEqual(run(str(root / "signers"), "more"), FAILED)
 
     def test_the_latest_release_is_not_signed_yet(self):
         self.assertEqual(self.check(RELEASES, {"0001": self.sign(FIRST)}), UNSIGNED)
@@ -195,6 +258,28 @@ class SignedToolTests(unittest.TestCase):
         last = [row.split()[1].decode() for row in releases.split(b"\n") if row.startswith(b"validated ")][-1]
         done = subprocess.run([str(self.tool), str(BOOTSTRAP), str(SIGNERS)], capture_output=True, timeout=120, check=False)
         self.assertEqual(done.returncode, GOOD if (BOOTSTRAP / "signing" / f"{last}.sig").exists() else UNSIGNED)
+
+    def test_a_producer_signature_of_an_artifact(self):
+        """ADR-555, the ``SECURITY.md`` recipe on a built artifact: only the unchanged artifact with the producer's
+        signature passes."""
+        artifact = self.tool.read_bytes()
+        (self.work / "producers").write_text(f"producer {self.public['key']}\n")
+
+        def verify(data: bytes, signature: bytes | None) -> int:
+            if signature is not None:
+                (self.work / "artifact.sig").write_bytes(signature)
+            else:
+                (self.work / "artifact.sig").unlink(missing_ok=True)
+            return subprocess.run(["ssh-keygen", "-q", "-Y", "verify", "-f", str(self.work / "producers"), "-I", "producer",
+                                   "-n", "xax-product", "-s", str(self.work / "artifact.sig")],
+                                  input=data, capture_output=True, check=False).returncode
+
+        good = self.sign(artifact, namespace="xax-product")
+        self.assertEqual(verify(artifact, good), 0)
+        for data, signature in ((artifact + b"\0", good), (artifact[:-1], good), (artifact, None),
+                                (artifact, self.sign(artifact, "other", "xax-product")),
+                                (artifact, self.sign(artifact))):  # the release namespace
+            self.assertNotEqual(verify(data, signature), 0)
 
     def rotate(self, change=None) -> subprocess.CompletedProcess:
         """``rotate.sh signed`` in a copy of the files it reads, after ``change(bootstrap)``."""
