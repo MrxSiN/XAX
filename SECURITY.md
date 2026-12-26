@@ -67,3 +67,24 @@ pinned seed, continues with a warning at 2 and stops at a failure. Do not accept
 
 Get that fingerprint from somewhere other than this repository (the owner's GitHub profile or a release note) before
 you trust it.
+
+A signature does not show that a release is new: an old release still verifies. A consumer that must not go back keeps
+the `RELEASES` of the release it accepted and passes it to the tool as its third argument (status 4 refuses an older or
+different record; [`signature-tool`](compiler/bootstrap/signature-tool/README.md#refusing-an-older-release-adr-555),
+ADR-555).
+
+### Producer signatures of built artifacts
+
+An artifact that XAX builds can carry its producer's signature as a detached OpenSSH signature beside it
+(`<artifact>.sig`, namespace `xax-product`). The producer uses its own key and no XAX release key. The consumer keeps its
+own signers file, one line `<producer name> ssh-ed25519 <key>`, and refuses the artifact when this command fails:
+
+```sh
+ssh-keygen -Y sign -f <producer key> -n xax-product app                                   # producer: writes app.sig
+ssh-keygen -Y verify -f signers -I <producer name> -n xax-product -s app.sig < app        # consumer
+```
+
+The signature says who signed these bytes. It does not say that they are the newest, that they match a source program or
+that they are safe. A producer whose consumers must not go back lists each artifact's SHA-256 in its own append-only
+record in the `RELEASES` form (`validated <version> <hash>`), signs it as `release@xax`, and its consumers check the
+record with `xax_signed` and a held copy, then the artifact's hash against it.

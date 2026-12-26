@@ -396,6 +396,9 @@ The core package format MUST NOT require every package to be signed.
 
 Trust policy determines whether signatures are required for a particular build or publication path.
 
+A built artifact can also carry a detached producer signature, checked by its consumer outside the build
+([`SECURITY.md`](../SECURITY.md#producer-signatures-of-built-artifacts), ADR-555).
+
 ### 12.2 Provenance
 
 A provenance record MAY bind:
