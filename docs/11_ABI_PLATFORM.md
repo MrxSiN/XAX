@@ -981,7 +981,7 @@ managed-class and Activity bridges, which end in one of the native exports above
 
 A foreign thread API is not an entry of its own: the platform packages' thread declarations take a C callback, under the
 second row. So a thread started this way receives no view, memory effect or resource and returns none. The library
-`xax.thread` ([ADR-530](../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25),
-[`compiler/stdlib`](../compiler/stdlib/README.md#xaxthread)) starts and joins such threads on Linux x86-64 and passes values between them by
+`xax.thread` ([ADR-545](../XAX_DECISIONS.md#adr-545--threads-an-agent-with-the-states-free-and-holding-one-agent-for-a-thread-and-a-windows-form-issues-350-and-456-release-0062-2026-12-26),
+[`compiler/stdlib`](../compiler/stdlib/README.md#xaxthread)) starts and joins such threads on Linux and Windows x86-64 and passes values between them by
 copy. Nothing here claims that a program is free of data races. The verifier checks one activation at a time; what
 foreign code, a raw access or an exposed address shares between threads is not checked (ADR-504).
