@@ -1,0 +1,22 @@
+R 4238f73e6dc817444a6df0aea2a718818f7901c3051de4aa2fb865955affedf1
+F8
+define @bad
+(T0)->(T1,T0)
+B0(P0:T0)
+N0 call.direct entity=F1 P0 -> T1,T2,T0
+N1 call.direct entity=F11 -> T3
+N2 resource.transition N1 N0.R2 -> T4,T0
+N3 call.foreign entity=fa9ce49fc30dd7302e3b47f09bb8f4ebcb18263f0bde470c8a7390d0b7480eff N2 -> T1
+N4 call.direct entity=F11 -> T3
+N5 call.direct entity=F14 N0 N0.R1 N4 N2.R1 -> T1,T5,T0
+N6 call.direct entity=F12 N0 N5.R1 N5.R2 -> T1,T2,T0
+N7 call.direct entity=F9 N6.R1
+ret N6 N6.R2
+T0 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T1 bits64
+T2 form4 e94cdfaf246b728bcd5b97db14856511fcfff916d824cd7b2b21d5bea35a9f9a
+T3 form4 8cd27e66f2177a8b3497b248c6aa49694f0d67b4e31237f74874e4030dba80f7
+T4 form4 54850b70e7afc9abcc7b68de1618cc1ae150e9510ba2268bb68e1470fea34e02
+T5 form4 290847e53630c181ac8571ccbd0213b04ae7c010f9b3b50939c4bb539114e7ab
+end
+replace F8 @bad

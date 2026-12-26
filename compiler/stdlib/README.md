@@ -66,6 +66,57 @@ The qemu trace holds instruction addresses only. Data addresses on AArch64 are c
 - The processor's data-independent timing modes (Intel DOITM, Arm DIT) are not set. Real hardware timing is NOT RUN.
 - The harness itself is a test program. It does not erase its buffers (`xax.platform.random` has `zeroize`).
 
+## `xax.ipc.reservation`
+
+One declaration of a three-step protocol between two Linux x86-64 processes, from which both ends are built
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26); the distributed subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)). No verifier rule is new.
+
+| Step | Sender | Value |
+|---|---|---|
+| `reserve` | client | the quantity asked, 1 to 100 |
+| `grant` | server | 0 to the quantity asked |
+| `commit` | client | 0 (give up) or 1 (take it) |
+
+Each step is **one function that both ends call**: its sending role, message and range are constants in it, so the two
+ends cannot differ in order of fields, shape or range. The order of the steps is the state of a contract-owned channel
+resource, 1 to 4, which `xaxc verify` checks in each process.
+
+| Export | Takes | Gives |
+|---|---|---|
+| `pair` | effect | the pair word, channel 1, channel 1, effect |
+| `client_end`, `server_end` | the pair word | an end word |
+| `reserve` | end, value, channel 1, effect | result, channel 2, effect |
+| `grant` | end, value, quantity asked, channel 2, effect | result, channel 3, effect |
+| `commit` | end, value, channel 3, effect | result, channel 4, effect |
+| `close` | end, channel 4, effect | the `close` result, effect |
+| `drop` | end, channel 1, effect | the `close` result (the other process's end after `fork`) |
+
+A step's result is `status * 2^32 + value`. The end whose role sends passes the value; the other passes any value and
+receives it. Status: 0 done; 1 short message; 2 peer gone; 3 wrong protocol, step or reserved bits; 4 value out of
+range (and then the value is 0). A sender's value out of range goes out as the message 0, which every receiver refuses
+with status 3. A step that fails still advances the state, so every path reaches the close. A message is 8 bytes:
+`protocol * 2^32 + step * 2^16 + value`, with bits 24 to 31 zero.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.ipc.reservation.harness.xax` | `xax.ipc.reservation.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `25629df4…`; writes the bytes 0, 0 |
+| `xax.ipc.reservation.xax` | the harness's eight library functions, packaged by `xax_build.package` | harness | root `0c8f1b86…`; verify accepts |
+| (not committed) | `…<name>.batch` on the harness | `25629df4…` | below |
+
+The harness forks, runs the client in one process and the server in the other, and writes two bytes: each side's code.
+`tests/test_xax_reservation.py` states each expected pair. The variants are: the edges of the ranges (`ask_most`,
+`over_ask`, `grant_all`, `over_grant`); a peer with its own declarations that sends a short message, another step, a
+reserved bit or a value out of range (`short`, `wrong_step`, `reserved`, `out_of_range`, `bad_request`); a peer that
+closes at once (`closed`); and six that `xaxc verify` rejects: `out_of_order` and `skipped_step`
+(`GRAPH-CALL-CONTRACT`), `no_close` (`RESOURCE-LINEAR-CONTINUATION`) and `generic_acquire`, `generic_release`,
+`generic_transition` (`RESOURCE-ACQUIRE-ALLOWED`, `RESOURCE-TERMINAL-ALLOWED`, `RESOURCE-STATE-TRANSITION`).
+
+Trusted: the operating system's transport and the foreign declarations. The peer is not trusted for shape. A state is
+not tied to a descriptor, and an end word is an integer: a program that passes another word sends or receives on that
+descriptor in that role. The bound of `grant` is the quantity each end passes. The quantity is not authenticated; no
+timeout, so a silent peer blocks. Another protocol is another instance of the library with its own steps.
+
 ## `xax.ipc.request_reply`
 
 A two-party channel for one 8-byte request and one 8-byte reply over a Linux x86-64 `AF_UNIX` stream socket pair
@@ -109,9 +160,87 @@ trusted, the peer is not trusted for shape, and the two descriptors are assumed 
 descriptor: the caller passes each end with its own descriptor. The fixtures show mistakes a program can make with these
 exports; they are not a proof that no program can send or receive out of order.
 No authentication, encryption, timeout, reconnection or third party; a silent peer blocks the receive. The distributed
-row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: the two ends are written separately, not
-built from one protocol declaration, and typestate through callbacks
-([#458](https://github.com/MrxSiN/XAX/issues/458)) is not part of this.
+row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) is met by `xax.ipc.reservation` above, not by this library:
+here the two ends are written separately.
+
+## `xax.parse.records` and `xax.parse.uints`
+
+Two parsers for bytes from an untrusted source, for Linux x86-64
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26); row 17 of
+[#358](https://github.com/MrxSiN/XAX/issues/358)). Every byte read is a checked access of XAX code.
+
+Each library has one export, `parse`. It takes an input view of 16 MiB (pointer, view, memory), an output view of 4,096
+bytes (pointer, view, memory), a start offset and a length `n`, and parses exactly the bytes `start` to `start + n - 1`.
+It returns the number of entries, or `2^64 - 1` when the input is refused, and the two views. On success word 0 of the
+output holds the count and words 1 upward the entries, 8 bytes each. A range outside the input view is refused.
+
+| Library | Accepts, and nothing else | Entry |
+|---|---|---|
+| `records` | a count byte, then that many records of a tag byte 1 to 3, a little-endian 16-bit length of at most 64 and that many bytes, with nothing after the last one | `tag + length * 2^8 + data offset from start * 2^32` |
+| `uints` | `[]`, or `[`, unsigned decimals joined by `,`, `]`: no space, no leading zero, each at most `2^64 - 1`, at most 64 | the value |
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.parse.records.harness.xax`, `xax.parse.uints.harness.xax` | `….batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | roots `0c3e839a…`, `ee73e399…`; verify accepts |
+| `xax.parse.records.xax`, `xax.parse.uints.xax` | the harness's `parse`, packaged by `xax_build.package` | harness | roots `1b9794df…`, `fc5b1f78…`; verify accepts |
+| (not committed) | `…records.trailing.batch`, `…records.long.batch`, `…uints.overflow.batch`, `…uints.leading_zero.batch` | the harness root | accepted by `verify`; each gives another result than the model |
+
+A harness reads a file of cases from standard input and writes each result. `tests/test_xax_parsers.py` runs 320,307
+record cases (3,072 accepted) and 319,694 list cases (4,137 accepted): every string of up to six bytes over eight
+characters that matter to the format, every limit and one past it, and seeded changes of valid inputs. Its output must
+equal, byte for byte, the result of a model written independently in the test. The four mutants show that the corpus
+catches a missing check.
+
+The corpus is a test, not a proof that the accepted set is the stated one for every input. Another view extent is one
+batch that replaces the view type (ADR-464). AArch64, Windows and Android: NOT RUN.
+
+## `xax.protocol.suspended`
+
+A protocol value suspended into a gate and resumed by a callback of the platform, on Linux x86-64 and Windows x86-64
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26)). No verifier rule is new.
+
+The library carries a demonstration protocol: `start` gives **asked**, `answer` turns asked into **answered**, and the
+value ends by a `close` or `cancel` declaration. A **gate** is a linear token, empty or armed, that goes with a gate
+handle. A **ticket** is an integer that names one suspension of one gate.
+
+| Export | Takes | Gives |
+|---|---|---|
+| `open` | effect | handle, empty gate, effect |
+| `suspend` | handle, empty gate, asked, effect | ticket, armed gate, effect |
+| `resume_asked` | ticket, continuation `asked -> answered` | the next ticket, or 1 (no gate) or 2 (not this suspension) |
+| `resume_answered` | ticket, continuation `answered -> bits<64>` | 0, or 1 or 2 |
+| `settle` | handle, armed gate, effect | 0 (nothing was left), 1 (ended an asked value) or 2 (answered), empty gate, effect |
+| `retire` | empty gate | none |
+| `start`, `answer` | none; asked | asked; answered |
+
+A callback is an ordinary foreign entry that receives the ticket and calls `resume_asked` or `resume_answered`.
+`settle` waits for a callback that is running. A next ticket is at least `2^32`; 1 and 2 are errors.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.protocol.suspended.harness.xax` | `xax.protocol.suspended.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `4238f73e…`; exit 0 |
+| `xax.protocol.suspended.windows.harness.xax` | `….windows.batch` on `…/xax_request_windows.xax` | `445fbf6a…` | root `577087fc…`; exit 0 on Windows |
+| `xax.protocol.suspended.xax`, `….windows.xax` | the harness's eight library functions, packaged by `xax_build.package` | harness | roots `8031742a…`, `9ff72f40…`; verify accepts |
+| (not committed) | `…<breach>.batch` on the harness | the harness root | `xaxc verify` rejects with the rule below |
+| (not committed) | `…mutant.batch` on the harness | the harness root | accepted; exits nonzero, because its `resume` takes any message |
+
+| Breach | What the program tries | Rule |
+|---|---|---|
+| `drops` | the last continuation leaves the value open | `RESOURCE-LINEAR-CONTINUATION` |
+| `value_twice` | a continuation uses the resumed value twice | `RESOURCE-LINEAR-CONTINUATION` |
+| `used_after_suspend` | the owner uses the value it suspended | `RESOURCE-LINEAR-CONTINUATION` |
+| `no_settle` | the owner returns with an armed gate | `RESOURCE-LINEAR-CONTINUATION` |
+| `suspend_armed_gate` | a second `suspend` into an armed gate | `GRAPH-CALL-CONTRACT` |
+| `wrong_continuation` | a continuation for the other state | `GRAPH-CALL-CONTRACT` |
+| `generic_acquire`, `generic_release`, `generic_transition` | the generic resource operations on the protocol value | `RESOURCE-ACQUIRE-ALLOWED`, `RESOURCE-TERMINAL-ALLOWED`, `RESOURCE-STATE-TRANSITION` |
+
+The harness suspends values in two gates. A callback takes one step, and then a second call, a call for the other state,
+a call after `settle` and a call with an old ticket each get the error. Four threads with one ticket give one success.
+On Linux the callback is called by libc's `dl_iterate_phdr`, once for each loaded object; on Windows it is the start
+routine of new threads. `tests/test_xax_suspended.py` runs all of this.
+
+Trusted: the foreign declarations (those of `start`, `answer`, `close`, `cancel` and the resume step make the values),
+and the kernel's `eventfd` or completion port. Limits are those of ADR-553.
 
 ## `xax.thread`
 

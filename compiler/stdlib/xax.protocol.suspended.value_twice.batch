@@ -1,0 +1,13 @@
+R 4238f73e6dc817444a6df0aea2a718818f7901c3051de4aa2fb865955affedf1
+F13
+define @bad
+(T0)->(T1)
+B0(P0:T0)
+N0 call.direct entity=F2 P0 -> T1
+N1 call.foreign entity=43dce4cc135966e36ac3bd457ab0010f037a60f1a316c22fd657103205bd3882 P0 -> T2
+ret N0
+T0 form4 8cd27e66f2177a8b3497b248c6aa49694f0d67b4e31237f74874e4030dba80f7
+T1 form4 54850b70e7afc9abcc7b68de1618cc1ae150e9510ba2268bb68e1470fea34e02
+T2 bits64
+end
+replace F13 @bad

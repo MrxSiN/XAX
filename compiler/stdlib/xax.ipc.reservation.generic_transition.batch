@@ -1,0 +1,49 @@
+R 25629df4d3ef59f98aa579d9e6f4d266fb519aa054f0fb6f668e98f9f875dd3a
+F5
+define @bad
+(T0,T1,T2)->(T0,T2)
+B0(P0:T0,P1:T1,P2:T2)
+N0 constant 10 -> T0
+N1 call.direct entity=F2 P0 N0 P1 P2 -> T0,T3,T2
+N2 constant 4294967296 -> T0
+N3 udiv N1 N2 -> T0
+N4 constant 4294967296 -> T0
+N5 udiv N1 N4 -> T0
+N6 constant 4294967296 -> T0
+N7 mul.wrap N5 N6 -> T0
+N8 sub.wrap N1 N7 -> T0
+N9 resource.transition N1.R1 N1.R2 -> T4,T2
+N10 constant 0 -> T0
+N11 constant 7 -> T0
+N12 constant 1 -> T0
+N13 call.direct entity=F1 P0 N12 N9 N9.R1 -> T0,T5,T2
+N14 constant 4294967296 -> T0
+N15 udiv N13 N14 -> T0
+N16 constant 4294967296 -> T0
+N17 udiv N13 N16 -> T0
+N18 constant 4294967296 -> T0
+N19 mul.wrap N17 N18 -> T0
+N20 sub.wrap N13 N19 -> T0
+N21 call.direct entity=F6 P0 N13.R1 N13.R2 -> T0,T2
+N22 constant 7 -> T0
+N23 int.compare N11 N22 -> T6 [2]
+N24 int.zero.extend N23 -> T0
+N25 constant 5 -> T0
+N26 mul.wrap N10 N25 -> T0
+N27 add.wrap N3 N26 -> T0
+N28 constant 25 -> T0
+N29 mul.wrap N15 N28 -> T0
+N30 constant 125 -> T0
+N31 mul.wrap N24 N30 -> T0
+N32 add.wrap N29 N31 -> T0
+N33 add.wrap N27 N32 -> T0
+ret N33 N21.R1
+T0 bits64
+T1 form4 b98bae18ee4fb748507e5b1eb60de27a3acc827a01386f282e14f248f3210a7e
+T2 form3 ea03b918f20d0a81a33884ee817f029b0acdbece68ae2d7bd3eeb935ccf3485b
+T3 form4 33a06ad25f9edab21bbe2d1db471e280c24365cdba7dc6b2b62a82329fa0c5c0
+T4 form4 f3b4d3e69c31f407093e9e5edc4377d7794e5fe1544da9552251dc8b2418a600
+T5 form4 6f2ec3a2f185742a292caa97dd37d3472b476fbb63d8dd0c17ce6420e7883311
+T6 bits1
+end
+replace F5 @bad
