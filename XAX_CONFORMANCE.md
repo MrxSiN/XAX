@@ -187,6 +187,8 @@ The suite MUST include positive/negative vectors for:
 - move semantics and source invalidation;
 - no duplication of embedded linear resources;
 - raw waiver sets that waive only named obligations;
+- exact operand and result types of platform table operations, no storage of an opaque element type, and no
+  initialization waiver for a loaded pointer or link (ADR-556);
 - resource acquire/transfer/transition/release;
 - legal and illegal split/join;
 - affine discard only where resource kind permits it;

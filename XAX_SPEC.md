@@ -579,6 +579,11 @@ Foreign code that dereferences an exposed address MUST receive that storage's me
 
 Pointer-typed memory elements (ADR-082) hold one target pointer word (access size 4 or 8; the backend requires its pointer width). Only provenance-free pointers — function addresses and foreign/external pointers without a local storage fact — may be stored; a reloaded pointer carries no facts. Storing a pointer with local storage provenance is rejected (`MEMORY-POINTER-STORE-LOCAL-PROVENANCE`) until container/referent lifetime coupling exists (OI-37). Pointer-linked data over XAX-owned storage uses arena + index representations.
 
+No storage has an opaque element type. A pointer with a local storage fact, as an operand or a result of any operation,
+MUST NOT have an opaque element (a function, identity or other opaque type), so `stack.alloc` and `heap.view` of such an
+element are rejected (`MEMORY-ELEMENT-OPAQUE`, ADR-556). A slot of pointers to opaque types stays legal. A raw load
+whose result is a pointer or a link MUST NOT waive initialization (`MEMORY-RAW-WAIVER`); it may waive alignment.
+
 `growable.load.bits.le` (operation 77) and `growable.store.bits.le` (78) (ADR-369) are the checked forms with a `bits<64>` limit operand after the offset (`(pointer, offset, limit, memory)` and `(pointer, offset, limit, value, memory)`): the runtime condition is `offset + size <= limit` and `offset + size <=` the pointer's extent, else trap; every other checked-access rule holds unchanged. A growable view is an ordinary heap view reserved at its largest extent and used through a limit the program grows with ordinary arithmetic and capacity checks, committing the memory it grows into (lazily committing hosts need nothing), so no host needs a fault handler. Targets without support reject the operations.
 
 `link` (type form 11, ADR-097) is an 8-byte scalar whose only constant is null. A view whose element is a tuple of whole-byte bits, float, or link fields is a record array: its extent is a whole number of records, `address_offset` moves by whole records or lands exactly on a field (and then has the field's extent), and checked dynamic-offset accesses cannot reach it. `link_make` (operation 74) turns a record-start pointer into a link.
@@ -1090,6 +1095,13 @@ Semantic behavior and cost metadata are separate.
 An opaque target operation is permitted only when it still declares input/output types, resources, effects, memory spaces/access classes, ordering, control/trap/blocking/synchronization behavior, privilege/state requirements, alias/visibility constraints, and optimization restrictions sufficient for sound compilation.
 
 Opacity is never permission for hidden effects.
+
+The platform table operations of the Android shared package take the exact opaque type of their table or handle: the
+API-table operations `ptr<opaque<object>>`; the Java VM, invocation-table, environment and native-table operations the
+pointer to `android.jni.JavaVM`, `android.jni.JNIInvokeInterface`, `android.jni.JNIEnv` and
+`android.jni.JNINativeInterface`; the reference-word operations a pointer to an identity that begins with
+`android.jni.ref/`. The Java VM and environment table loads give exactly the invocation-table and native-table pointer
+(`TARGET-OPERATION-TYPE`, ADR-556). A package operation that this list does not name is rejected.
 
 ### 11.5 Legalization, selection, scheduling, formats
 
