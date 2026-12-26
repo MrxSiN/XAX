@@ -69,7 +69,7 @@ The qemu trace holds instruction addresses only. Data addresses on AArch64 are c
 ## `xax.ipc.reservation`
 
 One declaration of a three-step protocol between two Linux x86-64 processes, from which both ends are built
-([ADR-553](../../XAX_DECISIONS.md#adr-553--a-protocol-value-can-be-suspended-into-a-gate-and-resumed-by-a-foreign-callback-issue-458-release-0062-2026-12-26); the distributed subset of
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26); the distributed subset of
 [ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)). No verifier rule is new.
 
 | Step | Sender | Value |
@@ -163,10 +163,41 @@ No authentication, encryption, timeout, reconnection or third party; a silent pe
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) is met by `xax.ipc.reservation` above, not by this library:
 here the two ends are written separately.
 
+## `xax.parse.records` and `xax.parse.uints`
+
+Two parsers for bytes from an untrusted source, for Linux x86-64
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26); row 17 of
+[#358](https://github.com/MrxSiN/XAX/issues/358)). Every byte read is a checked access of XAX code.
+
+Each library has one export, `parse`. It takes an input view of 16 MiB (pointer, view, memory), an output view of 4,096
+bytes (pointer, view, memory), a start offset and a length `n`, and parses exactly the bytes `start` to `start + n - 1`.
+It returns the number of entries, or `2^64 - 1` when the input is refused, and the two views. On success word 0 of the
+output holds the count and words 1 upward the entries, 8 bytes each. A range outside the input view is refused.
+
+| Library | Accepts, and nothing else | Entry |
+|---|---|---|
+| `records` | a count byte, then that many records of a tag byte 1 to 3, a little-endian 16-bit length of at most 64 and that many bytes, with nothing after the last one | `tag + length * 2^8 + data offset from start * 2^32` |
+| `uints` | `[]`, or `[`, unsigned decimals joined by `,`, `]`: no space, no leading zero, each at most `2^64 - 1`, at most 64 | the value |
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.parse.records.harness.xax`, `xax.parse.uints.harness.xax` | `….batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | roots `0c3e839a…`, `ee73e399…`; verify accepts |
+| `xax.parse.records.xax`, `xax.parse.uints.xax` | the harness's `parse`, packaged by `xax_build.package` | harness | roots `1b9794df…`, `fc5b1f78…`; verify accepts |
+| (not committed) | `…records.trailing.batch`, `…records.long.batch`, `…uints.overflow.batch`, `…uints.leading_zero.batch` | the harness root | accepted by `verify`; each gives another result than the model |
+
+A harness reads a file of cases from standard input and writes each result. `tests/test_xax_parsers.py` runs 320,307
+record cases (3,072 accepted) and 319,694 list cases (4,137 accepted): every string of up to six bytes over eight
+characters that matter to the format, every limit and one past it, and seeded changes of valid inputs. Its output must
+equal, byte for byte, the result of a model written independently in the test. The four mutants show that the corpus
+catches a missing check.
+
+The corpus is a test, not a proof that the accepted set is the stated one for every input. Another view extent is one
+batch that replaces the view type (ADR-464). AArch64, Windows and Android: NOT RUN.
+
 ## `xax.protocol.suspended`
 
 A protocol value suspended into a gate and resumed by a callback of the platform, on Linux x86-64 and Windows x86-64
-([ADR-553](../../XAX_DECISIONS.md#adr-553--a-protocol-value-can-be-suspended-into-a-gate-and-resumed-by-a-foreign-callback-issue-458-release-0062-2026-12-26)). No verifier rule is new.
+([ADR-553](../../XAX_DECISIONS.md#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26)). No verifier rule is new.
 
 The library carries a demonstration protocol: `start` gives **asked**, `answer` turns asked into **answered**, and the
 value ends by a `close` or `cancel` declaration. A **gate** is a linear token, empty or armed, that goes with a gate
