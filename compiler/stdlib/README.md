@@ -115,59 +115,81 @@ built from one protocol declaration, and typestate through callbacks
 
 ## `xax.thread`
 
-Threads and one mutex for Linux x86-64 through `libc.so.6` and system calls
-([ADR-530](../../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
-A program that uses it builds for `x86_64-linux-elf-dynexec-v1`. No verifier rule is new.
+Threads and one-value locks for Linux x86-64 (`libc.so.6` and system calls) and Windows x86-64 (`kernel32.dll`)
+([ADR-545](../../XAX_DECISIONS.md#adr-545--threads-an-agent-with-the-states-free-and-holding-one-agent-for-a-thread-and-a-windows-form-issues-350-and-456-release-0062-2026-12-26),
+which amends [ADR-530](../../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
+A program that uses it builds for `x86_64-linux-elf-dynexec-v1` or `x86_64-windows-pe-v1`. No verifier rule is new.
 
-A **thread function** is `(bits<64>) -> bits<64>`, taken as a `code-entry:sysv-x86_64-c` address. Its result is ignored.
-An **agent** is a linear value that orders one thread's calls: `begin` makes it, every call takes and returns it, `end`
-takes it. A **cell** is a mutex that holds one 8-byte value in a pipe; `lock` and `unlock` copy the value, so no memory
-is shared.
+A **thread function** is `(bits<64>) -> bits<64>`, taken as a `code-entry:sysv-x86_64-c` address (Windows:
+`code-entry:win64-c`). Its result is ignored. An **agent** is the calling thread's right to block: a linear value in the
+state free or holding. A **cell** holds one 8-byte value outside the program's memory; `lock` and `unlock` copy it, so no
+memory is shared.
 
 | Export | Takes | Gives |
 |---|---|---|
-| `begin` | none | agent |
-| `end` | agent | none |
-| `new` | value, agent | cell handle, agent |
-| `lock` | cell, agent | value, a linear held lock, agent; blocks while another activation holds the lock |
-| `unlock` | cell, value, held lock, agent | agent |
-| `both` | thread function, argument, thread function, argument, agent | agent, after both threads have returned |
+| `begin` | none | free agent; ends the process if this thread already has one |
+| `end` | free agent | none |
+| `new` | value, free agent | cell handle, free agent |
+| `lock` | cell, free agent | value, holding agent; blocks while another thread holds the cell |
+| `unlock` | cell, value, holding agent | free agent; ends the process unless the thread holds this cell |
+| `both` | thread function, argument, thread function, argument, free agent | free agent, after both threads have returned |
 
-`both` starts two threads and joins them before it returns, so no thread handle is an XAX value and no thread outlives
-the call. A thread function may call `both` again. Any failed call ends the process with status 134.
+Every operation that waits takes a free agent and a thread has at most one, so a thread waits for nothing while it holds
+a cell. `both` starts two threads and joins them before it returns, so no thread handle is an XAX value and no thread
+outlives the call. A thread function may call `begin` and `both`. Every failed check or call ends the process with status
+134.
 
 | Store | Made by | Parent root | Expected result |
 |---|---|---|---|
-| `xax.thread.harness.xax` | `xax.thread.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `962c5f08…`; exit 0 |
-| `xax.thread.xax` | the harness's six library functions, packaged by `xax_build.package` | harness | root `a9f989da…`; verify accepts |
-| (not committed) | `xax.thread.<breach>.batch` on the harness | `962c5f08…` | `xaxc verify` rejects with the rule below |
+| `xax.thread.harness.xax` | `xax.thread.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `2ac6ea99…`; exit 0 |
+| `xax.thread.xax` | the harness's six library functions, packaged by `xax_build.package` | harness | root `06b545aa…`; verify accepts |
+| (not committed) | `xax.thread.windows.batch` on the request store | `b3e6c029…` | root `c918146c…`; exit 0 on Windows |
+| (not committed) | `xax.thread.<case>.batch` on the harness | `2ac6ea99…` | the rule or exit status below |
+| (not committed) | `xax.thread.windows.<case>.batch` on the Windows harness | `c918146c…` | the exit status below |
 
 The harness starts two threads that each start two workers. Every worker adds `2^32` to the cell, waits until all four
 have arrived, and then adds 1 a thousand times. The exit status is 0 when the cell ends at `4 * 2^32 + 4000`.
 
-| Breach | What the program tries | Rule |
+| Case | What the program does | Result of `verify` |
 |---|---|---|
 | `takes_view` | a thread function with a heap view and its memory | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
-| `takes_lock` | a thread function with a held lock | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
-| `returns_lock` | a thread function that returns a held lock | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+| `takes_lock` | a thread function with a holding agent | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
+| `returns_lock` | a thread function that returns a holding agent | `GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY` |
 | `takes_pointer` | a load through a pointer received as the argument | `MEMORY-PROVENANCE-PROVEN` |
-| `no_unlock` | a path that returns with the lock held | `RESOURCE-LINEAR-CONTINUATION` |
+| `lock_while_holding` | a second `lock` with the holding agent | `GRAPH-CALL-CONTRACT` |
+| `join_while_holding` | `both` with the holding agent | `GRAPH-CALL-CONTRACT` |
+| `end_while_holding` | `end` of a holding agent | `GRAPH-CALL-CONTRACT` |
+| `unlock_free` | `unlock` with a free agent | `GRAPH-CALL-CONTRACT` |
+| `no_unlock` | a path that returns with the cell held | `RESOURCE-LINEAR-CONTINUATION` |
 | `unlock_twice` | two unlocks for one lock | `RESOURCE-LINEAR-CONTINUATION` |
-| `release_lock` | `resource.release` of a held lock | `RESOURCE-TERMINAL-ALLOWED` |
-| `forge_lock` | `resource.acquire` of a held lock | `RESOURCE-ACQUIRE-ALLOWED` |
+| `release_lock` | `resource.release` of a holding agent | `RESOURCE-TERMINAL-ALLOWED` |
+| `transition_agent` | `resource.transition` from holding to free | `RESOURCE-STATE-TRANSITION` |
+| `forge_lock` | `resource.acquire` of a holding agent | `RESOURCE-ACQUIRE-ALLOWED` |
+| `forge_agent` | `resource.acquire` of a free agent | `RESOURCE-ACQUIRE-ALLOWED` |
 | `internal_address` | `both` with the address of a function that is not a foreign entry | `GRAPH-CALL-CONTRACT` |
 
-`tests/test_xax_thread.py` runs these with the pinned Linux seed.
+| Case | What the program does | Exit status on Linux and Windows |
+|---|---|---|
+| `right_cell` | locks and unlocks two cells, one after the other | 0 |
+| `agent_after_end` | `begin`, `end`, `begin` | 0 |
+| `second_agent` | `begin` twice | 134 |
+| `agent_in_callee` | calls, on the same thread, a function that calls `begin` | 134 |
+| `wrong_cell` | locks one cell and unlocks another | 134 |
+
+`tests/test_xax_thread.py` runs these with the pinned Linux seed; the Windows images run where the host starts PE files.
 
 A thread function has the shape above. The type of its address does not record the shape, and the guarantee covers
 only this one.
 
-Trusted: the foreign declarations, glibc's `pthread_create` and `pthread_join`, and the kernel's pipe (one reader gets
-the one value; its writes of 8 bytes are not split).
-Not checked: a held lock is not tied to its cell, so `unlock` of another cell is accepted and breaks mutual exclusion
-for both cells; a cell handle is an integer, so a program can pass one that names no cell (it reads or writes that file
-descriptor, not memory). No deadlock freedom: a second `lock` of a held cell blocks forever. A program's own foreign
-declarations, raw access and exposed addresses are outside every guarantee here.
+Trusted: the foreign declarations; thread creation and join; on Linux the socket pair of a cell (one reader gets the one
+value, 8 bytes are not split) and glibc's thread cancel state, which holds the one bit that says a thread has an agent;
+on Windows the mutex and pipe of a cell and the fiber state of a thread. A program that changes the cancel state, or uses
+fibers, breaks or meets `begin`.
+Limits: a cell handle is an integer, so a program can pass one that no `new` made (it reaches that descriptor or handle,
+not memory, and the guarantee about cells does not cover it). A holder that never returns keeps its cell, and a program's
+own blocking declarations can wait while it holds one. Cells are never closed. No channel, no detached thread, two
+threads for each `both`. A program's own foreign declarations, raw access and exposed addresses are outside every
+guarantee here.
 
 ## `xax.actuator.interlock`
 
