@@ -5818,3 +5818,62 @@ seed is still 0061's.
   3. Full suite on the candidate, rotation, benchmark runs on an idle PC, release pull request.
   4. After the merge: the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 (the 0061 pins) wait for the owner's merge.
   5. Issue comments, the #358 table and #502.
+
+## Release 0062: every safety row before the release — 2026-12-26
+
+The owner decided on 2026-12-25 that release 0062 waits until every open issue is fixed and no row of #358 is partial or
+missing; a missing design is part of the work. The rotation is paused. `release/0062` is at 4ab71692; the pinned seed is still 0061's.
+
+- Merged since the section above: #540, #541, #542, #543 (#351), #544 (#299, #300), #545 (#350), #546, #548 (#547).
+  The GPU change for #301 was tried and dropped.
+- [ADR-544](XAX_DECISIONS.md#adr-544--what-covered-means-for-every-open-row-of-the-safety-audit-issue-358-release-0062-2026-12-25)
+  sets the criterion of every open row and holds the designs that were missing. No row is covered by it.
+- The work is split into packages on local branches `cover-<package>`, not pushed yet:
+
+  | Package | Rows | Issues | ADR |
+  |---|---|---|---|
+  | `threads` | 7, 8 | #350, #456 | 545 |
+  | `secrets` | 15, 23, 24 | #351 | 546 |
+  | `bounds` | 5, 10, 34 | #352 | 547 |
+  | `arith` | 4 | #349 | 548 |
+  | `realtime` | 9 | #353, OI-71 | 549 |
+  | `caps` | 11, 13, 14 | #457 | 550 |
+  | `gpu` | 19, 20 | #462, #301 | 551 |
+  | `devices` | 18, 25 | #462 | 552 |
+  | `protocols` | 16, 17, 22, 33 | #458, #462 | 553 |
+  | `contracts` | 26, 36 | #356, #460 | 554 |
+  | `assurance` (not started) | 28, 30, 35 | #348, #354 | 555 |
+
+- Next, in order:
+  1. Review each package and merge it, one driver change per pull request.
+  2. BBC's stores with the new driver changes, full suite on the final candidate, a new fuzz run, Windows runs, rotation.
+  3. The declared runs of `XAX_BENCHMARKS.md` §15.53 on an idle PC (#299, #300).
+  4. Release pull request, then the BBC and XAX-MCP pins. BBC#39 and XAX-MCP#18 wait for the owner's merge.
+  5. Issue comments, the #358 table and #502.
+
+## Release 0062 paused: safety packages started — 2026-12-26
+
+Work stopped at the owner's request. `release/0062` is at f26dff40 (#549 merged); the pinned seed is still 0061's and nothing is
+rotated. The plan, the packages and the order of the next steps are in the section above and still apply.
+
+- Owner decisions: a recorded result, a win or not, is enough to close #299, #300 and #301. For #299 and #300 the declared
+  runs of `XAX_BENCHMARKS.md` §15.53 are still needed; #301's are recorded in §15.51. BBC#15 and XAX-MCP#5 to #8 are not part
+  of release 0062.
+- State of the packages. None is finished or reviewed, and no driver batch exists yet:
+
+  | Package | State |
+  |---|---|
+  | `threads` | Step 1 of 5 on `cover-threads`: agent states, a lock tied to its cell, a Windows form. NOT reviewed |
+  | `protocols` | Step 1 of 4 in progress on `cover-protocols`: a suspended protocol. NOT reviewed, not finished |
+  | `secrets`, `contracts`, `caps`, `devices`, `realtime`, `arith` | Designed; code started, nothing runs |
+  | `gpu` | Launch library started; no result to cite |
+  | `bounds` | Read only |
+  | `assurance` | Not started |
+
+- Fixed between packages: declaration tags are allocator 1, deallocator 2, stack need 3, time contract 4, progress class 5.
+  `devices` owns the native board image (format 8) and target-operation lowering; `realtime` builds on them.
+- Checks of the compiler with #547's fix, Linux x86-64 (WSL 2): C2 equals C3 (`ed3ea7c0…`), and 4,194 stores with an overlong count
+  end without a hang, EXECUTED. Full suite, fuzz run, seeds and Windows runs on that compiler: NOT RUN.
+- `rotate-0062` holds two commits for the rotation (JVM tests, declared benchmark runs); move them to the final release head.
+- BBC's stores are carried up to `0062-request-bounds`. `0062-walk-counts` and every later driver change are still to do;
+  `0062-aarch64-stack-bound` is left out on purpose, because it changes only the size report.
