@@ -476,6 +476,7 @@ Find a decision without reading this file: `grep -n '^## ADR-<n>' XAX_DECISIONS.
   - [ADR-474 — H1 argument members: startup reads on Linux, `CommandLineToArgvW` on Windows (OI-70 WP5, release 0056, 2026-12-17)](#adr-474--h1-argument-members-startup-reads-on-linux-commandlinetoargvw-on-windows-oi-70-wp5-release-0056-2026-12-17)
   - [ADR-530 — The first thread library: structured start and join, and a mutex whose value is copied (issue #350, release 0062, 2026-12-25)](#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)
   - [ADR-553 — Protocols that callbacks continue, one declaration for both ends, and two parsers (issues #458 and #462, release 0062, 2026-12-26)](#adr-553--protocols-that-callbacks-continue-one-declaration-for-both-ends-and-two-parsers-issues-458-and-462-release-0062-2026-12-26)
+  - [ADR-551 — A GPU launch library and a Windows thermal gate (issue #462, release 0062, 2026-12-26)](#adr-551--a-gpu-launch-library-and-a-windows-thermal-gate-issue-462-release-0062-2026-12-26)
   - [ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)](#adr-544--what-covered-means-for-every-open-row-of-the-safety-audit-issue-358-release-0062-2026-12-25)
   - [ADR-543 — A Wasm chain of `x == constant` tests becomes one set test (issues #299 and #300, release 0062, 2026-12-25)](#adr-543--a-wasm-chain-of-x--constant-tests-becomes-one-set-test-issues-299-and-300-release-0062-2026-12-25)
   - [ADR-542 — The register path takes functions with up to sixteen machine parameters and arguments (issue #520, release 0062, 2026-12-25)](#adr-542--the-register-path-takes-functions-with-up-to-sixteen-machine-parameters-and-arguments-issue-520-release-0062-2026-12-25)
@@ -5053,6 +5054,30 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Parsers | (6) `xax.parse.records` (length prefixed) and `xax.parse.uints` (text) ([`compiler/stdlib`](compiler/stdlib/README.md#xaxparserecords-and-xaxparseuints)) each parse one range of an input view, check every access and return the entries or a refusal. The accepted language of each is stated and tested against a model; it is not a verifier property. |
 | Alternatives | A foreign entry that takes the value: rejected in ADR-537. A flag in shared memory: needs an atomic on memory the backends do not lower. |
 | Evidence | EXECUTED 2026-12-26, `tests/test_xax_suspended.py` with the pinned 0061 Linux seed, and the same stores with a compiler of the release 0062 driver. The Linux image runs under WSL 2 and the Windows image on Windows 11 through WSL interop, 300 and 50 repeated runs, all exit 0. In them libc's `dl_iterate_phdr` calls one callback twice with one ticket, Windows runs it on new threads, and four threads with one ticket give exactly one success. A mutant whose `resume` does not compare the message exits nonzero. Nine breaches for each platform are rejected by `verify`. AArch64 and Android: NOT RUN. The channel: `tests/test_xax_reservation.py`, two processes under WSL 2, the same two compilers: the protocol completes, 101 units and 11 of 10 are refused, a short, wrong-step, reserved-bit or out-of-range message and a closed peer give their statuses, and six programs are rejected by `verify`. Windows, AArch64 and Android: NOT RUN. The parsers: `tests/test_xax_parsers.py`, native under WSL 2 with the pinned seed, 320,307 and 319,694 cases, output equal to the model's; four mutants are caught; both harnesses also verify and build with a compiler of the release 0062 driver. |
+
+## ADR-551 — A GPU launch library and a Windows thermal gate (issue #462, release 0062, 2026-12-26)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-26). Meets the ADR-493 GPU criterion for the stated scope. No specification, verifier or compiler change. |
+| Problem | ADR-493 asks for a XAX launch library with fixtures and a physical-device run. ADR-513 added only kernel fixtures. |
+| Decision | `xax.gpu.launch` ([`compiler/stdlib`](compiler/stdlib/README.md#xaxgpulaunch)) has one export for Windows x86-64 that does a whole dispatch: it takes linear views for the module, the input, the output and a scratch area, owns every Vulkan object and mapping for the length of the call, waits for the queue to be idle, and only then copies the output back. Results are a status word: the kernel's own, or the library's refusal. |
+| Rationale | With nothing alive after the call there is no launch state a caller could forge, pair wrongly or skip: "read only after completion" follows from the caller not holding the output view during the call, which `verify` already checks. |
+| Alternatives rejected | Separate submit, wait and read with a resource for the launch state: the handles and mapped addresses must then live in memory the caller owns and can write between the calls. Parsing the SPIR-V module in the library to check its bindings: a second decoder to trust, for a module the build already checks. |
+| Limits | One dispatch per call, which pays instance and device creation every time (no timing was taken). Two views of 64 KiB. The module's provenance is trusted. See the README. |
+| Evidence | EXECUTED 2026-12-26: `tests/test_xax_gpu_launch.py` and `tests/test_xax_gpu_kernel_fixtures.py` on Linux x86-64 with the pinned seed; the reference verifier gives the same rule for each rejection; the device matrix on an RTX 3060 Laptop GPU and an AMD Radeon iGPU, Windows 11, all runs as expected. NOT RUN: Android, timing, Vulkan validation layers. |
+
+### ADR-551 energy and thermal
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-26). Meets the ADR-493 energy criterion for the stated scope. No specification, verifier or compiler change. |
+| Problem | ADR-513's gate ran against injected reports and a virtual machine only. ADR-493 needs a run against a real platform query, and ADR-544 asks for a physical device; the release host is a Windows machine. |
+| Decision | `xax.platform.thermal.pdh` ([`compiler/stdlib`](compiler/stdlib/README.md#xaxplatformthermalpdh)) is the same gate for Windows x86-64: before each unit it reads one performance counter that the caller names. It answers start, stop or no report. A path with a wildcard is no report. |
+| Rationale | Windows publishes thermal zones as counters, readable with no rights and no driver. PDH answers a wildcard path with one instance, so a report from it could miss a throttled zone. |
+| Alternatives rejected | A counter fixed inside the library: the zone instance is the machine's, and stop paths could not be tested without heating the host. A temperature limit: ADR-493 excludes temperatures. |
+| Limits | One zone per call. The library does not check which counter it was given. See the README for what a reading of 0 shows. |
+| Evidence | EXECUTED 2026-12-26, Windows 11: `tests/test_xax_thermal_pdh.py` from WSL on the same host, stop paths with injected counters, one query of the real `Throttle Reasons` counter. NOT RUN: a run on a throttled host, any other machine, any phone (the Android shell may not read `/sys/class/thermal`). |
 
 ## ADR-544 — What "covered" means for every open row of the safety audit (issue #358, release 0062, 2026-12-25)
 
