@@ -10,11 +10,10 @@ Each file is a batch (`docs/09_AI_PROTOCOL.md` section 16) on `benchmarks/vulkan
 |---|---|---|---|
 | `accept.batch` | `x[i] = x[i] * 3 + 1` | accepts | exit 0, a SPIR-V module |
 | `race.batch` | every invocation writes `x[0]` | accepts | exit 1, `SPIRV-KERNEL-OWN-ELEMENT` |
+| `map.batch` | `out[i] = in[i] * 2654435761 + i`, two views | accepts | exit 0, a SPIR-V module |
+| `stride.batch` | the same, reading `in[2 * i]`: a failed checked access at run time from `i` = 8192 | accepts | exit 0, a SPIR-V module |
 | `entry.batch` | one parameter more than the view triples | accepts | exit 1, `SPIRV-KERNEL-ENTRY-CONTRACT` |
 
-`tests/test_xax_gpu_kernel_fixtures.py` runs them with the pinned Linux seed. The two rejections come from the build,
-not from `verify`.
-
-These fixtures do not make the GPU row of [`docs/SAFETY_SCOPE.md`](../../../../docs/SAFETY_SCOPE.md) covered. ADR-493
-also needs a XAX launch library with fixtures and a run on a physical device, and neither exists. No module here ran on
-a GPU, and `spirv-val` was not run.
+`tests/test_xax_gpu_kernel_fixtures.py` runs `accept`, `race` and `entry` with the pinned Linux seed. The two
+rejections come from the build, not from `verify`. `map` and `stride` are the kernels of the device runs of
+[`xax.gpu.launch`](../../../stdlib/README.md#xaxgpulaunch); `tests/test_xax_gpu_launch.py` builds them.
