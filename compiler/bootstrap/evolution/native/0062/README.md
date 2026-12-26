@@ -20,6 +20,21 @@ storage region. `verify`, `resolve` and `edit` with an empty input exited with s
 entry `0062-call-pass-through-record` they exit with status 1 and write `XAX.MEMORY.CALL_CONTRACT`, rule
 `MEMORY-CALL-PASS-THROUGH`, with the interfaces that the rule allows and the one that the call has.
 
+## `view-*`: a heap view crosses a call with its own element type (ADR-558)
+
+Each `view-*.xax` is a program store (not a ledger transaction). `compiler/tests/test_view_element_types.py` checks the
+verdicts and runs the accepted programs, each of which exits 0. They were made by a scratch script over the reference's
+graph builder (not committed).
+
+| Stores | Verdict of the native `verify` |
+|---|---|
+| `view-call-base`, `-offset-zero`, `-cast`, `-rebase-whole`, `-follow-single`, `-group-base` | accepted |
+| `view-return-base`, `-offset-zero` | accepted |
+| `view-lend-same-element`, `-same-record`, `-opaque-operand`, `-two-entries` | accepted |
+| `view-call-field`, `-field-one`, `-group-field-one` | rejected with rule `HEAP-VIEW-CALL-BASE` |
+| `view-return-field-one` | rejected with rule `HEAP-VIEW-RETURN-WHOLE` |
+| `view-lend-record-element`, `-bits-element`, `-field-one`, `-offset-operand`, `-other-storage`, `-foreign-pointer`, `-two-entries-element` | rejected with rule `LEND-ENTRY-VIEW-LENT` |
+
 ## JVM library methods (ADR-528)
 
 The ledger entry `0062-jvm-library-methods` makes the generated methods of every JVM library class private.
