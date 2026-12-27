@@ -5977,15 +5977,15 @@ the order of the release steps still apply.
   and all later driver changes.
 - The table in #358 is not updated.
 
-## Release 0062 paused: APK signature fix open, all packages on a new base — 2026-12-27
+## Release 0062 paused: APK signature fix landed, all packages on a new base — 2026-12-27
 
-Work stopped at the owner's request. `release/0062` is at c6ab8c00 and holds #562, #563 and #565. The pinned seed is unchanged and
+Work stopped at the owner's request. `release/0062` is at f021f696 and holds #562, #563, #565 and #566. The pinned seed is unchanged and
 nothing is rotated. This section replaces the package table of the section above; its rules, fixed numbers and the order of the release
 steps still apply.
 
 - Merged: #562 (integer operations on WebAssembly, driver), #563 (handoff), #565 (the proved checker runs over the repository's stores).
-- Open: [#566](https://github.com/MrxSiN/XAX/pull/566), the fix of issue #564 (driver). `build-signed` in releases 0060 and 0061 writes a
-  wrong content digest for an APK larger than 4 MiB. The Windows gate passed; the Linux gate had not finished when this was written.
+- Merged: [#566](https://github.com/MrxSiN/XAX/pull/566), the fix of issue #564 (driver). `build-signed` in releases 0060 and 0061 writes a
+  wrong content digest for an APK larger than 4 MiB. Both gates passed.
   NOT RUN: a signed build with the fixed Windows compiler, and the install on a phone.
 - Base for every package batch: the driver of #566. The compiler built from it has C2 = C3 (sha256 `def500abea20…`). Every batch below was
   made on the driver of #562 and must be made again on this one.
