@@ -25,7 +25,8 @@ def VRel (ρ : SiteMap) (ended : List Site) (s : State) : Fact → Val → Prop
       Unspent s id ∧ ρ x = some st ∧ ∃ c, s.mem[st]? = some c ∧ (x ∉ ended → c.live = true)
   | .tok none, .tok id _ => Unspent s id
   | .tok (some (x, bytes)), .tok id st =>
-      Unspent s id ∧ ρ x = some st ∧ ∃ c, s.mem[st]? = some c ∧ ∀ i ∈ bytes, (readByte c i).isSome = true
+      Unspent s id ∧ ρ x = some st ∧ ∃ c, s.mem[st]? = some c ∧ (∀ i ∈ bytes, (readByte c i).isSome = true) ∧
+        (x.full = true → ∀ i < c.bytes.length, (readByte c i).isSome = true)
   | .spent, v => ∃ id, v.linId = some id ∧ id ∈ s.used
   | _, _ => False
 
@@ -318,9 +319,9 @@ theorem Rel.memory {ρ A s} (h : Rel ρ A s) {m : List Cell} (hm : MemExt s.mem 
     · obtain ⟨u, a, cell, e, hl⟩ := old
       obtain ⟨cell', e', _, live, _⟩ := hm.2 _ _ e
       exact ⟨u, a, cell', e', by rw [live]; exact hl⟩
-    · obtain ⟨u, a, cell, e, hb⟩ := old
-      obtain ⟨cell', e', _, _, mono⟩ := hm.2 _ _ e
-      exact ⟨u, a, cell', e', fun i hi => mono i (hb i hi)⟩
+    · obtain ⟨u, a, cell, e, hb, hf⟩ := old
+      obtain ⟨cell', e', len, _, mono⟩ := hm.2 _ _ e
+      exact ⟨u, a, cell', e', fun i hi => mono i (hb i hi), fun q i hi => mono i (hf q i (len ▸ hi))⟩
   distinct := h.distinct
   cover := h.cover
   usedLt := h.usedLt
@@ -533,12 +534,11 @@ theorem Rel.endLife {ρ A s} (h : Rel ρ A s) {x : Site} {st : Nat} {c : Cell} (
       refine ⟨u, a, m', e', fun ny => ?_⟩
       obtain ⟨d', e'', l, _⟩ := alive _ _ _ a ny e hl
       rw [e'] at e''; cases e''; exact l
-    · obtain ⟨u, a, m, e, hb⟩ := old
+    · obtain ⟨u, a, m, e, hb, hf⟩ := old
       obtain ⟨m', e', bytes, _⟩ := cell _ _ e
-      refine ⟨u, a, m', e', fun i hi => ?_⟩
-      have := hb i hi
-      unfold readByte at this ⊢
-      rw [bytes]; exact this
+      have same : ∀ i, readByte m' i = readByte m i := fun i => by unfold readByte; rw [bytes]
+      exact ⟨u, a, m', e', fun i hi => by rw [same]; exact hb i hi,
+        fun q i hi => by rw [same]; exact hf q i (bytes ▸ hi)⟩
   distinct := h.distinct
   cover := h.cover
   usedLt := h.usedLt
@@ -601,8 +601,8 @@ theorem VRel.le {ρ e e' s g o v} (h : VRel ρ e s o v) (hle : Fact.le g o = tru
         simp only [Fact.le, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.contains_iff_mem] at hle
         obtain ⟨rfl, hsub⟩ := hle
         cases v <;> first | exact h.elim | skip
-        obtain ⟨u, a, cell, q, hb⟩ := h
-        exact ⟨u, a, cell, q, fun i hi => hb i (hsub i hi)⟩
+        obtain ⟨u, a, cell, q, hb, hf⟩ := h
+        exact ⟨u, a, cell, q, fun i hi => hb i (hsub i hi), hf⟩
 
 theorem zipWith_all {α β} {f : α → β → Bool} {l : List α} {m : List β} (h : (List.zipWith f l m).all id = true)
     {i : Nat} {a : α} {b : β} (ha : l[i]? = some a) (hb : m[i]? = some b) : f a b = true := by

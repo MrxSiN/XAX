@@ -27,6 +27,8 @@ deriving DecidableEq, Repr
 inductive Node
   /-- integer constant -/
   | const (n : Nat)
+  /-- any other operation on integers: it takes integers and gives one integer of any value -/
+  | prim (args : List Nat)
   /-- integer addition (not wrapping) -/
   | add (a b : Nat)
   /-- `1` if `a < b`, else `0` -/
@@ -77,6 +79,9 @@ inductive Input
   /-- storage the caller lends: an optional pointer of permission `ptr`, then its owner, then its memory token.
   The function must give the owner and the token back. `init` says the caller initialized all `size` bytes. -/
   | storage (size : Nat) (ptr : Option Perm) (init : Bool)
+  /-- a heap view the caller lends: as `storage`, but a `trap` need not give it back. `init` says the view type
+  declares all `size` bytes initialized. -/
+  | view (size : Nat) (ptr : Option Perm) (init : Bool)
 deriving DecidableEq, Repr
 
 structure Program where

@@ -142,9 +142,12 @@ def pushTok (s : State) (vs : List Val) (st : Nat) : State :=
   { push s (vs ++ [.tok s.next st]) with next := s.next + 1 }
 
 /-- One operation. -/
-def exec (n : Node) (s : State) : M State :=
+def exec (n : Node) (s : State) (chosen : Nat := 0) : M State :=
   match n with
   | .const k => .ok (push s [.int k])
+  | .prim args => do
+      let _ ← args.mapM (getInt s)
+      .ok (push s [.int chosen])
   | .add a b => do
       let x ← getInt s a
       let y ← getInt s b
@@ -256,20 +259,24 @@ def execTerm (p : Program) (t : Term) (s : State) : Config :=
   | .ret vals => .ofFault .done (ret vals s)
   | .trap => .trapped
 
-/-- One step. `done`, `trapped` and `ub` are final. -/
-def step (p : Program) : Config → Config
+/-- One step. `done`, `trapped` and `ub` are final. `chosen` is the result of a `prim` node at this step. -/
+def step (p : Program) (c : Config) (chosen : Nat := 0) : Config :=
+  match c with
   | .run s =>
       match p.blocks[s.block]? with
       | none => .ub .stuck
       | some b =>
         match b.nodes[s.pc]? with
-        | some n => .ofFault .run (exec n s)
+        | some n => .ofFault .run (exec n s chosen)
         | none => execTerm p b.term s
   | c => c
 
-def run (p : Program) : Nat → Config → Config
-  | 0, c => c
-  | n + 1, c => run p n (step p c)
+/-- `n` steps. `choose` gives the result of each `prim` node, so a theorem about every `choose` is about every value
+such an operation can give. -/
+def run (p : Program) (n : Nat) (c : Config) (choose : Nat → Nat := fun _ => 0) : Config :=
+  match n with
+  | 0 => c
+  | n + 1 => run p n (step p c (choose n)) choose
 
 /-! ## Initial states -/
 
@@ -285,6 +292,8 @@ def Arg.fits : Input → Arg → Prop
   | .linear, .linear => True
   | .storage size _ init, .storage bytes =>
       bytes.length = size ∧ (init = true → ∀ b ∈ bytes, b.isSome = true)
+  | .view size _ init, .storage bytes =>
+      bytes.length = size ∧ (init = true → ∀ b ∈ bytes, b.isSome = true)
   | _, _ => False
 
 /-- The arguments match the inputs one for one. -/
@@ -296,7 +305,8 @@ def Matches : List Input → List Arg → Prop
 def initInput (s : State) : Input → Arg → State
   | .int, .int n => { s with env := s.env ++ [.int n] }
   | .linear, .linear => { s with env := s.env ++ [.own s.next none], next := s.next + 1 }
-  | .storage size ptr _, .storage bytes =>
+  | .storage size ptr _, .storage bytes
+  | .view size ptr _, .storage bytes =>
       let st := s.mem.length
       let ptrs := match ptr with
         | some perm => [Val.ptr st 0 size perm]

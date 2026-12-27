@@ -7,3 +7,6 @@ import XaxModel.Soundness
 import XaxModel.Examples
 import XaxModel.Fixtures
 import XaxModel.Audit
+import XaxModel.Store
+import XaxModel.Translate
+import XaxModel.TranslateExamples
