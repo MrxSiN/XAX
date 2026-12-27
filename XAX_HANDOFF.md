@@ -5976,3 +5976,37 @@ the order of the release steps still apply.
 - NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
   and all later driver changes.
 - The table in #358 is not updated.
+
+## Release 0062 paused: APK signature fix open, all packages on a new base — 2026-12-27
+
+Work stopped at the owner's request. `release/0062` is at c6ab8c00 and holds #562, #563 and #565. The pinned seed is unchanged and
+nothing is rotated. This section replaces the package table of the section above; its rules, fixed numbers and the order of the release
+steps still apply.
+
+- Merged: #562 (integer operations on WebAssembly, driver), #563 (handoff), #565 (the proved checker runs over the repository's stores).
+- Open: [#566](https://github.com/MrxSiN/XAX/pull/566), the fix of issue #564 (driver). `build-signed` in releases 0060 and 0061 writes a
+  wrong content digest for an APK larger than 4 MiB. The Windows gate passed; the Linux gate had not finished when this was written.
+  NOT RUN: a signed build with the fixed Windows compiler, and the install on a phone.
+- Base for every package batch: the driver of #566. The compiler built from it has C2 = C3 (sha256 `def500abea20…`). Every batch below was
+  made on the driver of #562 and must be made again on this one.
+- ADR-559 is taken by `links`; the next free number is ADR-560.
+- Packages. Every branch is local. The states are the workers' reports; "reviewed" says what the coordinator checked:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `bounds` | Step 1a (c2d5a78f) reviewed; its batch is made again on the new base, the compiler build and store comparison had not finished. Step 1b (eb2fb45d): compiler C2 = C3, no test run | Finish the checks of 1a and land it, without the 1b commit; then the tests of 1b |
+  | `realtime` | Batch 1 (b686b617), not touched this day | Make it again after `bounds` 1a lands |
+  | `arith` | x86-64 widths 33 to 63 (28ef87c6): compiler C2 = C3, new test 5 of 5 | A second batch for element access widths, all widths and shapes, equal bytes for correct programs, existing tests, ADR-548 |
+  | `links` | Verifier hardening (173b80e7, ADR-559): compiler C2 = C3, no test run with it | Tests, store comparison, review |
+  | `contracts` | B1 (88751852): checks pass, generator reviewed. B2 (01da02cf): 64 tests pass, 5 fail | Land B1; then fix B2, then B3 |
+  | `secrets` | Step 1 (85ee1c97): both requested changes made, 23 tests pass, 568 stores equal | Review and land; then the declassification list |
+  | `caps` | Batch A (b1b57336): C2 = C3, 10 tests pass, 568 stores equal | Review and land; then batch B |
+  | `threads` | Step 2 (13b9855c): a further operand rule is written, not run | Build, tests, review; then read shares, locks, row 8 |
+  | `simd` | Step 1 (8414e177): the batches apply; no compiler kept, no test run | Build, tests, checker, store comparison |
+  | `devices` | Board image (5dc3bd0f): a compiler builds, but every accepted board image still fails its test | Read the causes, compare with the reference writer, QEMU |
+  | `assurance` | Row 28 step 2, direct calls (7ede407d): proof without `sorry`; of 4,297 functions 3,880 accepted, 0 rejected, 38 depend on an outside callee, 379 outside the subset | Review and land (no driver change) |
+  | `protocols` | Not started: import sites for every image kind (driver change) | Start when a place is free |
+
+- NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
+  and all later driver changes.
+- The table in #358 is not updated. Issue #564 has no comment yet.
