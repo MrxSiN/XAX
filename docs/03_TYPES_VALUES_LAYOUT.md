@@ -158,7 +158,7 @@ Arbitrary widths are normative. Implementations MAY impose explicit compilation-
 
 Implemented kernel integer operations (2026-10-02, ADR-084): `add.wrap`, `sub.wrap`, `mul.wrap`, `bit.and`, `bit.or`, `bit.xor`, `rotate.right k`, `udiv`, `urem` (zero divisor → trap, portable reason 2), `int.truncate`, `int.zero_extend`, and `int.compare` (unsigned and signed predicates). The interpretations named above that are not in this list — `lshr`, `ashr`, `sext` — are, for now, exact compositions or future admissions under the kernel admission rule (`XAX_SPEC.md` §21.5, OI-39). They are not implicit behaviors of any existing operation.
 
-Checked and saturating add, subtract and multiply, `sdiv`, `srem` and the wrap-intended operations (numbers 79 to 95) are specified in [`XAX_SPEC.md` §4.2](../XAX_SPEC.md#42-exact-scalar-semantics) (ADR-498). That section says what they mean; which of them a target lowers is recorded in the ADR.
+Checked and saturating add, subtract and multiply, `sdiv`, `srem` and the wrap-intended operations (numbers 79 to 95) are specified in [`XAX_SPEC.md` §4.2](../XAX_SPEC.md#42-exact-scalar-semantics) (ADR-498). That section says what they mean; which of them a target lowers is recorded in ADR-498 and [ADR-548](../XAX_DECISIONS.md#adr-548--webassembly-lowers-the-checked-saturating-and-signed-integer-operations-issue-349-release-0062-2026-12-26).
 
 Sign extension of `x: bits<M>` to `bits<N>` (N > M) is the exact composition `sub.wrap(bit.xor(int.zero_extend(x), s), s)` with
 `s` the `bits<N>` constant `2^(M-1)`: zero extension puts the sign bit at bit M-1, and the XOR then subtraction of that bit

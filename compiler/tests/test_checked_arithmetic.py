@@ -6,14 +6,24 @@ until the input ends or an operation traps.  A width's kinds are: 0 to 16 the op
 trapping operation whose result is unused; 25 to 28 a trapping operation behind a branch that guards it; 29 to 33
 constant operands.  The last two widths of the program are functions that build an aggregate (the frame path).
 Values without a trap run many to a process; every trap has its own process, and its reason is read.
+
+WebAssembly (ADR-548) has no process to read records, so each operation and width is a module of its own, built by
+``$XAXC`` (else the pinned seed), and one ``node`` process calls them all, at width 8 with every pair of operands.
+The command containers (WASI and the browser page) take no arguments and return nothing, so their ``_start`` compares
+each result itself and traps on the first that differs.  Node is the engine's host: a WebAssembly
+module is driven from JavaScript and from nothing else.  The reference verifier does not know operations 79 to 95, so
+the snapshot is written without it; the compiler under test verifies.
 """
 
 from __future__ import annotations
 
+import base64
 import ctypes
+import json
 import os
 import platform
 import random
+import re
 import resource
 import shutil
 import signal
@@ -22,13 +32,18 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from array import array
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED = ROOT / "bootstrap/seed/xaxc-linux-x86_64"
 HARNESS = ROOT / "stdlib/xax.crypto.ct.harness.xax"
 BATCHES = Path(__file__).resolve().parent / "fixtures/checked_arithmetic"
 
+sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "src"), str(ROOT / "tests")]
+
+ALL_WIDTHS = (1, 7, 8, 16, 24, 32, 33, 63, 64)
 WIDTHS = {"x86_64": (1, 7, 8, 16, 24, 32, 64), "aarch64": (1, 7, 8, 16, 24, 32, 33, 63, 64)}
 FRAME_WIDTHS = (32, 64)
 SHAPE_WIDTHS = (1, 8, 32, 64)  # the widths that also have kinds 17 to 33
@@ -177,6 +192,185 @@ def trap_aarch64(qemu, program, record, log):
     raise AssertionError(f"PC {pc:#x} is in no segment")
 
 
+def unverified_program(objects, entry, target):
+    """A build request for ``entry``.  The reference verifier does not know operations 79 to 95."""
+    import xax_build
+    from test_xax_selfhost_general_build import _program
+
+    with mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), \
+            mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
+        return _program(objects, {b"image": entry}, target).data
+
+
+def chain_steps(a, b, width):
+    """(number, second operand) of a function that applies them in turn to its first operand.  None of them traps: the
+    divisor is 3, so widths below 3 bits have no division."""
+    divisions = ((91, 3), (92, 3)) if width >= 3 else ()
+    return ((85, b), (86, a), (87, b), (88, a), (89, b), (90, a), *divisions, (93, b), (94, a), (95, b), (85, a))
+
+
+def scalar_snapshot(target, operation, width, shape, constants=None):
+    """A build request whose entry applies ``operation`` to two ``bits<width>`` values.  ``shape``: "value" returns
+    the result, "unused" drops it and returns 1, "guarded" reaches it only when a first ``bits<1>`` argument is set.
+    With ``constants`` the two operands are constants and the entry has no argument.  ``shape`` "chain" applies the
+    operations of ``chain_steps`` one after another in one block."""
+    import xax_compiler as X
+    from xax_graph_builder import GraphBuilder
+
+    type_, bit = X.bits_type(width), X.bits_type(1)
+    graph = GraphBuilder()
+    parameters = () if constants else (bit, type_, type_) if shape == "guarded" else (type_, type_)
+    block = graph.block(*parameters)
+    if shape == "guarded":
+        taken, not_taken = graph.block(), graph.block()
+        block.cbr(block.params[0], taken, (), not_taken, ())
+        not_taken.ret(not_taken.const(type_, 0))
+        taken.ret(taken.op1(operation, block.params[1:], type_))
+    elif shape == "chain":
+        a, b = block.params
+        value, three = a, block.const(type_, 3) if width >= 3 else None
+        for number, other in chain_steps("a", "b", width):
+            value = block.op1(number, (value, {"a": a, "b": b, 3: three}[other]), type_)
+        block.ret(value)
+    else:
+        operands = tuple(block.const(type_, value) for value in constants) if constants else block.params
+        result = block.op1(operation, operands, type_)
+        block.ret(block.const(type_, 1) if shape == "unused" else result)
+    entry = graph.function(parameters, (type_,))
+    return unverified_program((*graph.objects.values(), type_, bit), entry, target)
+
+
+def start_snapshot(target, width, calls):
+    """A command entry (no parameter, no result) that makes each ``call`` (number, a, b, expected) in order and traps
+    unless the result is the expected one.  An expected ``None`` drops the result."""
+    import xax_compiler as X
+    from xax_graph_builder import GraphBuilder
+
+    type_, bit = X.bits_type(width), X.bits_type(1)
+    objects, functions = [type_, bit], {}
+    for number in sorted({call[0] for call in calls}):
+        graph = GraphBuilder()
+        block = graph.block(type_, type_)
+        block.ret(block.op1(number, block.params, type_))
+        functions[number] = graph.function((type_, type_), (type_,))
+        objects += [*graph.objects.values(), functions[number]]
+    graph = GraphBuilder()
+    block, failed = graph.block(), graph.block()
+    failed.trap()
+    for number, a, b, expected in calls:
+        arguments = (block.const(type_, a), block.const(type_, b))
+        result = block.op1(X.Operation.CALL_DIRECT, arguments, type_, entity=functions[number])
+        if expected is not None:
+            same = block.op1(X.Operation.INT_COMPARE, (result, block.const(type_, expected)), bit,
+                             attributes=(X.IntCompare.EQ,))
+            after = graph.block()
+            block.cbr(same, after, (), failed, ())
+            block = after
+    block.ret()
+    entry = graph.function((), ())
+    return unverified_program((*objects, *graph.objects.values()), entry, target)
+
+
+def command_cases(rnd):
+    """(label, width, calls of ``start_snapshot``, expected trap reason or 0): per width one command with four values of
+    every operation, and one command for each operation and reason that traps."""
+    for width in ALL_WIDTHS:
+        pairs = operands(width, rnd)
+        values, traps = [], {}
+        for number in range(79, 96):
+            good = []
+            for a, b in rnd.sample(pairs, len(pairs)):
+                try:
+                    good.append((number, a, b, operation(number, a, b, width)))
+                except Trap as trap:
+                    traps.setdefault((number, trap.reason), (number, a, b, None))
+            values += good[:4]
+        yield (width, "values"), width, values, 0
+        for (number, reason), call in sorted(traps.items()):
+            yield (width, number, "trap"), width, [call], reason
+    yield ("the comparison itself",), 8, [(93, 1, 1, 3)], OVERFLOW  # a wrong expectation reaches `unreachable`
+
+
+def exhaustive_bytes(number):
+    """Operation ``number`` on every pair of bytes, as ``WASM_HOST`` writes it: the result, or 0x8000 + the reason."""
+    table = array("H")
+    for a in range(256):
+        for b in range(256):
+            try:
+                table.append(operation(number, a, b, 8))
+            except Trap as trap:
+                table.append(0x8000 + trap.reason)
+    return table
+
+
+def scalar_cases(rnd):
+    """(label, (operation, width, shape, constants), arguments, expected word or trap reason, is a trap)."""
+    for width in ALL_WIDTHS:
+        mask, low = (1 << width) - 1, 1 << (width - 1)
+        pairs = operands(width, rnd)
+
+        def case(label, key, arguments, function):
+            try:
+                return (width, *label), key, arguments, function(), False
+            except Trap as trap:
+                return (width, *label), key, arguments, trap.reason, True
+
+        for number in range(79, 96):
+            trapped = []
+            for a, b in pairs:
+                item = case((number, a, b), (number, width, "value", None), (a, b), lambda: operation(number, a, b, width))
+                if item[4]:
+                    trapped.append(item)
+                else:
+                    yield item
+            for reason in (DIVIDE, OVERFLOW):
+                same = [item for item in trapped if item[3] == reason]
+                yield from same[:2] + rnd.sample(same[2:], min(2, len(same[2:])))
+                if same and number in UNUSED:  # an unused result still traps, a guarded one only behind its guard
+                    a, b = same[0][2]
+                    yield (width, number, "unused"), (number, width, "unused", None), (a, b), reason, True
+                    yield (width, number, "guarded"), (number, width, "guarded", None), (1, a, b), reason, True
+                    yield (width, number, "not reached"), (number, width, "guarded", None), (0, a, b), 0, False
+        for a, b in pairs[::7]:
+            value = a
+            for number, other in chain_steps(a, b, width):
+                value = operation(number, value, other, width)
+            yield (width, "chain", a, b), (None, width, "chain", None), (a, b), value, False
+        for number, a, b in ((79, mask, 1), (85, mask, mask), (91, low, mask), (90, low, mask), (82, low, 0 & mask),
+                             (92, low, mask), (93, mask, 1)):
+            yield case((number, "constants", a, b), (number, width, "value", (a, b)), (),
+                       lambda: operation(number, a, b, width))
+
+
+WASM_HOST = """
+Error.stackTraceLimit = 0;
+const {modules, calls, tables} = JSON.parse(require("fs").readFileSync(0, "utf8"));
+const entries = modules.map(hex => {
+  const {exports} = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(hex, "hex")));
+  return exports.entry || exports._start;
+});
+for (const [index, width, args] of calls) {
+  try {
+    const value = entries[index](...args.map(([v, w]) => w > 32 ? BigInt(v) : Number(v)));
+    console.log(value === undefined ? "ok" : String(BigInt.asUintN(width, BigInt(value))));
+  } catch (error) {
+    console.log("trap " + error.message);
+  }
+}
+for (const index of tables) {
+  const table = new Uint16Array(65536);
+  for (let i = 0; i < 65536; i++) {
+    try {
+      table[i] = entries[index](i >> 8, i & 255);
+    } catch (error) {
+      table[i] = 0x8000 + (error.message === "unreachable" ? 3 : /by zero$/.test(error.message) ? 2 : 0);
+    }
+  }
+  console.log(Buffer.from(table.buffer).toString("base64"));
+}
+"""
+
+
 @unittest.skipUnless(sys.platform == "linux" and platform.machine() == "x86_64", "NOT RUN: Linux x86-64 seed")
 class CheckedArithmeticTests(unittest.TestCase):
     def setUp(self):
@@ -210,6 +404,92 @@ class CheckedArithmeticTests(unittest.TestCase):
         self.check_values([program], values)
         for label, record, reason in traps:
             self.assertEqual(trap_x86_64(program, record), (signal.SIGILL, reason), label)
+
+    def compiled(self, snapshot, name):
+        """The artifact that ``$XAXC`` or the pinned seed builds, or None where it rejects or declines."""
+        source, artifact = self.directory / "request.xax", self.directory / name
+        source.write_bytes(snapshot)
+        done = subprocess.run([os.environ.get("XAXC", SEED), "build", source, artifact, self.directory / "provenance"],
+                              capture_output=True)
+        return artifact.read_bytes() if done.returncode == 0 else None
+
+    def wasm_tools(self):
+        """``node``, after checking that the compiler under test lowers the operations on WebAssembly."""
+        import xax_compiler as X
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("NOT RUN: needs node")
+        if "XAXC" not in os.environ and self.compiled(scalar_snapshot(X.wasm32_target(), 79, 32, "value"), "probe") is None:
+            self.skipTest("NOT RUN: the pinned seed does not lower these on WebAssembly; set XAXC")
+        return node
+
+    def run_wasm(self, node, modules, calls, tables=()):
+        done = subprocess.run([node, "-e", WASM_HOST],
+                              input=json.dumps({"modules": modules, "calls": calls, "tables": tables}),
+                              capture_output=True, text=True, check=True, timeout=600)
+        results = done.stdout.splitlines()
+        self.assertEqual(len(results), len(calls) + len(tables))
+        return results
+
+    def check_trap(self, actual, reason, label):
+        """A zero divisor traps in the engine's division; overflow is `unreachable`."""
+        self.assertRegex(actual, "^trap .*(divide|remainder) by zero$" if reason == DIVIDE else "^trap unreachable$", label)
+
+    def test_wasm(self):
+        node = self.wasm_tools()
+        import xax_compiler as X
+
+        exact = {number: exhaustive_bytes(number) for number in range(79, 96)}
+        for target in (X.wasm32_target(), X.wasm32_general_target()):
+            modules, index, calls, expected = [], {}, [], []
+
+            def module(key):
+                if key not in index:
+                    number, width, shape, constants = key
+                    image = self.compiled(scalar_snapshot(target, number, width, shape, constants), "module")
+                    self.assertIsNotNone(image, key)
+                    index[key] = len(modules)
+                    modules.append(image.hex())
+                return index[key]
+
+            for label, key, arguments, want, trap in scalar_cases(random.Random(548)):
+                width = key[1]
+                types = (1, width, width) if key[2] == "guarded" else (width, width)
+                calls.append((module(key), width, [(str(v), w) for v, w in zip(arguments, types)]))
+                expected.append((label, want, trap))
+            tables = [module((number, 8, "value", None)) for number in exact]
+            results = self.run_wasm(node, modules, calls, tables)
+            for (label, want, trap), actual in zip(expected, results):
+                if trap:
+                    self.check_trap(actual, want, label)
+                else:
+                    self.assertEqual(actual, str(want), label)
+            for number, line in zip(exact, results[len(calls):]):
+                actual = array("H", base64.b64decode(line))
+                wrong = [i for i in range(65536) if actual[i] != exact[number][i]][:1]
+                self.assertEqual(wrong, [], (number, [(i >> 8, i & 255, actual[i], exact[number][i]) for i in wrong]))
+
+    def test_wasm_commands(self):
+        """WASI commands and browser pages."""
+        node = self.wasm_tools()
+        import xax_compiler as X
+
+        for target in (X.wasm32_wasi_target(), X.wasm32_browser_target()):
+            modules, expected = [], []
+            for label, width, calls, reason in command_cases(random.Random(349)):
+                image = self.compiled(start_snapshot(target, width, calls), "module")
+                self.assertIsNotNone(image, label)
+                if not image.startswith(b"\0asm"):  # the browser page carries its module in base64
+                    image = base64.b64decode(re.search(rb'atob\("([A-Za-z0-9+/=]+)"\)', image)[1])
+                modules.append(image.hex())
+                expected.append((label, reason))
+            results = self.run_wasm(node, modules, [(i, 1, []) for i in range(len(modules))])
+            for (label, reason), actual in zip(expected, results):
+                if reason:
+                    self.check_trap(actual, reason, label)
+                else:
+                    self.assertEqual(actual, "ok", label)
 
     def test_aarch64(self):
         qemu = shutil.which("qemu-aarch64")
