@@ -3,3 +3,7 @@ defaultTargets = ["XaxModel"]
 
 [[lean_lib]]
 name = "XaxModel"
+
+[[lean_exe]]
+name = "verdicts"
+root = "Verdicts"

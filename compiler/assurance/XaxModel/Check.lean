@@ -11,7 +11,15 @@ over a run (a loop allocates again). -/
 inductive Site
   | input (i : Nat)
   | node (block index : Nat)
+  /-- lent heap view `i`; `full` says all of its bytes are initialized -/
+  | view (i : Nat) (full : Bool)
 deriving DecidableEq, Repr
+
+/-- Every byte of this storage is initialized, whatever a token fact lists. A view's size can be very large, so its
+bytes are not listed one by one. -/
+def Site.full : Site → Bool
+  | .view _ f => f
+  | _ => false
 
 /-- `_PointerFact`: storage, offset in it, proven extent, permission. -/
 structure PF where
@@ -136,6 +144,9 @@ def Fact.kill (x : Site) : Fact → Fact
 def transfer (bi k : Nat) (n : Node) (A : AState) : R AState :=
   match n with
   | .const _ => .ok (A.push [.int])
+  | .prim args => do
+      args.forM (aInt A)
+      .ok (A.push [.int])
   | .add a b => do
       aInt A a
       aInt A b
@@ -166,7 +177,7 @@ def transfer (bi k : Nat) (n : Node) (A : AState) : R AState :=
       req (size ≤ f.ext) .bounds
       req f.perm.read .readPermission
       let (bytes, A) ← aTok A t f.site
-      req (covered bytes f.off size) .initialized
+      req (f.site.full || covered bytes f.off size) .initialized
       .ok (A.push [.int, .tok (some (f.site, bytes))])
   | .store p v t size => do
       let f ← aPtr A p
@@ -174,14 +185,15 @@ def transfer (bi k : Nat) (n : Node) (A : AState) : R AState :=
       req f.perm.write .writePermission
       aInt A v
       let (bytes, A) ← aTok A t f.site
-      .ok (A.push [.tok (some (f.site, bytes ++ (List.range size).map (f.off + ·)))])
+      .ok (A.push [.tok (some (f.site,
+        if f.site.full then bytes else bytes ++ (List.range size).map (f.off + ·)))])
   | .loadAt p i t _ => do
       let f ← aPtr A p
       req f.perm.read .readPermission
       aInt A i
       let (bytes, A) ← aTok A t f.site
       -- the offset is unknown, so the whole view must be initialized
-      req (covered bytes f.off f.ext) .checkedInitialized
+      req (f.site.full || covered bytes f.off f.ext) .checkedInitialized
       .ok (A.push [.int, .tok (some (f.site, bytes))])
   | .storeAt p i v t _ => do
       let f ← aPtr A p
@@ -224,19 +236,45 @@ def checkEdge (p : Program) (A : AState) (e : Edge) (drop : Rule) : R (Nat × AS
       req (fs.map Fact.ty = b.params.map some) .blockParameters
       .ok (e.target, ⟨fs, sub A.live A.ended, A.ended⟩)
 
-/-- Lent storage `i` comes back: its owner and its token are among the returned values. -/
-def returnsStorage (A : AState) (vals : List Nat) (i : Nat) : Bool :=
-  (vals.any fun v => A.env[v]? == some (.own (some (.input i)))) &&
+/-- Lent storage comes back: its owner and its token are among the returned values. -/
+def returnsStorage (A : AState) (vals : List Nat) (x : Site) : Bool :=
+  (vals.any fun v => A.env[v]? == some (.own (some x))) &&
   (vals.any fun v => match A.env[v]? with
-    | some (.tok (some (x, _))) => x == .input i
+    | some (.tok (some (y, _))) => y == x
     | _ => false)
+
+/-- A lent view comes back whole: its base pointer, its owner and its token are returned next to each other. -/
+def returnsWhole (A : AState) (vals : List Nat) (x : Site) (size : Nat) (perm : Perm) : Bool :=
+  let at_ (k : Nat) := vals[k]?.bind (A.env[·]?)
+  (List.range vals.length).any fun j =>
+    at_ j == some (.ptr (some ⟨x, 0, size, perm⟩)) && at_ (j + 1) == some (.own (some x)) &&
+    match at_ (j + 2) with
+    | some (.tok (some (y, _))) => y == x
+    | _ => false
+
+/-- Every lent view comes back whole, and equal views come back in the order they were lent. -/
+def returnsViews (p : Program) (A : AState) (vals : List Nat) : Bool :=
+  let ownAt (x : Site) := vals.findIdx fun v => A.env[v]? == some (.own (some x))
+  (List.range p.inputs.length).all fun i =>
+    match p.inputs[i]? with
+    | some (.view size (some perm) init) =>
+        returnsWhole A vals (.view i init) size perm &&
+        (List.range i).all fun k => p.inputs[k]? != some (.view size (some perm) init) ||
+          decide (ownAt (.view k init) < ownAt (.view i init))
+    | _ => true
+
+/-- The storage a caller lends through input `i`. -/
+def lentSite (i : Nat) : Input → Option Site
+  | .storage .. => some (.input i)
+  | .view _ _ init => some (.view i init)
+  | _ => none
+
+def lentSites (p : Program) : List Site :=
+  (List.range p.inputs.length).filterMap fun i => p.inputs[i]?.bind (lentSite i)
 
 def Input.isStorage : Input → Bool
   | .storage .. => true
   | _ => false
-
-def storageInputs (p : Program) : List Nat :=
-  (List.range p.inputs.length).filter fun i => (p.inputs[i]?.map Input.isStorage).getD false
 
 /-- The terminator: the facts each outgoing edge carries. -/
 def checkTerm (p : Program) (A : AState) : Term → R (List (Nat × AState))
@@ -250,13 +288,16 @@ def checkTerm (p : Program) (A : AState) : Term → R (List (Nat × AState))
       .ok [o₁, o₂]
   | .ret vals => do
       req (sub A.live A.ended == []) .lifetimeEnd
-      req ((storageInputs p).all (returnsStorage A vals)) .resourceTransfer
+      req ((lentSites p).all (returnsStorage A vals)) .resourceTransfer
+      req (returnsViews p A vals) .resourceTransfer
       let _ ← checkArgs A vals .linearContinuation
       .ok []
   | .trap => do
       req (sub A.live A.ended == []) .lifetimeEnd
-      req (storageInputs p == []) .resourceTransfer
-      req (A.env.all fun f => match f with | .own _ => false | _ => true) .linearContinuation
+      -- a trap ends the program; lent stack storage must still go back, a lent view need not
+      req (p.inputs.all fun x => !x.isStorage) .resourceTransfer
+      req (A.env.all fun f => match f with | .own (some (.view _ _)) => true | .own _ => false | _ => true)
+        .linearContinuation
       .ok []
 
 /-- The rest of a block, from node `k`. -/
@@ -307,6 +348,11 @@ def inputFacts (i : Nat) : Input → List Fact
         | some perm => [Fact.ptr (some ⟨.input i, 0, size, perm⟩)]
         | none => []
       ptrs ++ [.own (some (.input i)), .tok (some (.input i, if init then List.range size else []))]
+  | .view size ptr init =>
+      let ptrs := match ptr with
+        | some perm => [Fact.ptr (some ⟨.view i init, 0, size, perm⟩)]
+        | none => []
+      ptrs ++ [.own (some (.view i init)), .tok (some (.view i init, []))]
 
 def factsFrom (i : Nat) : List Input → List Fact
   | [] => []

@@ -348,12 +348,13 @@ theorem term_step {p F ρ A s t outs} (valid : Valid p F) (h : Rel ρ A s) (hc :
   | ret vals =>
     obtain ⟨_, _, hc⟩ := bind_ok hc
     obtain ⟨_, _, hc⟩ := bind_ok hc
+    obtain ⟨_, _, hc⟩ := bind_ok hc
     obtain ⟨fs, ha, _⟩ := bind_ok hc
     obtain ⟨s', r, settled⟩ := ret_ok h ha
     simpa [execTerm, Config.ofFault, r, Inv] using settled
   | trap => trivial
 
-theorem step_ok {p F c} (valid : Valid p F) (h : Inv p F c) : Inv p F (step p c) := by
+theorem step_ok {p F c} (valid : Valid p F) (h : Inv p F c) (w : Nat) : Inv p F (step p c w) := by
   cases c with
   | done s => exact h
   | trapped => exact h
@@ -369,87 +370,107 @@ theorem step_ok {p F c} (valid : Valid p F) (h : Inv p F c) : Inv p F (step p c)
       obtain ⟨lt, get⟩ := List.getElem?_eq_some_iff.mp hn
       rw [List.drop_eq_getElem_cons lt, get] at hf
       obtain ⟨A', ht, hf⟩ := bind_ok hf
-      rcases exec_ok rel ht with trap | ⟨s', e, ⟨ρ', rel'⟩, hbl, hpc⟩
+      rcases exec_ok rel ht w with trap | ⟨s', e, ⟨ρ', rel'⟩, hbl, hpc⟩
       · simp [trap, Config.ofFault, Inv]
       · simp only [e, Config.ofFault]
         exact ⟨b, ρ', A', outs, hbl ▸ hb, rel', by rw [hbl, hpc]; exact hf, good⟩
 
-theorem run_ok {p F} (valid : Valid p F) (n : Nat) {c} (h : Inv p F c) : Inv p F (run p n c) := by
+theorem run_ok {p F} (valid : Valid p F) (n : Nat) {c} (h : Inv p F c) (ch : Nat → Nat) :
+    Inv p F (run p n c ch) := by
   induction n generalizing c with
   | zero => exact h
-  | succ n ih => exact ih (step_ok valid h)
+  | succ n ih => exact ih (step_ok valid h (ch n))
 
 /-! ## The initial state -/
 
 /-- Only lent storage seen so far is named. -/
-def Below (i : Nat) (ρ : SiteMap) : Prop := ∀ x n, ρ x = some n → ∃ j, j < i ∧ x = .input j
+def Below (i : Nat) (ρ : SiteMap) : Prop := ∀ x n, ρ x = some n → ∃ j, j < i ∧ (x = .input j ∨ ∃ f, x = .view j f)
+
+theorem Below.free {i ρ x} (b : Below i ρ) (site : x = .input i ∨ ∃ f, x = .view i f) : ρ x = none := by
+  cases e : ρ x with
+  | none => rfl
+  | some n =>
+    obtain ⟨j, lt, q⟩ := b _ _ e
+    rcases site with rfl | ⟨f, rfl⟩ <;> rcases q with q | ⟨f', q⟩ <;> cases q <;> omega
+
+/-- Lending storage named `x`: its memory is new, and the optional pointer, the owner and the token name it. -/
+theorem init_lent {ρ A s i size} {ptr : Option Perm} {bytes : List (Option Nat)} {x : Site} {tokens : List Nat}
+    (h : Rel ρ A s) (below : Below i ρ) (site : x = .input i ∨ ∃ f, x = .view i f) (len : bytes.length = size)
+    (listed : ∀ k ∈ tokens, (readByte ⟨bytes, true⟩ k).isSome = true)
+    (whole : x.full = true → ∀ k < bytes.length, (readByte ⟨bytes, true⟩ k).isSome = true) :
+    ∃ ρ', Below (i + 1) ρ' ∧
+      Rel ρ' (A.push ((match ptr with
+          | some perm => [Fact.ptr (some ⟨x, 0, size, perm⟩)]
+          | none => []) ++ [.own (some x), .tok (some (x, tokens))]))
+        { s with
+          env := s.env ++ (match ptr with
+              | some perm => [Val.ptr s.mem.length 0 size perm]
+              | none => []) ++ [.own s.next (some s.mem.length), .tok (s.next + 1) s.mem.length]
+          mem := s.mem ++ [⟨bytes, true⟩], next := s.next + 2 } := by
+  let c : Cell := ⟨bytes, true⟩
+  let ρ' := ρ.set x (some s.mem.length)
+  have at_x : ρ' x = some s.mem.length := by simp [ρ', SiteMap.set]
+  have cell : (s.mem ++ [c])[s.mem.length]? = some c := by simp
+  have h1 := h.grow x (below.free site) c
+  have below' : Below (i + 1) ρ' := by
+    intro y n e
+    simp only [ρ', SiteMap.set] at e
+    split at e
+    · rename_i q; subst q; exact ⟨i, Nat.lt_succ_self _, site⟩
+    · obtain ⟨j, lt, q⟩ := below y n e
+      exact ⟨j, Nat.lt_succ_of_lt lt, q⟩
+  refine ⟨ρ', below', ?_⟩
+  -- the pointer, when the input has one
+  have h2 : Rel ρ' (A.push (match ptr with
+        | some perm => [Fact.ptr (some ⟨x, 0, size, perm⟩)]
+        | none => []))
+      { s with env := s.env ++ (match ptr with
+          | some perm => [Val.ptr s.mem.length 0 size perm]
+          | none => []), mem := s.mem ++ [c] } := by
+    cases ptr with
+    | none =>
+      simpa [AState.push] using h1.congr (s' := { s with env := s.env ++ [], mem := s.mem ++ [c] })
+        (by simp) rfl rfl rfl
+    | some perm =>
+      exact (h1.push (f := .ptr (some ⟨x, 0, size, perm⟩)) (v := .ptr s.mem.length 0 size perm)
+        ⟨at_x, rfl, rfl, rfl, c, cell, by simp [c, len], fun _ => rfl⟩ rfl).congr rfl rfl rfl rfl
+  have h3 := h2.pushLin (f := .own (some x)) (v := .own s.next (some s.mem.length))
+    ⟨⟨fun m => Nat.lt_irrefl _ (h.usedLt _ m), Nat.lt_succ_self _⟩, at_x, c, cell, fun _ => rfl⟩ rfl (by simp)
+  have h4 := h3.pushLin (f := .tok (some (x, tokens))) (v := .tok (s.next + 1) s.mem.length)
+    ⟨⟨fun m => by have := h.usedLt _ m; dsimp only at m ⊢; omega, Nat.lt_succ_self _⟩, at_x, c, cell, listed, whole⟩
+    rfl (by simp)
+  simp only [AState.push, List.append_assoc, List.cons_append, List.nil_append] at h4 ⊢
+  exact h4.congr (by simp) rfl rfl rfl
 
 theorem init_input {ρ A s i x a} (h : Rel ρ A s) (below : Below i ρ) (fits : Arg.fits x a) :
     ∃ ρ', Below (i + 1) ρ' ∧ Rel ρ' (A.push (inputFacts i x)) (initInput s x a) := by
-  have mono : ∀ ρ'' : SiteMap, Below i ρ'' → Below (i + 1) ρ'' := fun _ b y n e => by
-    obtain ⟨j, lt, q⟩ := b y n e
+  have mono : Below (i + 1) ρ := fun y n e => by
+    obtain ⟨j, lt, q⟩ := below y n e
     exact ⟨j, Nat.lt_succ_of_lt lt, q⟩
+  have written : ∀ (size : Nat) (bytes : List (Option Nat)), bytes.length = size →
+      (∀ b ∈ bytes, b.isSome = true) → ∀ k < size, (readByte ⟨bytes, true⟩ k).isSome = true := by
+    intro size bytes len full k hk
+    have hk' : k < bytes.length := len ▸ hk
+    have := full _ (List.getElem_mem hk')
+    simpa [readByte, List.getElem?_eq_getElem hk'] using this
   cases x <;> cases a <;> first | exact fits.elim | skip
-  case int.int n => exact ⟨ρ, mono ρ below, h.pushInt n⟩
+  case int.int n => exact ⟨ρ, mono, h.pushInt n⟩
   case linear.linear =>
-    exact ⟨ρ, mono ρ below, h.pushLin (f := .own none) (v := .own s.next none)
+    exact ⟨ρ, mono, h.pushLin (f := .own none) (v := .own s.next none)
       ⟨fun m => Nat.lt_irrefl _ (h.usedLt _ m), Nat.lt_succ_self _⟩ rfl (by simp)⟩
   case storage.storage size ptr init bytes =>
     obtain ⟨len, full⟩ := fits
-    let c : Cell := ⟨bytes, true⟩
-    have free : ρ (.input i) = none := by
-      cases e : ρ (.input i) with
-      | none => rfl
-      | some n =>
-        obtain ⟨j, lt, q⟩ := below _ _ e
-        cases q; omega
-    let ρ' := ρ.set (.input i) (some s.mem.length)
-    have at_i : ρ' (.input i) = some s.mem.length := by simp [ρ', SiteMap.set]
-    have cell : (s.mem ++ [c])[s.mem.length]? = some c := by simp
-    have h1 := h.grow (.input i) free c
-    have below' : Below (i + 1) ρ' := by
-      intro y n e
-      simp only [ρ', SiteMap.set] at e
-      split at e
-      · exact ⟨i, Nat.lt_succ_self _, by assumption⟩
-      · exact mono ρ below y n e
-    refine ⟨ρ', below', ?_⟩
-    -- the pointer, when the input has one
-    have h2 : ∃ ptrs : List Val,
-        initInput s (.storage size ptr init) (.storage bytes) =
-          { s with env := s.env ++ ptrs ++ [.own s.next (some s.mem.length), .tok (s.next + 1) s.mem.length]
-                   mem := s.mem ++ [c], next := s.next + 2 } ∧
-        ∃ facts, inputFacts i (.storage size ptr init) =
-            facts ++ [.own (some (.input i)), .tok (some (.input i, if init then List.range size else []))] ∧
-          Rel ρ' (A.push facts) { s with env := s.env ++ ptrs, mem := s.mem ++ [c] } := by
-      cases ptr with
-      | none =>
-        refine ⟨[], rfl, [], rfl, ?_⟩
-        simpa [AState.push] using h1.congr (s' := { s with env := s.env ++ [], mem := s.mem ++ [c] })
-          (by simp) rfl rfl rfl
-      | some perm =>
-        refine ⟨[.ptr s.mem.length 0 size perm], rfl, [.ptr (some ⟨.input i, 0, size, perm⟩)], rfl, ?_⟩
-        exact (h1.push (f := .ptr (some ⟨.input i, 0, size, perm⟩)) (v := .ptr s.mem.length 0 size perm)
-          ⟨at_i, rfl, rfl, rfl, c, cell, by simp [c, len], fun _ => rfl⟩ rfl).congr rfl rfl rfl rfl
-    obtain ⟨ptrs, eq, facts, feq, h2⟩ := h2
-    have h3 := h2.pushLin (f := .own (some (.input i))) (v := .own s.next (some s.mem.length))
-      ⟨⟨fun m => Nat.lt_irrefl _ (h.usedLt _ m), Nat.lt_succ_self _⟩, at_i, c, cell, fun _ => rfl⟩ rfl (by simp)
-    have written : ∀ k ∈ (if init then List.range size else []), (readByte c k).isSome = true := by
-      intro k hk
-      cases init with
-      | false => simp at hk
-      | true =>
-        simp only [ite_true, List.mem_range] at hk
-        have hk' : k < bytes.length := len ▸ hk
-        have := full rfl _ (List.getElem_mem hk')
-        simpa [readByte, c, List.getElem?_eq_getElem hk'] using this
-    have h4 := h3.pushLin (f := .tok (some (.input i, if init then List.range size else [])))
-      (v := .tok (s.next + 1) s.mem.length)
-      ⟨⟨fun m => by have := h.usedLt _ m; dsimp only at m ⊢; omega, Nat.lt_succ_self _⟩, at_i, c, cell, written⟩
-      rfl (by simp)
-    rw [eq, feq]
-    simp only [AState.push, List.append_assoc, List.cons_append, List.nil_append] at h4 ⊢
-    exact h4.congr (by simp) rfl rfl rfl
+    refine init_lent h below (.inl rfl) len ?_ (fun q => by simp [Site.full] at q)
+    intro k hk
+    cases init with
+    | false => simp at hk
+    | true =>
+      simp only [ite_true, List.mem_range] at hk
+      exact written _ _ len (full rfl) k hk
+  case view.storage size ptr init bytes =>
+    obtain ⟨len, full⟩ := fits
+    exact init_lent h below (.inr ⟨init, rfl⟩) len (fun _ m => by simp at m)
+      (fun q k hk => written _ _ rfl (full q) k hk)
 
 theorem init_from (xs : List Input) (as : List Arg) (m : Matches xs as) {ρ A s i} (h : Rel ρ A s)
     (below : Below i ρ) : ∃ ρ', Rel ρ' (A.push (factsFrom i xs)) (initFrom s xs as) ∧
@@ -523,49 +544,49 @@ theorem check_ok {p} (h : check p = true) :
       exact ⟨F, b, hb, validate_ok ha⟩
   · cases h
 
-theorem invariant {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    ∃ F, Inv p F (run p n (init p args)) := by
+theorem invariant {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    ∃ F, Inv p F (run p n (init p args) ch) := by
   obtain ⟨F, b, hb, good, valid⟩ := check_ok h
   obtain ⟨ρ, rel, hbl, hpc⟩ := init_from p.inputs args m (rel_empty p.entry) (i := 0) (fun _ _ e => by cases e)
   have rel : Rel ρ (entryFacts p) (initFrom ⟨p.entry, 0, [], [], 0, []⟩ p.inputs args) := by
     simpa [AState.push, entryFacts] using rel
-  exact ⟨F, run_ok valid n (enter (o := (p.entry, entryFacts p)) valid good hb hbl hpc rel)⟩
+  exact ⟨F, run_ok valid n (enter (o := (p.entry, entryFacts p)) valid good hb hbl hpc rel) ch⟩
 
 /-! ## The theorems -/
 
 /-- No run of an accepted program, on arguments that match its inputs, reaches undefined behavior. -/
-theorem sound {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (why : Bad) :
-    run p n (init p args) ≠ .ub why := by
+theorem sound {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) (why : Bad) :
+    run p n (init p args) ch ≠ .ub why := by
   intro e
-  obtain ⟨F, inv⟩ := invariant h m n
+  obtain ⟨F, inv⟩ := invariant h m n ch
   rw [e] at inv
   exact inv
 
 /-- G1: no access outside the pointer's view or its storage. -/
-theorem no_out_of_bounds {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    run p n (init p args) ≠ .ub .bounds := sound h m n _
+theorem no_out_of_bounds {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    run p n (init p args) ch ≠ .ub .bounds := sound h m n ch _
 
 /-- G2: no read without read permission, no write without write permission. -/
-theorem no_permission_violation {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    run p n (init p args) ≠ .ub .permission := sound h m n _
+theorem no_permission_violation {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    run p n (init p args) ch ≠ .ub .permission := sound h m n ch _
 
 /-- G3: no use of storage after its lifetime, and no second end. -/
-theorem no_use_after_lifetime {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    run p n (init p args) ≠ .ub .lifetime := sound h m n _
+theorem no_use_after_lifetime {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    run p n (init p args) ch ≠ .ub .lifetime := sound h m n ch _
 
 /-- G4: no read of a byte that was never written. -/
-theorem no_uninitialized_read {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    run p n (init p args) ≠ .ub .uninit := sound h m n _
+theorem no_uninitialized_read {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    run p n (init p args) ch ≠ .ub .uninit := sound h m n ch _
 
 /-- G6: no linear token used twice, and none left over at a return. -/
-theorem no_linear_violation {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) :
-    run p n (init p args) ≠ .ub .linear := sound h m n _
+theorem no_linear_violation {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat) (ch : Nat → Nat) :
+    run p n (init p args) ch ≠ .ub .linear := sound h m n ch _
 
 /-- G6, positively: when an accepted program returns, the linear values it consumed are exactly the ones created,
 each once. -/
 theorem tokens_consumed_exactly_once {p} (h : check p = true) {args} (m : Matches p.inputs args) (n : Nat)
-    {s : State} (e : run p n (init p args) = .done s) : s.used.Nodup ∧ ∀ id, id ∈ s.used ↔ id < s.next := by
-  obtain ⟨F, inv⟩ := invariant h m n
+    (ch : Nat → Nat) {s : State} (e : run p n (init p args) ch = .done s) : s.used.Nodup ∧ ∀ id, id ∈ s.used ↔ id < s.next := by
+  obtain ⟨F, inv⟩ := invariant h m n ch
   rw [e] at inv
   exact inv
 
