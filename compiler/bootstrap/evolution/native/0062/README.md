@@ -175,3 +175,18 @@ entry type that `function.address` gives a function; "entry" is the function a b
 `../0060/foreign-boundary-callback-machine-only`, accepted in release 0060, is now `FOREIGN-CALL-CODE-POINTER`.
 
 The stores are Python reference builds. The rules are in the native verifier only (ADR-405).
+
+## `signed-apk`: the content digest covers the whole APK (issue #564)
+
+The releases 0060 and 0061 write a wrong APK Signature Scheme v2 content digest when the APK is larger than 4 MiB, and
+Android refuses to install it. The ledger entry `0060-decode-limits-01` ended 24 loops of the APK signer after 4,194,304
+steps. These loops count file offsets, not decoded items, so the digest left out the content past that offset. The ledger
+entry `0062-apk-digest-length` removes those 24 limits. The test checks that a false length in the signing transport is
+still rejected at once.
+
+[`test_native_0062_signed_apk.py`](../../../../tests/test_native_0062_signed_apk.py) builds signed modules with libraries
+from 4 KiB to 9 MiB and recomputes the digest and the signature.
+
+EXECUTED 2026-12-27, Linux x86-64: a compiler of the ledger before this entry fails the test at 4 of the 6 sizes; the
+compiler built from the changed driver passes at all of them, and C2 = C3.
+`verify` gives the same exit status and record for the 568 committed stores as before. NOT RUN: Windows, and the install on a phone.

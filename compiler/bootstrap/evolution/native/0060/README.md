@@ -316,7 +316,9 @@ The ledger transaction `0060-bounded-stack` adds four functions to the driver an
 the `xax-bounded-stack-v1` carrier. The transactions `0060-decode-limits-01` to `-03` change five functions of the driver
 that decode an object or a batch: a loop over a count that the input states also ends at the end of the input, at the
 table's capacity, or at the first rejection. Before, a malformed count could make `verify` and `edit` run for a very
-long time before they rejected the input ([docs/09 §16](../../../../../docs/09_AI_PROTOCOL.md#16-the-native-workspace-adr-360), "Input limits"). The other files are program stores. Each batch adds the carrier to the
+long time before they rejected the input ([docs/09 §16](../../../../../docs/09_AI_PROTOCOL.md#16-the-native-workspace-adr-360), "Input limits"). One of the five is the APK
+signer, whose limits were wrong and are removed again ([0062](../0062/README.md#signed-apk-the-content-digest-covers-the-whole-apk-issue-564)).
+The other files are program stores. Each batch adds the carrier to the
 `stack-base-*` store of the same shape, and the store has the batch's name.
 
 | Store | What the program has | `xaxc verify` | with the carrier |
