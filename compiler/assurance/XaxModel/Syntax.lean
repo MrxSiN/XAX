@@ -1,4 +1,5 @@
-/-! Programs of the core calculus: the memory subset of an XAX function graph.
+/-! Programs of the core calculus: the memory subset of an XAX function graph, and modules of such functions that call
+each other.
 
 A value is named by its position in the current block's environment: the block parameters first, then each node's
 results in order. There is no use of a value from another block. -/
@@ -49,6 +50,9 @@ inductive Node
   | storeAt (p i v t size : Nat)
   /-- `stack.end`: consumes the owner and the token. -/
   | endLife (o t : Nat)
+  /-- a direct call of function `f` of the module. `args` follow its inputs: one value for an integer, pointer, owner
+  and token for a lent view. Results: as `f` declares them. -/
+  | call (f : Nat) (args : List Nat)
 deriving DecidableEq, Repr
 
 /-- A control edge: target block and the arguments bound to its parameters. -/
@@ -89,5 +93,22 @@ structure Program where
   blocks : List Block
   entry : Nat
 deriving DecidableEq, Repr
+
+/-- A declared result of a function that can be called. -/
+inductive Output
+  | int
+  /-- lent view `input` given back: its base pointer with permission `perm`, its owner and its token -/
+  | view (input : Nat) (perm : Perm)
+deriving DecidableEq, Repr
+
+structure Func where
+  body : Program
+  outputs : List Output
+deriving DecidableEq, Repr
+
+/-- The functions that can be called, by number. `none` is a function that is not available: a call of it is rejected. -/
+abbrev Module := Array (Option Func)
+
+def Module.fn (M : Module) (f : Nat) : Option Func := (M[f]?).join
 
 end Xax

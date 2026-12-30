@@ -19,6 +19,8 @@ ACCEPTED = REPO / "compiler" / "stdlib" / "xax.text.xax"
 REJECTED = REPO / "compiler" / "tests" / "fixtures" / "declared_rejections" / "e003_MEMORY-WRITE-PERMISSION.xax"
 UNKNOWN_OPERATION = REPO / "compiler" / "bootstrap" / "evolution" / "native" / "0060" / "checked-reject-unknown-96.xax"
 PARTLY_OUTSIDE = REPO / "compiler" / "benchmarks" / "r6_xwc" / "xwc-gen1.xax"
+# accepted callers, and callers of functions outside the subset
+CALLS = REPO / "compiler" / "bootstrap" / "evolution" / "request-tool" / "xax_request.xax"
 
 
 @unittest.skipUnless(INSTALLED, f"NOT RUN: the Lean toolchain {PIN} is not installed")
@@ -42,7 +44,7 @@ class VerdictsTool(unittest.TestCase):
     def test_accepted(self):
         code, out = self.run_tool(ACCEPTED)
         self.assertEqual(code, 0, out)
-        self.assertRegex(out, r"accepted [1-9]\d* \([1-9]\d* of them load or store\), rejected 0, .*; unread 0")
+        self.assertRegex(out, r"accepted [1-9]\d* \([1-9]\d* of them load or store, \d+ call\), rejected 0, .*; unread 0")
 
     def test_a_rejected_function_fails_among_accepted_stores(self):
         code, out = self.run_tool(ACCEPTED, REJECTED)
@@ -67,9 +69,19 @@ class VerdictsTool(unittest.TestCase):
         code, out = self.run_tool(PARTLY_OUTSIDE)
         self.assertEqual(code, 0, out)
         counted = [int(n) for n in re.findall(r"(?m)^outside (\d+) .+$", out)]
-        total = int(re.search(r"outside the subset (\d+);", out).group(1))
+        total = int(re.search(r"outside the subset (\d+),", out).group(1))
         self.assertGreater(total, 0, out)
         self.assertEqual(sum(counted), total, out)
+
+    def test_a_caller_counts_as_accepted_only_with_all_its_callees(self):
+        code, out = self.run_tool(CALLS)
+        self.assertEqual(code, 0, out)
+        total, accepted, calling, rejected, outside, depending = map(int, re.search(
+            r"functions (\d+): accepted (\d+) \(\d+ of them load or store, (\d+) call\), rejected (\d+), "
+            r"outside the subset (\d+), depending on a function outside the subset (\d+);", out).groups())
+        self.assertGreater(calling, 0, out)
+        self.assertGreater(depending, 0, out)
+        self.assertEqual(accepted + rejected + outside + depending, total, out)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ open Xax
 /-- One block, no inputs. -/
 def line (nodes : List Node) (term : Term) : Program := ⟨[], [⟨[], nodes, term⟩], 0⟩
 
-def outcome (p : Program) (args : List Arg := []) : Config := run p 200 (init p args)
+def outcome (p : Program) (args : List Arg := []) : Config := run #[] 200 (init p args)
 
 def isDone : Config → Bool
   | .done _ => true
@@ -152,5 +152,111 @@ def tokenForked : Program :=
 
 example : rejects tokenForked = some "RESOURCE-LINEAR-CONTINUATION" := by decide
 example : outcome tokenForked = .ub .linear := by decide
+
+/-! ## Calls
+
+A module of functions on one lent view of four bytes. -/
+
+def viewIn : Input := .view 4 (some .rw) true
+
+def oneView (nodes : List Node) (term : Term) : Program := ⟨[viewIn], [⟨[.ptr, .own, .tok], nodes, term⟩], 0⟩
+
+def back : List Output := [.view 0 .rw]
+
+/-- 0: read the view and give it back. -/
+def reader : Func := ⟨oneView [.load 0 2 4] (.ret [0, 1, 4]), back⟩
+
+/-- 1: calls itself while its first argument is under 3. -/
+def countUp : Func :=
+  ⟨⟨[.int, viewIn], [
+    ⟨[.int, .ptr, .own, .tok], [.const 3, .lt 0 4], .cbr 5 ⟨1, [0, 1, 2, 3]⟩ ⟨2, [1, 2, 3]⟩⟩,
+    ⟨[.int, .ptr, .own, .tok], [.const 1, .add 0 4, .call 1 [5, 1, 2, 3]], .ret [6, 7, 8]⟩,
+    ⟨[.ptr, .own, .tok], [], .ret [0, 1, 2]⟩],
+   0⟩, [.view 1 .rw]⟩
+
+/-- 2: never returns. -/
+def spin : Func := ⟨oneView [] (.br ⟨0, [0, 1, 2]⟩), back⟩
+
+/-- 3: traps. -/
+def boom : Func := ⟨oneView [] .trap, back⟩
+
+/-- 4: two views. -/
+def pair : Func :=
+  ⟨⟨[viewIn, viewIn], [⟨[.ptr, .own, .tok, .ptr, .own, .tok], [], .ret [0, 1, 2, 3, 4, 5]⟩], 0⟩,
+   [.view 0 .rw, .view 1 .rw]⟩
+
+def lib : Module := #[some reader, some countUp, some spin, some boom, some pair]
+
+example : good lib = true := by decide
+
+def bytes : Arg := .storage [some 1, some 0, some 0, some 0]
+
+def outcomeIn (p : Program) (args : List Arg := [bytes]) : Config := run lib 200 (init p args)
+
+def isRunning : Config → Bool
+  | .run _ => true
+  | _ => false
+
+/-- A function on one view that returns the results of node 0. -/
+def calling (nodes : List Node) (vals : List Nat := [3, 4, 5]) : Program := oneView nodes (.ret vals)
+
+def accepts (p : Program) : Bool := checks lib (some back) p
+def why (p : Program) : Option String := rejectsIn lib (some back) p
+
+example : accepts (calling [.call 0 [0, 1, 2]]) = true := by decide
+example : isDone (outcomeIn (calling [.call 0 [0, 1, 2]])) = true := by decide
+
+/-- Recursion: every depth checks the same way, by the callee's declaration. -/
+def deep : Program := calling [.const 0, .call 1 [3, 0, 1, 2]] [4, 5, 6]
+
+example : accepts deep = true := by decide
+example : isDone (outcomeIn deep) = true := by decide
+
+/-- A callee that does not return, and one that traps. -/
+example : accepts (calling [.call 2 [0, 1, 2]]) = true := by decide
+example : isRunning (outcomeIn (calling [.call 2 [0, 1, 2]])) = true := by decide
+example : accepts (calling [.call 3 [0, 1, 2]]) = true := by decide
+example : outcomeIn (calling [.call 3 [0, 1, 2]]) = .trapped := by decide
+
+/-- No such function. -/
+example : why (calling [.call 9 [0, 1, 2]]) = some "GRAPH-CALL-TARGET" := by decide
+example : outcomeIn (calling [.call 9 [0, 1, 2]]) = .ub .stuck := by decide
+
+/-- An integer where the callee takes a view. -/
+example : why (calling [.const 0, .call 0 [3, 1, 2]] [4, 5, 6]) = some "GRAPH-OP-TYPE" := by decide
+example : outcomeIn (calling [.const 0, .call 0 [3, 1, 2]] [4, 5, 6]) = .ub .stuck := by decide
+
+/-- A view lent partially. -/
+example : why (calling [.offset 0 2, .call 0 [3, 1, 2]] [4, 5, 6]) = some "HEAP-VIEW-CALL-BASE" := by decide
+example : outcomeIn (calling [.offset 0 2, .call 0 [3, 1, 2]] [4, 5, 6]) = .ub .bounds := by decide
+
+/-- A view without the permission the callee declares. -/
+example : why (calling [.cast 0 .ro, .call 0 [3, 1, 2]] [4, 5, 6]) = some "MEMORY-CALL-PERMISSION" := by decide
+example : outcomeIn (calling [.cast 0 .ro, .call 0 [3, 1, 2]] [4, 5, 6]) = .ub .permission := by decide
+
+/-- An uninitialized view for an initialized parameter. -/
+def lendsFresh : Program :=
+  ⟨[.view 4 (some .rw) false], [⟨[.ptr, .own, .tok], [.call 0 [0, 1, 2]], .ret [3, 4, 5]⟩], 0⟩
+
+example : why lendsFresh = some "HEAP-VIEW-CALL-INITIALIZED" := by decide
+example : outcomeIn lendsFresh [.storage [none, none, none, none]] = .ub .uninit := by decide
+
+/-- A view lent twice in one call. -/
+def twice : Program := calling [.call 4 [0, 1, 2, 0, 1, 2]]
+
+example : why twice = some "HEAP-VIEW-CALL-OWNER" := by decide
+example : outcomeIn twice = .ub .linear := by decide
+
+/-- The token of a view that was lent, used after the call. -/
+def stale : Program := calling [.call 0 [0, 1, 2], .load 0 2 4]
+
+example : why stale = some "MEMORY-EFFECT-LINEAR" := by decide
+example : outcomeIn stale = .ub .linear := by decide
+
+/-- A function that declares a view back and returns the pointer inside it. -/
+example : why (calling [.offset 0 2] [3, 1, 2]) = some "MEMORY-RESOURCE-TRANSFER" := by decide
+
+/-- A callee that is not accepted makes its module not good. -/
+example : good #[some ⟨calling [] [0, 1], back⟩] = false := by decide
 
 end Xax.Examples

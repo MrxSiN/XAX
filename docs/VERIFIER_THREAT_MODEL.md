@@ -190,7 +190,8 @@ the rules, not about the verifier's code: the bullets below remain the argument 
   open.
 - **Proved verdicts.** `verdicts` ([`compiler/assurance/`](../compiler/assurance/README.md#verdicts-on-repository-stores))
   is run over the repository stores that the release's verifier accepts. A function that the model rejects, or that
-  the tool cannot read, is a disagreement and stops the release. It covers the functions of the stated subset only.
+  the tool cannot read, is a disagreement and stops the release. It covers the functions of the stated subset only,
+  and counts one that calls another as accepted only when all it reaches are.
 - **Metric.** The same record counts the soundness fixes the release carries (`soundness fixes=<n>`). Fixes are
   described publicly only as verifier hardening until any advisory is published.
 - **Enforcement.** These are procedure, not tooling: no step of `compiler/bootstrap/seed/rotate.sh` (`gate`, `build`,
@@ -204,8 +205,9 @@ Tracked in [#348](https://github.com/MrxSiN/XAX/issues/348)
 
 - a mechanized proof about the verifier's code, or a proved link from it to the model of
   [`compiler/assurance/`](../compiler/assurance/README.md): the link is tested (§2.2), not proved;
-- a mechanized proof of G5, and of G1–G6 for calls, foreign edges, heap views, arenas, records, links, raw and atomic
-  operations and resource operations, which the model leaves out (of heap views it has lent views, not allocation);
+- a mechanized proof of G5, and of G1–G6 for indirect and foreign calls, foreign edges, arenas, records, links, raw and
+  atomic operations and resource operations, which the model leaves out (of heap views it has lent views, not
+  allocation; of calls, direct calls that pass integers and lent views);
 - several cases for every rule: the corpus covers each guarantee and the `ATOMIC-*` and `RESOURCE-*` families, not every
   rule the verifier has;
 - a release tool that enforces the gate of §5.
