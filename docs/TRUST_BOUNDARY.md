@@ -59,6 +59,10 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
 - **Concurrency:** the callee does not run XAX code on another thread. A thread start is the declared exception: it runs
   a function that was verified as a foreign entry, with a machine value as its argument
   ([ADR-530](../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
+- **Secrets:** a declaration that releases a heap view of secret memory is given its secret pointer and is trusted with
+  the bytes; no other declaration is given secret memory. In a program with secrets, a declaration that allocates is
+  trusted to zero the storage it gives, and storage passed to foreign code is written first. Nothing erases ended secret storage
+  ([ADR-546](../XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)).
 
 A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
 

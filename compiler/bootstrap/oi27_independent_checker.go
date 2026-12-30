@@ -1529,6 +1529,16 @@ func (r *reader) typeBody() {
 			r.fail("sum without variants")
 		}
 	case 11: // link
+	case 12: // secret bits: the width, and the bits type of that width
+		width := r.within(1, ^uint64(0), "bit width")
+		// the one reference has no index in the body
+		if len(r.o.refs) == 1 {
+			r.used[0] = true
+		}
+		if r.err == nil && (len(r.o.refs) != 1 || r.s.byCID[r.o.refs[0]].kind != 4 ||
+			!bytes.Equal(r.s.byCID[r.o.refs[0]].body, binary.AppendUvarint([]byte{1}, width))) {
+			r.fail("secret type does not wrap the bits type of its width")
+		}
 	default:
 		r.fail("type form %d", form)
 	}

@@ -113,6 +113,7 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "contract-owned":(type_(4,1,1,16,0,0),), "effect-instance":(type_(3,1,2),), "link":(type_(11),),
             "tuple":(make(Kind.TYPE,bytes([8,2,0,0]),refs(bits)),bits),
             "carrier":(carrier,), "request":(request(1),*closure),
+            "secret":(make(Kind.TYPE,bytes([12,8]),refs(bits)),bits),
         }
         for name,objects in accepted.items():
             with self.subTest(accepted=name):
@@ -125,7 +126,8 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "where [3 4 5 6 8 11] is required":(make(Kind.MODULE,bytes([1,0]),refs(graph)),graph),
             "reference list is not in order":(make(Kind.MODULE,bytes([1,1]),refs(function)),function,graph),
             "reference index out of range":(make(Kind.FUNCTION,bytes([1,0,0]),refs(graph)),graph),
-            "type form 12":(type_(12),),
+            "type form 13":(type_(13),),
+            "does not wrap the bits type":(make(Kind.TYPE,bytes([12,16]),refs(bits)),bits),
             "alignment":(make(Kind.TYPE,bytes([2,1,0,3,3]),refs(bits)),bits),
             "effect instance":(type_(3,1,0),),
             "short resource form":(type_(4,2,1),),
