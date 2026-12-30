@@ -5019,6 +5019,19 @@ Superseded by [ADR-369](#adr-369--n03-growable-views-as-limit-bounded-checked-ac
 | Alternatives | A static argument copy made by the entry: needs a writable data section and an entry prologue, which nothing else uses. Parsing `/proc/self/cmdline`: depends on procfs and needs a buffer of `ARG_MAX`. Caching `CommandLineToArgvW`'s array: the same writable-data gap. |
 | Limits | On Linux an argument member outside the process entry is rejected; on Windows it is accepted. The array is parsed on every call. |
 
+## ADR-550 — The verifier enforces capability values (issue #457, release 0062, 2026-12-26)
+
+| Field | Record |
+|---|---|
+| Status | Accepted under the owner's standing rule to decide (agent's call, 2026-12-26). The owner may amend it. First part of the enforcement that [ADR-507](#adr-507--capabilities-the-build-records-what-each-import-declares-grant-derived-capability-values-are-designed-not-implemented-issue-457-release-0060-2026-12-23) designed; `CAP-GRANT`, `CAP-IMPORT` and `CAP-INDIRECT` are not in it. |
+| Problem | Rows 11, 13 and 14 of #358: a program had no authority values, so nothing kept one from being made, widened, lost or handed to foreign code. |
+| Decision | `CAP-SOURCE`, `CAP-NARROW` and `CAP-RETURN` of [`XAX_SPEC.md` §4.5](XAX_SPEC.md#45-effect-and-capability-separation), on for a store that holds `xax-capabilities-v1`. Production verifier only. |
+| Amends ADR-507 | A capability is an affine, partitionable resource, so the existing operations serve: narrowing is `resource.transition` to a listed subset of the rights, `split` copies a capability at the same type to lend it, and `join` takes two of one type. No `capability.narrow` operation is added. |
+| Reason | The resource rules already give every value one source and one type. What they allow and authority must not (acquire, discard from a signature, any transition list, foreign signatures, addresses, export carriers) is refused from the types, signatures and graphs alone. |
+| Limits | The capability parameters of a build entry or of an unnamed package entry are trusted as supplied. No system call or declaration needs a capability yet, so no permission guarantee follows from these rules alone; [ADR-535](#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25) still bounds imports at build. Foreign code is not confined ([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md)). A function that never returns may state a capability result that no run produces. The record is written at the check of a function, so a store that holds none and breaks a rule is declined, not rejected. Every `TARGET` member is searched for function CIDs, a cost that grows with carrier bytes times functions that take capabilities. The reference verifier accepts what these rules refuse. |
+| Alternatives | A new resource flag or a new operation: a new encoding in the reference, the renderer and the independent checker, for nothing more. |
+| Evidence | EXECUTED 2026-12-30 on Linux x86-64 (WSL 2), on the driver with ADR-556, ADR-558, the signed APK limits and ADR-547: the compiler that the base compiler builds from the changed driver builds itself again byte for byte (C2 = C3). With it, `compiler/tests/test_native_capability.py` passes (accepted, rejected and boundary stores, up to the 65536 objects the compiler takes; an accepted program built under the carrier runs and exits 0), and each committed store that the base compiler reads gets the same verdict and record. EXECUTED 2026-12-27, before those two changes: with the finding word overwritten by a debugger after the scan, a clean program is refused. COMPARE_EVIDENCE NOT RUN: Windows, AArch64. |
+
 ## ADR-558 — Verifier hardening: a heap view crosses a call with its own element type (release 0062, 2026-12-26)
 
 | Field | Record |

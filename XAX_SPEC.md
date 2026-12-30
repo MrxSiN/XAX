@@ -451,6 +451,30 @@ Prototype schema v1 stores exact input/output type references plus return/trap b
 
 Authority/capability values are not represented by `effect<D>` merely because both are compile-time-visible. Capabilities are explicit semantic authority objects/resources defined by their owning subsystem. This separation prevents effect ordering from being confused with permission to perform an operation.
 
+A **capability value** is a value of `resource<K,state>` (§5.7) with `K` from `0x7000` to `0x700F`. The named kinds are
+`0x7000` all, `0x7001` filesystem, `0x7002` network, `0x7003` process, `0x7004` memory-map, `0x7005` time, `0x7006`
+random, `0x7007` device and `0x7008` io. The state is a set of rights bits. A capability has no runtime representation.
+
+A store turns the rules below on with a module member that is an identity-only `TARGET` of identity
+`xax-capabilities-v1`; an identity that begins `xax-capabilities` and is another is rejected. Without it a resource of
+these kinds is an ordinary resource. While it is on, `verify`, `resolve` and `build` MUST require
+([ADR-550](XAX_DECISIONS.md#adr-550--the-verifier-enforces-capability-values-issue-457-release-0062-2026-12-26)):
+
+- `CAP-SOURCE`: a capability type is affine and partitionable and nothing else, has instance 0, a named kind and a
+  state below 128. A node result of a capability type comes only from `call.direct`, `call.group_member`,
+  `call.indirect`, `call.foreign`, `resource.transfer`, `resource.transition`, `resource.split` or `resource.join`.
+  A function with a capability parameter is not the operand of `function.address`, and no `TARGET` module member names
+  it, by reference or by its CID in the member's identity.
+- `CAP-NARROW`: each state `t` that a capability type of state `s` lists as a transition has `t & s == t`.
+- `CAP-RETURN`: each function and recursion-group member returns each capability type at least as many times as it takes
+  it. A call contract and a `foreign-function-v1` declaration take and return each capability type equally often.
+
+A refusal is `XAX.CAPABILITY` with the rule above, or `CAP-CARRIER`, and names the refused object; a store that holds
+no function is declined instead, with no record, since it has no function at which to report. The capability
+parameters of a build entry, or of a package entry that no build request names, are taken as supplied. No rule requires
+a capability for a system call or a foreign declaration, so these rules alone give no permission guarantee about the
+operating system.
+
 ### 4.6 Constants, zero, poison, and undefined values
 
 Constants are typed canonical objects.
