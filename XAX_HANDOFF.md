@@ -6051,3 +6051,40 @@ apply.
 - NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
   and all later driver changes.
 - The table in #358 is not updated.
+
+## Release 0062 paused: secret memory and contract profiles landed, view and capability checks next — 2026-12-30, evening
+
+Work stopped at the owner's request. `release/0062` is at 7021b5f1 and holds #571, #572, #573 and #574. The pinned seed is unchanged and
+nothing is rotated. This section replaces the package table of the section above; its rules, fixed numbers and the order of the release
+steps still apply.
+
+- Merged: #571 (ADR-550, capability values, driver), #572 (handoff), #573 (ADR-546 step 1, secret memory and results, driver) and
+  [#574](https://github.com/MrxSiN/XAX/pull/574) (ADR-554 step 1, contract profiles, driver). `test_oi27_bootstrap_diversity`, skipped
+  before, ran for #573 with Go on the path: 14 passed.
+- Base for every package batch: the driver of #574, compiler C2 = C3 (sha256 `c8634bcc9059…`). Every batch below except `links` and
+  `contracts` B2 was made on the driver of #573 and must be made again.
+- The next free ADR number is ADR-561; `i568` amends ADR-432 and takes none.
+- Packages. Every branch is local. The states are the stopped workers' reports; "reviewed" says what the coordinator checked:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `links` | ADR-559 (a38cf232) reviewed. Tests pass and 14 of 591 stores differ, all of them its own new fixtures. The generator got one more change in review; the rebuild on the new base stopped at C1 | Build, tests, store comparison, a fixture for a long identity; land first |
+  | `caps` | Batch B (0047acfc) reviewed: C2 = C3, tests pass, 568 stores equal. Storage library `xax.fs.dir` written (88b74b67, WIP): its harness passes on x86-64 and on AArch64 under qemu-user, an emulator; its tests are NOT RUN | Make B again after `links`, land it; then the library tests, then `xax.net.tcp` |
+  | `arith` | x86-64 widths 33 to 63 and element access widths (b86afc6b): C2 = C3; the value, shape and equal-bytes runs at the tested widths pass | The interrupted related tests, store comparison, ADR-548, review; then land |
+  | `codeaddr` | ADR-560 (b4d2c277): C2 = C3; store comparison interrupted, so far only its own fixtures differ | Finish the comparison and the related tests, review; then land |
+  | `i568` | Fix for issue #568 widened to deeper shapes (6a70f012): C2 built | Reproduction, tests, replay of committed batches, pins of the kept generators |
+  | `threads` | Step 2 (53a1e50c): the generator changed after the last test run, C1 only. One committed store got another record in that run | Build, tests, explain that store, Windows runs |
+  | `bounds` | Step 1b (9728b8a7): 21 bounded-stack tests pass with C1, C2 built | C2 = C3, store comparison, ADR-547 evidence, review |
+  | `contracts` | B2, the evaluator (a79b698a): batch made on the new base, C1 only | Trap terminator case, four x86-64 width cases, tests |
+  | `secrets` | Step 2, the declassification list and policy (4c519d94, WIP): C1 only | Build, tests, documents |
+  | `simd` | Step 1 (e8eaf09f, WIP): faults of the last candidate corrected in the generator, no candidate built since | Batches, build, tests, store comparison |
+  | `devices` | Board image (ad84338b): image and frame joined in one batch that verifies, C1 only | Why accepted board images fail their test, C2 = C3, QEMU |
+  | `realtime`, `protocols` | Not touched | Start when a place is free; `realtime` can use #570 |
+  | `assurance` | Nothing open | The release check |
+
+- `test_full_selfhost_status` fails on the head of the release branch: its recorded hash is not that of the committed driver. The gates do
+  not run it. Settle it before the full suite.
+- `links`: a function that receives a lend entry and lends its view is refused unless it names the entry's view pointer type (ADR-559,
+  limits). No committed store is affected; a later step may lift it.
+- NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
+  #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
