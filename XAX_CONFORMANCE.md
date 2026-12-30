@@ -190,6 +190,10 @@ The suite MUST include positive/negative vectors for:
 - exact operand and result types of platform table operations, no storage of an opaque element type, and no
   initialization waiver for a loaded pointer or link (ADR-556);
 - capability values under `xax-capabilities-v1`: each way to make, widen, drop or hand out one is refused (ADR-550);
+- secret memory: each operation that is given a secret pointer other than the listed ones rejects; an allocator pointer
+  under a secret heap view has no other use; a store with a secret type has no initialization waiver; in such a store, storage passed to foreign code is written
+  first: an unwritten or partly written public stack block rejects on every way to foreign code, and so does an
+  allocator that does not declare zeroed storage (ADR-546);
 - resource acquire/transfer/transition/release;
 - legal and illegal split/join;
 - affine discard only where resource kind permits it;

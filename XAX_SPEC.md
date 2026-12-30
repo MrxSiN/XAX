@@ -513,24 +513,33 @@ Ranges, known bits, nonzero facts, alignment, active variants, and similar refin
 
 ### 4.9 Secret bits
 
-`secret<bits<N>>` (type form 12, [ADR-531](XAX_DECISIONS.md#adr-531--the-native-verifier-checks-secret-bits-values-issue-351-release-0062-2026-12-25)) is `bits<N>` marked as secret. Its body is the form and then `N` as the `bits<N>` body encodes it, and its only reference is that `bits<N>` type; it wraps
+`secret<bits<N>>` (type form 12, [ADR-531](XAX_DECISIONS.md#adr-531--the-native-verifier-checks-secret-bits-values-issue-351-release-0062-2026-12-25), [ADR-546](XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)) is `bits<N>` marked as secret. Its body is the form and then `N` as the `bits<N>` body encodes it, and its only reference is that `bits<N>` type; it wraps
 nothing else. It has the width of `bits<N>` and a distinct identity, so a secret value and a public one never stand for each other in an operand pair, a block argument, a call argument or a result. A type that references a secret type, directly or through other types (a pointer, tuple, sum or array), is secret too.
 
-A function's graph MUST obey these rules. Every operation not named in `SECRET-FLOW` or `SECRET-CALL` rejects a secret operand.
+A **secret pointer** is a pointer whose element is a secret type: the storage that it points to holds secret values.
+
+The program MUST obey these rules. An operation that the table does not name for a secret value or a secret pointer rejects it.
 
 | Rule | Statement |
 |---|---|
-| `SECRET-FLOW` | `add.wrap`, `sub.wrap`, `bit.and`, `bit.or`, `bit.xor`, `rotate.right`, `int.truncate`, `int.zero_extend` and `int.compare` take secret operands; every result is then secret (`secret<bits<1>>` for a comparison). Declassification is the one exception. |
+| `SECRET-FLOW` | `add.wrap`, `sub.wrap`, `bit.and`, `bit.or`, `bit.xor`, `rotate.right`, `int.truncate`, `int.zero_extend` and `int.compare` take secret values; every result is then secret (`secret<bits<1>>` for a comparison). Declassification is the one exception. |
 | `SECRET-BRANCH` | A `cbr` condition is public. |
-| `SECRET-RESULT` | A function returns no secret value. |
-| `SECRET-CALL` | `call.direct` takes a secret argument where the callee's parameter has that exact type. `call.indirect`, a recursion-group call and `call.foreign` take none. |
-| `SECRET-MEMORY` | No memory or pointer operation takes a secret operand: not as a value, an offset, a length or a pointer. |
-| `SECRET-OP` | No other operation takes a secret operand; this includes multiplication, division, remainder, floating-point conversion and aggregate construction. |
+| `SECRET-RESULT` | A function returns a secret only as a secret value or a secret pointer, never inside a composite value. |
+| `SECRET-SIGNATURE` | The parameter and result types of a build entry and of an export hold no secret type; the function that `lower` takes as its entry is one. |
+| `SECRET-CALL` | `call.direct` takes and gives secret values and secret pointers where the callee's parameter or result has that exact type. `function.address` rejects a function whose parameter or result types hold a secret type. `call.indirect` and a recursion-group call take and give none. `call.foreign` gives none, and takes none except one secret pointer in the call that releases it: the declaration's deallocator contract names that operand and a heap view token, the declaration has no allocator contract, and the call returns no heap view. |
+| `SECRET-MEMORY` | A secret pointer is an operand or a result of these operations only: `stack.alloc` and `heap.view` (result); `address.offset` and `pointer.cast` (operand and result, with the same element); `load.bits.le`, `store.bits.le` and their checked and growable forms (pointer operand); and the calls, block arguments and returns that the other rules admit. |
+| `SECRET-OP` | No other operation takes a secret operand or gives a result of a type that holds a secret pointer or a secret composite; this includes multiplication, division, remainder, the operations 79 to 95 (§4.2: several trap or clamp on their operands), floating-point conversion and aggregate construction. |
+| `SECRET-UNWRITTEN` | In a store that has a secret type, storage passed to foreign code is written first. A `stack.alloc` of public elements is written whole, from its first byte and without a gap, by `store.bits.le` operations of the block that allocates it, before its pointer, or one that `address.offset` or `pointer.cast` derived from it, is used in any way but as the address of a `load.bits.le` or a `store.bits.le` or the operand of another such offset or cast; a checked or growable access is such a use and does not count as writing. A `call.foreign` declaration that allocates declares zeroed storage. Both hold in every function, whether or not the storage ever leaves it. |
+
+The element of a secret pointer is `secret<bits<N>>`, so no storage holds a composite, or a pointer, that holds a secret type. A load through a secret pointer gives exactly the element, and a store through it takes exactly the element; a checked or growable access
+over a `secret<bits<8>>` element MAY give or take `secret<bits<8*size>>` (§5.4 byte views). An access through a public pointer takes no secret value; a checked or growable load over a public byte view MAY give `secret<bits<8*size>>`, which conceals the bytes. Offsets and limits are public.
+
+A `heap.view` with a secret element takes a pointer that a `call.foreign` of the same function gave and that has no other use. In a store that has a secret type, `raw.load` MUST NOT waive initialization, in any function.
 
 `int.zero_extend` between `bits<N>` and `secret<bits<N>>` of the same width is valid: public to secret conceals a value, secret to public declassifies it. Declassification is the only way from a secret value to a public one. A widening `int.zero_extend` or an `int.truncate` of a
 public value to a secret type is valid under the ordinary width rules and conceals too.
 
-These are source rules. They make no statement about the instructions a backend emits, their timing or the data a processor keeps: no constant-time property is claimed.
+These are source rules. They make no statement about the instructions a backend emits, their timing or the data a processor keeps: no constant-time property is claimed. Nothing erases ended secret storage, registers or spill slots.
 
 ## 5. Memory, pointers, ownership, and resources
 
