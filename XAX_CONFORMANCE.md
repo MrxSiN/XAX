@@ -214,6 +214,8 @@ Required categories:
 - no hidden exceptional edge on core call;
 - trap versus unreachable distinction;
 - foreign unwind explicit normal/exceptional control;
+- under the bounded-stack profile, rejection of a foreign declaration that states no stack need, and acceptance of one
+  that does (ADR-547);
 - no implicit cleanup on return/trap/foreign edge.
 
 Current implementation-local M7/C6 evidence includes the earlier bounded single-pointer stack-memory direct-call contracts plus a general resource/effect operation layer. Operations cover acquire, transfer, declared state transition, release, affine discard, partitionable two-piece split/sibling join, and effect steps over distinct domain instances. Exact linear consumption is checked through same-block uses, block parameters, branches, conditional branches, returns, and traps.

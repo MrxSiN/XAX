@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import xax_compiler as X
@@ -134,15 +135,20 @@ def _program(function, objects, arm64, *, carrier=True, target=None):
     process = block.op1(X.Operation.CALL_FOREIGN, (status, process), api.process_effect, entity=api.exit_group)
     block.ret(status, process, filesystem)
     entry = graph.function((api.process_effect, api.filesystem_effect), (B32, api.process_effect, api.filesystem_effect))
-    reader = program_store(entry, target, (*objects, *graph.objects.values(), *api.types))
+    return _snapshot(program_store(entry, target, (*objects, *graph.objects.values(), *api.types)), target, carrier)
+
+
+def _snapshot(reader, target, carrier, members=()):
+    """The snapshot of ``reader``'s program, its module holding the entry, ``members`` and, with ``carrier``, the
+    bounded-stack member."""
     old = next(item for item in reader.objects() if item.kind == X.Kind.MODULE)
     entry = next(reader.get(cid) for cid in old.references if reader.get(cid).kind == X.Kind.FUNCTION)
     inner = tuple(item for item in reader.objects() if item.kind not in (X.Kind.MODULE, X.Kind.PROGRAM_ROOT))
-    module = X.object_with_refs(X.Kind.MODULE, (entry, CARRIER) if carrier else (entry,))
+    module = X.object_with_refs(X.Kind.MODULE, (entry, *members, *((CARRIER,) if carrier else ())))
     app = package(b"app", (module,), build_entries=((b"image", entry),))
     profile, policy = build_profile(), trust_policy()
     request = build_request(app, b"image", target, profile)
-    everything = (*inner, *((CARRIER,) if carrier else ()), module, app, target, profile, policy, request)
+    everything = (*inner, *members, *((CARRIER,) if carrier else ()), module, app, target, profile, policy, request)
     return snapshot_store(resolve_packages(request, everything, policy, b"resolver-v1"), everything)
 
 
@@ -253,8 +259,277 @@ class BoundedStackTests(unittest.TestCase):
 
         absolute = c_function(b"libc.so.6", b"abs", (B32,), (B32,))
         function, objects = _function(1, lambda block, params: block.op1(X.Operation.CALL_FOREIGN, (params[0],), B32, entity=absolute))
-        _image, rows, _entry = self.report(_program(function, (*objects, absolute), True, target=X.aarch64_linux_exec_target(dynamic=True)))
+        _image, rows, _entry = self.report(_program(function, (*objects, absolute), True, carrier=False, target=X.aarch64_linux_exec_target(dynamic=True)))
         self.assertEqual(rows, [])  # an image with a loader has no AArch64 bound
+
+
+def _with_tail(declaration, tail):
+    """``declaration`` with ``tail`` after its identity: ``b"\\x03" + ULEB`` is a stack need (ADR-547)."""
+    identity = X.Cursor(declaration.body, "declaration").byte_string()
+    return X.target(identity + tail)
+
+
+def _as_system_call(declaration, abi):
+    """``declaration`` renamed to system call 39 of ``linux`` under ``abi``, without contracts."""
+    identity = X.Cursor(declaration.body, "declaration").byte_string()
+    cursor = X.Cursor(identity[19:], "identity")
+    old = [cursor.byte_string() for _ in range(3)]
+    rest = identity[19 + sum(len(X.uleb(len(item))) + len(item) for item in old):]
+    names = b"".join(X.uleb(len(item)) + item for item in (abi, b"linux", b"39"))
+    return X.target(identity[:19] + names + rest)
+
+
+def _need(bytes_):
+    return b"\x03" + X.uleb(bytes_)
+
+
+def _labs():
+    """``value(x)``: ``labs(-x)`` through a C import, and the import's declaration."""
+    from xax_linux import c_function
+
+    b64 = X.bits_type(64)
+    declaration = c_function(b"libc.so.6", b"labs", (b64,), (b64,))
+
+    def body(block, params):
+        wide = block.op1(X.Operation.INT_ZERO_EXTEND, (params[0],), b64)
+        negated = block.op1(X.Operation.SUB_WRAP, (block.const(b64, 0), wide), b64)
+        value = block.op1(X.Operation.CALL_FOREIGN, (negated,), b64, entity=declaration)
+        return block.op1(X.Operation.INT_TRUNCATE, (value,), B32)
+
+    function, objects = _function(1, body)
+    return function, (*objects, b64, declaration), declaration
+
+
+@unittest.skipUnless(LINUX_X86_64, "NOT RUN: Linux x86-64 seed")
+class ForeignStackNeedTests(unittest.TestCase):
+    """The stack need of a foreign declaration (ADR-547): the bounded-stack profile rejects a call without one."""
+
+    setUp, xaxc, record = BoundedStackTests.setUp, BoundedStackTests.xaxc, BoundedStackTests.record
+
+    def run_all(self, data):
+        """``(verify, build)`` exit statuses; the records of the rejected ones."""
+        snapshot, out, image, provenance = (self.directory / name for name in ("snapshot.xax", "out", "image", "provenance"))
+        snapshot.write_bytes(data)
+        results = []
+        for arguments in (("verify", snapshot, out), ("build", snapshot, image, provenance)):
+            status = self.xaxc(*arguments)
+            text = b""
+            if status == 1:
+                path = out
+                if arguments[0] != "verify":
+                    path = self.directory / "record.txt"
+                    self.xaxc("edit", snapshot, arguments[2], path)
+                text = path.read_bytes()
+            results.append((status, text))
+        return results, image
+
+    def program(self, tail, carrier=True, extra=(), build=None):
+        """The snapshot of ``_labs`` with ``tail`` after the declaration of ``labs``, and ``extra`` declarations that
+        nothing calls added to the module.  The reference builds the plain program; the native batch sets the bytes the
+        reference does not read."""
+        # the carrier goes in by the batch too: ``edit`` refuses a store that already breaks the rule
+        if build is None:
+            function, objects, declaration = _labs()
+            reader = _program(function, objects, False, carrier=False, target=X.x86_64_linux_dynamic_exec_target())
+        else:
+            reader, declaration = build()
+        plain, edited, listing = (self.directory / name for name in ("plain.xax", "edited.xax", "listing.txt"))
+        plain.write_bytes(reader.data)
+        (self.directory / "empty").write_bytes(b"")
+        self.assertEqual(self.xaxc("edit", plain, self.directory / "empty", listing), 0)
+        lines = listing.read_text().split("\n")[:2]
+        lines[1] = lines[1].split()[0]  # a batch names a function, then its definitions
+        if carrier:
+            lines += ["define @c", f"object 6 0x{CARRIER.body.hex()}", "end", "member @c"]
+        for index, item in enumerate(extra):
+            lines += [f"define @e{index}", f"object 6 0x{item.body.hex()}", "end", f"member @e{index}"]
+        if tail:
+            lines += ["define @d", f"object 6 0x{_with_tail(declaration, tail).body.hex()}", "end",
+                      f"replace {declaration.cid.hex()} @d"]
+        if len(lines) == 2:
+            return reader.data
+        batch = self.directory / "tail.batch"
+        batch.write_text("\n".join(lines) + "\n")
+        status = self.xaxc("edit", plain, batch, edited)
+        self.assertEqual(status, 0, edited.read_bytes() if edited.exists() else b"")
+        return edited.read_bytes()
+
+    def need_rule(self):
+        if not os.environ.get("XAXC") and _pinned_release() < FIRST_RELEASE:
+            self.skipTest("NOT RUN: the pinned seed predates release 0062; set XAXC to a compiler with ADR-547")
+
+    def test_a_declared_need_builds_and_runs(self):
+        self.need_rule()
+        for tail, carrier in ((_need(64), True), (_need(0), True), (_need(2**32 - 1), True), (_need(64), False), (b"", False)):
+            with self.subTest(tail=tail.hex(), carrier=carrier):
+                results, image = self.run_all(self.program(tail, carrier))
+                self.assertEqual([status for status, _ in results], [0, 0], results)
+                image.chmod(0o755)
+                self.assertEqual(subprocess.run([str(image)], timeout=60).returncode, 5)
+
+    def test_a_call_without_a_need_is_rejected(self):
+        self.need_rule()
+        results, _image = self.run_all(self.program(b""))
+        for status, text in results:
+            self.assertEqual(status, 1)
+            self.assertIn(b"XAX.BOUNDS.STACK", text)
+            self.assertIn(b"STACK-BOUND-FOREIGN", text)
+        snapshot = self.directory / "snapshot.xax"  # written by run_all
+        self.assertEqual(self.xaxc("resolve", snapshot, self.directory / "resolved.xax"), 1)
+
+    def test_a_byte_after_the_identity_states_no_need(self):
+        self.need_rule()
+        b64 = X.bits_type(64)
+        declaration = X.foreign_function_symbol(b"libc.so.6", b"llabs", (b64,), (b64,), abi=X.SYSV_X86_64_C_ABI)
+        # after the identity, not in it: nothing calls the declaration, so only the store check reads it
+        outside = X.SemanticObject.create(X.Kind.TARGET, declaration.body + _need(64))
+        results, _image = self.run_all(self.program(_need(64), extra=(outside,)))
+        self.assertEqual([status for status, _ in results], [1, 1], results)
+        self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
+
+    def test_every_declaration_of_the_store_needs_one(self):
+        self.need_rule()
+        b64 = X.bits_type(64)
+        allocator = X.foreign_function_symbol(
+            b"libc.so.6", b"malloc", (b64,), (b64, b64), abi=X.SYSV_X86_64_C_ABI,
+            allocator=X.ForeignAllocatorContract((0,), 0, 1, 16, False))
+        release = X.foreign_function_symbol(
+            b"libc.so.6", b"free", (b64, b64), (), abi=X.SYSV_X86_64_C_ABI, deallocator=X.ForeignDeallocatorContract(0, 1))
+        # an identity whose own length takes three bytes is still read
+        long = X.foreign_function_symbol(b"libc.so.6", b"x" * 20000, (b64,), (b64,), abi=X.SYSV_X86_64_C_ABI)
+        for declaration in (allocator, release, long):
+            results, _image = self.run_all(self.program(_need(64), extra=(_with_tail(declaration, _need(200)),)))
+            self.assertEqual([status for status, _ in results], [0, 0], results)
+            results, _image = self.run_all(self.program(_need(64), extra=(declaration,)))
+            self.assertEqual([status for status, _ in results], [1, 1], results)
+            self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
+
+    def test_malformed_identity_tails_are_rejected(self):
+        for tail in (b"\x03", b"\x03\x80", b"\x03\x80\x00", b"\x03\x10\x00", _need(2**32), b"\x07\x10",
+                     b"\x04\x10",  # a tag no rule reads yet
+                     b"\x00\x10", b"\x83\x00\x10",  # tag 0, and tag 3 not in its shortest form
+                     b"\x03\x10\x03\x10",  # repeated
+                     b"\x03\x10\x02\x00\x00"):  # out of order: a deallocator contract after the stack need
+            for carrier in (True, False):
+                with self.subTest(tail=tail.hex(), carrier=carrier):
+                    results, _image = self.run_all(self.program(tail, carrier))
+                    # the decoder declines a tail it does not read; under the profile a declaration whose first tag is
+                    # another one has no stack need, which the store check rejects first
+                    self.assertEqual({status for status, _ in results}, {1} if carrier and tail[0] in (4, 7) else {2}, results)
+
+    def other_targets(self):
+        """``(name, builder)`` of one program with a foreign call per other image kind: executables of PE and AArch64
+        with a loader, and an Android shared object."""
+        def pe():
+            from xax_platform import win32_kernel32_api
+
+            api = win32_kernel32_api()
+            graph = GraphBuilder()
+            block = graph.block(api.process_effect)
+            status = block.const(api.b32, 5)
+            effect = block.op1(X.Operation.CALL_FOREIGN, (status, block.params[0]), api.process_effect, entity=api.exit_process)
+            block.ret(status, effect)
+            entry = graph.function((api.process_effect,), (api.b32, api.process_effect))
+            target = X.x86_64_windows_pe_target()
+            reader = program_store(entry, target, (*api.types, *api.symbols, *graph.objects.values()))
+            return _snapshot(reader, target, False), api.exit_process
+
+        def arm64():
+            from xax_linux_aarch64 import c_function
+
+            absolute = c_function(b"libc.so.6", b"abs", (B32,), (B32,))
+            function, objects = _function(1, lambda block, params: block.op1(X.Operation.CALL_FOREIGN, (params[0],), B32, entity=absolute))
+            return _program(function, (*objects, absolute), True, carrier=False, target=X.aarch64_linux_exec_target(dynamic=True)), absolute
+
+        def wasi():
+            from xax_platform import wasi_preview1_api
+
+            api = wasi_preview1_api()
+            graph = GraphBuilder()
+            block = graph.block(api.process_effect)
+            status = block.const(api.b32, 5)
+            effect = block.op1(X.Operation.CALL_FOREIGN, (status, block.params[0]), api.process_effect, entity=api.proc_exit)
+            block.ret(effect)
+            entry = graph.function((api.process_effect,), (api.process_effect,))
+            target = X.wasm32_wasi_target()
+            reader = program_store(entry, target, (api.b32, api.process_effect, api.proc_exit, *graph.objects.values()))
+            return _snapshot(reader, target, False), api.proc_exit
+
+        return (("pe", pe), ("aarch64", arm64), ("wasi", wasi))
+
+    def test_other_image_kinds(self):
+        self.need_rule()
+        for name, build in self.other_targets():
+            with self.subTest(target=name):
+                results, image = self.run_all(self.program(_need(4096), build=build))
+                self.assertEqual([status for status, _ in results], [0, 0], results)
+                if os.environ.get("XAX_KEEP_IMAGES"):
+                    shutil.copy(image, os.path.join(os.environ["XAX_KEEP_IMAGES"], name))
+                results, _image = self.run_all(self.program(b"", build=build))
+                self.assertEqual([status for status, _ in results], [1, 1], results)
+                self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
+
+    def _android(self, tail):
+        """``getpid`` behind a JNI export.  The export carrier names the function by CID, so ``tail`` is on the
+        declaration from the start; the reference, which does not read it, is told to skip it while it builds."""
+        real = X.decode_foreign_function
+
+        def lenient(item):
+            identity = X.Cursor(item.body, "declaration").byte_string()
+            return real(X.target(identity[:-len(tail)]) if tail and identity.endswith(tail) else item)
+
+        with unittest.mock.patch.object(X, "decode_foreign_function", lenient):
+            declaration = X.foreign_function_symbol(b"libc.so", b"getpid", (), (B32,))
+            if tail:
+                declaration = _with_tail(declaration, tail)
+            function, objects = _function(1, lambda block, params: block.op1(X.Operation.CALL_FOREIGN, (), B32, entity=declaration))
+            export = X.android_export_symbol(function, b"value")
+            target = X.android_arm64_shared_general_target()
+            reader = program_store(function, target, (*objects, declaration, B32))
+            return _snapshot(reader, target, False, (export,)), declaration
+
+    def test_an_android_shared_object(self):
+        self.need_rule()
+        for tail, status in ((_need(4096), 0), (b"", 1)):
+            with self.subTest(tail=tail.hex()):
+                results, image = self.run_all(self.program(b"", build=lambda: self._android(tail)))
+                self.assertEqual([code for code, _ in results], [status, status], results)
+                if status:
+                    self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
+                elif os.environ.get("XAX_KEEP_IMAGES"):
+                    shutil.copy(image, os.path.join(os.environ["XAX_KEEP_IMAGES"], "android"))
+
+    def test_an_exempt_abi_builds_only_where_it_is_expanded(self):
+        """An exempt ABI needs no stack need because its call is expanded in place.  No other target builds it, so it
+        never names an import."""
+        self.need_rule()
+        others = dict(self.other_targets())
+        others["android"] = lambda: self._android(b"")
+        expands = {b"linux-x86_64-syscall-v1": (), b"linux-x86_64-startup-v1": (),
+                   b"linux-aarch64-syscall-v1": ("aarch64",)}
+        for abi, expanding in expands.items():
+            for name, build in (*others.items(), ("elf", None)):
+                if name in expanding or (name == "elf" and abi == b"linux-x86_64-syscall-v1"):
+                    continue
+                with self.subTest(abi=abi, target=name), unittest.mock.patch(
+                        f"{__name__}._with_tail", lambda declaration, _tail: _as_system_call(declaration, abi)):
+                    results, _image = self.run_all(self.program(b"rename", build=build))
+                    self.assertNotEqual(results[1][0], 0, results)
+
+    def test_a_system_call_needs_none_and_may_state_one(self):
+        self.need_rule()
+        for arm64 in (False, True):
+            def build(arm64=arm64):
+                reader = _program(*_function(1, lambda block, params: params[0]), arm64, carrier=False)
+                return reader, _api(arm64)[0].exit_group
+
+            for tail in (b"", _need(64)):
+                with self.subTest(arm64=arm64, tail=tail.hex()):
+                    results, image = self.run_all(self.program(tail, build=build))
+                    self.assertEqual([status for status, _ in results], [0, 0], results)
+                    if not arm64:
+                        image.chmod(0o755)
+                        self.assertEqual(subprocess.run([str(image)], timeout=60).returncode, 5)
 
 
 def _qemu_stack(image, log):
