@@ -6010,3 +6010,44 @@ steps still apply.
 - NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
   and all later driver changes.
 - The table in #358 is not updated. Issue #564 has no comment yet.
+
+## Release 0062 paused: stack needs landed, capability values and secret memory ready — 2026-12-30
+
+Work stopped at the owner's request. `release/0062` is at 68835fca and holds #567, #569 and #570. The pinned seed is unchanged and nothing
+is rotated. This section replaces the package table of the section above; its rules, fixed numbers and the order of the release steps still
+apply.
+
+- Merged: #567 (handoff), #569 (direct calls in the Lean model, no driver change), #570 (ADR-547, a foreign declaration states its stack
+  need under the bounded-stack profile, driver).
+- Open: [#571](https://github.com/MrxSiN/XAX/pull/571) (ADR-550, capability values, driver). Both gates passed; it is not merged.
+- Ready to land after #571: `secrets` step 1 (ADR-546). Its batch is made on the driver of #571; EXECUTED on Linux x86-64: C2 = C3
+  (`f67410a886bb…`), 26 tests of `test_xax_secret.py` and 15 related test files pass, 568 stores keep their verdict and record.
+  `test_oi27_bootstrap_diversity` was skipped in that run and must run before the landing.
+- Model verdicts (EXECUTED on the head of #569): of 4,298 functions 3,881 accepted, 0 rejected, 38 depend on an outside callee, 379 outside
+  the subset. ADR-555 and the assurance README hold the run on the older base.
+- New issue [#568](https://github.com/MrxSiN/XAX/issues/568): `xaxc edit` exits 0 and writes a store with a missing object. `verify` rejects
+  that store. The fix belongs to this release (package `i568`). Issue #564 has its comment and stays open until the Windows build and the
+  install have run.
+- Base for every package batch: the driver of #571, compiler C2 = C3 (sha256 `13cf728f1a8e…`). Function identities moved with #570 and #571.
+- ADR-560 is taken by `codeaddr`; the next free number is ADR-561.
+- Packages. Every branch is local and every state is what the stopped workers left, NOT reviewed, except `secrets`:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `arith` | x86-64 widths 33 to 63 and element access widths (96beac6d): generator edited after its last compiler | Make the batch again, build, the whole test list, ADR-548 |
+  | `links` | ADR-559 (c7f2cc6a): rule and fixtures written; generator edited after its last compiler | Make the batch again, build, tests, explain the 13 stores with another exit status and one failing related test |
+  | `codeaddr` | ADR-560 (c3390112), verifier hardening: batch, documents and fixtures written; no compiler | Build, tests, store comparison |
+  | `i568` | Cause found, batch and tests written (352d3079); no compiler, no test run | Build, tests, replay of committed batches, pins of the kept generators |
+  | `threads` | Step 2 with the operand rule (f14917b6): C2 built, no test run | Tests, the named rejection on AArch64, Windows runs |
+  | `contracts` | B1 alone on branch `contract-forms` (c776c6d8), compiler built; one test log shows 81 failures, not examined | Examine the log, then land B1; then B2 |
+  | `secrets` | Step 1 reviewed (cea6895b), see above | Land; then the declassification list |
+  | `caps` | Batch B (c629eff2): batch applies, no compiler | Build, tests; then the storage and network libraries |
+  | `bounds` | Step 1b (02c1b0b0): compiler built, generator edited after it | The Windows DLL case, re-entry through exports, AArch64, tests |
+  | `simd` | Step 1 (615fe58d): batches made again, no compiler | Build, tests, checker, store comparison |
+  | `devices` | Board image (097004a6): image batch made again after new edits, no compiler | Frame batch, build, tests, QEMU |
+  | `realtime`, `protocols` | Not touched this day | Start when a place is free; `realtime` can use #570 now |
+  | `assurance` | Row 28 step 2 landed (#569) | Nothing until the release check |
+
+- NOT RUN: full suite, fuzz run, Windows seed runs, and the declared runs for #299 and #300. BBC's stores still lack `0062-walk-counts`
+  and all later driver changes.
+- The table in #358 is not updated.
