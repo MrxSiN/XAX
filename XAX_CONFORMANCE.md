@@ -749,6 +749,8 @@ Replacement claims (`XAX_SPEC.md` §21) are separate from C0–C4: C-levels cert
 
 43. **Next-iteration prefetch and edge sinking (ADR-211, ADR-501).** A prefetch transform MUST add only pure nodes, division only by nonzero constants, and loads proven in bounds; its loaded values MUST feed only `prefetcht0` hints. A deeper prefetch (ADR-501) MUST also follow each added load only through pure steps of the walk's own computation, and MUST give each load the memory token that the loop body passes on, so that no store moves across it. A sunk edge value MUST equal the wrapped add/sub at its width. Vectors: `compiler/tests/test_x86_64_optimizations.py::EdgeSinkAndPrefetchTests`.
 
+44. **Contract profile (ADR-554).** The obligation (BuildForm 8) and the contract profile (BuildForm 9) MUST be rejected when malformed, and a contract profile's mode, levels and grants MUST be accepted exactly when the same fields are accepted in a build profile. `build`, `build-signed` and `build-report` MUST write no artifact for a profile that names an obligation the compiler has not proved; with no obligation the artifact MUST equal the plain profile's. Vectors: `compiler/tests/test_native_contracts.py`.
+
 ### 23. Snapshot-bound mutation (ADR-186)
 
 The normal local adapter MUST preserve snapshot preconditions, reject stale generations including restored identical roots, reject unexposed or cross-function values, and publish a batch atomically. Bounded function binding MUST reject truncation. Vectors: `compiler/tests/test_xax_local_protocol.py`.

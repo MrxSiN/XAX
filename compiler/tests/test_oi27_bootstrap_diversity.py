@@ -104,6 +104,13 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
         profile=make(Kind.BUILD,bytes([1,1,0,0,0]))
         used=(two,carrier,profile)
         closure=(*used,module,function,graph)
+        # ADR-554: an obligation (form 8) of ``function`` and the contract profiles (form 9) that name it or nothing
+        owes=lambda *body: make(Kind.BUILD,bytes(body),refs(function))
+        obligation=owes(8,0,0,1,0,0,1)
+        def contract(*named,body=None):
+            body=body or bytes([9,1,0,0,0,1,1,1,len(named),*range(len(named))])
+            return make(Kind.BUILD,body,refs(*named))
+        owed=(obligation,function,graph)
         def request(*artifacts):
             body=bytes([2])+at(two,*used)+bytes([0])+at(carrier,*used)+at(profile,*used)+bytes([0,0,len(artifacts),*artifacts])
             return make(Kind.BUILD,body,refs(*used))
@@ -113,6 +120,8 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "contract-owned":(type_(4,1,1,16,0,0),), "effect-instance":(type_(3,1,2),), "link":(type_(11),),
             "tuple":(make(Kind.TYPE,bytes([8,2,0,0]),refs(bits)),bits),
             "carrier":(carrier,), "request":(request(1),*closure),
+            "obligation":owed, "ranged-obligation":(owes(8,0,0,0,2,0,0,9,3,4,4,1),function,graph),
+            "empty-contract":(contract(),), "contract":(contract(obligation),*owed),
             "secret":(make(Kind.TYPE,bytes([12,8]),refs(bits)),bits),
         }
         for name,objects in accepted.items():
@@ -146,7 +155,16 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "recursion group member":(make(Kind.FUNCTION,bytes([0,1]),refs(make(Kind.RECURSION_GROUP,bytes([1,0,0,0]),refs(graph)))),
                                       make(Kind.RECURSION_GROUP,bytes([1,0,0,0]),refs(graph)),graph),
             "list is not strictly sorted":(package(bytes([2,2,1,98,2,1,97, 0,0,0, 0])),module,function,graph),
-            "build form 8":(make(Kind.BUILD,bytes([8])),),
+            "build form 10":(make(Kind.BUILD,bytes([10])),),
+            "obligation requires nothing":(owes(8,0,0,0,0,1),function,graph),
+            "empty range":(owes(8,0,0,0,1,0,2,1,1),function,graph),
+            "range parameter 0":(owes(8,0,0,0,2,0,0,1,0,0,1,1),function,graph),
+            "scope 2":(owes(8,0,0,1,0,0,2),function,graph),
+            "reference of kind 4":(make(Kind.BUILD,bytes([8,0,0,1,0,0,1]),refs(bits)),bits),
+            "evaluation steps 0":(contract(body=bytes([9,1,0,0,0,0,1,1,0])),),
+            "evaluation memory 917505":(contract(body=bytes([9,1,0,0,0,1,1,0x81,0x80,0x38,0])),),
+            "bad reference list":(make(Kind.BUILD,bytes([9,1,0,0,0,1,1,1,0]),refs(obligation)),*owed),
+            "reference is not build form [8]":(contract(profile),profile),
             "boolean is not 0 or 1":(make(Kind.BUILD,bytes([4,2,0,0,0])),),
             "request without artifacts":(request(),*closure),
         }

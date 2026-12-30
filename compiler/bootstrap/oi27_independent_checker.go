@@ -1458,11 +1458,15 @@ func (r *reader) ref(kinds ...uint64) *object {
 	return t
 }
 
-// form is a build object's leading tag.
-func (r *reader) build(form uint64) {
+// build reads a reference to a build object; its leading tag, the form, is one of forms.
+func (r *reader) build(forms ...uint64) {
 	t := r.ref(10)
-	if r.err == nil && (len(t.body) == 0 || uint64(t.body[0]) != form) {
-		r.fail("reference is not build form %d", form)
+	ok := false
+	for _, form := range forms {
+		ok = ok || len(t.body) > 0 && uint64(t.body[0]) == form
+	}
+	if r.err == nil && !ok {
+		r.fail("reference is not build form %v", forms)
 	}
 }
 func (r *reader) ascending(previous *[]byte, key []byte) {
@@ -1731,8 +1735,8 @@ func (r *reader) buildBody() {
 		last = nil
 		r.each(func() { r.ascending(&last, r.name()) })
 	}
-	switch form := r.n(); form {
-	case 1: // profile
+	// the fields a profile (form 1) and a contract profile (form 9) share
+	profile := func() {
 		r.within(1, 3, "build mode")
 		r.n()
 		r.n()
@@ -1744,11 +1748,15 @@ func (r *reader) buildBody() {
 			}
 			identity, granted = i, c
 		})
+	}
+	switch form := r.n(); form {
+	case 1: // profile
+		profile()
 	case 2: // request
 		r.ref(9)
 		r.bytes()
 		r.ref(6)
-		r.build(1)
+		r.build(1, 9)
 		for i := 0; i < 2; i++ { // features, configurations
 			last = nil
 			r.each(func() {
@@ -1779,7 +1787,7 @@ func (r *reader) buildBody() {
 		r.build(3)
 		r.build(2)
 		r.ref(6)
-		r.build(1)
+		r.build(1, 9)
 		r.raw(3 * cidSize)
 		r.bytes()
 	case 6: // signature
@@ -1792,6 +1800,42 @@ func (r *reader) buildBody() {
 			r.n()
 		}
 		r.boolean()
+	case 8: // behavioural obligation (ADR-554): subject, precondition, postcondition, parameter ranges, scope
+		r.ref(3)
+		var post uint64
+		for i := 0; i < 2; i++ {
+			if post = r.within(0, 1, "predicate count"); post == 1 {
+				r.ref(3)
+			}
+		}
+		next := uint64(0)
+		ranges := r.each(func() {
+			next = r.within(next, 65535, "range parameter") + 1
+			if low := r.n(); low > r.n() {
+				r.fail("empty range")
+			}
+		})
+		if post == 0 && ranges == 0 {
+			r.fail("obligation requires nothing")
+		}
+		r.within(1, 1, "scope")
+	case 9: // contract profile (ADR-554): a profile, the evaluation limits, every reference an obligation, in order
+		profile()
+		r.within(1, ^uint64(0), "evaluation steps")
+		r.within(1, ^uint64(0), "call depth")
+		r.within(1, 896<<10, "evaluation memory")
+		at := uint64(0)
+		if r.each(func() {
+			start := r.p
+			if r.n() != at {
+				r.fail("reference list is not in order")
+			}
+			r.p = start
+			r.build(8)
+			at++
+		}) != uint64(len(r.o.refs)) {
+			r.fail("bad reference list")
+		}
 	default:
 		r.fail("build form %d", form)
 	}
