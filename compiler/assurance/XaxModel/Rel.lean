@@ -2,7 +2,9 @@ import XaxModel.Semantics
 import XaxModel.Check
 
 /-! The relation between what the checker knows at a program point and the run-time state there, and the ways it is
-preserved: append a value, consume a linear value, change memory, allocate, end a lifetime, weaken facts at a join. -/
+preserved: append a value, consume a linear value, change memory, allocate, end a lifetime, weaken facts at a join,
+take back control from a callee. It describes one function's values: those of its callers are not in `env`, and their
+identities and storage are below `base` and `memBase`. -/
 
 namespace Xax
 
@@ -19,7 +21,7 @@ def VRel (ρ : SiteMap) (ended : List Site) (s : State) : Fact → Val → Prop
   | .ptr none, .ptr .. => True
   | .ptr (some f), .ptr st off ext perm =>
       ρ f.site = some st ∧ off = f.off ∧ ext = f.ext ∧ perm = f.perm ∧
-      ∃ c, s.mem[st]? = some c ∧ off + ext ≤ c.bytes.length ∧ (f.site ∉ ended → c.live = true)
+      ∃ c, s.mem[st]? = some c ∧ off + ext = c.bytes.length ∧ (f.site ∉ ended → c.live = true)
   | .own none, .own id _ => Unspent s id
   | .own (some x), .own id (some st) =>
       Unspent s id ∧ ρ x = some st ∧ ∃ c, s.mem[st]? = some c ∧ (x ∉ ended → c.live = true)
@@ -38,11 +40,17 @@ structure Rel (ρ : SiteMap) (A : AState) (s : State) : Prop where
   /-- no linear value is held twice -/
   distinct : ∀ (i j : Nat) f g v w id, A.env[i]? = some f → A.env[j]? = some g → f ≠ .spent → g ≠ .spent →
     s.env[i]? = some v → s.env[j]? = some w → v.linId = some id → w.linId = some id → i = j
-  /-- every linear value created is consumed or still held: none is lost -/
-  cover : ∀ id, id < s.next → id ∈ s.used ∨
+  baseLe : s.base ≤ s.next
+  /-- the linear values held are this call's own -/
+  floor : ∀ (i : Nat) f v id, A.env[i]? = some f → f ≠ .spent → s.env[i]? = some v → v.linId = some id → s.base ≤ id
+  /-- every linear value created by this call is consumed or still held: none is lost -/
+  cover : ∀ id, s.base ≤ id → id < s.next → id ∈ s.used ∨
     ∃ (i : Nat) (f : Fact) (v : Val), A.env[i]? = some f ∧ f ≠ .spent ∧ s.env[i]? = some v ∧ v.linId = some id
   usedLt : ∀ id ∈ s.used, id < s.next
   nodup : s.used.Nodup
+  memLe : s.memBase ≤ s.mem.length
+  /-- storage this function allocated is not a caller's -/
+  mine : ∀ x n, ρ x = some n → x.isNode = true → s.memBase ≤ n
 
 /-! ## Small lemmas -/
 
@@ -91,15 +99,19 @@ theorem VRel.congr {ρ e s s' f v} (h : VRel ρ e s f v) (hm : s'.mem = s.mem) (
   rw [hm, hn, hu]; exact h
 
 theorem Rel.congr {ρ A s s'} (h : Rel ρ A s) (he : s'.env = s.env) (hm : s'.mem = s.mem) (hn : s'.next = s.next)
-    (hu : s'.used = s.used) : Rel ρ A s' where
+    (hu : s'.used = s.used) (hb : s'.base = s.base := by rfl) (hk : s'.memBase = s.memBase := by rfl) : Rel ρ A s' where
   inj := h.inj
   bound := by rw [hm]; exact h.bound
   len := by rw [he]; exact h.len
   vals := fun i f v hf hv => (h.vals i f v hf (he ▸ hv)).congr hm hn hu
   distinct := by rw [he]; exact h.distinct
-  cover := by rw [he, hn, hu]; exact h.cover
+  baseLe := by rw [hb, hn]; exact h.baseLe
+  floor := by rw [he, hb]; exact h.floor
+  cover := by rw [he, hn, hu, hb]; exact h.cover
   usedLt := by rw [hn, hu]; exact h.usedLt
   nodup := by rw [hu]; exact h.nodup
+  memLe := by rw [hk, hm]; exact h.memLe
+  mine := by rw [hk]; exact h.mine
 
 /-- Creating another linear value keeps every fact. -/
 theorem VRel.newer {ρ e s f v} (h : VRel ρ e s f v) : VRel ρ e { s with next := s.next + 1 } f v := by
@@ -160,13 +172,23 @@ theorem Rel.push {ρ A s} (h : Rel ρ A s) {f : Fact} {v : Val} (hv : VRel ρ A.
     have a := old i f₁ v₁ h₁ e₁ l₁
     have b := old j f₂ v₂ h₂ e₂ l₂
     exact h.distinct i j f₁ f₂ v₁ v₂ id a.1 b.1 n₁ n₂ a.2 b.2 l₁ l₂
+  baseLe := h.baseLe
+  floor := by
+    intro i g w id hg ng hw l
+    rcases snoc_cases hw with ⟨hk, hw⟩ | ⟨_, rfl⟩
+    · rcases snoc_cases hg with ⟨_, hg⟩ | ⟨hk', _⟩
+      · exact h.floor i g w id hg ng hw l
+      · have := h.len; omega
+    · rw [hl] at l; cases l
   cover := by
-    intro id hid
-    rcases h.cover id hid with hu | ⟨i, g, w, hg, n, hw, l⟩
+    intro id hb hid
+    rcases h.cover id hb hid with hu | ⟨i, g, w, hg, n, hw, l⟩
     · exact .inl hu
     · exact .inr ⟨i, g, w, get_old hg, n, get_old hw, l⟩
   usedLt := h.usedLt
   nodup := h.nodup
+  memLe := h.memLe
+  mine := h.mine
 
 /-- Append a new linear value. -/
 theorem Rel.pushLin {ρ A s} (h : Rel ρ A s) {f : Fact} {v : Val}
@@ -208,8 +230,16 @@ theorem Rel.pushLin {ρ A s} (h : Rel ρ A s) {f : Fact} {v : Val}
     · omega
     · omega
     · exact h.distinct i j f₁ f₂ v₁ v₂ id a.1 b.1 n₁ n₂ a.2.1 b.2.1 l₁ l₂
+  baseLe := Nat.le_succ_of_le h.baseLe
+  floor := by
+    intro i g w id hg ng hw l
+    rcases snoc_cases hw with ⟨hk, hw⟩ | ⟨_, rfl⟩
+    · rcases snoc_cases hg with ⟨_, hg⟩ | ⟨hk', _⟩
+      · exact h.floor i g w id hg ng hw l
+      · have := h.len; omega
+    · rw [hl] at l; cases l; exact h.baseLe
   cover := by
-    intro id hid
+    intro id hb hid
     by_cases hn : id = s.next
     · subst hn
       refine .inr ⟨s.env.length, f, v, ?_, hf, ?_, hl⟩
@@ -217,24 +247,27 @@ theorem Rel.pushLin {ρ A s} (h : Rel ρ A s) {f : Fact} {v : Val}
         rw [← h.len]; simp
       · simp
     · have : id < s.next := by simp at hid; omega
-      rcases h.cover id this with hu | ⟨i, g, w, hg, n, hw, l⟩
+      rcases h.cover id hb this with hu | ⟨i, g, w, hg, n, hw, l⟩
       · exact .inl hu
       · exact .inr ⟨i, g, w, get_old hg, n, get_old hw, l⟩
   usedLt := fun id hu => Nat.lt_succ_of_lt (h.usedLt id hu)
   nodup := h.nodup
+  memLe := h.memLe
+  mine := h.mine
 
 /-! ## Consume a linear value -/
 
 theorem Rel.consume {ρ A s} (h : Rel ρ A s) {t id : Nat} {f : Fact} {v : Val} (hf : A.env[t]? = some f)
     (ns : f ≠ .spent) (hv : s.env[t]? = some v) (hl : v.linId = some id) :
-    consume s id = .ok { s with used := id :: s.used } ∧
+    Xax.consume s id = .ok { s with used := id :: s.used } ∧
     Rel ρ { A with env := A.env.set t .spent } { s with used := id :: s.used } := by
   have r := (h.vals t f v hf hv).linear ns
   have u : Unspent s id := by
     split at r
     · obtain ⟨id', e, u⟩ := r; rw [hl] at e; cases e; exact u
     · rw [hl] at r; cases r
-  refine ⟨by simp [Xax.consume, u.1], ?_⟩
+  have low : ¬id < s.base := Nat.not_lt.mpr (h.floor t f v id hf ns hv hl)
+  refine ⟨by simp [Xax.consume, u.1, low], ?_⟩
   have ht : t < A.env.length := lt_of_get hf
   -- the other unconsumed facts keep their identities, which differ from `id`
   have other : ∀ (i : Nat) (g : Fact) (w : Val), i ≠ t → A.env[i]? = some g → g ≠ .spent →
@@ -271,9 +304,13 @@ theorem Rel.consume {ρ A s} (h : Rel ρ A s) {t id : Nat} {f : Fact} {v : Val} 
     distinct := by
       intro i j f₁ f₂ v₁ v₂ id' h₁ h₂ n₁ n₂
       exact h.distinct i j f₁ f₂ v₁ v₂ id' (back i f₁ h₁ n₁).2 (back j f₂ h₂ n₂).2 n₁ n₂
+    baseLe := h.baseLe
+    floor := by
+      intro i g w id' hg ng hw l
+      exact h.floor i g w id' (back i g hg ng).2 ng hw l
     cover := by
-      intro id' hid
-      rcases h.cover id' hid with hu | ⟨i, g, w, hg, ng, hw, l⟩
+      intro id' hb hid
+      rcases h.cover id' hb hid with hu | ⟨i, g, w, hg, ng, hw, l⟩
       · exact .inl (List.mem_cons_of_mem _ hu)
       · by_cases hi : i = t
         · subst hi
@@ -288,18 +325,26 @@ theorem Rel.consume {ρ A s} (h : Rel ρ A s) {t id : Nat} {f : Fact} {v : Val} 
       rcases List.mem_cons.mp hm with rfl | hm
       · exact u.2
       · exact h.usedLt id' hm
-    nodup := List.nodup_cons.mpr ⟨u.1, h.nodup⟩ }
+    nodup := List.nodup_cons.mpr ⟨u.1, h.nodup⟩
+    memLe := h.memLe
+    mine := h.mine }
 
 /-! ## Change memory -/
 
-/-- Storage objects keep their size and lifetime, and written bytes stay written. -/
-def MemExt (m m' : List Cell) : Prop :=
-  m.length ≤ m'.length ∧ ∀ (n : Nat) (c : Cell), m[n]? = some c → ∃ c', m'[n]? = some c' ∧
+/-- The first `k` storage objects keep their size and lifetime, and written bytes stay written; none is removed. -/
+def Kept (k : Nat) (m m' : List Cell) : Prop :=
+  m.length ≤ m'.length ∧ ∀ (n : Nat) (c : Cell), n < k → m[n]? = some c → ∃ c', m'[n]? = some c' ∧
     c'.bytes.length = c.bytes.length ∧ c'.live = c.live ∧
     ∀ i, (readByte c i).isSome = true → (readByte c' i).isSome = true
 
-theorem Rel.memory {ρ A s} (h : Rel ρ A s) {m : List Cell} (hm : MemExt s.mem m) :
-    Rel ρ A { s with mem := m } where
+theorem Kept.refl (k : Nat) (m : List Cell) : Kept k m m :=
+  ⟨Nat.le_refl _, fun _ c _ e => ⟨c, e, rfl, rfl, fun _ h => h⟩⟩
+
+theorem Kept.mono {k k' m m'} (h : Kept k m m') (le : k' ≤ k) : Kept k' m m' :=
+  ⟨h.1, fun n c lt e => h.2 n c (Nat.lt_of_lt_of_le lt le) e⟩
+
+theorem Rel.memory {ρ A s} (h : Rel ρ A s) {k : Nat} {m : List Cell} (hm : Kept k s.mem m)
+    (below : ∀ x n, ρ x = some n → n < k) : Rel ρ A { s with mem := m } where
   inj := h.inj
   bound := fun x n e => Nat.lt_of_lt_of_le (h.bound x n e) hm.1
   len := h.len
@@ -314,21 +359,29 @@ theorem Rel.memory {ρ A s} (h : Rel ρ A s) {m : List Cell} (hm : MemExt s.mem 
       | trivial
       | skip
     · obtain ⟨a, b, c', d, cell, e, hb, hl⟩ := old
-      obtain ⟨cell', e', len, live, _⟩ := hm.2 _ _ e
+      obtain ⟨cell', e', len, live, _⟩ := hm.2 _ _ (below _ _ a) e
       exact ⟨a, b, c', d, cell', e', by omega, by rw [live]; exact hl⟩
     · obtain ⟨u, a, cell, e, hl⟩ := old
-      obtain ⟨cell', e', _, live, _⟩ := hm.2 _ _ e
+      obtain ⟨cell', e', _, live, _⟩ := hm.2 _ _ (below _ _ a) e
       exact ⟨u, a, cell', e', by rw [live]; exact hl⟩
     · obtain ⟨u, a, cell, e, hb, hf⟩ := old
-      obtain ⟨cell', e', len, _, mono⟩ := hm.2 _ _ e
+      obtain ⟨cell', e', len, _, mono⟩ := hm.2 _ _ (below _ _ a) e
       exact ⟨u, a, cell', e', fun i hi => mono i (hb i hi), fun q i hi => mono i (hf q i (len ▸ hi))⟩
   distinct := h.distinct
+  baseLe := h.baseLe
+  floor := h.floor
   cover := h.cover
   usedLt := h.usedLt
   nodup := h.nodup
+  memLe := Nat.le_trans h.memLe hm.1
+  mine := h.mine
 
-theorem memExt_snoc (m : List Cell) (c : Cell) : MemExt m (m ++ [c]) :=
-  ⟨by simp, fun _ d e => ⟨d, get_old e, rfl, rfl, fun _ h => h⟩⟩
+theorem kept_snoc (k : Nat) (m : List Cell) (c : Cell) : Kept k m (m ++ [c]) :=
+  ⟨by simp, fun _ d _ e => ⟨d, get_old e, rfl, rfl, fun _ h => h⟩⟩
+
+/-- Changing a storage object past the first `k` leaves them. -/
+theorem kept_set {k st : Nat} (m : List Cell) (c : Cell) (h : k ≤ st) : Kept k m (m.set st c) :=
+  ⟨by simp, fun n d lt e => ⟨d, by rw [List.getElem?_set_ne (by omega)]; exact e, rfl, rfl, fun _ h => h⟩⟩
 
 theorem readByte_written (c : Cell) (a size v i : Nat) :
     readByte (writtenCell c a size v) i =
@@ -350,9 +403,9 @@ theorem readByte_written_new (c : Cell) (a size v i : Nat) (h : a ≤ i ∧ i < 
   rw [readByte_written, List.getElem?_eq_getElem (by omega : i < c.bytes.length)]
   simp [h]
 
-theorem memExt_write {m : List Cell} {st : Nat} {c : Cell} (h : m[st]? = some c) (a size v : Nat) :
-    MemExt m (m.set st (writtenCell c a size v)) := by
-  refine ⟨by simp, fun n d e => ?_⟩
+theorem kept_write {m : List Cell} {st : Nat} {c : Cell} (h : m[st]? = some c) (k a size v : Nat) :
+    Kept k m (m.set st (writtenCell c a size v)) := by
+  refine ⟨by simp, fun n d _ e => ?_⟩
   by_cases hn : n = st
   · subst hn
     rw [h] at e; cases e
@@ -432,47 +485,53 @@ theorem Rel.kill {ρ A s} (h : Rel ρ A s) (x : Site) (live : List Site) :
       obtain ⟨f₁, a, _, i₁⟩ := back i g₁ h₁
       obtain ⟨f₂, b, _, i₂⟩ := back j g₂ h₂
       exact h.distinct i j f₁ f₂ v₁ v₂ id a b (i₁.mp n₁) (i₂.mp n₂)
+    baseLe := h.baseLe
+    floor := by
+      intro i g v id hg ng hv l
+      obtain ⟨f, hf, _, iff⟩ := back i g hg
+      exact h.floor i f v id hf (iff.mp ng) hv l
     cover := by
-      intro id hid
-      rcases h.cover id hid with hu | ⟨i, f, v, hf, nf, hv, l⟩
+      intro id hb hid
+      rcases h.cover id hb hid with hu | ⟨i, f, v, hf, nf, hv, l⟩
       · exact .inl hu
       · exact .inr ⟨i, _, v, (fwd i f hf nf).1, (fwd i f hf nf).2, hv, l⟩
     usedLt := h.usedLt
-    nodup := h.nodup }
+    nodup := h.nodup
+    memLe := h.memLe
+    mine := fun y n a => h.mine y n (sub y n a).2 }
 
-/-- A site that names nothing may name a new storage object. -/
-theorem Rel.grow {ρ A s} (h : Rel ρ A s) (x : Site) (free : ρ x = none) (c : Cell) :
-    Rel (ρ.set x (some s.mem.length)) A { s with mem := s.mem ++ [c] } := by
-  have h' := h.memory (memExt_snoc s.mem c)
-  have keep : ∀ y n, ρ y = some n → ρ.set x (some s.mem.length) y = some n := by
+/-- A site that names nothing may name a storage object that no other site names. -/
+theorem Rel.name {ρ A s} (h : Rel ρ A s) (x : Site) (st : Nat) (free : ρ x = none) (fresh : ∀ y, ρ y ≠ some st)
+    (lt : st < s.mem.length) (mine : x.isNode = true → s.memBase ≤ st) : Rel (ρ.set x (some st)) A s := by
+  have keep : ∀ y n, ρ y = some n → ρ.set x (some st) y = some n := by
     intro y n e
     unfold SiteMap.set
     split
     · subst y; rw [free] at e; cases e
     · exact e
-  have new : ∀ y n, ρ.set x (some s.mem.length) y = some n →
-      (y = x ∧ n = s.mem.length) ∨ (ρ y = some n ∧ n < s.mem.length) := by
+  have new : ∀ y n, ρ.set x (some st) y = some n → (y = x ∧ n = st) ∨ (ρ y = some n ∧ n ≠ st) := by
     intro y n e
     unfold SiteMap.set at e
     split at e
     · exact .inl ⟨by assumption, (Option.some.inj e).symm⟩
-    · exact .inr ⟨e, h.bound y n e⟩
+    · exact .inr ⟨e, fun q => fresh y (q ▸ e)⟩
   exact {
     inj := by
       intro y z n a b
       rcases new y n a with a | a <;> rcases new z n b with b | b
       · rw [a.1, b.1]
-      · omega
-      · omega
+      · exact absurd a.2 b.2
+      · exact absurd b.2 a.2
       · exact h.inj y z n a.1 b.1
     bound := by
       intro y n e
-      simp
-      rcases new y n e with a | a <;> omega
-    len := h'.len
+      rcases new y n e with a | a
+      · exact a.2 ▸ lt
+      · exact h.bound y n a.1
+    len := h.len
     vals := by
       intro i f v hf hv
-      have old := h'.vals i f v hf hv
+      have old := h.vals i f v hf hv
       unfold VRel at old ⊢
       split at old
       all_goals first
@@ -483,10 +542,24 @@ theorem Rel.grow {ρ A s} (h : Rel ρ A s) (x : Site) (free : ρ x = none) (c : 
       all_goals first
         | exact ⟨keep _ _ old.1, old.2⟩
         | exact ⟨old.1, keep _ _ old.2.1, old.2.2⟩
-    distinct := h'.distinct
-    cover := h'.cover
-    usedLt := h'.usedLt
-    nodup := h'.nodup }
+    distinct := h.distinct
+    baseLe := h.baseLe
+    floor := h.floor
+    cover := h.cover
+    usedLt := h.usedLt
+    nodup := h.nodup
+    memLe := h.memLe
+    mine := by
+      intro y n e node
+      rcases new y n e with a | a
+      · exact a.2 ▸ mine (a.1 ▸ node)
+      · exact h.mine y n a.1 node }
+
+/-- A site that names nothing may name a new storage object. -/
+theorem Rel.grow {ρ A s} (h : Rel ρ A s) (x : Site) (free : ρ x = none) (c : Cell) :
+    Rel (ρ.set x (some s.mem.length)) A { s with mem := s.mem ++ [c] } :=
+  (h.memory (kept_snoc s.mem.length s.mem c) h.bound).name x s.mem.length free
+    (fun y e => Nat.lt_irrefl _ (h.bound y _ e)) (by simp) (fun _ => h.memLe)
 
 /-! ## End a lifetime -/
 
@@ -540,9 +613,53 @@ theorem Rel.endLife {ρ A s} (h : Rel ρ A s) {x : Site} {st : Nat} {c : Cell} (
       exact ⟨u, a, m', e', fun i hi => by rw [same]; exact hb i hi,
         fun q i hi => by rw [same]; exact hf q i (bytes ▸ hi)⟩
   distinct := h.distinct
+  baseLe := h.baseLe
+  floor := h.floor
   cover := h.cover
   usedLt := h.usedLt
   nodup := h.nodup
+  memLe := by simpa using h.memLe
+  mine := h.mine
+
+/-! ## Take back control from a callee -/
+
+/-- A callee creates linear values from `s.next` on and consumes all of them. Those held before are as they were. -/
+theorem Rel.absorb {ρ A s} (h : Rel ρ A s) (used : List Nat) (next : Nat) (le : s.next ≤ next)
+    (old : ∀ id, id < s.next → (id ∈ used ↔ id ∈ s.used)) (all : ∀ id, s.next ≤ id → id < next → id ∈ used)
+    (lt : ∀ id ∈ used, id < next) (nd : used.Nodup) : Rel ρ A { s with used := used, next := next } := by
+  have sub : ∀ id ∈ s.used, id ∈ used := fun id m => (old id (h.usedLt id m)).mpr m
+  have up : ∀ id, Unspent s id → Unspent { s with used := used, next := next } id :=
+    fun id u => ⟨fun m => u.1 ((old id u.2).mp m), Nat.lt_of_lt_of_le u.2 le⟩
+  exact {
+    inj := h.inj
+    bound := h.bound
+    len := h.len
+    vals := by
+      intro i f v hf hv
+      have r := h.vals i f v hf hv
+      unfold VRel at r ⊢
+      split at r
+      all_goals first
+        | exact r.elim
+        | exact r
+        | trivial
+        | exact up _ r
+        | exact ⟨up _ r.1, r.2⟩
+        | (obtain ⟨j, e, m⟩ := r; exact ⟨j, e, sub _ m⟩)
+    distinct := h.distinct
+    baseLe := Nat.le_trans h.baseLe le
+    floor := h.floor
+    cover := by
+      intro id hb hid
+      by_cases q : id < s.next
+      · rcases h.cover id hb q with m | held
+        · exact .inl (sub id m)
+        · exact .inr held
+      · exact .inl (all id (Nat.not_lt.mp q) hid)
+    usedLt := lt
+    nodup := nd
+    memLe := h.memLe
+    mine := h.mine }
 
 /-! ## Weaken facts at a join -/
 
@@ -631,14 +748,21 @@ theorem Rel.weaken {ρ o g s} (h : Rel ρ o s) (hle : AState.le g o = true) : Re
       obtain ⟨b₁, q₁, l₁⟩ := pair i a₁ h₁
       obtain ⟨b₂, q₂, l₂⟩ := pair j a₂ h₂
       exact h.distinct i j b₁ b₂ v₁ v₂ id q₁ q₂ (le_nonspent l₁).2 (le_nonspent l₂).2
+    baseLe := h.baseLe
+    floor := by
+      intro i a v id ha _ hv l
+      obtain ⟨b, hb, q⟩ := pair i a ha
+      exact h.floor i b v id hb (le_nonspent q).2 hv l
     cover := by
-      intro id hid
-      rcases h.cover id hid with hu | ⟨i, b, v, hb, _, hv, l⟩
+      intro id hlo hid
+      rcases h.cover id hlo hid with hu | ⟨i, b, v, hb, _, hv, l⟩
       · exact .inl hu
       · have hi : i < g.env.length := len ▸ lt_of_get hb
         exact .inr ⟨i, g.env[i], v, List.getElem?_eq_getElem hi,
           (le_nonspent (zipWith_all facts (List.getElem?_eq_getElem hi) hb)).1, hv, l⟩
     usedLt := h.usedLt
-    nodup := h.nodup }
+    nodup := h.nodup
+    memLe := h.memLe
+    mine := h.mine }
 
 end Xax

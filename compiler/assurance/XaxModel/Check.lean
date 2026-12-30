@@ -67,6 +67,7 @@ inductive Rule
   | addressBounds | writePermission | readPermission | castGain | initialized | checkedInitialized
   | linearContinuation | eachControlPath | resourceTransfer | blockParameters | branchTarget | cbrCondition
   | valueDefined | opType | fixpoint
+  | callTarget | callBase | callPermission | callOwner | callInitialized | lifetimeType
 deriving DecidableEq, Repr
 
 def Rule.name : Rule → String
@@ -93,6 +94,12 @@ def Rule.name : Rule → String
   | .valueDefined => "GRAPH-VALUE-DEFINED"
   | .opType => "GRAPH-OP-TYPE"
   | .fixpoint => "MEMORY-FACT-FIXPOINT"
+  | .callTarget => "GRAPH-CALL-TARGET"
+  | .callBase => "HEAP-VIEW-CALL-BASE"
+  | .callPermission => "MEMORY-CALL-PERMISSION"
+  | .callOwner => "HEAP-VIEW-CALL-OWNER"
+  | .callInitialized => "HEAP-VIEW-CALL-INITIALIZED"
+  | .lifetimeType => "MEMORY-LIFETIME-TYPES"
 
 abbrev R := Except Rule
 
@@ -140,8 +147,56 @@ def Fact.kill (x : Site) : Fact → Fact
   | .tok (some (y, b)) => if y = x then .tok none else .tok (some (y, b))
   | f => f
 
-/-- One operation at node `k` of block `bi`. -/
-def transfer (bi k : Nat) (n : Node) (A : AState) : R AState :=
+/-- Only a function's own storage can be ended. -/
+def Site.isNode : Site → Bool
+  | .node _ _ => true
+  | _ => false
+
+/-! ## Calls -/
+
+/-- Consume the owner of storage `x`. -/
+def aOwn (A : AState) (o : Nat) (x : Site) : R AState := do
+  match ← A.get o with
+  | .own (some y) => do
+      req (x = y) .callOwner
+      .ok { A with env := A.env.set o .spent }
+  | _ => .error .callOwner
+
+/-- The arguments of a call, for the callee's inputs: a lent view must be a whole live storage of the callee's size,
+with its permission, its owner and its token, initialized if the callee says so. Returns, for each input, the storage
+lent and the bytes its token listed. -/
+def aLend : AState → List Input → List Nat → R (AState × List (Option (Site × List Nat)))
+  | A, [], [] => .ok (A, [])
+  | A, .int :: is, a :: as => do
+      aInt A a
+      let (A', l) ← aLend A is as
+      .ok (A', none :: l)
+  | A, .view size (some perm) init :: is, p :: o :: t :: as => do
+      let f ← aPtr A p
+      req (f.off = 0 ∧ f.ext = size) .callBase
+      req (perm.inter f.perm = perm) .callPermission
+      let A₁ ← aOwn A o f.site
+      let (bytes, A₂) ← aTok A₁ t f.site
+      req (!init || f.site.full || covered bytes 0 size) .callInitialized
+      let (A', l) ← aLend A₂ is as
+      .ok (A', some (f.site, bytes) :: l)
+  | _, _, _ => .error .opType
+
+/-- The facts of a call's results: a view comes back as the storage that was lent for it. -/
+def aGive (inputs : List Input) (taken : List (Option (Site × List Nat))) : List Output → R (List Fact)
+  | [] => .ok []
+  | .int :: os => do
+      let fs ← aGive inputs taken os
+      .ok (.int :: fs)
+  | .view i perm :: os =>
+      match inputs[i]?, (taken[i]?).join with
+      | some (.view size _ _), some (x, bytes) => do
+          let fs ← aGive inputs taken os
+          .ok (.ptr (some ⟨x, 0, size, perm⟩) :: .own (some x) :: .tok (some (x, bytes)) :: fs)
+      | _, _ => .error .callTarget
+
+/-- One operation at node `k` of block `bi`, in module `md`. -/
+def transfer (md : Module) (bi k : Nat) (n : Node) (A : AState) : R AState :=
   match n with
   | .const _ => .ok (A.push [.int])
   | .prim args => do
@@ -209,9 +264,18 @@ def transfer (bi k : Nat) (n : Node) (A : AState) : R AState :=
         | .own none => .error .ownerProven
         | .spent => .error .lifetimeLive
         | _ => .error .opType
+      req x.isNode .lifetimeType
       req (!A.ended.contains x) .lifetimeLive
       let (_, A) ← aTok A t x
       .ok { A with env := A.env.set o .spent, ended := x :: A.ended }
+  | .call g args =>
+      match md.fn g with
+      | none => .error .callTarget
+      | some c => do
+          let (A', taken) ← aLend A c.body.inputs args
+          req (decide (taken.filterMap (Option.map Prod.fst)).Nodup) .effectLinear
+          let fs ← aGive c.body.inputs taken c.outputs
+          .ok (A'.push fs)
 
 /-! ## Terminators -/
 
@@ -243,25 +307,22 @@ def returnsStorage (A : AState) (vals : List Nat) (x : Site) : Bool :=
     | some (.tok (some (y, _))) => y == x
     | _ => false)
 
-/-- A lent view comes back whole: its base pointer, its owner and its token are returned next to each other. -/
-def returnsWhole (A : AState) (vals : List Nat) (x : Site) (size : Nat) (perm : Perm) : Bool :=
-  let at_ (k : Nat) := vals[k]?.bind (A.env[·]?)
-  (List.range vals.length).any fun j =>
-    at_ j == some (.ptr (some ⟨x, 0, size, perm⟩)) && at_ (j + 1) == some (.own (some x)) &&
-    match at_ (j + 2) with
-    | some (.tok (some (y, _))) => y == x
-    | _ => false
-
-/-- Every lent view comes back whole, and equal views come back in the order they were lent. -/
-def returnsViews (p : Program) (A : AState) (vals : List Nat) : Bool :=
-  let ownAt (x : Site) := vals.findIdx fun v => A.env[v]? == some (.own (some x))
-  (List.range p.inputs.length).all fun i =>
-    match p.inputs[i]? with
-    | some (.view size (some perm) init) =>
-        returnsWhole A vals (.view i init) size perm &&
-        (List.range i).all fun k => p.inputs[k]? != some (.view size (some perm) init) ||
-          decide (ownAt (.view k init) < ownAt (.view i init))
-    | _ => true
+/-- The returned values are what the function declares: an integer, or a lent view with its whole base pointer, its
+owner and its token. -/
+def returnsAs (inputs : List Input) (A : AState) : List Output → List Nat → Bool
+  | [], [] => true
+  | .int :: os, v :: vs => A.env[v]? == some .int && returnsAs inputs A os vs
+  | .view i perm :: os, p :: o :: t :: vs =>
+      match inputs[i]? with
+      | some (.view size _ init) =>
+          A.env[p]? == some (.ptr (some ⟨.view i init, 0, size, perm⟩)) &&
+          A.env[o]? == some (.own (some (.view i init))) &&
+          (match A.env[t]? with
+            | some (.tok (some (y, _))) => y == .view i init
+            | _ => false) &&
+          returnsAs inputs A os vs
+      | _ => false
+  | _, _ => false
 
 /-- The storage a caller lends through input `i`. -/
 def lentSite (i : Nat) : Input → Option Site
@@ -276,8 +337,9 @@ def Input.isStorage : Input → Bool
   | .storage .. => true
   | _ => false
 
-/-- The terminator: the facts each outgoing edge carries. -/
-def checkTerm (p : Program) (A : AState) : Term → R (List (Nat × AState))
+/-- The terminator: the facts each outgoing edge carries. `d` are the results the function declares; a function that
+nothing calls may declare none (`d = none`). -/
+def checkTerm (p : Program) (d : Option (List Output)) (A : AState) : Term → R (List (Nat × AState))
   | .br e => do
       let o ← checkEdge p A e .linearContinuation
       .ok [o]
@@ -289,7 +351,7 @@ def checkTerm (p : Program) (A : AState) : Term → R (List (Nat × AState))
   | .ret vals => do
       req (sub A.live A.ended == []) .lifetimeEnd
       req ((lentSites p).all (returnsStorage A vals)) .resourceTransfer
-      req (returnsViews p A vals) .resourceTransfer
+      req (d.all fun outs => returnsAs p.inputs A outs vals) .resourceTransfer
       let _ ← checkArgs A vals .linearContinuation
       .ok []
   | .trap => do
@@ -301,11 +363,12 @@ def checkTerm (p : Program) (A : AState) : Term → R (List (Nat × AState))
       .ok []
 
 /-- The rest of a block, from node `k`. -/
-def flow (p : Program) (bi : Nat) (t : Term) : Nat → List Node → AState → R (List (Nat × AState))
-  | _, [], A => checkTerm p A t
+def flow (md : Module) (p : Program) (d : Option (List Output)) (bi : Nat) (t : Term) :
+    Nat → List Node → AState → R (List (Nat × AState))
+  | _, [], A => checkTerm p d A t
   | k, n :: ns, A => do
-      let A' ← transfer bi k n A
-      flow p bi t (k + 1) ns A'
+      let A' ← transfer md bi k n A
+      flow md p d bi t (k + 1) ns A'
 
 /-! ## Joins -/
 
@@ -369,54 +432,72 @@ def joinInto (F : Table) (o : Nat × AState) : Table :=
     | none => o.2
     | some g => g.meet o.2))
 
-def visit (p : Program) (F : Table) (bi : Nat) : R Table :=
-  match F.get bi, p.blocks[bi]? with
+/-- Check block `bi` again if its facts changed, join what its edges prove into their targets, and mark those that
+changed. -/
+def visit (md : Module) (p : Program) (d : Option (List Output)) (W : Table × List Bool) (bi : Nat) :
+    R (Table × List Bool) :=
+  if !(W.2[bi]?.getD false) then .ok W else
+  match W.1.get bi, p.blocks[bi]? with
   | some A, some b => do
-      let outs ← flow p bi b.term 0 b.nodes A
-      .ok (outs.foldl joinInto F)
-  | _, _ => .ok F
+      let outs ← flow md p d bi b.term 0 b.nodes A
+      .ok (outs.foldl (fun W o =>
+        let F := joinInto W.1 o
+        (F, if F.get o.1 = W.1.get o.1 then W.2 else W.2.set o.1 true)) (W.1, W.2.set bi false))
+  | _, _ => .ok W
 
-def iterate (p : Program) : Nat → Table → R Table
+/-- Passes over the blocks, each checking again only those whose facts changed, until none did. -/
+def iterate (md : Module) (p : Program) (d : Option (List Output)) : Nat → Table × List Bool → R Table
   | 0, _ => .error .fixpoint
-  | fuel + 1, F => do
-      let F' ← (List.range p.blocks.length).foldlM (visit p) F
-      if F' = F then .ok F else iterate p fuel F'
+  | fuel + 1, W => do
+      let W' ← (List.range p.blocks.length).foldlM (visit md p d) W
+      if W'.2.any id then iterate md p d fuel W' else .ok W'.1
 
 /-- Block-entry facts: start optimistically (a back edge contributes nothing) and repeat until nothing changes. The
 soundness proof does not rely on this function: `validate` checks its result. -/
-def infer (p : Program) : R Table :=
-  iterate p (4 * p.blocks.length + 4)
-    ((List.replicate p.blocks.length none).set p.entry (some (entryFacts p)))
+def infer (md : Module) (p : Program) (d : Option (List Output)) : R Table :=
+  iterate md p d (4 * p.blocks.length + 4)
+    (joinInto (List.replicate p.blocks.length none) (p.entry, entryFacts p),
+      (List.replicate p.blocks.length false).set p.entry true)
 
 /-- Every edge out of a block with facts `A` proves the facts its target assumes. -/
-def validBlock (p : Program) (F : Table) (bi : Nat) : R Unit :=
+def validBlock (md : Module) (p : Program) (d : Option (List Output)) (F : Table) (bi : Nat) : R Unit :=
   match F.get bi, p.blocks[bi]? with
   | some A, some b => do
-      let outs ← flow p bi b.term 0 b.nodes A
+      let outs ← flow md p d bi b.term 0 b.nodes A
       req (outs.all fun o => (F.get o.1).any fun g => g.le o.2) .fixpoint
   | _, _ => .ok ()
 
-def validate (p : Program) (F : Table) : R Unit := do
+def validate (md : Module) (p : Program) (d : Option (List Output)) (F : Table) : R Unit := do
   req ((F.get p.entry).any fun g => g.le (entryFacts p)) .fixpoint
-  (List.range p.blocks.length).forM (validBlock p F)
+  (List.range p.blocks.length).forM (validBlock md p d F)
 
-def analyze (p : Program) : R Unit := do
+def analyze (md : Module) (d : Option (List Output)) (p : Program) : R Unit := do
   match p.blocks[p.entry]? with
   | none => .error .branchTarget
   | some b => req ((entryFacts p).env.map Fact.ty = b.params.map some) .blockParameters
-  let F ← infer p
-  validate p F
+  let F ← infer md p d
+  validate md p d F
 
-/-- The checker. -/
-def check (p : Program) : Bool :=
-  match analyze p with
+/-- The checker, for one function of module `md` that declares the results `d`. -/
+def checks (md : Module) (d : Option (List Output)) (p : Program) : Bool :=
+  match analyze md d p with
   | .ok _ => true
   | .error _ => false
 
-/-- The rule `analyze` rejects with, for tests. -/
-def rejects (p : Program) : Option String :=
-  match analyze p with
+/-- Every function of the module checks against its own declared results. A module with a function that does not is not
+good: take that function out, and its callers then fail on the call. -/
+def good (md : Module) : Bool := md.toList.all fun x => x.all fun f => checks md (some f.outputs) f.body
+
+/-- The checker for a function alone: it calls nothing. -/
+def check (p : Program) : Bool := checks #[] none p
+
+/-- The rule `analyze` rejects with. -/
+def rejectsIn (md : Module) (d : Option (List Output)) (p : Program) : Option String :=
+  match analyze md d p with
   | .ok _ => none
   | .error r => some r.name
+
+/-- `rejectsIn` for a function alone, for tests. -/
+def rejects (p : Program) : Option String := rejectsIn #[] none p
 
 end Xax

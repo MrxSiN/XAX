@@ -11,8 +11,9 @@ pointer permission and address space; the width and element type of an access; t
 `stack.alloc` makes and `stack.end` takes.
 
 The subset: parameters that are `bits<N>` or a lent heap view (`ptr<space 2>`, `heap-view<N>`, `effect<memory>`);
-integer operations; `stack.alloc`, `address.offset`, `stack.end`, `load`, `store`, checked load, checked store and
-`pointer.cast`; every terminator. -/
+results that are `bits<N>` or the lent views, each back as pointer, owner and token; integer operations;
+`stack.alloc`, `address.offset`, `stack.end`, `load`, `store`, checked load, checked store, `pointer.cast` and the direct
+call; every terminator. A call passes and returns exactly the types that the callee declares. -/
 
 namespace Xax.Translate
 open Xax.Store
@@ -22,6 +23,8 @@ inductive Refusal
   | outside (why : String)
   /-- the model cannot hold it and the verifier must not have accepted it: a verdict against -/
   | against (why : String)
+  /-- calls a function whose parameters or results are outside the subset: no verdict -/
+  | depends
   /-- the store cannot be read as a function: no verdict, and the tool fails -/
   | unread (why : String)
 
@@ -74,6 +77,46 @@ def inputs (os : Objects) : List ByteArray → T (List Input)
       let _ ← tyOf os a
       outside "parameter that is neither an integer nor a heap view"
 termination_by l => l.length
+
+/-- The lent views among the inputs: the input's number and its view type. -/
+def lentViews (i : Nat) : List Input → List ByteArray → List (Nat × ByteArray)
+  | .int :: is, _ :: ps => lentViews (i + 1) is ps
+  | .view .. :: is, _ :: v :: _ :: ps => (i, v) :: lentViews (i + 1) is ps
+  | _, _ => []
+
+/-- The results: integers, and each lent view back as pointer, view and effect. Views of one type come back in the
+order they were lent. -/
+def outputs (os : Objects) (lent : List (Nat × ByteArray)) : List ByteArray → T (List Output)
+  | [] => if lent.isEmpty then pure [] else outside "a lent view that is not returned as a view"
+  | a :: rest => do
+    match ← typeAt os a with
+    | .bits _ => return .int :: (← outputs os lent rest)
+    | .ptr 2 _ perm _ =>
+      match rest with
+      | v :: e :: rest =>
+        match lent.find? (·.2 == v), ← typeAt os e with
+        | some (i, _), .effect 1 0 => return .view i (permOf perm) :: (← outputs os (lent.filter (·.1 != i)) rest)
+        | _, _ => outside "result view that was not lent"
+      | _ => outside "result that is neither an integer nor a lent view"
+    | _ => outside "result that is neither an integer nor a lent view"
+termination_by l => l.length
+
+/-- The declared results of `f`. A lent view whose type is not among them as often as it is lent does not come back. -/
+def declaredResults (os : Objects) (ins : List Input) (f : Fn) : T (List Output) := do
+  let lent := lentViews 0 ins f.params.toList
+  if lent.any fun l => f.results.toList.count l.2 < lent.countP (·.2 == l.2) then against "MEMORY-RESOURCE-TRANSFER"
+  outputs os lent f.results.toList
+
+/-- What a call of a function needs: its number in the module and the types it declares. -/
+structure Callee where
+  index : Nat
+  params : List ByteArray
+  results : List ByteArray
+
+/-- The inputs and results of a function as the model's, when they are in the subset. -/
+def signature (os : Objects) (f : Fn) : T (List Input × List Output) := do
+  let ins ← inputs os f.params.toList
+  pure (ins, ← declaredResults os ins f)
 
 /-! ## Values used across blocks
 
@@ -131,8 +174,8 @@ def defType (g : Graph) (k : Key) : T ByteArray :=
     | none => unread "value index"
 
 /-- Position of each value in block `bi`'s environment: its parameters, the values passed in from other blocks, then
-each node's results. -/
-def position (g : Graph) (need : Array (Array Key)) (bi : Nat) (k : Key) : T Nat := do
+each node's results. `before[i]` counts the results of the nodes before node `i`. -/
+def position (g : Graph) (need : Array (Array Key)) (before : Array Nat) (bi : Nat) (k : Key) : T Nat := do
   -- an index out of range would name another value's position
   let _ ← defType g k
   let some b := g.blocks[bi]? | unread "block"
@@ -143,7 +186,7 @@ def position (g : Graph) (need : Array (Array Key)) (bi : Nat) (k : Key) : T Nat
     | some j => pure (b.params.size + j)
     | none => unread "value not passed to the block"
   else if isResult then
-    pure (b.params.size + extra.size + (b.nodes.extract 0 i).foldl (fun a n => a + n.results.size) 0 + r)
+    pure (b.params.size + extra.size + before[i]?.getD 0 + r)
   else pure i
 
 def intOps : List Nat := [1, 2, 3, 6, 57, 62, 63, 67, 68, 69, 70, 71, 72] ++ List.range' 79 17
@@ -180,11 +223,18 @@ def stackOwner (os : Objects) (c : ByteArray) : T Unit := do
   | .resource 1 1 0 => pure ()
   | _ => against "MEMORY-OWNER-TYPE"
 
-def node (os : Objects) (g : Graph) (pos : Value → T Nat) (n : Store.Node) : T Xax.Node := do
+def node (os : Objects) (callee : ByteArray → Option Callee) (g : Graph) (pos : Value → T Nat) (n : Store.Node) :
+    T Xax.Node := do
   let args ← n.operands.toList.mapM pos
-  let results ← n.results.toList.mapM (tyOf os)
   let used ← n.operands.toList.mapM fun v => defType g (key v)
   let made := n.results.toList
+  -- before the result types: a callee outside the subset may return what the model has no type for
+  if n.op == 5 then
+    let some cid := n.entity | unread "call"
+    let some c := callee cid | .error .depends
+    if used != c.params || made != c.results then against "GRAPH-CALL-CONTRACT"
+    return .call c.index args
+  let results ← made.mapM (tyOf os)
   -- the attributes of the memory operations: a wrong number is a graph that was not read
   let count : Option Nat := [(7, 2), (8, 1), (9, 2), (10, 2), (11, 0), (38, 2), (39, 2), (56, 0)].lookup n.op
   if count.any (· != n.attrs.size) then unread "attributes"
@@ -216,7 +266,7 @@ def node (os : Objects) (g : Graph) (pos : Value → T Nat) (n : Store.Node) : T
   | op, args, [.int], _ => if intOps.contains op then pure (.prim args) else outside s!"operation {op}"
   | op, _, _, _ => outside s!"operation {op}"
 
-def program (os : Objects) (f : Fn) : T Program := do
+def program (os : Objects) (callee : ByteArray → Option Callee) (f : Fn) : T Func := do
   let ins ← inputs os f.params.toList
   let g := f.graph
   let some first := g.blocks[g.entry]? | unread "entry block"
@@ -228,20 +278,21 @@ def program (os : Objects) (f : Fn) : T Program := do
   let mut blocks : Array Xax.Block := #[]
   for h : bi in [0:g.blocks.size] do
     let b := g.blocks[bi]
-    let pos (v : Value) : T Nat := position g need bi (key v)
+    let before := b.nodes.foldl (fun (a : Array Nat) n => a.push (a.back?.getD 0 + n.results.size)) #[0]
+    let pos (v : Value) : T Nat := position g need before bi (key v)
     let edge (e : Store.Edge) : T Xax.Edge := do
       let args ← e.args.toList.mapM pos
       -- a target that does not exist is left to the checker
       if let some target := g.blocks[e.target]? then
         if (← types e.args) != target.params.toList then against "GRAPH-BLOCK-PARAMETERS"
-      let extra ← (need[e.target]?.getD #[]).toList.mapM (position g need bi)
+      let extra ← (need[e.target]?.getD #[]).toList.mapM (position g need before bi)
       pure ⟨e.target, args ++ extra⟩
     let params ← b.params.toList.mapM (tyOf os)
     let passed ← (need[bi]?.getD #[]).toList.mapM fun k => do
       let t ← tyOf os (← defType g k)
       if t == .own || t == .tok then against "a linear value is used in another block"
       else pure t
-    let nodes ← b.nodes.toList.mapM (node os g pos)
+    let nodes ← b.nodes.toList.mapM (node os callee g pos)
     let term ← match b.term with
       | .br e => Xax.Term.br <$> edge e
       | .cbr c t f => do pure (.cbr (← pos c) (← edge t) (← edge f))
@@ -251,6 +302,6 @@ def program (os : Objects) (f : Fn) : T Program := do
         pure (Xax.Term.ret vals)
       | .trap => pure .trap
     blocks := blocks.push ⟨params ++ passed, nodes, term⟩
-  pure ⟨ins, blocks.toList, g.entry⟩
+  pure ⟨⟨ins, blocks.toList, g.entry⟩, ← declaredResults os ins f⟩
 
 end Xax.Translate
