@@ -189,6 +189,7 @@ The suite MUST include positive/negative vectors for:
 - raw waiver sets that waive only named obligations;
 - exact operand and result types of platform table operations, no storage of an opaque element type, and no
   initialization waiver for a loaded pointer or link (ADR-556);
+- capability values under `xax-capabilities-v1`: each way to make, widen, drop or hand out one is refused (ADR-550);
 - resource acquire/transfer/transition/release;
 - legal and illegal split/join;
 - affine discard only where resource kind permits it;
