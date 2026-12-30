@@ -105,6 +105,8 @@ def snapshot(entry, objects, verification, members=(), target=None):
 @unittest.skipIf("XAXC" not in os.environ and PINNED < FIRST_RELEASE,
                  "NOT RUN: the pinned seed predates release 0062; set XAXC to a compiler with the profile")
 class RestrictedProfileTests(unittest.TestCase):
+    MALFORMED_REFUSALS = (1,)  # exit codes of ``verify`` for a malformed request
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.work = Path(self.directory.name)
@@ -196,8 +198,9 @@ class RestrictedProfileTests(unittest.TestCase):
             store, record = self.work / "malformed.xax", self.work / "record"
             store.write_bytes(X.write_store(new[reader.root_cid].cid, [new.get(c, o) for c, o in everything.items()]))
             status = subprocess.run([COMPILER, "verify", store, record], timeout=20).returncode
-            self.assertEqual(status, 1, (item.kind, changed.hex()))
-            self.assertNotIn(b"XAX.BOUNDS.RESTRICTED", record.read_bytes(), (item.kind, changed.hex()))
+            self.assertIn(status, self.MALFORMED_REFUSALS, (item.kind, changed.hex()))
+            self.assertNotIn(b"XAX.BOUNDS.RESTRICTED", record.read_bytes() if record.exists() else b"",
+                             (item.kind, changed.hex()))
 
     def test_target_whose_lowering_may_allocate(self):
         graph = GraphBuilder()

@@ -265,6 +265,8 @@ BuildRequest {
 }
 ```
 
+`capability_policy` is a build profile, or a contract profile that also states behavioural obligations ([`XAX_SPEC.md` §15.3](../XAX_SPEC.md#153-builds)).
+
 A package MAY export build entries that select modules, specialize computation, construct semantic objects, invoke verification/lowering, compose/link outputs, generate auxiliary data, and emit artifacts.
 
 Build-time algorithms MUST be XAX programs; permanent shell, macro, template, or second build DSLs are rejected.

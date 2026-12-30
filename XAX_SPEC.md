@@ -1293,6 +1293,8 @@ Build descriptions and build-time algorithms are XAX semantic data/programs. A b
 
 Output-affecting configuration is typed semantic input and changes build identity.
 
+A build request MAY name a contract profile in place of its build profile ([ADR-554](XAX_DECISIONS.md#adr-554--behavioural-obligations-in-a-build-the-obligation-object-the-contract-profile-and-a-gate-that-proves-nothing-yet-issues-356-and-460-release-0062-2026-12-26)): a build profile that also states behavioural obligations and the evaluation limits for them. An obligation names a subject function, optional precondition and postcondition functions and parameter ranges; it is part of the request's identity and of no program root. A contract profile keeps every rule of the profile it extends. `build` MUST refuse an artifact while the compiler cannot prove an obligation of the profile; the production compiler proves none yet.
+
 ### 15.4 Reproducible input closure and modes
 
 For each artifact, the build system MUST be able to identify the complete allowed input closure. Reproducible mode rejects undeclared observable inputs.
