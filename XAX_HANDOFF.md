@@ -6224,3 +6224,45 @@ release steps still apply.
 - No new open issue since #568. BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
 - NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
   #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
+
+## Release 0062 paused: three more driver steps landed, one in review, three tested in part — 2027-01-01, night
+
+Work stopped at the owner's request. `release/0062` is at 46790643 and holds #583 to #587. The pinned seed is unchanged and nothing is
+rotated. This section replaces both tables of the section above; its rules, fixed numbers and the order of the release steps still apply.
+
+- Merged since the section above, each with both gates green: #583 (ADR-548, second step), #584 (handoff),
+  [#585](https://github.com/MrxSiN/XAX/pull/585) (ADR-560), [#586](https://github.com/MrxSiN/XAX/pull/586) (ADR-547, size report) and
+  [#587](https://github.com/MrxSiN/XAX/pull/587) (ADR-545, second step).
+- Open: [#588](https://github.com/MrxSiN/XAX/pull/588) (ADR-546, second step, driver). Its gates were still running. The driver it commits
+  is the one that was tested: C2 = C3 (`00e894cb1a30…`), 616 stores equal.
+- Base for package batches: the driver of #587, compiler `ddf0fc3c7699…`; after #588 the driver of #588. The next free ADR number is ADR-561.
+- Driver steps to land, in this order. All four drivers are made one on the other and verified. Results are the coordinator's, EXECUTED:
+
+  | Step | State | Left |
+  |---|---|---|
+  | 1. `contracts` B2, ADR-554 amendment 1 | C2 = C3 (`3f3f316ec60a…`), 14 of 15 test files pass, 616 stores equal | `test_native_large_image.py` (stopped, no result), land |
+  | 2. `caps`, AArch64 | C2 built, 9 of 19 test files pass | C3, the other test files, store comparison, land |
+  | 3. `threads` step 3, read shares | C2 = C3 (`4e2cabda8adc…`), 16 test files pass; `test_native_contracts.py` in the version of step 1 | Store comparison, land |
+  | 4. `secrets` step 3, constant-time profile | C2 built, 4 of 16 test files pass | C3, the other test files, store comparison, land |
+
+- Packages in work. Every branch is local, and what follows is unreviewed:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `i568` (b31f7d10, WIP) | A build failed edit tests; the generator was changed after it and a new batch is verified, not built | Build, tests, fuzz, replay, store comparison |
+  | `devices` (b5cf576b, WIP) | Board image: C2 = C3 (`d48f6406a94f…`), 11 tests pass, under QEMU, an emulator | Store comparison, evidence text, review |
+  | `contracts` B3 (012f9967, WIP) | C2 = C3, 28 proof tests and 71 contract and evaluator tests pass | One record that differs in the store comparison, the rest of the comparison, review; then points 2 and 4 of row 36 |
+  | `links` (507b9fc8, WIP) | C2 = C3 (`b72a05271ac6…`), related test files pass, new fixtures | The rest of the store comparison, evidence text, review |
+  | `bounds` step 2 (29b0e1d2, WIP) | Budget profile: C2 built | C3, tests, store comparison, review |
+  | `simd` (a259cdc8) | The generator stops on an anchor that moved; the cause of the declined vector programs is not confirmed | Anchor, cause, tests |
+  | `secrets` step 4 (96a7345c) | Speculation: conditional moves in the backends decided; a generator is begun, nothing built | Code, listing test, cost |
+  | `threads` step 4 (266899d5) | Locks: design written, not implemented | Review of the design, code; then row 8 |
+  | `protocols` (6a26aeeb, WIP) | Import sites for row 22: closure tool, tests and documents; 45 tests pass | Make the closure stores again on top of #588, sweep, review |
+  | `arith` (ca8924de, WIP) | Operations 79 to 95 by target: no wrong result at widths 1 to 64. JVM, AArch64 raw images, x86-64 load images and Android do not lower 79 to 92 | One batch per target family, conformance test |
+  | `realtime` | Not started; the board image is ready for it | Start |
+
+- Rows of #358: unchanged from the section above.
+- `test_full_selfhost_status` is still expected to fail until the rotation.
+- No new open issue since #568 (checked 2026-12-31). BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
+- NOT RUN: full suite, full ledger replay, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared
+  runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
