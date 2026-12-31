@@ -602,6 +602,10 @@ If an obligation cannot be proven, the graph MUST use an explicit checked operat
 
 Ordinary `load` and `store` are non-atomic and non-volatile unless their operation contract says otherwise.
 
+A memory operation on a bits or floating element reads or writes 1, 2, 4 or 8 bytes. An element of `bits<N>` is
+accessed only for N = 8, 16, 32 or 64; an access of any other element width is rejected
+(`MEMORY-BYTE-ADDRESSABLE-VALUE`, ADR-548).
+
 Copy operations distinguish overlap semantics. Ordinary copying cannot duplicate linear ownership. `move` transfers initialized contents and contained linear resources and renders the source unavailable for ordinary read until reinitialized.
 
 ### 5.4 Aliasing

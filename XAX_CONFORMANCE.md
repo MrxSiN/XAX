@@ -183,6 +183,9 @@ The suite MUST include positive/negative vectors for:
 - initialization before typed load;
 - alias relation establishment/invalidation;
 - ordinary load/store versus volatile/device semantics;
+- an access of a `bits<N>` element with N other than 8, 16, 32 or 64 is rejected on each access path, and 1, 2, 4 and 8 byte accesses
+  leave the neighbouring elements unchanged; integer operations of widths 33 to 63 give the exact results of
+  `XAX_SPEC.md` §4.2 in every code shape (ADR-548);
 - disjoint versus overlap copy;
 - move semantics and source invalidation;
 - no duplication of embedded linear resources;
