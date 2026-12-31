@@ -969,6 +969,7 @@ start while one is running: on another thread (concurrent) or on the same thread
 | Entry | Concurrent | Reentrant | Why, and what the caller owes |
 |---|---|---|---|
 | Process entry (ELF `e_entry`, PE entry, browser `_start`, JAR `main`) | No | No | The platform starts it once. |
+| Thread entry `thread-v1` (`XAX_SPEC.md` §7.3) | Yes | No | The one function with a view and a memory effect that a foreign call starts on a new thread. The spawner has no access to that view until the join. |
 | C callbacks: `sysv-x86_64-c`, `win64-c`, `android-aapcs64-c` | Yes | Yes | The entry has no proof parameters or results (`GRAPH-FUNCTION-ADDRESS-FOREIGN-ENTRY`), so it receives no view, memory effect or resource; each activation uses its thread's stack. What an integer or pointer argument refers to is outside the proof. |
 | `win64-c-effect` (§17.5) | Yes | Yes | Its only proof values are non-memory effect tokens, beside machine values, and no XAX state survives a call. Windows calls a window procedure on the window's thread. An effect token orders one activation, never two; state kept in OS storage is the program's to synchronize. |
 | `sysv-x86_64-c-lend` (`XAX_SPEC.md` §21.9a) | Yes | Yes | The lent view is read-only. The caller must not write the lent bytes while the C call that was lent them runs (a duty this table states; the verifier cannot check it). |
@@ -985,8 +986,11 @@ Not in the table: the board reset entry, the views profiles that a test host cal
 managed-class and Activity bridges, which end in one of the native exports above.
 
 A foreign thread API is not an entry of its own: the platform packages' thread declarations take a C callback, under the
-second row. So a thread started this way receives no view, memory effect or resource and returns none. The library
-`xax.thread` ([ADR-545](../XAX_DECISIONS.md#adr-545--threads-an-agent-with-the-states-free-and-holding-one-agent-for-a-thread-and-a-windows-form-issues-350-and-456-release-0062-2026-12-26),
-[`compiler/stdlib`](../compiler/stdlib/README.md#xaxthread)) starts and joins such threads on Linux and Windows x86-64 and passes values between them by
-copy. Nothing here claims that a program is free of data races. The verifier checks one activation at a time; what
-foreign code, a raw access or an exposed address shares between threads is not checked (ADR-504).
+second row. So a thread started this way receives no view, memory effect or resource and returns none. A foreign
+declaration can move one view to a new thread through a thread entry ([`XAX_SPEC.md`
+§7.3](../XAX_SPEC.md#73-data-races-and-synchronization-libraries)). The library `xax.thread`
+([ADR-545](../XAX_DECISIONS.md#adr-545--threads-an-agent-with-the-states-free-and-holding-one-agent-for-a-thread-and-a-windows-form-issues-350-and-456-release-0062-2026-12-26),
+[`compiler/stdlib`](../compiler/stdlib/README.md#xaxthread)) starts and joins such threads on Linux and Windows x86-64
+and passes values between them by copy. Nothing here claims that a program is free of data races. The verifier checks
+one activation at a time; what foreign code, a raw access or an exposed address shares between threads is not checked
+(ADR-504).
