@@ -1,4 +1,4 @@
-"""ADR-558: a heap view crosses a call with its own element type.
+"""ADR-558: a heap view crosses a call with its own element type.  ADR-559: where a lend entry value is used.
 
 The stores are ``bootstrap/evolution/native/0062/view-*.xax`` (their README lists them). The compiler under test is
 ``$XAXC``, else the pinned Linux seed. A seed of a release before 0062 does not have the rules, so without ``XAXC``
@@ -20,6 +20,8 @@ FIRST_RELEASE = 62
 BASE = b"HEAP-VIEW-CALL-BASE"
 RETURN = b"HEAP-VIEW-RETURN-WHOLE"
 LEND = b"LEND-ENTRY-VIEW-LENT"
+LENGTH = b"SER-ULEB-TERMINATED"
+GROUP = b"GROUP-CALL-MEMORY-VIEWS-ONLY"
 REJECTED = {
     "view-call-field": BASE,
     "view-call-field-one": BASE,
@@ -32,6 +34,27 @@ REJECTED = {
     "view-lend-other-storage": LEND,
     "view-lend-foreign-pointer": LEND,
     "view-lend-two-entries-element": LEND,
+    # ADR-559
+    "view-lend-use-indirect-stack": LEND,
+    "view-lend-use-indirect-integers": LEND,
+    "view-lend-use-address": LEND,
+    "view-lend-use-aggregate": LEND,
+    "view-lend-use-sum": LEND,
+    "view-lend-use-return": LEND,
+    "view-lend-use-stored": LEND,
+    "view-lend-use-long-identity": LEND,  # its length takes two bytes
+    "view-lend-use-longest-identity": LEND,  # 4093 bytes, the longest that the compiler reads
+    "view-lend-use-identity-over-limit": LENGTH,
+    "view-lend-use-group": GROUP,  # a group call takes no lend entry (ADR-125)
+    "view-lend-use-direct-unlent": LEND,
+    "view-lend-operand-tuple": LEND,
+    "view-lend-operand-nested": LEND,
+    "view-lend-operand-array": LEND,
+    "view-lend-operand-sum": LEND,
+    "view-lend-operand-tuple-integers": LEND,
+    "view-lend-operand-forwarded": LEND,
+    "view-lend-operand-received": LEND,
+    "view-lend-operand-record": LEND,
 }
 # each is a program that exits 0
 ACCEPTED = (
@@ -47,6 +70,10 @@ ACCEPTED = (
     "view-lend-same-record",
     "view-lend-opaque-operand",
     "view-lend-two-entries",
+    "view-lend-use-direct",
+    "view-lend-use-edge",
+    "view-lend-operand-scalars",
+    "view-lend-operand-forwarded-scalars",
 )
 
 
