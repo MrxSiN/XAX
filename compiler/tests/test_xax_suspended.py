@@ -1,5 +1,9 @@
-"""``xax.protocol.suspended`` (ADR-553): a protocol value suspended into a gate and resumed by a platform callback."""
+"""``xax.protocol.suspended`` (ADR-553): a protocol value suspended into a gate and resumed by a platform callback.
 
+The compiler is ``$XAXC``, else the pinned Linux seed.
+"""
+
+import os
 import platform
 import shutil
 import subprocess
@@ -12,7 +16,7 @@ from xax_compiler import Kind, StoreReader
 
 COMPILER = Path(__file__).resolve().parents[1]
 STDLIB = COMPILER / "stdlib"
-SEED = str(COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
+SEED = os.path.abspath(os.environ.get("XAXC") or COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
 REQUEST = COMPILER / "bootstrap" / "evolution" / "request-tool"
 REJECTED = {
     "drops": "RESOURCE-LINEAR-CONTINUATION",  # the callback's last step is not taken

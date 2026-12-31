@@ -1,6 +1,10 @@
-"""``xax.parse.records`` and ``xax.parse.uints`` (ADR-553): run natively over a hostile corpus, against an independent model."""
+"""``xax.parse.records`` and ``xax.parse.uints`` (ADR-553): run natively over a hostile corpus, against an independent model.
+
+The compiler is ``$XAXC``, else the pinned Linux seed.
+"""
 
 import itertools
+import os
 import platform
 import random
 import re
@@ -16,7 +20,7 @@ from xax_compiler import Kind, StoreReader
 
 COMPILER = Path(__file__).resolve().parents[1]
 STDLIB = COMPILER / "stdlib"
-SEED = str(COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
+SEED = os.path.abspath(os.environ.get("XAXC") or COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
 REQUEST = COMPILER / "bootstrap" / "evolution" / "request-tool" / "xax_request.xax"
 REJECT = 2**64 - 1
 EXTENT = 1 << 24  # the parser's input view
@@ -45,6 +49,42 @@ def uints(data):
         return None
     values = [int(v) for v in data[1:-1].split(b",")] if len(data) > 2 else []
     return values if len(values) <= 64 and all(v < 2**64 for v in values) else None
+
+
+# The accepted language, case by case: the entries of the input, or None for a refusal.
+STATED = {
+    "records": (
+        (b"", None),  # empty
+        (b"\x00", []),
+        (b"\x01\x01\x00\x00", [1 | 4 << 32]),
+        (b"\x01\x03\x40\x00" + bytes(64), [3 | 64 << 8 | 4 << 32]),  # the longest record
+        (b"\x01\x01\x41\x00" + bytes(65), None),  # oversized
+        (b"\x01\x01\xff\xff", None),  # a length far past the input
+        (b"\x01\x01\x02\x00a", None),  # truncated data
+        (b"\x01\x01\x00", None),  # truncated header
+        (b"\x02\x01\x00\x00", None),  # fewer records than the count
+        (b"\x00\x00", None),  # a byte after the last record
+        (b"\x01\x00\x00\x00", None),  # tag 0
+        (b"\x01\x04\x00\x00", None),  # tag 4
+    ),
+    "uints": (
+        (b"", None),  # empty
+        (b"[]", []),
+        (b"[0,10]", [0, 10]),
+        (b"[18446744073709551615]", [2**64 - 1]),
+        (b"[18446744073709551616]", None),  # overflow
+        (b"[00]", None),  # overlong
+        (b"[01]", None),
+        (b"[0000000000000000000000001]", None),
+        (b"[" + b",".join([b"1"] * 64) + b"]", [1] * 64),
+        (b"[" + b",".join([b"1"] * 65) + b"]", None),  # oversized
+        (b"[1", None),  # truncated
+        (b"[1,]", None),
+        (b"[1]]", None),
+        (b"[ 1]", None),
+        (b"[-1]", None),
+    ),
+}
 
 
 def mutations(valid, alphabet, count, seed):
@@ -172,7 +212,9 @@ class ParserTests(unittest.TestCase):
         made = self.directory / "made.xax"
         subprocess.run([SEED, "edit", REQUEST, STDLIB / f"{stem}.batch", made], check=True)
         self.assertEqual(made.read_bytes(), harness.read_bytes())
-        cases = list(make())
+        for case, entries in STATED[name]:
+            self.assertEqual(model(case), entries, case)
+        cases = [case for case, _ in STATED[name]] + list(make())
         verdicts = [model(case) is not None for case in cases]
         self.assertGreater(sum(verdicts), 100)
         self.assertGreater(len(verdicts) - sum(verdicts), 10000)

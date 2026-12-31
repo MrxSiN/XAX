@@ -1,5 +1,9 @@
-"""Typestate protocols as resource states (ADR-508, ADR-537): the committed stores and batches, run by the pinned Linux seed."""
+"""Typestate protocols as resource states (ADR-508, ADR-537): the committed stores and batches, run by the pinned Linux seed.
 
+The compiler is ``$XAXC``, else the pinned Linux seed.
+"""
+
+import os
 import platform
 import shutil
 import subprocess
@@ -9,7 +13,7 @@ import unittest
 from pathlib import Path
 
 COMPILER = Path(__file__).resolve().parents[1]
-SEED = str(COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
+SEED = os.path.abspath(os.environ.get("XAXC") or COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
 NATIVE = COMPILER / "bootstrap" / "evolution" / "native"
 CALLBACKS = Path(__file__).resolve().parent / "fixtures" / "protocol_callbacks"
 WINDOWS_BASE = NATIVE / "0056" / "pe-icon-none.xax"

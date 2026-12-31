@@ -185,8 +185,9 @@ output holds the count and words 1 upward the entries, 8 bytes each. A range out
 | `xax.parse.records.xax`, `xax.parse.uints.xax` | the harness's `parse`, packaged by `xax_build.package` | harness | roots `1b9794df…`, `fc5b1f78…`; verify accepts |
 | (not committed) | `…records.trailing.batch`, `…records.long.batch`, `…uints.overflow.batch`, `…uints.leading_zero.batch` | the harness root | accepted by `verify`; each gives another result than the model |
 
-A harness reads a file of cases from standard input and writes each result. `tests/test_xax_parsers.py` runs 320,307
-record cases (3,072 accepted) and 319,694 list cases (4,137 accepted): every string of up to six bytes over eight
+A harness reads a file of cases from standard input and writes each result. `tests/test_xax_parsers.py` runs 320,319
+record cases (3,075 accepted) and 319,709 list cases (4,141 accepted): named empty, truncated, oversized, overlong and
+overflowing inputs, each with its stated result; every string of up to six bytes over eight
 characters that matter to the format, every limit and one past it, and seeded changes of valid inputs. Its output must
 equal, byte for byte, the result of a model written independently in the test. The four mutants show that the corpus
 catches a missing check.
