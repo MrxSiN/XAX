@@ -55,10 +55,16 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
 - **Lifetime:** the callee keeps no pointer after it returns, unless the contract declares an ownership transfer.
 - **Aliasing:** two pointers the contract declares distinct are used as distinct.
 - **Effects:** the callee performs only the effects the contract names; no hidden allocation, locking or I/O.
+- **Return:** a foreign function either returns to its caller or ends the whole process. It does not end only the calling
+  thread, unwind XAX frames or jump past them. JVM exceptions are described in §6.
 - **Unwinding:** no foreign exception crosses into XAX code except through an explicit adapter (§6.3); see §6.
 - **Concurrency:** the callee does not run XAX code on another thread. A thread start is the declared exception: it runs
   a function that was verified as a foreign entry, with a machine value as its argument
   ([ADR-530](../XAX_DECISIONS.md#adr-530--the-first-thread-library-structured-start-and-join-and-a-mutex-whose-value-is-copied-issue-350-release-0062-2026-12-25)).
+  A spawn through a thread entry (`XAX_SPEC.md` §7.3) is trusted to start it at most once with exactly the released
+  view and to write the handle, and its join to report zero only after that thread returned. The verifier keeps the
+  handle from every other node between the spawn and its join and lets the slot be read once. That no foreign code
+  closes it in another way (a guessed value, or a value that was closed before and was given out again) is trusted.
 - **Secrets:** a declaration that releases a heap view of secret memory is given its secret pointer and is trusted with
   the bytes; no other declaration is given secret memory. In a program with secrets, a declaration that allocates is
   trusted to zero the storage it gives, and storage passed to foreign code is written first. Nothing erases ended secret storage

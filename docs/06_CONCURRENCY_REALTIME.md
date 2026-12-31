@@ -61,6 +61,8 @@ Two memory accesses **conflict** when their accessed storage extents overlap and
 
 Graph adjacency alone does not imply execution ordering unless the involved data, effect, control, or synchronization dependency requires it.
 
+For the spawn and join contracts of [`XAX_SPEC.md` §7.3](../XAX_SPEC.md#73-data-races-and-synchronization-libraries), the spawn happens before every node of the thread function, and the thread function's return happens before the node that follows the join.
+
 ### 2.5 Modification order
 
 Each atomic memory location has a **modification order**: a total order over atomic writes and successful atomic read-modify-write updates to that location.
