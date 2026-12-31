@@ -6088,3 +6088,42 @@ steps still apply.
   limits). No committed store is affected; a later step may lift it.
 - NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
   #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
+
+## Release 0062 paused: lend entry uses landed, capability imports in review, two libraries and four packages near landing — 2026-12-31
+
+Work stopped at the owner's request. `release/0062` is at 61a681ba and holds #575 and
+[#576](https://github.com/MrxSiN/XAX/pull/576). The pinned seed is unchanged and nothing is rotated. This section replaces the package table
+of the section above; its rules, fixed numbers and the order of the release steps still apply.
+
+- Merged: #576 (ADR-559, uses of a lend entry value, driver). It was merged while its Linux gate still ran; the gate passed afterwards on the
+  same commit.
+- Open: [#577](https://github.com/MrxSiN/XAX/pull/577) (ADR-550, second part: a capability for foreign calls, system calls and unsafe code,
+  driver). EXECUTED on Linux x86-64: C2 = C3 (`7c449ee10529…`), the capability tests and seven related test files pass, 592 stores keep their
+  verdict and record. Its gates had not finished. Merge it first.
+- Base for every package batch: the driver of #577, compiler sha256 `7c449ee10529…`. The batches below were made on the driver of #574 unless
+  the table says otherwise and must be made again at landing.
+- The next free ADR number is ADR-561.
+- Packages. Every branch is local. The states are the stopped workers' results; "reviewed" says what the coordinator checked:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `caps` | Libraries `xax.fs.dir` and `xax.net.tcp` (c5d59d23) reviewed, no driver change: tests pass on x86-64 and, where the README says so, for AArch64 under qemu-user, an emulator | Land both after #577. Then: the AArch64 backend declines two declarations of one symbol with different signatures |
+  | `arith` | Second step of ADR-548 (57af19dd): C2 = C3, 568 stores equal, value and shape runs on x86-64 pass, seven related test files pass | Rest of the related tests, AArch64 and Windows runs, evidence text, review; land |
+  | `codeaddr` | ADR-560 (2d868dfb): C2 = C3 also on the driver of #576; only its own new fixtures differ, 30 related test files pass, 175 XAX-MCP stores equal | Evidence text, review; land |
+  | `bounds` | Step 1b (306e68e0) reviewed: imports with a stated stack need count in the x86-64 stack bound; 23 tests pass, 568 stores equal | Land. Then the budget profile: designed, no code |
+  | `threads` | Step 2 (9745317d): spawn and join with a moved view; 122 cases, 568 stores equal, 200 native Windows runs of each of five programs | Review of the text, land. Then read shares |
+  | `i568` | Fix for issue #568 narrowed after its fuzz run found a wrong result in the first version (69874f13, WIP): C1 only | Build, tests, fuzz, replay of committed batches |
+  | `contracts` | B2, the evaluator (d70a44d2, WIP): a fault in reading graphs with values of 128 or more is corrected in the generator, not built | Build, tests, store comparison, documents |
+  | `secrets` | Step 2 (6e307429, WIP): a first version passed 17 related test files; the generator changed after it | Build, tests, store comparison, review |
+  | `simd` | Step 1 (05edc1ee, WIP): C2 = C3 and the rejections work, but programs that use a vector operation are declined | Find the cause; tests, checker, store comparison. It lands as four batches in order |
+  | `devices` | Board image (bc0eb5dd, WIP): the generator changed after the last build | Build, tests, QEMU |
+  | `realtime`, `protocols` | Not touched | Start when a place is free |
+
+- `test_full_selfhost_status`: settled. Its record describes the released seed and its driver and is written again after a rotation
+  (`benchmarks/bench_full_selfhost.py`), so the hash differs on every release branch until then. It is an expected failure in the suite
+  before the rotation, and must pass after it.
+- `test_xax_selfhost_general_build` runs the pinned seed. Its `set-test` case (ADR-543) fails with the 0061 seed and passes with the
+  candidate in the seed's place (EXECUTED).
+- No new open issue on GitHub since #568. XAX-MCP and BBC are unchanged; their pins follow the release.
+- NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
+  #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
