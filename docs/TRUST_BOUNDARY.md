@@ -75,7 +75,7 @@ contracts. System calls and `xax-host-v1` calls are lowered inline and are not s
 every other image kind, APKs and AArch64 images included,
 [`compiler/bootstrap/imports-tool`](../compiler/bootstrap/imports-tool/README.md) reads the finished image; it names
 what is imported, not the calling function or the contract.
-A declaration may also state its stack need ([ADR-547](../XAX_DECISIONS.md#adr-547--bounded-stack-a-foreign-declaration-states-its-stack-need-issue-352-release-0062-2026-12-26)): XAX does not check it against the foreign code.
+A declaration may also state its stack need ([ADR-547](../XAX_DECISIONS.md#adr-547--bounded-stack-a-foreign-declaration-states-its-stack-need-issue-352-release-0062-2026-12-26)): XAX does not check it against the foreign code. The need includes what the callee calls, XAX functions that it re-enters included. The x86-64 size report adds it to the stack bound only where foreign code holds no XAX code address (the profile holds and there is no export); elsewhere the bound is unknown.
 
 ## 5. Isolation mode
 

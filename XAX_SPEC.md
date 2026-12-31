@@ -806,6 +806,13 @@ or `mul.wrap`, in any function of the store, rejects with `OVERFLOW-WRAP-UNMARKE
 and is not exactly that carrier rejects with `OVERFLOW-WRAP-CARRIER`. No proof that a plain wrap cannot wrap is
 accepted. The profile changes no meaning and no code, and is independent of `restricted-v1`.
 
+A program MAY declare the strict profile `bounded-stack-v1` by a module member: an identity-only `TARGET` object whose
+identity is `xax-bounded-stack-v1` ([ADR-499](XAX_DECISIONS.md#adr-499--bounded-stack-a-program-can-declare-that-its-call-graph-is-finite-and-closed-issue-352-release-0060-2026-12-23),
+[ADR-547](XAX_DECISIONS.md#adr-547--bounded-stack-a-foreign-declaration-states-its-stack-need-issue-352-release-0062-2026-12-26)). In a program that declares it, `call.group_member`, `call.indirect` and `function.address` reject
+(`STACK-BOUND-RECURSION`, `STACK-BOUND-INDIRECT-CALL`, `STACK-BOUND-CALLBACK`), and so does a `foreign-function-v1`
+declaration that states no stack need and that the compiler does not expand in place (`STACK-BOUND-FOREIGN`). A stated
+need is trusted. The profile alone states no byte limit.
+
 ## 8. Compile-time execution, specialization, and metaprogramming
 
 ### 8.1 One semantic language
