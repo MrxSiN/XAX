@@ -6098,7 +6098,7 @@ of the section above; its rules, fixed numbers and the order of the release step
 - Merged: #576 (ADR-559, uses of a lend entry value, driver). It was merged while its Linux gate still ran; the gate passed afterwards on the
   same commit.
 - Open: [#577](https://github.com/MrxSiN/XAX/pull/577) (ADR-550, second part: a capability for foreign calls, system calls and unsafe code,
-  driver). EXECUTED on Linux x86-64: C2 = C3 (`7c449ee10529…`), the capability tests and seven related test files pass, 592 stores keep their
+  driver). EXECUTED on Linux x86-64: C2 = C3 (`7c449ee10529…`), the capability tests and six related test files pass, 592 stores keep their
   verdict and record. Its gates had not finished. Merge it first.
 - Base for every package batch: the driver of #577, compiler sha256 `7c449ee10529…`. The batches below were made on the driver of #574 unless
   the table says otherwise and must be made again at landing.
@@ -6108,8 +6108,8 @@ of the section above; its rules, fixed numbers and the order of the release step
   | Package | State | Next |
   |---|---|---|
   | `caps` | Libraries `xax.fs.dir` and `xax.net.tcp` (c5d59d23) reviewed, no driver change: tests pass on x86-64 and, where the README says so, for AArch64 under qemu-user, an emulator | Land both after #577. Then: the AArch64 backend declines two declarations of one symbol with different signatures |
-  | `arith` | Second step of ADR-548 (57af19dd): C2 = C3, 568 stores equal, value and shape runs on x86-64 pass, seven related test files pass | Rest of the related tests, AArch64 and Windows runs, evidence text, review; land |
-  | `codeaddr` | ADR-560 (2d868dfb): C2 = C3 also on the driver of #576; only its own new fixtures differ, 30 related test files pass, 175 XAX-MCP stores equal | Evidence text, review; land |
+  | `arith` | Second step of ADR-548 (57af19dd): C2 = C3, 568 stores equal, value and shape runs on x86-64 pass, 17 related test files pass | Rest of the related tests, AArch64 and Windows runs, evidence text, review; land |
+  | `codeaddr` | ADR-560 (2d868dfb): C2 = C3 also on the driver of #576; only its own new fixtures differ, 32 related test files pass, 175 XAX-MCP stores equal | Evidence text, review; land |
   | `bounds` | Step 1b (306e68e0) reviewed: imports with a stated stack need count in the x86-64 stack bound; 23 tests pass, 568 stores equal | Land. Then the budget profile: designed, no code |
   | `threads` | Step 2 (9745317d): spawn and join with a moved view; 122 cases, 568 stores equal, 200 native Windows runs of each of five programs | Review of the text, land. Then read shares |
   | `i568` | Fix for issue #568 narrowed after its fuzz run found a wrong result in the first version (69874f13, WIP): C1 only | Build, tests, fuzz, replay of committed batches |
