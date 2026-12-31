@@ -6127,3 +6127,50 @@ of the section above; its rules, fixed numbers and the order of the release step
 - No new open issue on GitHub since #568. XAX-MCP and BBC are unchanged; their pins follow the release.
 - NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
   #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
+
+## Release 0062 paused: capability imports and two libraries landed, seven driver steps queued — 2026-12-31, afternoon
+
+Work stopped at the owner's request. `release/0062` is at 19fc55d5 and holds #577, #578, #579 and #580. The pinned seed is unchanged and
+nothing is rotated. This section replaces the package table of the section above; its rules, fixed numbers and the order of the release
+steps still apply.
+
+- Merged, each with both gates green: #577 (ADR-550, second part, driver), #578 (handoff),
+  [#579](https://github.com/MrxSiN/XAX/pull/579) (libraries `xax.fs.dir` and `xax.net.tcp`, and the corrected limits sentence of ADR-550) and
+  [#580](https://github.com/MrxSiN/XAX/pull/580) (protocol and parser tests take a chosen compiler). No pull request but the one of this
+  section is open.
+- Base for every package batch: the driver of #577, compiler sha256 `7c449ee10529…`. The driver has not moved since.
+- The next free ADR number is ADR-561.
+- Driver steps to land, in this order, one pull request each. "Reviewed" says what the coordinator read; results are the workers' unless
+  marked otherwise, and each batch is made and tested again on the base of its turn:
+
+  | Step | State | Left |
+  |---|---|---|
+  | 1. `arith`, ADR-548 second step (45c60d37) | C2 = C3 (`afdaa133e619…`), 592 stores equal, 20 related test files pass | Ledger replay (stopped, no result), Windows images (built, no result recorded), AArch64 access widths, evidence text, review |
+  | 2. `codeaddr`, ADR-560 (2d868dfb) | Text reviewed; tested on the driver of #576 | Build and tests on the base after step 1, evidence row |
+  | 3. `bounds` 1b (306e68e0) | Reviewed | Build and tests |
+  | 4. `threads` step 2, ADR-545 (9745317d) | Text reviewed; tested on the driver of #574 | Build and tests, evidence row |
+  | 5. `secrets` step 2, ADR-546 (6f36e271) | Reviewed. C2 = C3 (`fa9b48ce8dbb…`), 22 related test files pass, 592 stores equal: the closure record lists declassifications, `xax-no-declassify-v1` forbids them | Make again and land |
+  | 6. `contracts` B2, ADR-554 amendment 1 (88a2ff1f) | Reviewed. C2 = C3 (`aa6715be9e90…`), 25 evaluator and 47 contract tests pass, 592 stores equal | Make again and land |
+  | 7. `caps`, AArch64 (dc7af286 alone) | Reviewed. C2 = C3 (`0491d048fad1…`), 596 stores equal: two declarations of one symbol with different signatures build. AArch64 runs under qemu-user, an emulator; C imports on AArch64 NOT RUN (no glibc) | Make again and land |
+
+- Packages in work. Every branch is local, and what follows is unreviewed:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `i568` (7fc8b769) | A build with C2 = C3 passed 151 edit tests and failed 1, `test_a_definition_keeps_being_the_object_beside_a_replaced_and_rebuilt_callee`. The generator was changed after it; not built | Build, tests, fuzz, replay, store comparison |
+  | `devices` (1a3fb019) | Board image: C2 = C3 (`bd0759fc07bb…`), 4 board tests and 16 related test files pass, 592 stores with equal exit status; QEMU is an emulator | Check that every asked case is there, compare records, evidence text, review |
+  | `simd` (443ba5c2) | Four batches made again, C2 = C3 (`6ae25c24eb4c…`). Programs with a vector operation are still declined; the cause is not found | The cause, tests, checker, store comparison |
+  | `threads` step 3 | Read shares: design written, batch and C2 made | C2 = C3, tests, Windows runs |
+  | `secrets` step 3 | Constant-time profile: design written, batch and C2 made | C2 = C3, tests, traces |
+  | `bounds` step 2 | Budget profile: design refined, library stores written | The rule's batch, tests |
+  | `contracts` B3 | Contracts on all inputs, run-time checks and an evidence record (row 36): started, no code | Design check, code |
+  | `protocols` part B | Import sites for every image kind (row 22): a native tool that reads the finished image is begun. Its check script used 23 GB of memory and was stopped | Find out why, survey of the image kinds |
+  | `links` | Accepting a callee that lends a view it received: three probe stores, no batch | Reproduction, fix |
+  | `realtime` | Not touched | Waits for the board image of `devices` |
+
+- Rows of #358: the workers judge 16, 17 and 33 met by what is landed, and 26 met for integer functions once B2 lands. Check each against
+  ADR-544 before the table is changed. Row 22 and row 36 are open.
+- `test_full_selfhost_status` is still expected to fail until the rotation.
+- No new open issue since #568. BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
+- NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
+  #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
