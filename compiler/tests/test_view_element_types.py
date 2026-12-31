@@ -37,7 +37,7 @@ REJECTED = {
     # ADR-559
     "view-lend-use-indirect-stack": LEND,
     "view-lend-use-indirect-integers": LEND,
-    "view-lend-use-address": LEND,
+    "view-lend-use-address": b"MEMORY-ADDRESS-CODE-POINTER",  # ADR-560 checks the operand first
     "view-lend-use-aggregate": LEND,
     "view-lend-use-sum": LEND,
     "view-lend-use-return": LEND,

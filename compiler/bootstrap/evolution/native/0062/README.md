@@ -42,6 +42,17 @@ graph builder (not committed).
 | `view-lend-operand-scalars`, `-forwarded-scalars`: a float and an opaque pointer stand beside the entry, in the function that has it or in a callee (ADR-559) | accepted |
 | `view-lend-operand-tuple`, `-nested`, `-array`, `-sum`, `-tuple-integers`, `-forwarded`, `-received`: an aggregate or sum stands beside the entry, also in a callee and as a parameter (ADR-559); `-record`: a pointer to another record that holds a link (ADR-558) | rejected with rule `LEND-ENTRY-VIEW-LENT` |
 
+## `address-*`: what `pointer.address` takes (ADR-560)
+
+Each `address-*.xax` is a program store (not a ledger transaction). `compiler/tests/test_code_addresses.py` checks the
+verdicts and runs the accepted programs, each of which exits 0. They were made by a scratch script over the reference's
+graph builder (not committed).
+
+| Stores | Verdict of the native `verify` |
+|---|---|
+| `address-data`, `-entry`, `-entry-slot`, `-indirect`, `-foreign-code`, `-lend-call` | accepted |
+| `address-function`, `-function-empty`, `-function-long`, `-function-data`, `-function-unused`, `-function-parameter`, `-function-tuple`, `-function-slot`, `-function-slot-nested`, `-function-slot-array`, `-function-slot-sum`, `-lend`, `-lend-slot` | rejected with rule `MEMORY-ADDRESS-CODE-POINTER` |
+
 ## JVM library methods (ADR-528)
 
 The ledger entry `0062-jvm-library-methods` makes the generated methods of every JVM library class private.
