@@ -22,7 +22,8 @@ from xax_compiler import (
     resource_type, uleb, write_store,
 )
 from xax_build import (
-    ArtifactKind, build_profile, build_request, package, resolve_packages, snapshot_store, trust_policy,
+    ArtifactKind, BuildCapability, BuildCapabilityKind, CapabilityGrant, build_profile, build_request, package,
+    resolve_packages, snapshot_store, trust_policy,
 )
 from xax_graph_builder import GraphBuilder
 from xax_linux import linux_api
@@ -31,7 +32,7 @@ from xax_selfhost_seed import SEED_PATH
 FIRST_RELEASE = 62
 ROOT = Path(__file__).resolve().parents[1]
 
-ALL, FILESYSTEM, NETWORK = 0x7000, 0x7001, 0x7002
+ALL, FILESYSTEM, NETWORK, PROCESS, IO = 0x7000, 0x7001, 0x7002, 0x7003, 0x7008
 CAP_FLAGS = ResourceFlags.AFFINE | ResourceFlags.PARTITIONABLE
 B32 = bits_type(32)
 FX = effect_type(EffectDomain.FILESYSTEM, 7)
@@ -43,6 +44,8 @@ def cap(kind=FILESYSTEM, state=7, moves=(), flags=CAP_FLAGS, instance=0):
 
 WIDE = cap(state=7, moves=(1,))
 READ = cap(state=1)
+ANY = cap(ALL, 1)
+EXIT_CAP = cap(PROCESS, 1)
 
 
 def carrier(identity=b"xax-capabilities-v1"):
@@ -150,7 +153,8 @@ def split_and_join(program):
 
 
 def foreign_returns(program):
-    foreign(program, (READ, B32), (READ, B32))
+    # a C declaration that names no effect domain needs `all`
+    foreign(program, (ANY, B32), (ANY, B32))
 
 
 def contract_returns(program):
@@ -385,6 +389,57 @@ BASE_REFUSED = {
 }
 
 
+# Ways to make a capability of another class, or to reach the rules' graph test through a second signature.
+NET = cap(NETWORK, 1)
+PLAIN = resource_type(5, 1, flags=CAP_FLAGS, transitions=(7,))
+
+
+def shared_graph(program):
+    """A graph with an indirect call and no parameter for `all`, named again by a signature that claims one."""
+    pointer = X.function_pointer_type()
+    signature = X.call_contract((B32,), (B32,), may_return=True, may_trap=False)
+    program.objects.extend((pointer, X.opaque_type(X.OpaqueKind.FUNCTION), signature, B32, ANY))
+    graph = GraphBuilder()
+    graph.track(pointer, B32)
+    block = graph.block(pointer, B32)
+    block.ret(block.op1(Operation.CALL_INDIRECT, block.params, B32, entity=signature))
+    made = graph.function((pointer, B32), (B32,))
+    program.objects.extend(graph.objects.values())
+    body = next(item for item in graph.objects.values() if item.kind == Kind.GRAPH_FRAGMENT)
+    program.entries.extend((made, X.function(body, (pointer, B32, ANY), (B32, ANY))))
+
+
+def into_memory(program):
+    """A capability stored in a stack slot, which would make a copy that no signature shows."""
+    memory, owner = X.effect_type(EffectDomain.MEMORY, 0), X.stack_owner_type()
+    pointer = X.pointer_type(B32, X.Permission.READ | X.Permission.WRITE, 4)
+    graph = GraphBuilder()
+    graph.track(READ, B32)
+    block = graph.block(READ)
+    where, token, state = block.op(Operation.STACK_ALLOC, (), (pointer, owner, memory), attributes=(4, 4))
+    state = block.op1(Operation.STORE_BITS_LE, (where, block.params[0], state), memory, attributes=(4, 4))
+    block.op(Operation.STACK_END, (token, state), ())
+    block.ret(*block.params)
+    program.entries.append(graph.function((READ,), (READ,)))
+    program.objects.extend((*graph.objects.values(), READ, B32, pointer, memory, owner))
+
+
+BASE_REFUSED_B = {
+    "transition-to-another-class": resource_op(Operation.RESOURCE_TRANSITION, (WIDE,), (cap(ALL, 1),)),
+    "transfer-to-another-class": resource_op(Operation.RESOURCE_TRANSFER, (READ,), (NET,)),
+    "transfer-from-a-plain-resource": resource_op(Operation.RESOURCE_TRANSFER, (PLAIN,), (READ,)),
+    "split-to-another-class": resource_op(Operation.RESOURCE_SPLIT, (READ,), (READ, NET)),
+    "split-from-a-plain-resource": resource_op(Operation.RESOURCE_SPLIT, (PLAIN,), (PLAIN, READ)),
+    "join-into-another-class": resource_op(Operation.RESOURCE_JOIN, (READ, READ), (NET,)),
+    "join-of-plain-resources": resource_op(Operation.RESOURCE_JOIN, (PLAIN, PLAIN), (READ,)),
+    "stored-in-memory": into_memory,
+    "forged-by-a-constant": lambda program: forged(Operation.CONSTANT, (), X.constant(B32, 1))(program),
+    "graph-shared-with-all": shared_graph,
+    "graph-of-a-member-claiming-all": lambda program: indirect_group(program, (), (ANY,)),
+}
+BASE_REFUSED.update(BASE_REFUSED_B)
+
+
 def large(extra):
     """21 functions of 3000 constants and one of ``extra``: objects enough to reach the compiler's bound."""
     program = Program()
@@ -404,7 +459,17 @@ def large(extra):
     return program
 
 
-def request(lossy) -> bytes:
+def exit_call(process):
+    """``exit_group`` as a declaration that takes a process capability."""
+    api = linux_api()
+    return X.foreign_function_symbol(b"linux", b"231", (B32, EXIT_CAP, process), (EXIT_CAP, process),
+                                     abi=X.LINUX_X86_64_SYSCALL_ABI)
+
+
+GRANTS = ("filesystem", "process")
+
+
+def request(lossy, grants=GRANTS, target=None, resolved=True) -> bytes:
     """A build request for x86-64 Linux whose entry splits, narrows and lends its capability, returns it and exits
     with status 0; ``lossy``: the lent function drops it instead."""
     api = linux_api()
@@ -416,29 +481,302 @@ def request(lossy) -> bytes:
     else:
         lent = kept(program, READ, fs, entry=False)
     graph = GraphBuilder()
-    graph.track(READ, WIDE, process, fs, B32)
-    block = graph.block(process, fs, WIDE)
-    first, effect, whole = block.params
+    graph.track(READ, WIDE, EXIT_CAP, process, fs, B32)
+    block = graph.block(process, fs, WIDE, EXIT_CAP)
+    first, effect, whole, ends = block.params
     keep, part, effect = block.op(Operation.RESOURCE_SPLIT, (whole, effect), (WIDE, WIDE, fs))
     part, effect = block.op(Operation.RESOURCE_TRANSITION, (part, effect), (READ, fs))
     results = block.op(Operation.CALL_DIRECT, (part, effect), (fs,) if lossy else (READ, fs), entity=lent)
     effect = results[0] if lossy else block.op1(Operation.RESOURCE_DISCARD, results, fs)
     status = block.const(B32, 0)
-    first = block.op1(Operation.CALL_FOREIGN, (status, first), process, entity=api.exit_group)
-    block.ret(status, first, effect, keep)
-    entry = graph.function((process, fs, WIDE), (B32, process, fs, WIDE))
-    program.objects.extend((*graph.objects.values(), READ, WIDE, B32))
-    target = X.x86_64_linux_exec_target()
+    leave = exit_call(process)
+    ends, first = block.op(Operation.CALL_FOREIGN, (status, ends, first), (EXIT_CAP, process), entity=leave)
+    block.ret(status, first, effect, keep, ends)
+    entry = graph.function((process, fs, WIDE, EXIT_CAP), (B32, process, fs, WIDE, EXIT_CAP))
+    program.objects.extend((*graph.objects.values(), READ, WIDE, EXIT_CAP, B32))
+    target = target or X.x86_64_linux_exec_target()
     module = object_with_refs(Kind.MODULE, (entry, carrier()))
-    app = package(b"app", (module,), build_entries=((b"image", entry),))
-    profile, policy = build_profile(), trust_policy()
+    wanted = tuple(BuildCapability(BuildCapabilityKind.WRITE_ARTIFACT, b"import:" + name.encode()) for name in grants)
+    app = package(b"app", (module,), build_entries=((b"image", entry),), capabilities=wanted)
+    profile = build_profile(grants=tuple(CapabilityGrant(b"app", item) for item in wanted))
+    policy = trust_policy()
     requested = build_request(app, b"image", target, profile, requested_artifacts=(ArtifactKind.NATIVE_IMAGE,))
     everything = (*program.objects, entry, carrier(), module, app, target, profile, policy, requested)
+    if not resolved:
+        by_cid, reached, pending = {item.cid: item for item in everything}, {}, [requested.cid]
+        while pending:
+            cid = pending.pop()
+            if cid not in reached:
+                reached[cid] = by_cid[cid]
+                pending.extend(by_cid[cid].references)
+        return write_store(requested.cid, tuple(reached.values()))
     with mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), \
             mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
         resolution = resolve_packages(requested, everything, policy, b"resolver-v1", signatures=(), signature_verifier=None,
                                       external_inputs=None)
         return snapshot_store(resolution, everything).data
+
+
+# -- batch B: what a system call, a foreign declaration, an indirect call, unsafe code and a build need ---------------------
+def system(number, *caps, template=None, operands=2, abi=None):
+    """A function that takes ``caps`` and calls Linux system call ``number`` with them (and ``operands`` machine
+    operands); ``template`` is the register template of the declaration."""
+
+    def build(program):
+        name = str(number).encode() if template is None else ("%s:%s" % (number, template)).encode()
+        inputs = (*(B32,) * operands, *caps, FX)
+        outputs = (*caps, FX)
+        declaration = X.foreign_function_symbol(b"linux", name, inputs, outputs, abi=abi or X.LINUX_X86_64_SYSCALL_ABI)
+        program.objects.extend((*inputs, *outputs))
+
+        def body(block, values):
+            return block.op(Operation.CALL_FOREIGN, values, outputs, entity=declaration)
+
+        program.function(inputs, outputs, body)
+
+    return build
+
+
+def files(state):
+    return cap(FILESYSTEM, state)
+
+
+def net(state):
+    return cap(NETWORK, state)
+
+
+def openat(flags, state):
+    return system(257, files(state), template="$0,$1,%s,0" % flags, operands=2 if flags != "$2" else 3)
+
+
+def declared(*caps, library=b"libc.so.6", symbol=b"grant", abi=None, effects=()):
+    """A function that takes ``caps`` and calls a declaration that takes and returns them."""
+
+    def build(program):
+        types = (*caps, *(effect_type(domain, 0) for domain in effects))
+        declaration = X.foreign_function_symbol(library, symbol, types, types, abi=abi or X.SYSV_X86_64_C_ABI)
+        program.objects.extend(types)
+
+        def body(block, values):
+            return block.op(Operation.CALL_FOREIGN, values, types, entity=declaration)
+
+        program.function(types, types, body)
+
+    return build
+
+
+def raw_load(holder):
+    """A declaration known by its identity states a result effect<unsafe>, and the function uses it for a raw load."""
+
+    def build(program):
+        unsafe, memory = effect_type(EffectDomain.UNSAFE, 1), X.memory_effect_type()
+        owner, word = X.stack_owner_type(), X.bits_type(64)
+        pointer = X.pointer_type(word, X.Permission.READ_WRITE, 8)
+        caps = (EXIT_CAP, *((holder,) if holder else ()))
+        declaration = X.foreign_function_symbol(b"linux", b"39", (EXIT_CAP,), (EXIT_CAP, unsafe),
+                                                abi=X.LINUX_X86_64_SYSCALL_ABI)
+        program.objects.extend((*caps, unsafe, memory, owner, word, pointer))
+
+        def body(block, values):
+            slot, held, frontier = block.op(Operation.STACK_ALLOC, (), (pointer, owner, memory), attributes=(8, 8))
+            first, token = block.op(Operation.CALL_FOREIGN, values[:1], (EXIT_CAP, unsafe), entity=declaration)
+            _, frontier, token = block.op(Operation.RAW_LOAD_BITS_LE, (slot, frontier, token), (word, memory, unsafe),
+                                          attributes=(8, 8, 2))
+            block.op(Operation.STACK_END, (held, frontier), ())
+            return (first, *values[1:], token)
+
+        program.function(caps, (*caps, unsafe), body)
+
+    return build
+
+
+def target_operation(holder):
+    """A function with a target operation (a JNI table read) that takes ``holder``."""
+
+    def build(program):
+        import xax_jni
+        table, memory = xax_jni.jni_native_table_pointer_type(), xax_jni.jni_memory_effect_type()
+        result, target = X.function_pointer_type(), X.android_arm64_shared_target()
+        extra = (holder,) if holder else ()
+        parameters, returns = (table, memory, *extra), (result, memory, *extra)
+        program.objects.extend((*xax_jni.jni_type_objects(), table, memory, result, target, *extra))
+
+        def body(block, values):
+            made = block.op(Operation.TARGET_OP, values[:2], (result, memory), entity=target,
+                            attributes=(xax_jni.jni_native_operation("GetVersion"), X.AtomicScope.SYSTEM, 0, 0))
+            return (*made, *values[2:])
+
+        program.function(parameters, returns, body)
+
+    return build
+
+
+def indirect(holder, group=False):
+    """A function that takes ``holder`` (or nothing) and calls through a function pointer."""
+
+    def build(program):
+        if group:
+            return indirect_group(program, (holder,) if holder else (), (holder,) if holder else ())
+        pointer = X.function_pointer_type()
+        signature = X.call_contract((B32,), (B32,), may_return=True, may_trap=False)
+        program.objects.extend((pointer, X.opaque_type(X.OpaqueKind.FUNCTION), signature, B32, *((holder,) if holder else ())))
+        extra = (holder,) if holder else ()
+        parameters, returns = (pointer, B32, *extra), (B32, *extra)
+        graph = GraphBuilder()
+        graph.track(*parameters, *returns)
+        block = graph.block(*parameters)
+        value = block.op1(Operation.CALL_INDIRECT, (block.params[0], block.params[1]), B32, entity=signature)
+        block.ret(value, *block.params[2:])
+        program.entries.append(graph.function(parameters, returns))
+        program.objects.extend(graph.objects.values())
+
+    return build
+
+
+def indirect_group(program, extra, claimed):
+    """A recursive group member that takes ``claimed``, over a graph written for ``extra``, with an indirect call.  A
+    group call passes no code pointer, so the member takes the address itself."""
+    pointer = X.call_interface_pointer_type((B32,), (B32,))
+    signature = X.call_contract((B32,), (B32,), may_return=True, may_trap=False)
+    program.objects.extend((pointer, X.call_interface_type((B32,), (B32,)), signature, B32, *extra, *claimed))
+    number = kept(program, B32, entry=False)
+    graph = GraphBuilder()
+    graph.track(B32, pointer, *extra)
+    block = graph.block(B32, *extra)
+    where = block.op1(Operation.FUNCTION_ADDRESS, (), pointer, entity=number)
+    value = block.op1(Operation.CALL_INDIRECT, (where, block.params[0]), B32, entity=signature)
+    block.nodes.append(X.Node(Operation.CALL_GROUP_MEMBER, (value, *block.params[1:]), (B32, *extra), member=0))
+    block.ret(*(X.ValueRef.node_result(0, 2, k) for k in range(1 + len(extra))))
+    graph.function((B32, *extra), (B32, *extra))
+    program.objects.extend(graph.objects.values())
+    body = next(item for item in graph.objects.values() if item.kind == Kind.GRAPH_FRAGMENT)
+    members = X.recursion_group([X.RecursionMember(body, (B32, *claimed), (B32, *claimed))])
+    program.objects.append(members)
+    program.entries.append(X.group_member_function(members, 0))
+
+
+UNSAFE = effect_type(EffectDomain.UNSAFE, 0)
+
+
+def unsafe(*caps):
+    return lambda program: kept(program, *caps, UNSAFE)
+
+
+AARCH64 = X.LINUX_AARCH64_SYSCALL_ABI
+IMPORTED = {
+    "write-with-io": system(1, cap(IO, 1)),
+    "exit-with-process": system(231, EXIT_CAP),
+    "openat-with-all-filesystem-rights": system(257, files(7)),
+    "openat-read-only": openat("0", 1),
+    "openat-read-only-close-on-exec": openat(str(0x80000 | 0x20000), 1),
+    "openat-write-with-all-rights": openat("1", 7),
+    "openat-read-only-aarch64": system(56, files(1), template="$0,$1,0,0", abi=AARCH64),
+    "socket-with-connect": system(41, net(1)),
+    "socket-with-listen": system(41, net(2)),
+    "connect": system(42, net(1)),
+    "bind": system(49, net(2)),
+    "listen": system(50, net(2)),
+    "accept4": system(288, net(2)),
+    "connect-aarch64": system(203, net(1), abi=AARCH64),
+    "unlisted-number-with-all": system(101, ANY),
+    "any-number-with-all": system(257, ANY),
+    "c-library-with-all": declared(ANY),
+    "c-library-with-effects-and-all": declared(ANY, effects=(EffectDomain.FILESYSTEM,)),
+    "unlisted-mprotect-with-all": system(10, ANY),
+    "non-literal-number-with-all": system("$0", ANY),
+    "startup-with-process": declared(EXIT_CAP, library=b"linux", symbol=b"argc", abi=X.LINUX_X86_64_STARTUP_ABI),
+    "host-process": declared(EXIT_CAP, library=b"host.process", symbol=b"argument_count", abi=X.XAX_HOST_ABI),
+    "kernel32-exit-process": declared(EXIT_CAP, library=b"kernel32.dll", symbol=b"ExitProcess", abi=b"win64-c"),
+    "munmap-with-memory-map": system(11, cap(0x7004, 1)),
+    "anonymous-mapping-with-memory-map": system(9, cap(0x7004, 1), template="0,$0,3,34,18446744073709551615,0",
+                                                operands=1),
+    "two-rights-from-two-values": system(257, files(1), files(6)),
+}
+HOST_MEMORY = {
+    "%s-%s" % (library.decode(), symbol.decode()): (library, symbol)
+    for library in (b"host.file", b"host.process") for symbol in (b"commit", b"reserve", b"free")
+}
+CLASSED = {
+    "host-commit-with-memory-map": declared(cap(0x7004, 1), library=b"host", symbol=b"commit", abi=X.XAX_HOST_ABI),
+    "host-file-commit-with-both": declared(files(7), cap(0x7004, 1), library=b"host.file", symbol=b"commit",
+                                           abi=X.XAX_HOST_ABI),                                      # the classes that the cases above do not name, each with its bit
+    "clock-gettime-with-time": system(228, cap(0x7005, 1)),
+    "getrandom-with-random": system(318, cap(0x7006, 1)),
+    "host-file-with-filesystem": declared(files(7), library=b"host.file", symbol=b"open", abi=X.XAX_HOST_ABI),
+    "kernel32-std-handle-with-io": declared(cap(IO, 1), library=b"kernel32.dll", symbol=b"GetStdHandle", abi=b"win64-c"),
+    "kernel32-heap-with-memory-map": declared(cap(0x7004, 1), library=b"kernel32.dll", symbol=b"GetProcessHeap",
+                                              abi=b"win64-c"),
+}
+MISCLASSED = {
+    **{name + "-without-memory-map": declared(files(7) if library == b"host.file" else EXIT_CAP, library=library,
+                                              symbol=symbol, abi=X.XAX_HOST_ABI)
+       for name, (library, symbol) in HOST_MEMORY.items()},
+    "clock-gettime-with-random": system(228, cap(0x7006, 1)),
+    "getrandom-with-time": system(318, cap(0x7005, 1)),
+    "clock-gettime-with-device": system(228, cap(0x7007, 1)),
+    "host-file-read-only": declared(files(1), library=b"host.file", symbol=b"open", abi=X.XAX_HOST_ABI),
+    "host-file-with-process": declared(EXIT_CAP, library=b"host.file", symbol=b"open", abi=X.XAX_HOST_ABI),
+    "kernel32-std-handle-with-process": declared(EXIT_CAP, library=b"kernel32.dll", symbol=b"GetStdHandle",
+                                                 abi=b"win64-c"),
+    "syscall-number-beyond-64-bits-with-a-class": system(18446744073709551617, files(7)),
+    "syscall-number-beyond-32-bits-with-io": system((1 << 32) + 1, cap(IO, 1)),
+}
+UNIMPORTED = {
+    "write-without-a-capability": system(1),
+    "write-with-the-filesystem": system(1, files(7)),
+    "openat-with-the-network": system(257, net(3)),
+    "openat-write-with-read": openat("1", 1),
+    "openat-read-write-with-read": openat("2", 1),
+    "openat-create-with-read": openat("64", 1),
+    "openat-truncate-with-read": openat("512", 1),
+    "openat-flags-not-literal-with-read": openat("$2", 1),
+    "openat-flags-beyond-32-bits-with-read": openat(str(1 << 32), 1),
+    "openat-without-template-with-read": system(257, files(1)),
+    "openat2-with-read": system(437, files(1), template="$0,$1,0,0"),
+    "open-with-read": system(2, files(1), template="$0,0,0"),
+    "openat-read-with-only-write": openat("0", 2),
+    "listen-with-connect": system(50, net(1)),
+    "connect-with-listen": system(42, net(2)),
+    "sendto-with-connect": system(44, net(1)),
+    "socket-with-neither-network-right": system(41, net(4)),
+    "unlisted-number-with-a-class": system(101, files(7), net(3), EXIT_CAP, cap(IO, 1)),
+    "c-library-with-a-class": declared(files(7)),
+    "c-library-with-effects-and-its-class": declared(files(7), effects=(EffectDomain.FILESYSTEM,)),
+    "unknown-symbol-with-classes": declared(files(7), cap(IO, 1), symbol=b"frobnicate", effects=(EffectDomain.IO,)),
+    "unknown-library-with-classes": declared(EXIT_CAP, library=b"unheard-of.so.1", symbol=b"exit",
+                                             effects=(EffectDomain.FILESYSTEM,)),
+    "unknown-host-library": declared(EXIT_CAP, library=b"host.unheard", symbol=b"thing", abi=X.XAX_HOST_ABI),
+    "kernel32-name-with-the-c-abi": declared(EXIT_CAP, library=b"kernel32.dll", symbol=b"ExitProcess"),
+    "other-kernel32-import": declared(files(7), library=b"kernel32.dll", symbol=b"CreateFileW", abi=b"win64-c",
+                                      effects=(EffectDomain.FILESYSTEM,)),
+    "ioctl-with-classes": system(16, files(7), cap(IO, 1), net(3)),
+    "mprotect-with-memory-map": system(10, cap(0x7004, 1)),
+    "io-uring-with-classes": system(425, files(7), cap(IO, 1), net(3)),
+    "clone-with-process": system(56, EXIT_CAP),
+    "execve-with-process": system(59, EXIT_CAP),
+    "other-mapping-with-memory-map": system(9, cap(0x7004, 1), template="0,$0,7,34,18446744073709551615,0",
+                                            operands=1),
+    "non-literal-number-with-classes": system("$0", files(7), cap(IO, 1), EXIT_CAP),
+    "all-without-its-right": system(231, cap(ALL, 2)),
+}
+CALLED = {
+    "target-operation-with-all": target_operation(ANY),
+    "raw-load-with-all": raw_load(ANY),
+    "indirect-with-all": indirect(ANY),
+    "indirect-with-all-in-a-group": indirect(ANY, group=True),
+    "unsafe-with-all": unsafe(ANY),
+}
+UNCALLED = {
+    "target-operation-without": (target_operation(None), b"CAP-IMPORT"),
+    "raw-load-of-a-declared-unsafe-effect": (raw_load(None), b"CAP-UNSAFE"),
+    "target-operation-with-a-class": (target_operation(cap(0x7007, 1)), b"CAP-IMPORT"),
+    "indirect-without": (indirect(None), b"CAP-INDIRECT"),
+    "indirect-with-a-class": (indirect(files(7)), b"CAP-INDIRECT"),
+    "indirect-with-all-without-its-right": (indirect(cap(ALL, 2)), b"CAP-INDIRECT"),
+    "indirect-without-in-a-group": (indirect(None, group=True), b"CAP-INDIRECT"),
+    "unsafe-without": (unsafe(), b"CAP-UNSAFE"),
+    "unsafe-with-a-class": (unsafe(files(7)), b"CAP-UNSAFE"),
+}
 
 
 def pinned_release() -> int:
@@ -533,6 +871,77 @@ class CapabilityValueTest(unittest.TestCase):
                     X.verify_store(StoreReader(data))
                 code, record = self.verify(data)
                 self.assertEqual(code, 1, record)
+
+    def check(self, cases, code, *parts):
+        for name, build in cases.items():
+            with self.subTest(name):
+                program = Program()
+                build(program)
+                done, record = self.verify(program.data(check=False))
+                self.assertEqual(done, code, record)
+                for part in parts:
+                    self.assertIn(part, record)
+
+    def test_a_declaration_takes_what_it_needs(self):
+        self.check(IMPORTED, 0)
+        self.check(UNIMPORTED, 1, b"XAX.CAPABILITY", b"CAP-IMPORT")
+        self.check(CLASSED, 0)
+        self.check(MISCLASSED, 1, b"XAX.CAPABILITY", b"CAP-IMPORT")
+
+    def test_indirect_calls_and_unsafe_code_take_all(self):
+        self.check(CALLED, 0)
+        for name, (build, rule) in UNCALLED.items():
+            self.check({name: build}, 1, b"XAX.CAPABILITY", rule)
+        for name, (build, _) in UNCALLED.items():
+            with self.subTest(name, carrier=False):
+                program = Program()
+                build(program)
+                code, record = self.verify(program.data(mode=None, check=False))
+                self.assertEqual(code, 0, record)
+
+    def command(self, command, data):
+        """Exit status of ``verify``, ``resolve`` or ``build`` and what it wrote; a built program is run."""
+        with tempfile.TemporaryDirectory() as directory:
+            source, out, record = (Path(directory, n) for n in ("request.xax", "out", "request.rec"))
+            source.write_bytes(data)
+            arguments = [self.compiler, command, source, out, *((record,) if command == "build" else ())]
+            done = subprocess.run(arguments, capture_output=True)
+            found = b"".join(p.read_bytes() for p in (out, record) if p.exists())
+            if command == "build" and done.returncode == 0:
+                out.chmod(0o755)
+                self.assertEqual(subprocess.run([out], timeout=60).returncode, 0)
+            return done.returncode, found
+
+    def test_the_build_profile_grants_each_class(self):
+        for grants in (GRANTS, ("all",), ("process", "filesystem", "network", "files")):
+            with self.subTest(grants=grants):
+                self.assertEqual(self.command("verify", request(False, grants, resolved=False))[0], 0)
+                self.assertEqual(self.command("resolve", request(False, grants, resolved=False))[0], 0)
+                code, record = self.command("build", request(False, grants))
+                self.assertEqual(code, 0, record)
+        for grants in ((), ("process",), ("filesystem",), ("files", "process"), ("filesystem2", "process")):
+            for command, resolved in (("verify", False), ("resolve", False), ("build", True)):
+                with self.subTest(grants=grants, command=command):
+                    code, record = self.command(command, request(False, grants, resolved=resolved))
+                    self.assertEqual(code, 1, record)
+                    self.assertIn(b"CAP-GRANT", record)
+
+    def test_verify_of_a_program_store_has_no_grants_and_build_needs_them(self):
+        """``verify`` decides grants only for a store that holds a build request; a program store builds nothing."""
+        program = Program()
+        kept(program, EXIT_CAP)
+        data = program.data()
+        self.assertEqual(self.command("verify", data)[0], 0)
+        for command in ("resolve", "build"):
+            with self.subTest(command):
+                self.assertNotEqual(self.command(command, data)[0], 0)
+
+    def test_a_target_outside_the_rules_is_refused(self):
+        for command in ("verify", "resolve"):
+            with self.subTest(command):
+                code, record = self.command(command, request(False, target=X.x86_64_windows_general_target(), resolved=False))
+                self.assertEqual(code, 1, record)
+                self.assertIn(b"CAP-TARGET", record)
 
     def test_a_store_without_a_function_is_declined_not_accepted(self):
         """The record is written at the gate of a function; with none to check, a finding declines the store."""

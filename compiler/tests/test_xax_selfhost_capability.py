@@ -335,6 +335,32 @@ class CapabilityTests(unittest.TestCase):
                 self.rejected(None, ("process",), rule, "all", what, extra=(extra,), parts=parts)
                 self.accepted(None, ("all",), 7, extra=(extra,), parts=parts)
 
+    def test_a_host_memory_operation_needs_memory_map(self):
+        def parts():
+            api = linux_api()
+            graph = GraphBuilder()
+            graph.track(*api.types, FILESYSTEM)
+            block = graph.block(api.process_effect, api.memory_effect)
+            process, memory = block.params
+            commit = foreign_function_symbol(b"host.file", b"commit", (B64, api.memory_effect),
+                                             (api.bytes_rw, api.heap_owner, api.memory_effect), abi=X.XAX_HOST_ABI,
+                                             allocator=ForeignAllocatorContract((0,), 0, 1, 4096, True))
+            free = foreign_function_symbol(b"host.file", b"free", (api.bytes_rw, heap_view_type(4096), api.memory_effect),
+                                           (B64, api.memory_effect), abi=X.XAX_HOST_ABI,
+                                           deallocator=ForeignDeallocatorContract(0, 1))
+            raw, owner, memory = block.op(Operation.CALL_FOREIGN, (block.const(B64, 4096), memory),
+                                          (api.bytes_rw, api.heap_owner, api.memory_effect), entity=commit)
+            view, token, memory = block.op(Operation.HEAP_VIEW, (raw, owner, memory),
+                                           (api.bytes_rw, heap_view_type(4096), api.memory_effect), attributes=(4096, 1))
+            _result, memory = block.op(Operation.CALL_FOREIGN, (view, token, memory), (B64, api.memory_effect), entity=free)
+            process = block.op1(Operation.CALL_FOREIGN, (block.const(B32, 7), process), api.process_effect, entity=api.exit_group)
+            block.ret(block.const(B32, 7), process, memory)
+            effects = (api.process_effect, api.memory_effect)
+            return graph.function(effects, (B32, *effects)), tuple(graph.objects.values())
+
+        self.accepted(None, ("process", "filesystem", "memory-map"), 7, parts=parts())
+        self.rejected(None, ("process", "filesystem"), "CAP-IMPORT", "memory-map", parts=parts())
+
     def test_other_targets_are_rejected_under_a_grant(self):
         graph = GraphBuilder()
         graph.track(B32)
