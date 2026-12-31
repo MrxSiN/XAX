@@ -234,7 +234,10 @@ Required categories:
 - trap versus unreachable distinction;
 - foreign unwind explicit normal/exceptional control;
 - under the bounded-stack profile, rejection of a foreign declaration that states no stack need, and acceptance of one
-  that does (ADR-547);
+  that does, on x86-64 and AArch64, for executables and shared objects, and
+  for a declaration with a body over 127 bytes (ADR-547);
+- an x86-64 stack bound that counts a stated need under the bounded-stack profile, and is unknown with a Windows export
+  or without the profile (ADR-547);
 - no implicit cleanup on return/trap/foreign edge.
 
 Current implementation-local M7/C6 evidence includes the earlier bounded single-pointer stack-memory direct-call contracts plus a general resource/effect operation layer. Operations cover acquire, transfer, declared state transition, release, affine discard, partitionable two-piece split/sibling join, and effect steps over distinct domain instances. Exact linear consumption is checked through same-block uses, block parameters, branches, conditional branches, returns, and traps.

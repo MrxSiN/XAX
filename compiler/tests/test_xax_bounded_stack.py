@@ -21,7 +21,7 @@ import unittest.mock
 from pathlib import Path
 
 import xax_compiler as X
-from xax_build import build_profile, build_request, package, resolve_packages, snapshot_store, trust_policy
+from xax_build import ArtifactKind, build_profile, build_request, package, resolve_packages, snapshot_store, trust_policy
 from xax_graph_builder import GraphBuilder, program_store
 
 COMPILER = Path(__file__).resolve().parents[1]
@@ -56,9 +56,9 @@ def _function(parameters, compute):
     return function, tuple(graph.objects.values())
 
 
-def _chain(depth, live, arguments=1, divide=False):
+def _chain(depth, live, arguments=1, divide=False, body=None):
     """``value(x)``: ``depth`` calls below it, each frame keeping ``live`` values across its call, and a leaf of
-    ``arguments`` parameters; ``divide`` adds a division to the leaf, so it has a trap."""
+    ``arguments`` parameters; ``divide`` adds a division to the leaf, so it has a trap.  ``body`` replaces the leaf."""
     def leaf(block, params):
         total = params[0]
         for value in params[1:]:
@@ -67,7 +67,7 @@ def _chain(depth, live, arguments=1, divide=False):
             total = block.op1(X.Operation.UDIV, (total, params[0]), B32)
         return block.op1(X.Operation.ADD_WRAP, (total, block.const(B32, 1)), B32)
 
-    function, objects = _function(arguments, leaf)
+    function, objects = _function(arguments, body or leaf)
     count = arguments
     for level in range(depth):
         def caller(block, params, callee=function, count=count):
@@ -138,7 +138,7 @@ def _program(function, objects, arm64, *, carrier=True, target=None):
     return _snapshot(program_store(entry, target, (*objects, *graph.objects.values(), *api.types)), target, carrier)
 
 
-def _snapshot(reader, target, carrier, members=()):
+def _snapshot(reader, target, carrier, members=(), **fields):
     """The snapshot of ``reader``'s program, its module holding the entry, ``members`` and, with ``carrier``, the
     bounded-stack member."""
     old = next(item for item in reader.objects() if item.kind == X.Kind.MODULE)
@@ -147,7 +147,7 @@ def _snapshot(reader, target, carrier, members=()):
     module = X.object_with_refs(X.Kind.MODULE, (entry, *members, *((CARRIER,) if carrier else ())))
     app = package(b"app", (module,), build_entries=((b"image", entry),))
     profile, policy = build_profile(), trust_policy()
-    request = build_request(app, b"image", target, profile)
+    request = build_request(app, b"image", target, profile, **fields)
     everything = (*inner, *members, *((CARRIER,) if carrier else ()), module, app, target, profile, policy, request)
     return snapshot_store(resolve_packages(request, everything, policy, b"resolver-v1"), everything)
 
@@ -283,6 +283,18 @@ def _need(bytes_):
     return b"\x03" + X.uleb(bytes_)
 
 
+def _reads_past(tail):
+    """An export names its function by CID, so a declaration's ``tail`` must be there before the export: the reference,
+    which does not read it, is told to skip it while it builds."""
+    real = X.decode_foreign_function
+
+    def lenient(item):
+        identity = X.Cursor(item.body, "declaration").byte_string()
+        return real(X.target(identity[:-len(tail)]) if tail and identity.endswith(tail) else item)
+
+    return unittest.mock.patch.object(X, "decode_foreign_function", lenient)
+
+
 def _labs():
     """``value(x)``: ``labs(-x)`` through a C import, and the import's declaration."""
     from xax_linux import c_function
@@ -301,6 +313,23 @@ def _labs():
 
 
 @unittest.skipUnless(LINUX_X86_64, "NOT RUN: Linux x86-64 seed")
+def _dll(tail, export=b"value"):
+    """``(snapshot, declaration)`` of a DLL whose export ``export`` calls a ``kernel32`` import, ``tail`` on the
+    declaration from the start: replacing it later would change the CID of the exported function."""
+    from xax_platform import win32_kernel32_api
+
+    abi = X.decode_foreign_function(win32_kernel32_api().exit_process).abi
+    with _reads_past(tail):
+        declaration = X.foreign_function_symbol(b"kernel32.dll", b"GetCurrentProcessId", (), (B32,), abi=abi)
+        if tail:
+            declaration = _with_tail(declaration, tail)
+        function, objects = _function(1, _foreign_leaf(declaration))
+        target = X.x86_64_windows_pe_target()
+        reader = program_store(function, target, (*objects, declaration, B32))
+        return _snapshot(reader, target, False, (X.windows_export_symbol(function, export),),
+                         requested_artifacts=(ArtifactKind.WINDOWS_DLL,)), declaration
+
+
 class ForeignStackNeedTests(unittest.TestCase):
     """The stack need of a foreign declaration (ADR-547): the bounded-stack profile rejects a call without one."""
 
@@ -470,15 +499,8 @@ class ForeignStackNeedTests(unittest.TestCase):
                 self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
 
     def _android(self, tail):
-        """``getpid`` behind a JNI export.  The export carrier names the function by CID, so ``tail`` is on the
-        declaration from the start; the reference, which does not read it, is told to skip it while it builds."""
-        real = X.decode_foreign_function
-
-        def lenient(item):
-            identity = X.Cursor(item.body, "declaration").byte_string()
-            return real(X.target(identity[:-len(tail)]) if tail and identity.endswith(tail) else item)
-
-        with unittest.mock.patch.object(X, "decode_foreign_function", lenient):
+        """``getpid`` behind a JNI export, ``tail`` on the declaration from the start."""
+        with _reads_past(tail):
             declaration = X.foreign_function_symbol(b"libc.so", b"getpid", (), (B32,))
             if tail:
                 declaration = _with_tail(declaration, tail)
@@ -498,6 +520,41 @@ class ForeignStackNeedTests(unittest.TestCase):
                     self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
                 elif os.environ.get("XAX_KEEP_IMAGES"):
                     shutil.copy(image, os.path.join(os.environ["XAX_KEEP_IMAGES"], "android"))
+
+    def test_a_windows_dll(self):
+        self.need_rule()
+        for tail, status in ((_need(4096), 0), (b"", 1)):
+            with self.subTest(tail=tail.hex()):
+                results, _image = self.run_all(self.program(b"", build=lambda: _dll(tail)))
+                self.assertEqual([code for code, _ in results], [status, status], results)
+                if status:
+                    self.assertIn(b"STACK-BOUND-FOREIGN", results[0][1])
+
+    def test_a_long_declaration_needs_one(self):
+        """A body over 127 bytes has a two-byte length; the rule reads it the same."""
+        self.need_rule()
+        from xax_linux import c_function
+
+        def build():
+            declaration = c_function(b"libc.so.6", b"a" * 200, (B32,), (B32,))
+            function, objects = _function(1, lambda block, params: block.op1(X.Operation.CALL_FOREIGN, (params[0],), B32, entity=declaration))
+            reader = _program(function, (*objects, declaration), False, carrier=False, target=X.x86_64_linux_dynamic_exec_target())
+            return reader, declaration
+
+        for tail, status in ((_need(4096), 0), (b"", 1)):
+            with self.subTest(tail=tail.hex()):
+                results, _image = self.run_all(self.program(tail, build=build))
+                self.assertEqual([code for code, _ in results], [status, status], results)
+
+    def test_an_aarch64_image_entered_or_importing_has_no_bound(self):
+        """AArch64 counts no import: an executable with a loader and a shared object have no rows, need stated or not."""
+        self.need_rule()
+        arm64 = dict(self.other_targets())["aarch64"]
+        for name, tail, build in (("executable", _need(4096), arm64),
+                                  ("shared object", b"", lambda: self._android(_need(4096)))):
+            with self.subTest(image=name):
+                _image, rows, _sites = ImportStackBoundTests.measure(self, self.program(tail, build=build))
+                self.assertEqual(rows, [])
 
     def test_an_exempt_abi_builds_only_where_it_is_expanded(self):
         """An exempt ABI needs no stack need because its call is expanded in place.  No other target builds it, so it
@@ -532,6 +589,189 @@ class ForeignStackNeedTests(unittest.TestCase):
                         self.assertEqual(subprocess.run([str(image)], timeout=60).returncode, 5)
 
 
+def _foreign_leaf(*declarations):
+    """A leaf that adds its parameters and calls each of ``declarations`` in turn: a ``(bits32) -> bits32`` C function
+    or a ``() -> bits32`` one."""
+    def body(block, params):
+        total = params[0]
+        for value in params[1:]:
+            total = block.op1(X.Operation.ADD_WRAP, (total, value), B32)
+        for declaration in declarations:
+            inputs = len(X.decode_foreign_function(declaration).inputs)
+            value = block.op1(X.Operation.CALL_FOREIGN, tuple(params[:inputs]), B32, entity=declaration)
+            total = block.op1(X.Operation.ADD_WRAP, (total, value), B32)
+        return total
+
+    return body
+
+
+def _imports():
+    from xax_linux import c_function
+
+    return {"abs": c_function(b"libc.so.6", b"abs", (B32,), (B32,)),
+            "rand": c_function(b"libc.so.6", b"rand", (), (B32,))}
+
+
+@unittest.skipUnless(LINUX_X86_64, "NOT RUN: Linux x86-64 seed")
+class ImportStackBoundTests(unittest.TestCase):
+    """The size report's x86-64 bound counts the stated need of each import (ADR-547), where the profile closes the
+    program: the bounded-stack member is held and foreign code holds no XAX code address (no export)."""
+
+    setUp = BoundedStackTests.setUp
+    xaxc = BoundedStackTests.xaxc
+
+    def need_report(self):
+        if not os.environ.get("XAXC") and _pinned_release() < FIRST_RELEASE:
+            self.skipTest("NOT RUN: the pinned seed predates release 0062; set XAXC to a compiler with ADR-547")
+
+    def with_needs(self, reader, declarations, needs, carrier=False):
+        """``reader``'s snapshot with ``needs[k]`` (or none) stated by ``declarations[k]``.  ``carrier`` adds the
+        bounded-stack member in the same batch: ``edit`` refuses a store that already breaks the rule."""
+        stated = [(declaration, need) for declaration, need in zip(declarations, needs) if need is not None]
+        if not stated and not carrier:
+            return reader.data
+        plain, edited, listing = (self.directory / name for name in ("plain.xax", "edited.xax", "listing.txt"))
+        plain.write_bytes(reader.data)
+        (self.directory / "empty").write_bytes(b"")
+        self.assertEqual(self.xaxc("edit", plain, self.directory / "empty", listing), 0)
+        lines = [listing.read_text().split("\n")[0]]  # the root line
+        lines.append(listing.read_text().split("\n")[1].split()[0])
+        if carrier:
+            lines += ["define @c", f"object 6 0x{CARRIER.body.hex()}", "end", "member @c"]
+        for index, (declaration, need) in enumerate(stated):
+            lines += [f"define @d{index}", f"object 6 0x{_with_tail(declaration, _need(need)).body.hex()}", "end",
+                      f"replace {declaration.cid.hex()} @d{index}"]
+        batch = self.directory / "needs.batch"
+        batch.write_text("\n".join(lines) + "\n")
+        self.assertEqual(self.xaxc("edit", plain, batch, edited), 0, edited.read_bytes() if edited.exists() else b"")
+        return edited.read_bytes()
+
+    def measure(self, data):
+        """``build-report``: ``(image path, function rows, the report's import sites)``."""
+        snapshot, image, provenance, report = (self.directory / name for name in ("snapshot.xax", "image", "provenance", "report"))
+        snapshot.write_bytes(data)
+        self.assertEqual(self.xaxc("build-report", snapshot, image, provenance, report), 0)
+        image.chmod(0o755)
+        raw = report.read_bytes()
+        words = [int.from_bytes(raw[k:k + 8], "little") for k in range(0, len(raw), 8)]
+        at = 3 + 2 * words[2]
+        rows = [words[at + 1 + ROW * k:at + 1 + ROW * (k + 1)] for k in range(words[at])]
+        at += 1 + ROW * len(rows)
+        return image, rows, [words[at + 1 + 5 * k:at + 6 + 5 * k] for k in range(words[at])]
+
+    def program(self, names, needs, depth=0, live=0, carrier=True, arguments=1):
+        """A dynamic x86-64 program: ``depth`` XAX calls above a leaf that calls the imports ``names``."""
+        declarations = [_imports()[name] for name in names]
+        function, objects = _chain(depth, live, arguments, body=_foreign_leaf(*declarations))
+        reader = _program(function, (*objects, *declarations), False, carrier=False,
+                          target=X.x86_64_linux_dynamic_exec_target())
+        return self.with_needs(reader, declarations, needs, carrier)
+
+    def entry(self, data):
+        """``(image, rows, the entry's row, its address)`` of an ELF build."""
+        image, rows, sites = self.measure(data)
+        address = int.from_bytes(image.read_bytes()[24:32], "little")
+        entry = next(row for row in rows if row[4] == address - 0x400000)
+        self.assertTrue(sites)
+        return image, rows, entry, address
+
+    def test_a_need_adds_to_the_frames_up_to_the_call(self):
+        self.need_report()
+        for depth, live in ((0, 0), (4, 12)):
+            with self.subTest(depth=depth):
+                bound = {need: self.entry(self.program(("abs",), (need,), depth, live))[2] for need in (0, 4096, 2**32 - 1)}
+                self.assertEqual([row[9] for row in bound.values()], [1, 1, 1], bound)
+                self.assertEqual(bound[4096][10] - bound[0][10], 4096)
+                self.assertEqual(bound[2**32 - 1][10] - bound[0][10], 2**32 - 1)  # exact: no wrap at 32 bits
+                _image, rows, entry, _address = self.entry(self.program(("abs",), (None,), depth, live, carrier=False))
+                self.assertEqual((entry[9], entry[10]), (4, 0))
+                self.assertEqual(rows[entry[11]][9:11], [4, 0])
+
+    def test_the_largest_need_counts_and_one_missing_need_is_unknown(self):
+        self.need_report()
+        names = ("abs", "rand")
+        base = self.entry(self.program(names, (0, 0), 2, 2))[2][10]
+        self.assertEqual(self.entry(self.program(names, (100, 300), 2, 2))[2][10], base + 300)
+        self.assertEqual(self.entry(self.program(names, (300, 100), 2, 2))[2][10], base + 300)
+        for needs in ((300, None), (None, 300)):
+            self.assertEqual(self.entry(self.program(names, needs, 2, 2, carrier=False))[2][9:11], [4, 0])
+
+    def test_without_the_profile_a_need_is_not_counted(self):
+        """Outside the profile foreign code may hold a ``function.address``, so the import stays unknown."""
+        self.need_report()
+        entry = self.entry(self.program(("abs",), (4096,), 2, 2, carrier=False))[2]
+        self.assertEqual(entry[9:11], [4, 0])
+
+    def test_the_bound_covers_the_measured_stack(self):
+        """Each import's own stack use is measured by single-stepping.  Stated as the need, the entry's bound is the
+        stack the run used (plus the return address that ADR-462 counts for a process entry)."""
+        self.need_report()
+        cases = {"leaf import": (("abs",), 0, 0), "chain": (("abs",), 4, 12), "deeper import": (("rand",), 3, 6),
+                 "stack arguments": (("abs",), 2, 3, 8), "two imports": (("abs", "rand"), 3, 40)}
+        for name, (names, depth, live, *arguments) in cases.items():
+            with self.subTest(case=name):
+                image, _rows, entry, address = self.entry(self.program(names, [4096] * len(names), depth, live,
+                                                                  arguments=(arguments or [1])[0]))
+                span = (0x400000, 0x400000 + image.stat().st_size + 0x10000)
+                used, written, foreign = _trace(str(image), address, span)
+                self.assertGreaterEqual(foreign, 8)
+                self.assertLessEqual(max(used, written), entry[10] - 8)
+                print(f"\n  {name}: used {used}, imports {foreign}, bound {entry[10] - 8} at a 4096-byte need")
+                if len(names) == 1:
+                    exact = self.entry(self.program(names, (foreign,), depth, live, arguments=(arguments or [1])[0]))
+                    self.assertEqual(max(_trace(str(exact[0]), exact[3], span)[:2]), exact[2][10] - 8)
+
+    def test_a_windows_executable_counts_the_need_and_a_dll_does_not(self):
+        """A DLL's export can be called back by its own import, so under the profile its imports stay unknown."""
+        self.need_report()
+        from xax_platform import win32_kernel32_api
+
+        api = win32_kernel32_api()
+        abi = X.decode_foreign_function(api.exit_process).abi
+        identity = X.foreign_function_symbol(b"kernel32.dll", b"GetCurrentProcessId", (), (B32,), abi=abi)
+        function, objects = _function(1, _foreign_leaf(identity))
+        target = X.x86_64_windows_pe_target()
+
+        def executable(callee=function, declaration=identity, more=objects, members=()):
+            graph = GraphBuilder()
+            block = graph.block(api.process_effect)
+            value = block.op1(X.Operation.CALL_DIRECT, (block.const(api.b32, 5),), api.b32, entity=callee)
+            effect = block.op1(X.Operation.CALL_FOREIGN, (value, block.params[0]), api.process_effect, entity=api.exit_process)
+            block.ret(value, effect)
+            entry = graph.function((api.process_effect,), (api.b32, api.process_effect))
+            reader = program_store(entry, target, (*api.types, *api.symbols, *more, declaration, *graph.objects.values()))
+            return _snapshot(reader, target, False, members), (declaration, api.exit_process)
+
+        largest = {}
+        for need in (0, 4096):
+            reader, declarations = executable()
+            data = self.with_needs(reader, declarations, [need] * len(declarations), carrier=True)
+            _image, rows, sites = self.measure(data)
+            self.assertTrue(sites)
+            self.assertEqual({row[9] for row in rows}, {1}, rows)
+            largest[need] = max(row[10] for row in rows)
+        self.assertEqual(largest[4096] - largest[0], 4096)
+
+        tail = _need(4096)
+        for export in (b"value", b"v" * 200):  # the long name makes the carrier's lengths two ULEB bytes
+            with self.subTest(export=len(export)):
+                library, _declared = _dll(tail, export)
+                _image, rows, sites = self.measure(self.with_needs(library, (), (), carrier=True))
+                self.assertTrue(sites)
+                self.assertEqual({(row[9], row[10]) for row in rows}, {(4, 0)}, rows)
+
+        # an export member opens the program in an executable too, where the image does not export it
+        with _reads_past(tail):
+            declared = _with_tail(identity, tail)
+            exported, more = _function(1, _foreign_leaf(declared))
+            member = X.windows_export_symbol(exported, b"value")
+            reader, declarations = executable(exported, declared, more, (member,))
+        data = self.with_needs(reader, (declarations[1],), (4096,), carrier=True)
+        _image, rows, sites = self.measure(data)
+        self.assertTrue(sites)
+        self.assertIn(4, {row[9] for row in rows}, rows)
+
+
 def _qemu_stack(image, log):
     """The most stack below the first stack pointer in a run under qemu, one instruction per translation block."""
     subprocess.run([QEMU, "-one-insn-per-tb", "-d", "cpu,nochain", "-D", str(log), str(image)], timeout=600)
@@ -539,9 +779,13 @@ def _qemu_stack(image, log):
     return values[0] - min(values)
 
 
-def _trace(image):
+def _trace(image, entry=None, outside=None):
     """Single-step ``image`` on x86-64 Linux: ``(most stack below the first stack pointer, lowest byte written below
-    it)``, the second as a depth, over a window of 65,536 bytes."""
+    it)``, the second as a depth, over a window of 65,536 bytes.  A run ends at its exit or its trap.
+
+    ``entry`` runs an image with a loader up to that address first.  With ``outside``, the image's address range,
+    a third value: the most bytes that code outside it used below the stack pointer of the image's last instruction
+    before it, the pushed return address and the written red zone included."""
     window, paint = 65536, 0xA5
     libc = ctypes.CDLL(None, use_errno=True)
     libc.ptrace.restype = ctypes.c_long
@@ -559,20 +803,37 @@ def _trace(image):
     try:
         os.waitpid(child, 0)
         ptrace(0x4200, 0x40)  # SETOPTIONS: TRACEEXIT, so the memory is still there at the end
-        ptrace(12, registers)
-        first = lowest = registers[19]  # rsp
         memory = os.open(f"/proc/{child}/mem", os.O_RDWR)
         try:
+            if entry is not None:  # a breakpoint at the entry: the loader's own stack is not the program's
+                original = os.pread(memory, 1, entry)
+                os.pwrite(memory, b"\xcc", entry)
+                ptrace(7)  # CONT
+                os.waitpid(child, 0)
+                ptrace(12, registers)
+                registers[16] -= 1  # rip
+                ptrace(13, registers)
+                os.pwrite(memory, original, entry)
+            ptrace(12, registers)
+            first = lowest = inside = registers[19]  # rsp
+            calls = []  # per stretch of outside code: the image's stack pointer before it and the lowest one in it
             os.pwrite(memory, bytes([paint]) * window, first - window)
             while True:
                 ptrace(9)  # SINGLESTEP
                 _pid, status = os.waitpid(child, 0)
-                if status >> 16 == 6:  # PTRACE_EVENT_EXIT
+                if status >> 16 == 6 or os.WIFSTOPPED(status) and os.WSTOPSIG(status) == 4:  # exit, or a trap
                     break
                 if not os.WIFSTOPPED(status) or os.WSTOPSIG(status) != 5:
                     raise AssertionError(f"the run ended with wait status {status:#x}")
                 ptrace(12, registers)
                 lowest = min(lowest, registers[19])
+                if outside is not None:
+                    if outside[0] <= registers[16] < outside[1]:
+                        inside = registers[19]
+                    else:
+                        if not calls or calls[-1][0] != inside:
+                            calls.append([inside, inside])
+                        calls[-1][1] = min(calls[-1][1], registers[19])
             below = os.pread(memory, window, first - window)
         finally:
             os.close(memory)
@@ -580,7 +841,13 @@ def _trace(image):
         libc.ptrace(17, child, None, None)  # DETACH: SIGKILL alone does not leave an exit stop
         os.kill(child, 9)
         os.waitpid(child, 0)
-    return first - lowest, window - (len(below) - len(below.lstrip(bytes([paint]))))
+    written = window - (len(below) - len(below.lstrip(bytes([paint]))))
+    if outside is None:
+        return first - lowest, written
+    used = max((top - low for top, low in calls), default=0)
+    if written > first - lowest:  # written below every stack pointer of the run: the deepest call's red zone
+        used = max(used, written - max((first - top for top, _low in calls), default=0))
+    return first - lowest, written, used
 
 
 if __name__ == "__main__":
