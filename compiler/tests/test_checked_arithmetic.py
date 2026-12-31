@@ -126,10 +126,25 @@ def operands(width, rnd):
     return pairs
 
 
-def cases(target, rnd):
+def all_widths_x86_64():
+    """The x86-64 batch with the width functions and the dispatch of the AArch64 batch, which have every width.  Those
+    functions name no system call, so they are the same program."""
+    lines = (BATCHES / "conformance-x86_64.batch").read_text().split("\n")
+    other = (BATCHES / "conformance-aarch64.batch").read_text().split("\n")
+
+    def define(source, name):
+        start = source.index(f"define @{name}")
+        return start, source.index("end", start) + 1
+
+    start, end = define(lines, "dispatch")
+    block = [line for name in ("w33", "w63", "dispatch") for line in other[slice(*define(other, name))]]
+    return "\n".join(lines[:start] + block + lines[end:])
+
+
+def cases(target, rnd, widths=None):
     """(label, record, expected word) for the runs that end normally, and (label, record, reason) for each trap."""
     values, traps = [], []
-    widths = [(w, False) for w in WIDTHS[target]] + [(w, True) for w in FRAME_WIDTHS]
+    widths = [(w, False) for w in widths or WIDTHS[target]] + [(w, True) for w in FRAME_WIDTHS]
     for index, (width, frame) in enumerate(widths):
         pairs = operands(width, rnd)
         kinds = range(17) if frame or width not in SHAPE_WIDTHS else range(34)
@@ -377,13 +392,13 @@ class CheckedArithmeticTests(unittest.TestCase):
         self.directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.directory)
 
-    def build(self, target):
+    def build(self, target, batch=None, compiler=SEED):
         edited, snapshot = self.directory / "edited.xax", self.directory / "snapshot.xax"
         program = self.directory / target
-        for arguments in (("edit", HARNESS, BATCHES / f"conformance-{target}.batch", edited),
+        for arguments in (("edit", HARNESS, batch or BATCHES / f"conformance-{target}.batch", edited),
                           ("verify", edited, self.directory / "rejection"), ("resolve", edited, snapshot),
                           ("build", snapshot, program, self.directory / "provenance")):
-            subprocess.run([SEED, *arguments], check=True, capture_output=True)
+            subprocess.run([compiler, *arguments], check=True, capture_output=True)
         program.chmod(0o755)
         return str(program)
 
@@ -401,6 +416,21 @@ class CheckedArithmeticTests(unittest.TestCase):
     def test_x86_64(self):
         program = self.build("x86_64")
         values, traps = cases("x86_64", random.Random(349))
+        self.check_values([program], values)
+        for label, record, reason in traps:
+            self.assertEqual(trap_x86_64(program, record), (signal.SIGILL, reason), label)
+
+    def test_x86_64_all_widths(self):
+        """33 and 63 bits too, built by ``$XAXC`` (else the pinned seed)."""
+        batch = self.directory / "all-widths.batch"
+        batch.write_text(all_widths_x86_64(), newline="\n")
+        try:
+            program = self.build("x86_64", batch, os.environ.get("XAXC", SEED))
+        except subprocess.CalledProcessError:
+            if "XAXC" in os.environ:
+                raise
+            self.skipTest("NOT RUN: the pinned seed refuses 33 and 63 bits (NATIVE-AND-IMM32); set XAXC")
+        values, traps = cases("x86_64", random.Random(548), ALL_WIDTHS)
         self.check_values([program], values)
         for label, record, reason in traps:
             self.assertEqual(trap_x86_64(program, record), (signal.SIGILL, reason), label)
