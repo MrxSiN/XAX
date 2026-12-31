@@ -636,6 +636,11 @@ Unsafety is operation-local. A raw operation MUST enumerate waived obligations, 
 A waiver never removes unrelated typing, SSA, effect, resource, capability, or control obligations. Missing proof never silently becomes unchecked behavior.
 
 `pointer_address` (ADR-081) converts a pointer to `bits<N>`, N equal to the selected target's pointer width. It carries a mandatory provenance-exposure waiver attribute, requires live storage when the pointer has a local fact, and produces an integer with no provenance. Only `pointer_rebase` converts such an integer back into a dereferenceable pointer, and only inside a live view that already carries the provenance.
+`pointer_address` MUST NOT take a pointer whose type reaches a call-interface pointer, whatever its interface, or a
+lend-entry pointer (`XAX.MEMORY.ADDRESS_EXPOSE`, `MEMORY-ADDRESS-CODE-POINTER`, ADR-560): the pointer itself, or memory
+that holds one. A type reaches one through the elements of pointers, tuples, arrays and sums. The type of either states
+what the function takes; an integer states nothing. The address of any other foreign entry (`code-entry:...`) is made
+for foreign code and stays an operand, as does `ptr<opaque<function>>` and memory that holds either.
 
 `pointer_rebase` (operation 73, ADR-092) takes a view pointer with a local storage fact, a `bits<32|64>` address (the backend requires the target pointer width), and an extent attribute E. The result type MUST be in the view's address space, with the same element, no added permission, and alignment A no greater than the view's. The result carries the view's storage, lifetime, and alias class, and extent E (1 <= E <= view extent).
 
