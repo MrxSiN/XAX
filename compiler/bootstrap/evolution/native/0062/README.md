@@ -34,6 +34,13 @@ graph builder (not committed).
 | `view-call-field`, `-field-one`, `-group-field-one` | rejected with rule `HEAP-VIEW-CALL-BASE` |
 | `view-return-field-one` | rejected with rule `HEAP-VIEW-RETURN-WHOLE` |
 | `view-lend-record-element`, `-bits-element`, `-field-one`, `-offset-operand`, `-other-storage`, `-foreign-pointer`, `-two-entries-element` | rejected with rule `LEND-ENTRY-VIEW-LENT` |
+| `view-lend-use-direct`, `-edge`: the entry is handed to a callee (there also over a block edge) that lends its view | accepted (ADR-559) |
+| `view-lend-use-indirect-stack`, `-indirect-integers`, `-address`, `-aggregate`, `-sum`, `-return`, `-stored`: the entry is used by another operation, written to memory or returned (ADR-559); `-direct-unlent`: the callee that receives it lends no view | rejected with rule `LEND-ENTRY-VIEW-LENT` |
+| `view-lend-use-long-identity`, `-longest-identity`: the entry's type identity has 200 and 4093 bytes, and an aggregate holds the entry | rejected with rule `LEND-ENTRY-VIEW-LENT` |
+| `view-lend-use-identity-over-limit`: an identity of 16384 bytes, which the compiler does not read | rejected with rule `SER-ULEB-TERMINATED` |
+| `view-lend-use-group`: a recursion group member hands the entry on by `call.group_member` | rejected with rule `GROUP-CALL-MEMORY-VIEWS-ONLY` (ADR-125) |
+| `view-lend-operand-scalars`, `-forwarded-scalars`: a float and an opaque pointer stand beside the entry, in the function that has it or in a callee (ADR-559) | accepted |
+| `view-lend-operand-tuple`, `-nested`, `-array`, `-sum`, `-tuple-integers`, `-forwarded`, `-received`: an aggregate or sum stands beside the entry, also in a callee and as a parameter (ADR-559); `-record`: a pointer to another record that holds a link (ADR-558) | rejected with rule `LEND-ENTRY-VIEW-LENT` |
 
 ## JVM library methods (ADR-528)
 
