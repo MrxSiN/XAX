@@ -2,7 +2,7 @@
 
 `xax_closure.xax` is an XAX build request store. It writes an SBOM-like record of one artifact's semantic closure from
 what a build already leaves: the provenance record, the snapshot store it names and the artifact. It also lists what the
-declarations of that closure say they reach (the capability section).
+declarations of that closure say they reach (the capability section) and where secrets leave it (declassifications).
 
 ```text
 xaxc resolve xax_closure.xax tool.snapshot     # xax_closure_windows.xax with the Windows seed
@@ -20,12 +20,12 @@ xax_closure <snapshot> <artifact> <provenance> <out>
 
 `<out>` is opened only after every check passed; after a status 3 from writing it, it may be partial.
 
-## The record (`xax-closure-v2`)
+## The record (`xax-closure-v3`)
 
 ASCII lines, each ended by a newline, in this order. CIDs and identities are lowercase hexadecimal.
 
 ```text
-xax-closure-v2
+xax-closure-v3
 artifact blake3 <digest> bytes <length>
 snapshot <cid>
 request <cid>
@@ -37,7 +37,9 @@ producer <bytes in hexadecimal, or - when empty>
 objects <count>
 object <cid> <kind number>               one per object, in CID order; the three lines below follow their object
 import <cid> <abi> <library> <symbol>    after an object that is a `foreign-function-v1` declaration
+secret-release <cid>                     after the `import` line of a declaration that takes a secret pointer
 package <cid> <logical identity>         after a package object
+declassify <graph cid> <block> <node>    after a graph object, one per node that declassifies, in body order
 capabilities
 capability <cid> <domains>               one per `foreign-function-v1` declaration, in CID order
 indirect <cid> <domains>                 one per indirect call contract (kind 11), in the same CID order
@@ -69,6 +71,18 @@ and not implemented. What `build` itself refuses under a profile's `import:` gra
 this record does not read those grants. The host's own calls behind a `xax-host-v1` operation (for example `mmap` for `commit`) are the
 target's lowering and are not listed. Target operations (`target.op`) are not listed.
 
+## Declassifications
+
+A `declassify` line names an `int.zero_extend` that takes `secret<bits<N>>` to `bits<N>`: the block and the node within
+it, both counted from 0 in the body of that graph. A `secret-release` line names a `foreign-function-v1` declaration with
+an input that is a pointer to a secret type; `verify` admits such an operand only in the call that releases the memory
+([ADR-546](../../../XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)).
+The two kinds of line are every way a secret leaves XAX values in a verified program. A program that wants none of the
+first kind holds the profile `xax-no-declassify-v1` ([`XAX_SPEC.md` §4.9](../../../XAX_SPEC.md#49-secret-bits)).
+
+The tool reads each graph that references a secret type. It knows operations 1 to 95 and ends with status 1 on another
+one there, rather than skip it.
+
 ## What is checked
 
 Nothing is written unless all of these hold:
@@ -97,18 +111,30 @@ Limits: snapshot and artifact under 240 MiB, fewer than 2^20 objects, object rec
 byte helpers, BLAKE3 and file functions it calls by CID; it replaces that store's `main`. `capability.batch` is a second
 batch on the store `closure.batch` makes: it adds the capability section and writes the `v2` header. A scratch script
 assigned the `P` and `N` numbers and is not kept. Change the tool by a further batch on `xax_closure.xax`, then
-`xaxc verify`.
+`xaxc verify`. `declassify.batch` is the third batch: it adds the declassification lines and writes the `v3` header.
 `xax_closure_windows.xax` is `sh ../windows/generator/generate.sh xax_closure.xax xax_closure_windows.xax`.
 
 ```text
 xaxc edit ../evolution/request-tool/xax_request.xax closure.batch closure.xax
-xaxc edit closure.xax capability.batch xax_closure.xax
+xaxc edit closure.xax capability.batch capability.xax
+xaxc edit capability.xax declassify.batch xax_closure.xax
 ```
 
 ## Checked
 
 Linux x86-64 with the pinned seed, 2026-12-23. `compiler/tests/test_xax_closure_tool.py` checks the capability
-section of the tool's own build against the reference decoders; no test covers the rest of the record.
+section of the tool's own build against the reference decoders, and the declassification lines against programs whose
+declassifying nodes are known by construction; no test covers the rest of the record.
+
+Declassification lines (`v3`), 2026-12-31:
+
+- EXECUTED on x86-64 Linux: `declassify.batch` makes the committed store byte for byte from the store before it, with the
+  pinned seed; for programs with declassifications in one block, a later block, a recursion-group member, a block that
+  nothing reaches, the second result of a node and a byte read from secret storage, the `declassify` lines are exactly
+  those of the fixtures; a release of secret memory gives one `secret-release` line; a second run writes the same record.
+  The programs are built by a compiler that has the secret memory rules ([ADR-546](../../../XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)).
+- EXECUTED on Windows 11 x86-64: the Windows store is resolved and built by the Windows seed, and the built tool records
+  its own build with the `v3` header, the same record on a second run. No build with a secret was recorded on Windows.
 
 Capability section (`v2`):
 

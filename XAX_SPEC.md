@@ -570,6 +570,16 @@ A `heap.view` with a secret element takes a pointer that a `call.foreign` of the
 `int.zero_extend` between `bits<N>` and `secret<bits<N>>` of the same width is valid: public to secret conceals a value, secret to public declassifies it. Declassification is the only way from a secret value to a public one. A widening `int.zero_extend` or an `int.truncate` of a
 public value to a secret type is valid under the ordinary width rules and conceals too.
 
+**Listing and forbidding declassification.** A store that holds a `TARGET` object with no reference and the identity
+`xax-no-declassify-v1` is under the no-declassification profile. The [closure record](compiler/bootstrap/closure-tool/README.md)
+of a build lists every node that declassifies and every foreign declaration that takes a secret pointer, with or without
+the profile ([ADR-546](XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)).
+
+| Rule | Statement |
+|---|---|
+| `SECRET-DECLASS` | Under the profile, `int.zero_extend` MUST NOT take `secret<bits<N>>` to `bits<N>`, in any function. A releasing foreign call stays admitted. |
+| `SECRET-CARRIER` | A `TARGET` object whose identity begins with `xax-no-declassify` is exactly `xax-no-declassify-v1` with no reference; any other one rejects a store that holds a graph. |
+
 These are source rules. They make no statement about the instructions a backend emits, their timing or the data a processor keeps: no constant-time property is claimed. Nothing erases ended secret storage, registers or spill slots.
 
 ## 5. Memory, pointers, ownership, and resources
