@@ -469,11 +469,42 @@ these kinds is an ordinary resource. While it is on, `verify`, `resolve` and `bu
 - `CAP-RETURN`: each function and recursion-group member returns each capability type at least as many times as it takes
   it. A call contract and a `foreign-function-v1` declaration take and return each capability type equally often.
 
+While it is on they MUST also require that nothing reaches the operating system or the hardware without the capability
+for it:
+
+- `CAP-IMPORT`: for each class that a `foreign-function-v1` declaration needs, it takes a capability of that class, or
+  of kind `all`, with the rights below. The class of a Linux system call, a Linux startup read, an `xax-host-v1`
+  operation and the three named `kernel32.dll` imports is the one of
+  [ADR-535](XAX_DECISIONS.md#adr-535--a-profiles-import-grants-bound-what-build-accepts-issue-457-release-0062-2026-12-25).
+  Every other declaration needs `all`, whatever effects it states: C, COM and other imports, and a system call whose
+  number is not listed or is not a literal. An `xax-host-v1` `commit`, `reserve` or `free` needs `memory-map` besides
+  the class of its library. A function with a target operation takes an `all` capability.
+- `CAP-INDIRECT`: a function with `call.indirect` takes an `all` capability.
+- `CAP-UNSAFE`: a function that takes `effect<unsafe>`, or has an operation that waives a proof obligation
+  (`raw.load`), takes an `all` capability. Both are therefore visible in the signature.
+
+| Class of the need | Rights a capability of the class states |
+|---|---|
+| `filesystem` | read 1, write 2, create 4. `openat` whose template has literal flags with no `O_ACCMODE` bit, `O_CREAT` or `O_TRUNC` needs 1; every other call 7. |
+| `network` | connect 1, listen 2. `connect` needs 1; `accept`, `accept4`, `bind` and `listen` need 2; `socket` needs either; every other call 3. |
+| every other class | 1 |
+| `all` | 1; it covers every class. |
+
+A store that holds a build request is also refused unless:
+
+- `CAP-GRANT`: the profile of each request grants `import:<class>`, or `import:all`, for the class of every capability
+  type in the store.
+- `CAP-TARGET`: the request's target is Linux x86-64, Linux AArch64 or Windows x86-64 PE.
+
+`verify` of a store without a build request cannot decide these two; it takes the capability parameters as supplied, and
+nothing is built from such a store.
+
 A refusal is `XAX.CAPABILITY` with the rule above, or `CAP-CARRIER`, and names the refused object; a store that holds
-no function is declined instead, with no record, since it has no function at which to report. The capability
-parameters of a build entry, or of a package entry that no build request names, are taken as supplied. No rule requires
-a capability for a system call or a foreign declaration, so these rules alone give no permission guarantee about the
-operating system.
+no function is declined instead, with no record, since it has no function at which to report. Limits: a capability is a
+class with rights and is not tied to a directory, an address or a descriptor; a descriptor that the process inherits or
+receives is usable with `io`; the right to write files includes `/proc/self/mem`; a trap ends the process without a
+capability; declarations and foreign libraries stay trusted
+([`docs/TRUST_BOUNDARY.md`](docs/TRUST_BOUNDARY.md)).
 
 ### 4.6 Constants, zero, poison, and undefined values
 
