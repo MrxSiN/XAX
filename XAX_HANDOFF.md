@@ -6174,3 +6174,53 @@ steps still apply.
 - No new open issue since #568. BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
 - NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
   #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
+
+## Release 0062 paused: integer widths in review, three more packages reviewed, landing queue prepared — 2026-12-31, evening
+
+Work stopped at the owner's request. `release/0062` is at 0d19b6f5 and holds #581 and
+[#582](https://github.com/MrxSiN/XAX/pull/582) (a tool that lists the imports of every image kind; no driver change). The pinned seed is
+unchanged and nothing is rotated. This section replaces both tables of the section above; its rules, fixed numbers and the order of the
+release steps still apply.
+
+- Open: [#583](https://github.com/MrxSiN/XAX/pull/583) (ADR-548 second step, driver). Its gates were still running. The driver it commits is
+  the one that was tested: C2 = C3 (`afdaa133e619…`).
+- Base for the next driver step: the driver of #583 with that compiler. The next free ADR number is ADR-561.
+- Driver steps to land, in this order, one pull request each. Results are the workers' unless marked otherwise. Each batch is made and
+  tested again on the base of its turn, and its ADR evidence is written from that run:
+
+  | Step | State | Left |
+  |---|---|---|
+  | 1. `arith`, ADR-548 second step | Reviewed; #583 | Merge when both gates are green |
+  | 2. `codeaddr`, ADR-560 (4c86cd26, WIP) | Made on the driver of step 1 by the coordinator, EXECUTED: C2 = C3 (`fb961db2981a…`), the 15 listed test files pass after two expectations changed, 591 of 592 stores equal; the other one is still rejected, by another rule | Evidence row, land |
+  | 3. `bounds` 1b (306e68e0) | Reviewed; batch made on the driver of step 2 and verified | Build, tests, store comparison |
+  | 4. `threads` step 2, ADR-545 (9745317d) | Text reviewed; generator moved to the new base, not run to the end | Batch, build, tests, evidence row |
+  | 5. `secrets` step 2, ADR-546 (6f36e271) | Reviewed | Make again and land |
+  | 6. `contracts` B2, ADR-554 amendment 1 (88a2ff1f) | Reviewed | Make again and land |
+  | 7. `caps`, AArch64 (dc7af286 alone) | Reviewed | Make again and land |
+  | 8. `threads` step 3, read shares (761ee988) | Reviewed. C2 = C3 (`f4e768d374ed…`), 127 share cases pass on Linux and Windows x86-64, 592 stores equal | Make again after step 4 and land |
+  | 9. `secrets` step 3, constant-time profile (61214f2b) | Reviewed. C2 = C3 (`eecf78d8a9a1…`), traces equal over five inputs on x86-64 and on AArch64 under an emulator, both negative controls differ, 596 stores equal | Make again after step 5 and land |
+
+- Packages in work. Every branch is local, and what follows is unreviewed:
+
+  | Package | State | Next |
+  |---|---|---|
+  | `arith`, other targets | Not started | Operations 79 to 95 against every general target (row 4), then the gaps |
+  | `i568` (a2e1c7b1, WIP) | A new batch is made, not built | Build, tests, fuzz, replay of committed batches, store comparison, amendment of ADR-432 |
+  | `devices` (bead6623, WIP) | Board image, an actuator library and its test; the last log has 10 tests passing, under QEMU, an emulator | Compare records, evidence text, review |
+  | `contracts` B3 (f45d746a, WIP) | Contracts proved on all inputs (row 36, points 1 and 3): 21 proof tests and 71 contract tests pass | Store comparison, evidence, review; then points 2 and 4 |
+  | `links` (8efef072, WIP) | A batch that accepts a callee that lends a view it received, a compiler and new fixtures | C3, tests, store comparison, ADR text, review |
+  | `simd` (443ba5c2) | A probable cause for the declined vector programs is found and patched; not confirmed by a run | Build, vector tests, checker, store comparison; four batches in order |
+  | `bounds` step 2 (fddff44b, WIP) | Budget profile: batch and C1 made, test file written | C2 = C3, tests, review |
+  | `secrets` step 4 | Speculation: design decided, no code | The masking pass, listing test, cost |
+  | `threads` step 4 | Locks (row 7), then row 8: ordered, no code | Design, code |
+  | `protocols`, import sites | Row 22, second part: ordered, no commit | Sites from the snapshot, checked against the image's import list |
+  | `realtime` | Not touched | Waits for the board image of `devices` |
+
+- Rows of #358: the coordinator read the decision text and recorded runs of 16, 17 and 33 against ADR-544 and judges them met (not run
+  again). 26 waits for `contracts` B2. 4, 7, 8, 15, 22, 23, 24 and 36 are open.
+- The full ledger replay was not finished for `arith`: a replay from the 0061 record passed 501 of 501 entries, of which 475 rest on that
+  record. The full replay runs once for the release (ADR-433).
+- `test_full_selfhost_status` is still expected to fail until the rotation.
+- No new open issue since #568. BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
+- NOT RUN: full suite, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared runs for #299 and
+  #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
