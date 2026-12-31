@@ -1,5 +1,9 @@
-"""``xax.ipc.reservation`` (ADR-553): one declaration of a protocol's steps, run by both of its ends."""
+"""``xax.ipc.reservation`` (ADR-553): one declaration of a protocol's steps, run by both of its ends.
 
+The compiler is ``$XAXC``, else the pinned Linux seed.
+"""
+
+import os
 import platform
 import shutil
 import subprocess
@@ -12,7 +16,7 @@ from xax_compiler import Kind, StoreReader
 
 COMPILER = Path(__file__).resolve().parents[1]
 STDLIB = COMPILER / "stdlib"
-SEED = str(COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
+SEED = os.path.abspath(os.environ.get("XAXC") or COMPILER / "bootstrap" / "seed" / "xaxc-linux-x86_64")
 REQUEST = COMPILER / "bootstrap" / "evolution" / "request-tool" / "xax_request.xax"
 HARNESS = STDLIB / "xax.ipc.reservation.harness.xax"
 # A side's code: status of step 1 + 5 * step 2 + 25 * step 3 + 125 when a value is not the one the program expects.
