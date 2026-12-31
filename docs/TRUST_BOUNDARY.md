@@ -71,7 +71,10 @@ A foreign function that breaks one of these can break every XAX guarantee, as a 
 `xaxc build-report` (report version 5, [ADR-463](../XAX_DECISIONS.md#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11))
 lists every import site of an x86-64 image: the calling function's row and the CID of the `foreign-function-v1`
 object it calls. That object is the contract: its identity holds the ABI, library, symbol, typed interface and heap
-contracts. System calls and `xax-host-v1` calls are lowered inline and are not sites; APKs have no list yet.
+contracts. System calls and `xax-host-v1` calls are lowered inline and are not sites. For the imports of
+every other image kind, APKs and AArch64 images included,
+[`compiler/bootstrap/imports-tool`](../compiler/bootstrap/imports-tool/README.md) reads the finished image; it names
+what is imported, not the calling function or the contract.
 A declaration may also state its stack need ([ADR-547](../XAX_DECISIONS.md#adr-547--bounded-stack-a-foreign-declaration-states-its-stack-need-issue-352-release-0062-2026-12-26)): XAX does not check it against the foreign code.
 
 ## 5. Isolation mode
