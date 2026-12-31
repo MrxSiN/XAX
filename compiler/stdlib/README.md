@@ -366,6 +366,172 @@ power loss runs no disarm. A state is not tied to a descriptor, and `attach` may
 the package's declarations itself gets neither the states nor the limit. No actuator hardware has run it. The physical
 row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: there is no actuator target package.
 
+## `xax.fs.dir`
+
+Files under one open directory, for Linux x86-64 and AArch64 (the storage design of
+[ADR-544](../../XAX_DECISIONS.md), row 11 of the replacement matrix). Every export that reaches a file takes a
+capability value ([`XAX_SPEC.md` §4.5](../../XAX_SPEC.md), [ADR-550](../../XAX_DECISIONS.md)).
+
+A **directory** is a read-only 8 byte heap view that holds a descriptor. Only `open_root` and `open_sub` make one, each
+on memory that was never writable to the caller, and no function of the library takes a number and gives a directory.
+The verifier then refuses a number in its place, a store into it, a cast that adds the write right, other bytes beside
+its view, and a view or heap owner made from nothing. So code without a foreign declaration of its own reaches files
+only through directories that it was given or that it opened from one.
+
+`open_root` takes the filesystem capability with all rights (state 7) and the process capability: naming a new root is
+the program's own authority, which a directory does not include. So a holder of a directory and of filesystem rights,
+narrowed or not, but of no process capability, cannot open another root. A holder that narrows to the read right
+(state 1) by `resource.split` and `resource.transition` cannot `replace` or `remove`; nothing widens it.
+
+A name is one path component in a 4,096 byte view, ended by NUL within 256 bytes: not empty, not `.` or `..`, no `/`.
+Symbolic links are not followed. A refused name or length gives -4097 or -4098 and reaches no system call; a short read
+or write gives -4099; any other result above 2^63 - 1 is the negated `errno`.
+
+| Export | Takes besides the views it returns | Gives |
+|---|---|---|
+| `open_root` | path, filesystem (7), process, memory map | a directory, for any path the holder names |
+| `open_sub` | directory, name, filesystem (1), memory map | the directory `name` in it |
+| `status` | directory | its descriptor, or the negative result of the open (-100 is kept as -5) |
+| `close` | directory, io, memory map | the `close` result; the directory is gone |
+| `read` | directory, name, data, filesystem (1), io | the file's size, its bytes in the view; 4,096 bytes or more is refused |
+| `replace` | directory, names, data, count, filesystem (7), io | 0 after the steps below |
+| `remove` | directory, name, filesystem (7), io | 0 after `unlinkat` and a directory flush |
+
+An open always gives a directory, which must be closed; `status` says whether it works, and the operations on one that
+failed give `-EBADF`. `replace` takes both names in one view, the temporary name at offset 0 and the name at offset
+256, because the native backend passes at most four values each way.
+
+`replace` creates the temporary file (`O_EXCL`), writes, flushes, closes, renames it onto the name and flushes the
+directory. The name holds the old or the new content at every point. A stop before the rename leaves the temporary
+file, and the next `replace` with that name gives -17; `remove` clears it. A temporary name equal to the name is
+refused. The new file has mode `0600` (before the umask): the old file's mode and owner are not kept. A negative result
+of the last directory flush is returned although the name already holds the new content, which a power loss may then
+undo.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.fs.dir.harness.xax` | `xax.fs.dir.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `74124a08…`; verify accepts |
+| `xax.fs.dir.xax` | the harness's seven exports and the capability carrier, packaged by `xax_build.package` | harness | root `14cad5ac…`; verify accepts, under the capability rules |
+| (not committed) | `xax.fs.dir.aarch64.batch` | `74124a08…` | root `7658f937…`; the AArch64 harness |
+
+`tests/test_xax_fs_dir.py` checks, on Linux x86-64 and, where it says so, for AArch64 under qemu-user, an emulator:
+
+| Check | x86-64 | AArch64 (emulator) |
+|---|---|---|
+| the harness runs; `..`, `../x` and both links are refused | yes | yes |
+| `SIGKILL` at every system call stop: the file is the old or the new one; a left temporary file makes the next `replace` fail | yes, and in order | yes; no order, because the emulator makes a different number of calls in each run |
+| 15 names through `open_sub`: empty, `.`, `..`, `/`, absolute, inner and last `/`, 255 and 256 bytes, no NUL; `...`, `.x`, `..x` pass | yes | NOT RUN |
+| read of 0 to 5,000 bytes, `replace` of 4,096, 4,097 and 2^64 - 1 bytes | yes | NOT RUN |
+| built under the capability rules | yes; refused with `CAP-GRANT` without any one of the four import grants | yes, with all four |
+| a caller with the read right calls `open_root`, `replace` or `remove`, directly or after widening it | rejected | NOT RUN: no AArch64 library store |
+| a caller without the process capability makes one and calls `open_root` | rejected, `CAP-SOURCE` | NOT RUN: no AArch64 library store |
+| a made-up directory, six ways | rejected, or declined for the cast | NOT RUN: no AArch64 library store |
+
+Limits:
+
+- The confinement is for code with no foreign declaration of its own. A declaration, also the library's own `mmap` or
+  `openat` referenced directly, makes a writable view or opens any path its capability allows. So does another module
+  that hands out a writable view of 8 bytes and lets it be cast to read-only.
+- A holder of the filesystem capability with all rights and of the process capability can `open_root` any path. Do not
+  give a dependency both. `replace` and `remove` need all filesystem rights, because the rules give `openat` with
+  `O_CREAT`, `rename` and `unlink` all three (`XAX_SPEC.md` §4.5).
+- Resolution is one component for each call with `O_NOFOLLOW`, not `openat2`; a mount or a hard link inside the
+  directory is followed.
+- Each directory takes one page. An open whose allocation fails ends the process (NOT RUN).
+- The stop test ends the process; it does not show what a power loss leaves.
+- The packaged store is x86-64; AArch64 has the harness batch only. Windows has no version: a `kernel32.dll` or
+  `ntdll.dll` file import needs the capability `all` ([ADR-550](../../XAX_DECISIONS.md)), so a read right could not
+  narrow it.
+
+## `xax.net.tcp`
+
+TCP connections over IPv4 for Linux x86-64 and AArch64 (the network design of
+[ADR-544](../../XAX_DECISIONS.md), row 13 of the replacement matrix). Every export that opens, binds, connects or sends
+takes a capability value ([`XAX_SPEC.md` §4.5](../../XAX_SPEC.md), [ADR-550](../../XAX_DECISIONS.md)).
+
+Each object is a read-only heap view of its own size, so its type says what it is, and only the library makes one:
+
+| Object | View | Holds |
+|---|---|---|
+| connect endpoint | 16 bytes | one address and port |
+| listen endpoint | 24 bytes | one address and port to listen on |
+| connecting | 32 bytes | a socket and the address it will use |
+| listener | 40 bytes | a listening socket |
+| connection, open | 48 bytes | a connected socket |
+| connection, answered | 56 bytes | a socket, or a negative result in its place, and the result of the last call |
+
+A view is a linear resource (§5.7): each object is released exactly once, and an operation takes only the state it is
+for. These are distinct view types, not a contract-owned protocol of
+[ADR-508](../../XAX_DECISIONS.md): a resource value holds no data, so the socket and the result would stay in a view
+beside it, and the step of one connection could be taken with the view of another.
+
+**A lost peer must be handled.** `connect_finish`, `accept`, `send` and `receive` give an **answered** connection,
+which cannot send or receive. Only two exports leave that state: `close_answered`, and `proceed`, which gives the open
+connection when the recorded result is not negative and **traps** otherwise. `status` reads the result without leaving
+the state. A program that does not look at a loss therefore cannot go on past it. `proceed` takes no result from the
+caller, so no false result can be passed to it. Each change of state takes a new one page block and releases the old
+one: one `mmap` and one `munmap` (their cost is NOT MEASURED).
+
+| Export | Takes besides the views it returns | Gives |
+|---|---|---|
+| `connect_endpoint` | address, port, network (3), process, memory map | a connect endpoint |
+| `listen_endpoint` | address, port, network (3), process, memory map | a listen endpoint |
+| `drop_connect_endpoint`, `drop_listen_endpoint` | the endpoint, memory map | the endpoint is gone |
+| `listen` | listen endpoint, network (2), io, memory map | a listener |
+| `listener_status` | listener | its descriptor, or the negative result that took its place |
+| `accept` | listener, network (2), memory map | an answered connection |
+| `close_listener` | listener, io, memory map | the `close` result; the listener is gone |
+| `connect_start` | connect endpoint, network (1), memory map | a connecting value |
+| `connect_finish` | connecting value, network (1), io, memory map | an answered connection; the connecting value is gone |
+| `abandon` | connecting value, io, memory map | the connecting value is gone |
+| `send` | open connection, data, count, network (3), memory map | an answered connection: 0 when all `count` bytes were taken |
+| `receive` | open connection, data, io, memory map | an answered connection: the number of bytes read, which are in the view |
+| `status` | answered connection | the recorded result |
+| `proceed` | answered connection, memory map | the open connection, or a trap |
+| `close`, `close_answered` | open or answered connection, io, memory map | the `close` result; the connection is gone |
+
+Naming a new address is the program's own authority: `connect_endpoint` and `listen_endpoint` take both network rights
+and the process capability. A holder of an endpoint and of one right reaches that address and no other: it cannot make
+an endpoint, and nothing widens its right. `send` needs both network rights, because the rules give `sendto` both
+(§4.5); without the process capability that holder still names no address. An address is the 32 bit number whose high
+byte is the first byte on the wire, so 127.0.0.1 is `0x7F000001`.
+
+The recorded result of `send` and `receive` is -4100 when the peer has closed or reset the connection, and `send` uses
+`MSG_NOSIGNAL`, so no signal ends the process. Other results above 2^63 - 1 are the negated `errno`; `send` also gives
+-4098 for more than 4,096 bytes and -4099 for a short write. `proceed` traps on each of these.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.net.tcp.harness.xax` | `xax.net.tcp.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | root `38260caf…`; verify accepts |
+| `xax.net.tcp.xax` | the harness's seventeen exports and the capability carrier, packaged by `xax_build.package` | harness | root `4881d343…`; verify accepts, under the capability rules |
+| (not committed) | `xax.net.tcp.aarch64.batch` | `38260caf…` | root `6cd2ad1b…`; the AArch64 harness |
+
+The harness reads two ports from standard input, runs over loopback in one process and exits with the number of the
+first check that failed; a `proceed` past a failed result traps. `tests/test_xax_net_tcp.py` checks, on Linux x86-64 and for AArch64 under qemu-user, an
+emulator:
+
+| Check | x86-64 | AArch64 (emulator) |
+|---|---|---|
+| the harness: connect, accept, bytes both ways, refused connection, orderly end, reset, abandon | yes | yes |
+| a program that looks at no result: goes on when the peer sent a byte, traps when the peer only closed | yes | NOT RUN |
+| a port already taken: the harness traps | yes | NOT RUN |
+| built under the capability rules | yes; refused with `CAP-GRANT` without any one of the four import grants | yes, with all four |
+| a holder of one connect endpoint and the connect right connects and closes | accepted | NOT RUN: no AArch64 library store |
+| ten programs: a new endpoint with a narrowed, a widened and narrowed, or no process capability; a changed address; a listen endpoint to connect; send while connecting; send while answered; use after close; never closed; other bytes beside an endpoint | rejected | NOT RUN: no AArch64 library store |
+
+Limits:
+
+- The confinement is for code with no foreign declaration of its own. A declaration connects anywhere its capability
+  allows, and another module that hands out a writable view of an object's size, which can be cast to read-only, forges
+  that object.
+- A holder of both network rights and of the process capability can name any address. Do not give a dependency both.
+- `connect`, `accept` and `receive` block without a time limit: a peer that stays silent is not reported as lost.
+- IPv4 and TCP only. `listen` sets no `SO_REUSEADDR`, so a restart may give -98 for a while.
+- Each object takes one page. An open whose allocation fails ends the process (NOT RUN).
+- The packaged store is x86-64; AArch64 has the harness batch only. Windows has no version.
+- The listening `socket` call names protocol 6 and the connecting one 0, which is the same protocol: the native AArch64
+  backend declines two foreign declarations with one symbol name and different signatures.
+
 ## `xax.gpu.launch`
 
 The host side of one Vulkan compute dispatch (the GPU subset of

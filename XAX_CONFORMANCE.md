@@ -192,6 +192,15 @@ The suite MUST include positive/negative vectors for:
 - capability values under `xax-capabilities-v1`: each way to make, widen, drop or hand out one is refused, and so is
   a foreign declaration, indirect call, unsafe function, target operation or build without the capability or grant
   that it needs (ADR-550);
+- the storage library `xax.fs.dir` (ADR-544, ADR-550): a name that leaves the directory is refused; a number, or a
+  view that no open made, is refused where a directory belongs; a caller without the process capability cannot open a
+  root; a caller with the read right cannot call `replace` or `remove`, nor widen the right; a kill at any system call of `replace` leaves the old or the new
+  content (`compiler/tests/test_xax_fs_dir.py`);
+- the network library `xax.net.tcp` (ADR-544, ADR-550): a caller without the process capability, or with one network
+  right, cannot name a new address; a changed address, the wrong state, use after close and an unclosed object are
+  refused; a closed or reset peer is a result and raises no signal; a connection with a result cannot send or receive
+  until `proceed`, which traps on a negative result; loopback only
+  (`compiler/tests/test_xax_net_tcp.py`);
 - secret memory: each operation that is given a secret pointer other than the listed ones rejects; an allocator pointer
   under a secret heap view has no other use; a store with a secret type has no initialization waiver; in such a store, storage passed to foreign code is written
   first: an unwritten or partly written public stack block rejects on every way to foreign code, and so does an
