@@ -1802,23 +1802,31 @@ func (r *reader) buildBody() {
 		r.boolean()
 	case 8: // behavioural obligation (ADR-554): subject, precondition, postcondition, parameter ranges, scope
 		r.ref(3)
-		var post uint64
+		var pre, post uint64
 		for i := 0; i < 2; i++ {
-			if post = r.within(0, 1, "predicate count"); post == 1 {
+			pre, post = post, r.within(0, 1, "predicate count")
+			if post == 1 {
 				r.ref(3)
 			}
 		}
-		next := uint64(0)
+		next, at, points := uint64(0), uint64(0), true
 		ranges := r.each(func() {
-			next = r.within(next, 65535, "range parameter") + 1
-			if low := r.n(); low > r.n() {
+			param := r.within(next, 65535, "range parameter")
+			next = param + 1
+			low, high := r.n(), r.n()
+			if low > high {
 				r.fail("empty range")
 			}
+			points = points && low == high && param == at
+			at++
 		})
 		if post == 0 && ranges == 0 {
 			r.fail("obligation requires nothing")
 		}
-		r.within(1, 1, "scope")
+		// scope 2 is an evaluation: the ranges state the arguments, and there is no precondition
+		if r.within(1, 2, "scope") == 2 && (pre != 0 || post != 1 || !points) {
+			r.fail("evaluation without its arguments")
+		}
 	case 9: // contract profile (ADR-554): a profile, the evaluation limits, every reference an obligation, in order
 		profile()
 		r.within(1, ^uint64(0), "evaluation steps")
