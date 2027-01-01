@@ -226,7 +226,7 @@ def careless(port) -> bytes:
 
 REFUSED = {"narrowed": b"CALL", "widened": b"CAP-NARROW", "no-process": b"RESOURCE-ACQUIRE-ALLOWED",
            "change-address": b"MEMORY-WRITE-PERMISSION", "listen-endpoint-to-connect": b"CALL",
-           "send-while-connecting": b"CALL", "send-while-answered": b"CALL", "use-after-close": b"HEAP-VIEW-CALL-OWNER",
+           "send-while-connecting": b"CALL", "send-while-answered": b"CALL", "use-after-close": b"THREAD-SHARE-RELEASE",
            "never-closed": b"RESOURCE-LINEAR-CONTINUATION", "own-address": b"HEAP-VIEW-CALL-BASE"}
 
 

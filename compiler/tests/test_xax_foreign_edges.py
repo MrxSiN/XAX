@@ -58,11 +58,11 @@ class ForeignEdgeRejections(unittest.TestCase):
         (here and test_xax_foreign_boundary_verdicts), native/0062 entry-* (test_entry_signatures), CAP-IMPORT."""
         text = (COMPILER.parent / "docs/TRUST_BOUNDARY.md").read_text(encoding="utf-8")
         rows = [line.split("|")[1:-1] for line in text.split("## 2. Edges")[1].split("## 3.")[0].splitlines() if line.startswith("| ")]
-        edges = {row[0].strip(): row[-1] for row in rows[1:] if "not a foreign edge" not in row[-1]}
-        self.assertEqual(len(edges), 8)
+        edges = {row[0].strip(): (row[1], row[-1]) for row in rows[1:] if "not a foreign edge" not in row[-1]}
+        self.assertEqual(len(edges), 9)
         roots = {"declared_rejections/": "tests/fixtures/declared_rejections", "native/0060/": "bootstrap/evolution/native/0060",
                  "native/0062/": "bootstrap/evolution/native/0062", "foreign_edges/": "tests/fixtures/foreign_edges"}
-        for edge, cell in edges.items():
+        for edge, (checks, cell) in edges.items():
             with self.subTest(edge=edge):
                 found, directory = 0, None
                 for name in re.findall(r"`([^`]+)`|\b([a-z]\d{3}(?:-[a-z]\d{3})?|[a-z]+-\*)", cell):
@@ -70,8 +70,10 @@ class ForeignEdgeRejections(unittest.TestCase):
                     root = next((key for key in roots if name.startswith(key)), None)
                     if root:
                         directory, name = COMPILER / roots[root], name[len(root):]
-                    if name.startswith("test_"):
-                        self.assertIn("CAP-IMPORT", (COMPILER / "tests" / name).read_text(encoding="utf-8"))
+                    if name.startswith("test_"):  # a test file expects a record code that the row names
+                        codes = re.findall(r"`((?:CAP|BOARD|RESOURCE)-[A-Z-]+)`", checks + cell)
+                        source = (COMPILER / "tests" / name).read_text(encoding="utf-8")
+                        self.assertTrue(any(code in source for code in codes), (name, codes))
                         found += 1
                     elif directory and name and name != "CAP-IMPORT" and not name[0].isupper():
                         first, _, last = name.partition("-")

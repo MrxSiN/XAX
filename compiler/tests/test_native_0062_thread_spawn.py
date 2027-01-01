@@ -77,6 +77,7 @@ class Program:
             self.alloc, self.exit = self.api.mmap_anonymous, self.api.exit_group
         self.extra = []
         self.more = ()  # the types of further spawn operands
+        self.members = []  # further module members: functions that nothing calls
         self.ends = []  # storage that such an operand needed, ended at the end of main
 
     def keep(self, *objects):
@@ -521,7 +522,7 @@ class Program:
         """The build request: what ``verify``, ``resolve`` and ``build`` take."""
         entry, objects = self.harness()
         with mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
-            carriers = (BOUNDED_STACK,) if self.breach == "bounded_stack" else ()
+            carriers = (*((BOUNDED_STACK,) if self.breach == "bounded_stack" else ()), *self.members)
             module = object_with_refs(Kind.MODULE, (entry, *carriers))
             app = xax_build.package(b"app", (module,), build_entries=((b"image", entry),))
             profile = xax_build.build_profile()
