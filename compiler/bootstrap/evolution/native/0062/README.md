@@ -208,3 +208,21 @@ from 4 KiB to 9 MiB and recomputes the digest and the signature.
 EXECUTED 2026-12-27, Linux x86-64: a compiler of the ledger before this entry fails the test at 4 of the 6 sizes; the
 compiler built from the changed driver passes at all of them, and C2 = C3.
 `verify` gives the same exit status and record for the 568 committed stores as before. NOT RUN: Windows, and the install on a phone.
+
+## AArch64 Linux: one symbol name declared with two signatures (issue #457)
+
+The native AArch64 Linux emitter declined (exit 2) a program with two declaration objects of one library and symbol
+name; the pinned seed does too. A C import now has one symbol and one thunk for all its declarations. A system call
+declaration is checked and lowered for itself, and its thunk is dropped when an earlier one has the same bytes, so a
+declaration with the allocator contract and one without it keep their own.
+
+[`test_native_0062_two_declarations.py`](../../../../tests/test_native_0062_two_declarations.py) runs system calls by one,
+two and three declarations on AArch64 under qemu-user, an emulator, and on x86-64, and both allocator forms of `mmap`.
+The AArch64 images of the `write` programs and of the C import program are compared with the reference's. The C import
+program is not run on AArch64: the build machine has no AArch64 glibc.
+
+EXECUTED 2026-12-31, Linux x86-64: the test fails with the compiler of the ledger before this change and passes with the
+compiler built from the changed driver, for which C2 = C3. `verify` gives the same exit status and record for the 596
+committed stores as before, and 8 AArch64 images that both compilers build are byte-identical. The `xax.net.tcp` AArch64
+harness with protocol 0 for both `socket` calls is declined by the old compiler and runs under qemu-user, an emulator,
+with the new one. NOT RUN: AArch64 hardware, C imports on AArch64 (no glibc sysroot), Windows.
