@@ -6266,3 +6266,42 @@ rotated. This section replaces both tables of the section above; its rules, fixe
 - No new open issue since #568 (checked 2026-12-31). BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
 - NOT RUN: full suite, full ledger replay, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared
   runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and all later driver changes. The table in #358 is not updated.
+
+## Release 0062 paused: compile-time evaluation and AArch64 symbol thunks landed, two pull requests open, vector operations first — 2027-01-01, morning
+
+Work stopped at the owner's request. `release/0062` is at 54a2872b and holds #588 to #591. The pinned seed is unchanged and nothing is
+rotated. This section replaces both tables of the section above; its rules, fixed numbers and the order of the release steps still apply.
+
+- Merged since the section above, each with both gates green: #588 (ADR-546, second step), #589 (handoff),
+  [#590](https://github.com/MrxSiN/XAX/pull/590) (ADR-554, amendment 1) and [#591](https://github.com/MrxSiN/XAX/pull/591) (AArch64: one
+  symbol declared with two signatures).
+- Open, tested, gates were still running:
+  [#592](https://github.com/MrxSiN/XAX/pull/592) (call sites of every image, no driver change) and
+  [#593](https://github.com/MrxSiN/XAX/pull/593) (ADR-548, third step, driver; C2 = C3 `1502a224b49b…`, 616 stores equal).
+- Base for package batches: the driver of #591, compiler `6dd1869f3d40…`; after #593 the driver of #593. The next free ADR number is ADR-561.
+- The owner's instructions for the next session: at most three workers at once, and the integer vector operations (#551, ADR-557) first.
+- `threads` step 3 did not land. Its store comparison found that it refuses `xax.fs.dir`, `xax.net.tcp` and their two harnesses, which
+  the base accepts: the rule on releases through a read pointer also covered stores without a thread. It is being corrected; `secrets`
+  step 3, which passed every check on top of it, is made again afterwards.
+
+Packages. Every branch is local. Results are the workers', EXECUTED on the driver of #588 and not reviewed, unless marked otherwise:
+
+| Package | State | Next |
+|---|---|---|
+| `simd` (2bc88eff, WIP) | The moved anchor is fixed; the four batches have a new order (driver, leaf, verify, admit); the first is made | The other three, the cause of the declined vector programs (not confirmed), build, tests, both walks of the closure tool, store comparison |
+| `bounds` step 2 (bc853a6c, WIP) | Budget profile ready: C1 = C2 = C3 (`8dba18b9da66…`), 40 tests and the related files pass, 617 stores equal | Review, make again on the base, land |
+| `threads` step 3 (9cbeb309, WIP) | Corrected batch and compiler made | C3, tests, comparison of every store, land; then `secrets` step 3; then locks (design accepted with four conditions) and row 8 |
+| `links` (811cb013, WIP) | C1 = C2 (`3e4f32a8dca5…`), 2512 stores compared without a difference | Evidence, review for programs accepted wrongly, land |
+| `contracts` B3 (240c364d, WIP) | On the driver of #590: C2 = C3 (`b7511ed8cb62…`), 31 proof tests and the related files pass, one of four parts of the store comparison done. The record that differed is explained by ADR-560 | The other three parts, evidence, review; then points 2 and 4 of row 36 (design in the notes) |
+| `devices` (98b6c3b0, WIP) | Board image: 12 tests pass under QEMU, an emulator; 583 of 617 lines of the store comparison, all equal; one failure in `test_xax_selfhost_general_build.py` | Cause of the failure, the rest of the comparison, evidence, review |
+| `i568` (22d1639b, WIP) | C2 = C3 (`38794a5fec3e…`); 18 of 19 new tests pass | The last case, existing edit tests, fuzz, replay, store comparison |
+| `arith` step 2 | Only reading begun | JVM, AArch64 raw images, x86-64 load images, Android |
+| `secrets` step 4 (5eddbc3a, WIP) | x86-64 batch and C2 made; its listing test has 58 failures | Cause, the rest of the backends |
+| `realtime` | Not begun; its first merge was undone | Time contract, loop bounds, interrupt entry, cycle estimate, board program |
+
+- Rows of #358: the coordinator judges 26 met by #590. 16, 17 and 33 as before. 22 is judged met when #592 is merged. 4, 7, 8, 9, 15, 23, 24
+  and 36 are open. The table in #358 is not updated.
+- `test_full_selfhost_status` is still expected to fail until the rotation.
+- No new open issue since #568 (checked 2027-01-01). BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
+- NOT RUN: full suite, full ledger replay, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared
+  runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and all later driver changes.
