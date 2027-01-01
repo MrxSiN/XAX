@@ -184,7 +184,7 @@ class ClosureToolTests(unittest.TestCase):
         self.assertFalse([line for line in lines if line.startswith(("declassify ", "secret-release "))])
         expected = capability_lines(StoreReader(snapshot.read_bytes()))
         self.assertTrue(expected)
-        self.assertEqual(lines[lines.index("capabilities") + 1:-2], expected)
+        self.assertEqual(lines[lines.index("capabilities") + 1:lines.index("sites")], expected)
 
 
 if __name__ == "__main__":
