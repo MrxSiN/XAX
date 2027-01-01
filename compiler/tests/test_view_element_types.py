@@ -22,6 +22,9 @@ RETURN = b"HEAP-VIEW-RETURN-WHOLE"
 LEND = b"LEND-ENTRY-VIEW-LENT"
 LENGTH = b"SER-ULEB-TERMINATED"
 GROUP = b"GROUP-CALL-MEMORY-VIEWS-ONLY"
+LINEAR = b"MEMORY-EFFECT-LINEAR"
+OWNER = b"HEAP-VIEW-CALL-OWNER"
+CONTRACT = b"FOREIGN-CALL-CONTRACT"
 REJECTED = {
     "view-call-field": BASE,
     "view-call-field-one": BASE,
@@ -55,6 +58,29 @@ REJECTED = {
     "view-lend-operand-forwarded": LEND,
     "view-lend-operand-received": LEND,
     "view-lend-operand-record": LEND,
+    # a function lends a view it received, and no graph names the entry's types (ADR-559, amended)
+    "view-lend-received-element": LEND,
+    "view-lend-received-extent": LEND,
+    "view-lend-received-extent-smaller": LEND,
+    "view-lend-received-offset": LEND,
+    "view-lend-received-own-storage": LEND,
+    "view-lend-received-two-views": LEND,
+    "view-lend-received-two-elements": LEND,
+    "view-lend-received-absent-types": LEND,  # the store does not hold them
+    "view-lend-received-longer-identity": LEND,  # one byte more than a lend entry's identity
+    "view-lend-received-no-view": LEND,  # the function receives the entry and no view
+    "view-lend-received-not-a-pointer": LEND,  # the identity names a type that is no pointer
+    "view-lend-received-group-element": LEND,
+    "view-lend-received-group-extent": LEND,
+    "view-lend-received-tuple": LEND,
+    "view-lend-received-crossed": LEND,  # one view's pointer, the other's memory
+    "view-lend-received-merged": LEND,  # the pointer comes from either view over block arguments
+    "view-lend-received-stale-load": LINEAR,
+    "view-lend-received-stale-lend": LINEAR,
+    "view-lend-received-moved": LINEAR,
+    "view-lend-received-aliased": OWNER,
+    "view-lend-received-slice": BASE,
+    "view-lend-received-readonly": CONTRACT,
 }
 # each is a program that exits 0
 ACCEPTED = (
@@ -74,6 +100,14 @@ ACCEPTED = (
     "view-lend-use-edge",
     "view-lend-operand-scalars",
     "view-lend-operand-forwarded-scalars",
+    "view-lend-received",
+    "view-lend-received-edge",
+    "view-lend-received-forwarded",
+    "view-lend-received-two-entries",
+    "view-lend-received-twice",
+    "view-lend-received-own-entry",
+    "view-lend-received-group",
+    "view-lend-received-each-view",
 )
 
 
