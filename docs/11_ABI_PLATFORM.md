@@ -933,7 +933,7 @@ LP64 integer calling convention: arguments in a0–a7, one result in a0, `ra` fo
 
 ## 22. Linux AArch64 slice (`aarch64-linux-elf-*-v1`, ADR-123, 2026-10-03)
 
-Syscalls: `linux-aarch64-syscall-v1`, the §19 template identity with asm-generic numbers, `x0..x5` arguments and `x8` number, reached through one compiler-generated thunk per declaration (operands staged in `x9..x14`). C imports: `aapcs64-linux-c`, AAPCS64 register arguments, through `/lib/ld-linux-aarch64.so.1` on the dynexec profile only. The process entry is reached from an 8-byte stub that traps if the entry returns.
+Syscalls: `linux-aarch64-syscall-v1`, the §19 template identity with asm-generic numbers, `x0..x5` arguments and `x8` number, reached through a compiler-generated thunk for each referenced name (operands staged in `x9..x14`). Declarations of one name share it when the thunks are equal; one with the allocator contract and one without it have their own. A C symbol has one import and one thunk for all its declarations. C imports: `aapcs64-linux-c`, AAPCS64 register arguments, through `/lib/ld-linux-aarch64.so.1` on the dynexec profile only. The process entry is reached from an 8-byte stub that traps if the entry returns.
 
 ## 23. SPIR-V compute slice (`spirv-compute-v1`, ADR-124, 2026-10-03)
 

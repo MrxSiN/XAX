@@ -530,8 +530,8 @@ Limits:
 - IPv4 and TCP only. `listen` sets no `SO_REUSEADDR`, so a restart may give -98 for a while.
 - Each object takes one page. An open whose allocation fails ends the process (NOT RUN).
 - The packaged store is x86-64; AArch64 has the harness batch only. Windows has no version.
-- The listening `socket` call names protocol 6 and the connecting one 0, which is the same protocol: the native AArch64
-  backend declines two foreign declarations with one symbol name and different signatures.
+- The listening `socket` call names protocol 6 and the connecting one 0, which is the same protocol. The committed store
+  was made while the native AArch64 backend declined two declarations of one symbol name with different signatures.
 
 ## `xax.gpu.launch`
 
