@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 import tempfile
 import unittest
@@ -50,6 +51,38 @@ class ForeignEdgeRejections(unittest.TestCase):
                     self.assertEqual(status, 0)
                     self.assertEqual(made.read_bytes(), (FIXTURES / f"{name}.xax").read_bytes())
                     self.assertEqual(self.rule(made, record), rule)
+
+    def test_the_fixtures_that_the_trust_boundary_names(self):
+        """Row 22: each edge of the table in docs/TRUST_BOUNDARY.md names rejection fixtures, and every name is a file
+        that a test runs: declared_rejections (test_xax_selfhost_verify_exact), foreign_edges (here), native/0060
+        (here and test_xax_foreign_boundary_verdicts), native/0062 entry-* (test_entry_signatures), CAP-IMPORT."""
+        text = (COMPILER.parent / "docs/TRUST_BOUNDARY.md").read_text(encoding="utf-8")
+        rows = [line.split("|")[1:-1] for line in text.split("## 2. Edges")[1].split("## 3.")[0].splitlines() if line.startswith("| ")]
+        edges = {row[0].strip(): row[-1] for row in rows[1:] if "not a foreign edge" not in row[-1]}
+        self.assertEqual(len(edges), 8)
+        roots = {"declared_rejections/": "tests/fixtures/declared_rejections", "native/0060/": "bootstrap/evolution/native/0060",
+                 "native/0062/": "bootstrap/evolution/native/0062", "foreign_edges/": "tests/fixtures/foreign_edges"}
+        for edge, cell in edges.items():
+            with self.subTest(edge=edge):
+                found, directory = 0, None
+                for name in re.findall(r"`([^`]+)`|\b([a-z]\d{3}(?:-[a-z]\d{3})?|[a-z]+-\*)", cell):
+                    name = name[0] or name[1]
+                    root = next((key for key in roots if name.startswith(key)), None)
+                    if root:
+                        directory, name = COMPILER / roots[root], name[len(root):]
+                    if name.startswith("test_"):
+                        self.assertIn("CAP-IMPORT", (COMPILER / "tests" / name).read_text(encoding="utf-8"))
+                        found += 1
+                    elif directory and name and name != "CAP-IMPORT" and not name[0].isupper():
+                        first, _, last = name.partition("-")
+                        span = [name]
+                        if re.fullmatch(r"[a-z]\d{3}", first) and re.fullmatch(r"[a-z]\d{3}", last):
+                            span = [f"{first[0]}{number:03}" for number in range(int(first[1:]), int(last[1:]) + 1)]
+                        for item in span:
+                            pattern = item if "*" in item else item + ("_*" if re.fullmatch(r"[a-z]\d{3}", item) else "")
+                            self.assertTrue(list(directory.glob(pattern + ".xax")), f"{edge}: {item}")
+                            found += 1
+                self.assertTrue(found, edge)
 
     def test_an_abi_the_compiler_does_not_admit(self):
         with tempfile.TemporaryDirectory() as directory:

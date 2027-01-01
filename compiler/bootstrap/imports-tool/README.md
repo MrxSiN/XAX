@@ -1,7 +1,7 @@
 # The import list of an image as an XAX program
 
 A part of row 22 of [#358](https://github.com/MrxSiN/XAX/issues/358): the names that each image kind imports. The call sites
-are listed for x86-64 images only (Limits).
+are in the sites section of [`../closure-tool`](../closure-tool/README.md).
 `xax_imports.xax` is an XAX build request store for `x86_64-linux-elf-dynexec-v1`. It reads the finished image, not
 the snapshot it was built from. `imports.batch` makes it from `../evolution/request-tool/xax_request.xax`
 (`xaxc edit <request store> imports.batch xax_imports.xax`).
@@ -39,12 +39,14 @@ A browser page is read through the one module it holds in base64. A static ELF f
 | Windows PE executable and DLL | import table | `build-report`, per call site ([ADR-463](../../../XAX_DECISIONS.md#adr-463--the-size-report-lists-every-import-site-with-its-foreign-contract-issue-355-release-0055-2026-12-11)) |
 | SPIR-V, raw x86-64, AArch64 and RISC-V code | no import table | the build refuses a foreign call; this tool refuses the file |
 
-XAX writes no x86-64 shared object. The accelerator profiles without a native lowering write no image.
+XAX writes no x86-64 shared object. The accelerator profiles without a native lowering write no image, and `xaxc build`
+declines the x86-64 views profiles, which the bootstrap reference alone compiles.
 
 ## Limits
 
-- The list says what an image imports, not which XAX function calls it or under which contract. `build-report` gives
-  that for x86-64 ELF and PE only.
+- The list says what an image imports, not which XAX function calls it or under which contract. The
+  [closure tool](../closure-tool/README.md) gives that from the snapshot, and `build-report` from an x86-64 ELF or PE
+  build.
 - A DEX and a class file are read alone: a member that another DEX or class of the same archive defines is listed.
   References to a type alone (a superclass, an interface, `instanceof`) are not listed. DEX lines carry no prototype.
 - Input of 4 bytes to 64 MiB, output up to 8 MiB. ZIP entries must be stored, with no comment and no nested archive; a

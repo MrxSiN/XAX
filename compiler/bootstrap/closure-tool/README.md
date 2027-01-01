@@ -1,8 +1,9 @@
-# The closure record of an artifact, as an XAX program (ADR-494 and ADR-507, issues #354 and #457)
+# The closure record of an artifact, as an XAX program (ADR-494, ADR-507 and ADR-463; issues #354, #457 and #358)
 
 `xax_closure.xax` is an XAX build request store. It writes an SBOM-like record of one artifact's semantic closure from
 what a build already leaves: the provenance record, the snapshot store it names and the artifact. It also lists what the
-declarations of that closure say they reach (the capability section) and where secrets leave it (declassifications).
+declarations of that closure say they reach (the capability section), where secrets leave it (declassifications)
+and which function calls each foreign contract (the sites section).
 
 ```text
 xaxc resolve xax_closure.xax tool.snapshot     # xax_closure_windows.xax with the Windows seed
@@ -15,12 +16,17 @@ xax_closure <snapshot> <artifact> <provenance> <out>
 | Status | Meaning |
 |---|---|
 | 0 | the record was written |
-| 1 | rejected: nothing is written (see "What is checked") |
+| 1 | rejected: nothing is written, or the sites section is cut short (see "What is checked") |
 | 3 | not four arguments, a file that cannot be read or written, or an input of 240 MiB or more |
 
-`<out>` is opened only after every check passed; after a status 3 from writing it, it may be partial.
+`<out>` is opened only after every check of the record passed. A graph that the sites walk cannot read ends with
+status 1 after `<out>` was opened: use the record only after status 0. After a status 3 from writing it, it may be
+partial.
 
 ## The record (`xax-closure-v3`)
+
+`v3` is new in release 0062 and no release has shipped it, so it carries both the declassification lines and the sites
+section and there is no `v4`: a reader can hold no `v3` record of a released tool without them.
 
 ASCII lines, each ended by a newline, in this order. CIDs and identities are lowercase hexadecimal.
 
@@ -43,6 +49,9 @@ declassify <graph cid> <block> <node>    after a graph object, one per node that
 capabilities
 capability <cid> <domains>               one per `foreign-function-v1` declaration, in CID order
 indirect <cid> <domains>                 one per indirect call contract (kind 11), in the same CID order
+sites
+site <caller cid> <cid> <abi> <library> <symbol>      one per `call.foreign` node that the build can reach
+indirect-site <caller cid> <contract cid>             one per `call.indirect` node that the build can reach
 end
 ```
 
@@ -83,6 +92,26 @@ first kind holds the profile `xax-no-declassify-v1` ([`XAX_SPEC.md` §4.9](../..
 The tool reads each graph that references a secret type. It knows operations 1 to 95 and ends with status 1 on another
 one there, rather than skip it.
 
+## The sites section
+
+`<caller cid>` is the CID of the function that holds the call (for a member of a recursion group, the CID of that
+function, not of the group). The second CID of a `site` line is that of the `foreign-function-v1` object, the contract,
+and its three fields are those of its `import` line. A call that is written twice gives two lines. An `indirect-site`
+line names the call contract: the callee is a value (a platform function table, a thread or lend entry, a callback), so
+the record cannot name an import for it.
+
+The walk starts at the build request's entry, at the functions that `android-export-v1`, `windows-pe-export-v1` and
+`windows-pe-dllmain-v1` carriers of the package's modules name, and, for a module with an
+`android-libxposed-jvm-module-v3` carrier, at every function member of the module (its JSON names the entries). It
+follows `call.direct`, group member calls and `function.address`, whether or not a branch can run.
+Like the declassification walk, it knows operations 1 to 95 and ends with status 1 on another one, so a new operation
+must be added to both.
+
+To check an image, compare the sites with the names that
+[`../imports-tool`](../imports-tool/README.md) reads from it: every import has a site or a reason why the compiler added
+it, and every site has its import or is expanded in place. The rules of each image kind are in
+`compiler/tests/test_xax_image_imports.py`.
+
 ## What is checked
 
 Nothing is written unless all of these hold:
@@ -92,15 +121,22 @@ Nothing is written unless all of these hold:
 - the snapshot's header root is the provenance's snapshot CID, and the request, target and profile it names are objects
   of the store;
 - the store's records are in CID order, each CID is the BLAKE3 of its object, every reference is an object of the store
-  and every object but the root is referenced. So the listed objects are exactly the root's closure.
+  and every object but the root is referenced. So the listed objects are exactly the root's closure;
+- each function graph the sites walk reads ends where its object ends.
 
 ## What it does not say
 
 - A provenance record is not signed. The record does not prove that the compiler built the artifact from the snapshot:
   rebuild and compare, or verify a signature, for that.
 - The tool does not check semantic validity or the store's index and digest: run `xaxc verify <snapshot> <out>`.
-- `import` lines are the declarations in the snapshot's closure, which may be more than the artifact links. Other kind 6
-  objects (targets, exports, Android component and SDK declarations) appear only as `object` lines.
+- `import` lines are the declarations in the snapshot's closure, which may be more than the artifact links: an `import`
+  without a `site` is a declaration that the build does not reach. Other kind 6 objects (targets, exports, Android
+  component and SDK declarations) appear only as `object` lines.
+- The sites are read from the snapshot, not from the artifact. A call that the compiler removes or adds itself does not
+  change them; the comparison with the image shows it. A root kind that the walk does not know shows as an import
+  without a site.
+- A `call.foreign` in a snapshot that is only a build input of another (the library inside an APK) is in the record of
+  that library's own build.
 
 Limits: snapshot and artifact under 240 MiB, fewer than 2^20 objects, object records under 128 MiB, a provenance under
 4 KiB with a producer identity of at most 64 bytes, argument paths under 4 KiB.
@@ -109,22 +145,40 @@ Limits: snapshot and artifact under 240 MiB, fewer than 2^20 objects, object rec
 
 `closure.batch` is a native batch (docs/09_AI_PROTOCOL.md §16) on `../evolution/request-tool/xax_request.xax`, whose
 byte helpers, BLAKE3 and file functions it calls by CID; it replaces that store's `main`. `capability.batch` is a second
-batch on the store `closure.batch` makes: it adds the capability section and writes the `v2` header. A scratch script
-assigned the `P` and `N` numbers and is not kept. Change the tool by a further batch on `xax_closure.xax`, then
-`xaxc verify`. `declassify.batch` is the third batch: it adds the declassification lines and writes the `v3` header.
+batch on the store `closure.batch` makes: it adds the capability section and writes the `v2` header.
+`declassify.batch` is the third batch: it adds the declassification lines and writes the `v3` header. `sites.batch`
+adds the sites section on that store. A scratch script assigned the `P` and `N` numbers and is not kept. Change the
+tool by a further batch on `xax_closure.xax`, then `xaxc verify`.
+
+The pinned seed keeps a function's Linux calls only while each call passes four machine values at most, and it refuses,
+in a function of five or more, a call whose results are all borrowed views (ADR-485). So `sites.batch` passes the exit
+status to the new section through memory and wraps three such calls. A later compiler needs neither.
 `xax_closure_windows.xax` is `sh ../windows/generator/generate.sh xax_closure.xax xax_closure_windows.xax`.
 
 ```text
 xaxc edit ../evolution/request-tool/xax_request.xax closure.batch closure.xax
 xaxc edit closure.xax capability.batch capability.xax
-xaxc edit capability.xax declassify.batch xax_closure.xax
+xaxc edit capability.xax declassify.batch declassify.xax
+xaxc edit declassify.xax sites.batch xax_closure.xax
 ```
 
 ## Checked
 
 Linux x86-64 with the pinned seed, 2026-12-23. `compiler/tests/test_xax_closure_tool.py` checks the capability
 section of the tool's own build against the reference decoders, and the declassification lines against programs whose
-declassifying nodes are known by construction; no test covers the rest of the record.
+declassifying nodes are known by construction. `compiler/tests/test_xax_image_imports.py` checks the sites section against
+the images; no test covers the rest of the record.
+
+Sites section (`v3`), 2027-01-01, Linux x86-64 (WSL 2), with a compiler of the release 0062 driver (SHA-256
+`00e894cb1a30…`):
+
+- EXECUTED: the four batches make the committed store byte for byte with the pinned seed.
+- EXECUTED: every committed `.xax` store (620) was resolved and built; each of the 86 that gave an image (58 ELF, 23 PE,
+  2 browser pages, 1 WebAssembly module, 1 JAR, 1 raw image) has the sites of its imports and no other; the 36 x86-64 ELF
+  and PE images with C or Win64 calls have the sites of `build-report`. The other 534 are rejected or declined and give no image. No committed
+  store builds an APK by itself: the test builds those.
+- EXECUTED on Windows 11 x86-64: the Windows store, resolved and built by the Windows seed, writes the same record as
+  the Linux build of the tool, byte for byte, for both builds of the tool.
 
 Declassification lines (`v3`), 2026-12-31:
 
