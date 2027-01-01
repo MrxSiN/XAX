@@ -18,8 +18,10 @@ the snapshot is written without it; the compiler under test verifies.
 from __future__ import annotations
 
 import base64
+import contextlib
 import ctypes
 import json
+import mmap
 import os
 import platform
 import random
@@ -45,6 +47,7 @@ sys.path[:0] = [str(ROOT / "reference"), str(ROOT / "src"), str(ROOT / "tests")]
 
 ALL_WIDTHS = (1, 7, 8, 16, 24, 32, 33, 63, 64)
 WIDTHS = {"x86_64": (1, 7, 8, 16, 24, 32, 64), "aarch64": (1, 7, 8, 16, 24, 32, 33, 63, 64)}
+EVERY_WIDTH = (1, 7, 8, 16, 24, 31, 32, 33, 40, 48, 56, 63, 64)  # the containers below, and WebAssembly
 FRAME_WIDTHS = (32, 64)
 SHAPE_WIDTHS = (1, 8, 32, 64)  # the widths that also have kinds 17 to 33
 UNUSED = (79, 80, 81, 82, 83, 84, 91, 92)
@@ -207,14 +210,15 @@ def trap_aarch64(qemu, program, record, log):
     raise AssertionError(f"PC {pc:#x} is in no segment")
 
 
-def unverified_program(objects, entry, target):
+def unverified_program(objects, entry, target, artifact=None):
     """A build request for ``entry``.  The reference verifier does not know operations 79 to 95."""
     import xax_build
     from test_xax_selfhost_general_build import _program
 
     with mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), \
             mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
-        return _program(objects, {b"image": entry}, target).data
+        kinds = (artifact or xax_build.ArtifactKind.NATIVE_IMAGE,)
+        return _program(objects, {b"image": entry}, target, artifacts=kinds).data
 
 
 def chain_steps(a, b, width):
@@ -255,7 +259,7 @@ def scalar_snapshot(target, operation, width, shape, constants=None):
     return unverified_program((*graph.objects.values(), type_, bit), entry, target)
 
 
-def start_snapshot(target, width, calls):
+def start_snapshot(target, width, calls, artifact=None):
     """A command entry (no parameter, no result) that makes each ``call`` (number, a, b, expected) in order and traps
     unless the result is the expected one.  An expected ``None`` drops the result."""
     import xax_compiler as X
@@ -283,13 +287,166 @@ def start_snapshot(target, width, calls):
             block = after
     block.ret()
     entry = graph.function((), ())
-    return unverified_program((*objects, *graph.objects.values()), entry, target)
+    return unverified_program((*objects, *graph.objects.values()), entry, target, artifact)
 
 
-def command_cases(rnd):
+def binary_function(number, width):
+    """The function of two ``bits<width>`` values that applies ``number``, and the objects it names."""
+    import xax_compiler as X
+    from xax_graph_builder import GraphBuilder
+
+    type_ = X.bits_type(width)
+    graph = GraphBuilder()
+    block = graph.block(type_, type_)
+    block.ret(block.op1(number, block.params, type_))
+    return graph.function((type_, type_), (type_,)), (*graph.objects.values(), type_)
+
+
+def library_snapshot(target, number, width, artifact=None):
+    function, objects = binary_function(number, width)
+    return unverified_program(objects, function, target, artifact)
+
+
+def export_snapshot(number, width):
+    """A request for a Windows DLL that exports ``binary_function``."""
+    import xax_build
+    import xax_compiler as X
+    from test_xax_selfhost_general_build import build_profile, build_request, package, resolve_packages, snapshot_store, trust_policy
+
+    function, objects = binary_function(number, width)
+    symbol = X.windows_export_symbol(function, b"f")
+    module = X.object_with_refs(X.Kind.MODULE, (function, symbol))
+    app = package(b"app", (module,), build_entries=((b"lib", function),), dependencies=())
+    target, profile, policy = X.x86_64_windows_pe_target(), build_profile(), trust_policy()
+    with mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), \
+            mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
+        request = build_request(app, b"lib", target, profile, requested_artifacts=(xax_build.ArtifactKind.WINDOWS_DLL,))
+        everything = (*objects, function, symbol, module, app, target, profile, policy, request)
+        return snapshot_store(resolve_packages(request, everything, policy, b"resolver-v1"), everything).data
+
+
+# A caller of one compiled function: the System V arguments (RDI, RSI) to Win64's (RCX, RDX), shadow space, call.
+WIN64_THUNK = bytes.fromhex("4889f9" "4889f2" "4883ec28" "49bb")
+
+
+def call_x86_64(memory, start, pairs):
+    """The function at ``start`` of the position-independent ``memory`` (Win64 convention) on each pair."""
+    entry = (len(memory) + 15) & ~15
+    mapping = mmap.mmap(-1, entry + 4096, prot=mmap.PROT_READ | mmap.PROT_WRITE | mmap.PROT_EXEC)
+    address = ctypes.addressof(ctypes.c_char.from_buffer(mapping))
+    mapping.write(memory)
+    mapping.seek(entry)
+    mapping.write(WIN64_THUNK + struct.pack("<Q", address + start) + bytes.fromhex("41ffd3" "4883c428" "c3"))
+    call = ctypes.CFUNCTYPE(ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64)(address + entry)
+    return [call(a, b) for a, b in pairs]
+
+
+def exported(image):
+    """A PE image's sections laid out by RVA, and the RVA of its first export."""
+    header, = struct.unpack_from("<I", image, 0x3C)
+    count, optional_size = struct.unpack_from("<H12xH", image, header + 6)
+    optional = header + 24
+    memory = bytearray(struct.unpack_from("<I", image, optional + 56)[0])
+    for index in range(count):
+        virtual, address, raw, offset = struct.unpack_from("<IIII", image, optional + optional_size + 40 * index + 8)
+        size = min(virtual, raw)
+        memory[address:address + size] = image[offset:offset + size]
+    table, = struct.unpack_from("<I", image, optional + 112)
+    functions, = struct.unpack_from("<I", memory, table + 28)
+    return bytes(memory), struct.unpack_from("<I", memory, functions)[0]
+
+
+def aarch64_caller(code):
+    """A static Linux AArch64 executable that calls ``code`` (a raw AAPCS64 image) with x0 and x1 from each 16-byte
+    record of standard input and writes x0."""
+    words = 22
+    code_at = (words * 4 + 15) & ~15
+    buffer = (code_at + len(code) + 15) & ~15
+
+    def movz(register, value):
+        return 0xD2800000 | value << 5 | register
+
+    def adr(register, at):
+        offset = buffer - 4 * at
+        return 0x10000000 | (offset & 3) << 29 | (offset >> 2 & 0x7FFFF) << 5 | register
+
+    text = [movz(0, 0), adr(1, 1), movz(2, 16), movz(8, 63), 0xD4000001,  # 0: read(0, buffer, 16)
+            0xF100401F, 0x54000001 | (19 - 6) << 5,                       # cmp x0, 16; b.ne 19
+            adr(9, 7), 0xA9400520,                                        # ldp x0, x1, [buffer]
+            0x94000000 | (code_at // 4 - 9),                              # bl code
+            adr(9, 10), 0xF9000120,                                       # str x0, [buffer]
+            movz(0, 1), 0xAA0903E1, movz(2, 8), movz(8, 64), 0xD4000001,  # write(1, buffer, 8)
+            0x14000000 | (-17 & 0x3FFFFFF),                               # b 0
+            0xD503201F,
+            movz(0, 0), movz(8, 93), 0xD4000001]                          # 19: exit(0)
+    assert len(text) == words
+    body = struct.pack(f"<{words}I", *text).ljust(code_at, b"\0") + code
+    base, head = 0x400000, 0x1000
+    header = b"\x7fELF\x02\x01\x01" + bytes(9)
+    header += struct.pack("<HHIQQQIHHHHHH", 2, 183, 1, base + head, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    header += struct.pack("<IIQQQQQQ", 1, 7, head, base + head, base + head, len(body), buffer + 16, 0x1000)
+    return header.ljust(head, b"\0") + body
+
+
+def pe_snapshot(width, calls):
+    """A PE executable that makes each ``call`` (number, a, b, expected) and exits with ``number - 78`` on the first
+    that differs.  The operands are mixed with the difference of two equal handles, so nothing folds."""
+    import xax_compiler as X
+    from xax_compiler import Operation as O
+    from xax_graph_builder import GraphBuilder
+    from xax_platform import win32_kernel32_api
+
+    api = win32_kernel32_api()
+    type_, bit, b32, b64 = X.bits_type(width), X.bits_type(1), X.bits_type(32), X.bits_type(64)
+    graph = GraphBuilder()
+    block = graph.block(api.process_effect)
+    process = block.params[0]
+    handles = []
+    for _ in range(2):
+        handle, process = block.op(O.CALL_FOREIGN, (block.const(b32, 2**32 - 11), process), (b64, api.process_effect),
+                                   entity=api.get_std_handle)
+        handles.append(handle)
+    zero = block.op1(O.SUB_WRAP, tuple(handles), b64)
+    zero = zero if width == 64 else block.op1(O.INT_TRUNCATE, (zero,), type_)
+    objects, functions = [type_, bit, b32, b64], {}
+    for number, a, b, expected in calls:
+        if number not in functions:
+            functions[number], named = binary_function(number, width)
+            objects += [*named, functions[number]]
+        values = tuple(block.op1(O.BIT_XOR, (block.const(type_, v), zero), type_) for v in (a, b))
+        result = block.op1(O.CALL_DIRECT, values, type_, entity=functions[number])
+        same = block.op1(O.INT_COMPARE, (result, block.const(type_, expected)), bit, attributes=(X.IntCompare.EQ,))
+        after, failed = graph.block(api.process_effect), graph.block(api.process_effect)
+        block.cbr(same, after, (process,), failed, (process,))
+        code = failed.const(b32, number - 78)
+        failed.ret(code, failed.op1(O.CALL_FOREIGN, (code, failed.params[0]), api.process_effect, entity=api.exit_process))
+        block, process = after, after.params[0]
+    code = block.const(b32, 0)
+    block.ret(code, block.op1(O.CALL_FOREIGN, (code, process), api.process_effect, entity=api.exit_process))
+    entry = graph.function((api.process_effect,), (b32, api.process_effect))
+    everything = {o.cid: o for o in (*objects, *graph.objects.values(), *api.types, *api.symbols)}
+    return unverified_program(tuple(everything.values()), entry, X.x86_64_windows_pe_target())
+
+
+def returning(number, width, rnd):
+    """Pairs on which ``number`` returns (the signed limits, 0, 1, -1 and a sample of ``operands``), and the words."""
+    mask, low = (1 << width) - 1, 1 << (width - 1)
+    edges = [(a & mask, b & mask) for a in (0, 1, -1, low, low - 1) for b in (0, 1, -1, low, low - 1)]
+    pool = operands(width, rnd)
+    pairs, expected = [], []
+    for a, b in edges + rnd.sample(pool, min(100, len(pool))):
+        try:
+            expected.append(operation(number, a, b, width))
+        except Trap:
+            continue
+        pairs.append((a, b))
+    return pairs, expected
+
+
+def command_cases(rnd, widths=ALL_WIDTHS):
     """(label, width, calls of ``start_snapshot``, expected trap reason or 0): per width one command with four values of
     every operation, and one command for each operation and reason that traps."""
-    for width in ALL_WIDTHS:
+    for width in widths:
         pairs = operands(width, rnd)
         values, traps = [], {}
         for number in range(79, 96):
@@ -318,9 +475,9 @@ def exhaustive_bytes(number):
     return table
 
 
-def scalar_cases(rnd):
+def scalar_cases(rnd, widths=ALL_WIDTHS):
     """(label, (operation, width, shape, constants), arguments, expected word or trap reason, is a trap)."""
-    for width in ALL_WIDTHS:
+    for width in widths:
         mask, low = (1 << width) - 1, 1 << (width - 1)
         pairs = operands(width, rnd)
 
@@ -483,7 +640,7 @@ class CheckedArithmeticTests(unittest.TestCase):
                     modules.append(image.hex())
                 return index[key]
 
-            for label, key, arguments, want, trap in scalar_cases(random.Random(548)):
+            for label, key, arguments, want, trap in scalar_cases(random.Random(548), EVERY_WIDTH):
                 width = key[1]
                 types = (1, width, width) if key[2] == "guarded" else (width, width)
                 calls.append((module(key), width, [(str(v), w) for v, w in zip(arguments, types)]))
@@ -507,7 +664,7 @@ class CheckedArithmeticTests(unittest.TestCase):
 
         for target in (X.wasm32_wasi_target(), X.wasm32_browser_target()):
             modules, expected = [], []
-            for label, width, calls, reason in command_cases(random.Random(349)):
+            for label, width, calls, reason in command_cases(random.Random(349), EVERY_WIDTH):
                 image = self.compiled(start_snapshot(target, width, calls), "module")
                 self.assertIsNotNone(image, label)
                 if not image.startswith(b"\0asm"):  # the browser page carries its module in base64
@@ -520,6 +677,266 @@ class CheckedArithmeticTests(unittest.TestCase):
                     self.check_trap(actual, reason, label)
                 else:
                     self.assertEqual(actual, "ok", label)
+
+    def toolchain(self):
+        """``$XAXC``: the containers below are stated for this release's compiler, not for the pinned seed."""
+        if "XAXC" not in os.environ:
+            self.skipTest("NOT RUN: set XAXC")
+
+    def rule(self, snapshot):
+        """The rule that refuses ``snapshot``, else "declined" or "built"."""
+        from xax_selfhost_diagnostics import decode_record
+
+        source, artifact = self.directory / "request.xax", self.directory / "out"
+        source.write_bytes(snapshot)
+        done = subprocess.run([os.environ["XAXC"], "build", source, artifact, self.directory / "provenance"],
+                              capture_output=True, timeout=600)
+        if done.returncode == 1:
+            return str(decode_record([word for word, in struct.iter_unpack("<Q", artifact.read_bytes())]).rule)
+        self.assertIn(done.returncode, (0, 2), done.stderr)
+        return "built" if done.returncode == 0 else "declined"
+
+    def check_calls(self, label, run, number, width):
+        pairs, expected = returning(number, width, random.Random(1000 * number + width))
+        actual = run(pairs)
+        self.assertEqual(len(actual), len(pairs), (label, number, width))
+        wrong = [(a, b, want, got) for (a, b), want, got in zip(pairs, expected, actual)
+                 if got & (1 << width) - 1 != want]
+        self.assertEqual(wrong[:1], [], (label, number, width))
+
+    def test_windows_dll(self):
+        """x86-64 PE code, every operation and width: the DLL's export, called on Linux from its mapped sections."""
+        self.toolchain()
+        for width in EVERY_WIDTH:
+            for number in range(79, 96):
+                image = self.compiled(export_snapshot(number, width), "dll")
+                self.assertIsNotNone(image, (number, width))
+                memory, start = exported(image)
+                self.check_calls("dll", lambda pairs: call_x86_64(memory, start, pairs), number, width)
+
+    def test_windows_executables(self):
+        """PE executables, run where this Linux host starts Windows programs (WSL), else NOT RUN."""
+        self.toolchain()
+        program = self.directory / "x.exe"
+        for width in EVERY_WIDTH:
+            calls = []
+            for number in range(79, 96):
+                pairs, expected = returning(number, width, random.Random(number + width))
+                calls += [(number, a, b, want) for (a, b), want in list(zip(pairs, expected))[::5]]
+            program.write_bytes(self.compiled(pe_snapshot(width, calls), "image"))
+            program.chmod(0o755)
+            if not Path("/proc/sys/fs/binfmt_misc/WSLInterop").exists():
+                self.skipTest("NOT RUN: built, but this host starts no Windows program")
+            done = subprocess.run([program], capture_output=True, timeout=600)
+            self.assertEqual(done.returncode, 0, (width, "operation", 78 + done.returncode))
+
+    def test_linux_executables(self):
+        """x86-64 ELF (static and dynamic) natively, AArch64 ELF under qemu-user (an emulator): each executable checks
+        every operation itself and exits with ``number - 78`` on the first difference."""
+        self.toolchain()
+        import test_native_0062_integer_widths as programs
+        import xax_compiler as X
+        from xax_linux_aarch64 import linux_aarch64_api
+
+        def make(number, type_):
+            def build(graph):
+                block = graph.block(type_, type_)
+                block.ret(block.op1(number, block.params, type_))
+            return build
+
+        hosts = [("static", [], {}),
+                 ("dynamic", [], {"x86_64_linux_exec_target": X.x86_64_linux_dynamic_exec_target})]
+        if shutil.which("qemu-aarch64"):
+            hosts.append(("aarch64", [shutil.which("qemu-aarch64")],
+                          {"x86_64_linux_exec_target": X.aarch64_linux_exec_target}))
+        for width in EVERY_WIDTH:
+            type_, cases = X.bits_type(width), []
+            for number in range(79, 96):
+                pairs, expected = returning(number, width, random.Random(number + width))
+                calls = [((a, b), want) for (a, b), want in list(zip(pairs, expected))[::5]]
+                cases.append((str(number), (type_, type_), type_, make(number, type_), calls))
+            for name, runner, targets in hosts:
+                api = linux_aarch64_api if name == "aarch64" else programs.linux_api
+                with mock.patch.object(programs, "linux_api", api), mock.patch.multiple(X, **targets) if targets                         else contextlib.nullcontext():
+                    snapshot = programs.program(cases)
+                program = self.directory / name
+                program.write_bytes(self.compiled(snapshot, "image"))
+                program.chmod(0o755)
+                done = subprocess.run([*runner, program], capture_output=True, timeout=600)
+                self.assertEqual(done.returncode, 0, (name, width, "operation", 78 + done.returncode))
+
+    def test_load_images(self):
+        """x86-64 load images: 93 to 95 run; 79 to 92 are refused, so these containers are not covered."""
+        self.toolchain()
+        import xax_compiler as X
+
+        for target in (X.x86_64_windows_target(), X.x86_64_windows_general_target()):
+            for width in EVERY_WIDTH:
+                for number in (93, 94, 95):
+                    image = self.compiled(library_snapshot(target, number, width), "image")
+                    self.assertIsNotNone(image, (number, width))
+                    self.check_calls("load", lambda pairs: call_x86_64(image, 0, pairs), number, width)
+                for number in range(79, 93):
+                    self.assertEqual(self.rule(library_snapshot(target, number, width)), "NATIVE-OP-TARGET-SUPPORTED",
+                                     (number, width))
+
+    def test_wider_than_64_bits(self):
+        """No AArch64 executable or raw image is built from a value wider than 64 bits; x86-64 has the same limit."""
+        self.toolchain()
+        import test_native_0062_integer_widths as programs
+        import xax_compiler as X
+        from xax_linux_aarch64 import linux_aarch64_api
+
+        def make(type_):
+            def build(graph):
+                block = graph.block(programs.B64, programs.B64)
+                wide = [block.op1(X.Operation.INT_ZERO_EXTEND, (value,), type_) for value in block.params]
+                total = block.op1(X.Operation.ADD_WRAP, wide, type_)
+                block.ret(block.op1(X.Operation.INT_TRUNCATE, (total,), programs.B64))
+            return build
+
+        raw = library_snapshot(X.aarch64_baremetal_general_target(), X.Operation.ADD_WRAP, 64)
+        self.assertEqual(self.rule(raw), "built", 64)
+        for width in (65, 128):
+            cases = [("add", (programs.B64, programs.B64), programs.B64, make(X.bits_type(width)), [((1, 2), 3)])]
+            with mock.patch.object(programs, "linux_api", linux_aarch64_api), \
+                    mock.patch.object(X, "x86_64_linux_exec_target", X.aarch64_linux_exec_target):
+                executable = programs.program(cases)
+            self.assertEqual(self.rule(executable), "declined", width)
+            raw = library_snapshot(X.aarch64_baremetal_general_target(), X.Operation.ADD_WRAP, width)
+            self.assertEqual(self.rule(raw), "declined", width)
+
+    def test_aarch64_raw_images(self):
+        """AArch64 raw images under qemu-user (an emulator): 93 to 95 run; 79 to 92 are refused (not covered)."""
+        self.toolchain()
+        qemu = shutil.which("qemu-aarch64")
+        if not qemu:
+            self.skipTest("NOT RUN: needs qemu-aarch64")
+        import xax_compiler as X
+
+        caller, records = self.directory / "caller", self.directory / "pairs"
+
+        def run(image, pairs):
+            caller.write_bytes(aarch64_caller(image))
+            caller.chmod(0o755)
+            records.write_bytes(b"".join(struct.pack("<2Q", *pair) for pair in pairs))
+            with records.open("rb") as source:
+                done = subprocess.run([qemu, caller], stdin=source, capture_output=True, timeout=600)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return [word for word, in struct.iter_unpack("<Q", done.stdout)]
+
+        for target, widths in ((X.aarch64_baremetal_general_target(), EVERY_WIDTH),
+                               (X.aarch64_baremetal_target(), (32, 64)), (X.aarch64_baremetal_atomic_target(), (32, 64))):
+            for width in EVERY_WIDTH:
+                for number in (93, 94, 95):
+                    snapshot = library_snapshot(target, number, width)
+                    if width not in widths:
+                        self.assertEqual(self.rule(snapshot), "AARCH64-ARITHMETIC-BITS", (number, width))
+                        continue
+                    image = self.compiled(snapshot, "image")
+                    self.assertIsNotNone(image, (number, width))
+                    self.check_calls("raw", lambda pairs: run(image, pairs), number, width)
+                for number in range(79, 93):
+                    self.assertEqual(self.rule(library_snapshot(target, number, width)), "AARCH64-OP-TARGET-SUPPORTED",
+                                     (number, width))
+
+    def test_jvm(self):
+        """Executable JARs check 93 to 95 themselves; every JVM profile refuses 79 to 92 (not covered)."""
+        self.toolchain()
+        import xax_compiler as X
+        from xax_build import ArtifactKind
+
+        java = shutil.which("java")
+        jar = self.directory / "x.jar"
+        for width in EVERY_WIDTH:
+            calls = []
+            for number in (93, 94, 95):
+                pairs, expected = returning(number, width, random.Random(number + width))
+                calls += [(number, a, b, want) for (a, b), want in list(zip(pairs, expected))[::4]]
+            for at in range(0, len(calls), 30):  # one entry method holds about this many
+                jar.write_bytes(self.compiled(start_snapshot(X.jvm_classfile_target(), width, calls[at:at + 30],
+                                                             ArtifactKind.JVM_EXECUTABLE_JAR), "image"))
+                if java:
+                    done = subprocess.run([java, "-jar", jar], capture_output=True, text=True, timeout=600)
+                    self.assertEqual(done.returncode, 0, (width, at, done.stderr))
+            for target in (X.jvm_classfile_target(), X.jvm_classfile_memory_target(), X.jvm_classfile_general_target()):
+                for number in range(79, 93):
+                    self.assertEqual(self.rule(library_snapshot(target, number, width, ArtifactKind.JVM_LIBRARY_JAR)),
+                                     "JVM-OP-TARGET-SUPPORTED", (number, width))
+        for number in range(79, 93):
+            entry = start_snapshot(X.jvm_classfile_target(), 32, [(number, 3, 3, None)], ArtifactKind.JVM_EXECUTABLE_JAR)
+            self.assertEqual(self.rule(entry), "JVM-OP-TARGET-SUPPORTED", number)
+        if not java:
+            self.skipTest("NOT RUN: built and refused as stated, but no java to run the JARs")
+
+    def test_spirv_and_riscv(self):
+        """SPIR-V and RISC-V refuse 79 to 92 by rule.  SPIR-V lowers 93 to 95 to the module of the wrapping operation
+        (NOT RUN: no Vulkan device)."""
+        self.toolchain()
+        import xax_compiler as X
+        from test_xax_spirv import MEM, binding
+        from xax_graph_builder import GraphBuilder
+
+        b32 = X.bits_type(32)
+
+        def kernel(number):
+            triple = binding(64)
+            graph = GraphBuilder()
+            block = graph.block(b32, *triple)
+            invocation, pointer, view, memory = block.params
+            value = block.op1(number, (invocation, block.const(b32, 3)), b32)
+            offset = block.op1(X.Operation.MUL_WRAP, (invocation, block.const(b32, 4)), b32)
+            memory = block.op1(X.Operation.CHECKED_STORE_BITS_LE, (pointer, offset, value, memory), MEM,
+                               attributes=(4, 1))
+            block.ret(pointer, view, memory)
+            entry = graph.function((b32, *triple), triple)
+            return unverified_program((*graph.objects.values(), b32), entry, X.spirv_vulkan_compute_target())
+
+        for number in range(79, 93):
+            self.assertEqual(self.rule(kernel(number)), "SPIRV-OP-TARGET-SUPPORTED", number)
+            self.assertEqual(self.rule(library_snapshot(X.riscv64_baremetal_target(), number, 32)),
+                             "RISCV64-OP-TARGET-SUPPORTED", number)
+        for number, wrap in ((93, X.Operation.ADD_WRAP), (94, X.Operation.SUB_WRAP), (95, X.Operation.MUL_WRAP)):
+            module = self.compiled(kernel(number), "intended")
+            self.assertIsNotNone(module, number)
+            self.assertEqual(module, self.compiled(kernel(wrap), "wrap"), number)
+
+    def test_android_apk(self):
+        """The APK build declines 79 to 92 (not covered); 93 to 95 build at 32 and 64 bits (NOT RUN: no device)."""
+        self.toolchain()
+        import dataclasses
+        import xax_build
+        import xax_compiler as X
+        import benchmarks.bench_android_managed_bridge as bridge
+        import test_xax_selfhost_general_build as general
+
+        def apk(number, width):
+            type_, constant = X.bits_type(width), X.constant(X.bits_type(width), 3)
+            function, objects = binary_function(number, width)
+            nodes = (X.Node(X.Operation.CONSTANT, (), (type_,), entity=constant),
+                     X.Node(X.Operation.CALL_DIRECT, (X.ValueRef(1, 0, 0),) * 2, (type_,), entity=function))
+            fragment, reader, made = bridge.graph_fragment, bridge._reader, []
+
+            def callback_first(blocks, *a, **k):
+                if not made:
+                    made.append(1)
+                    blocks = [dataclasses.replace(blocks[0], nodes=nodes)]
+                return fragment(blocks, *a, **k)
+
+            def with_function(functions, named, target, *a, **k):
+                named = {item.cid: item for item in (*named, *objects, function, constant)}
+                return reader(functions, tuple(named.values()), target, *a, **k)
+
+            with mock.patch.object(bridge, "graph_fragment", callback_first),                     mock.patch.object(bridge, "_reader", with_function),                     mock.patch.object(bridge, "compile_android_shared", lambda *a, **k: None), \
+                    mock.patch.object(xax_build, "verify_object", lambda *a, **k: None), \
+                    mock.patch.object(xax_build, "verify_store", lambda *a, **k: None):
+                return general._android_snapshot().data
+
+        for width in (32, 64):
+            for number in range(79, 93):
+                self.assertEqual(self.rule(apk(number, width)), "declined", (number, width))
+            for number in (93, 94, 95):
+                self.assertEqual(self.rule(apk(number, width)), "built", (number, width))
 
     def test_aarch64(self):
         qemu = shutil.which("qemu-aarch64")
