@@ -121,6 +121,7 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "tuple":(make(Kind.TYPE,bytes([8,2,0,0]),refs(bits)),bits),
             "carrier":(carrier,), "request":(request(1),*closure),
             "obligation":owed, "ranged-obligation":(owes(8,0,0,0,2,0,0,9,3,4,4,1),function,graph),
+            "evaluation":(owes(8,0,0,1,0,1,0,7,7,2),function,graph),
             "empty-contract":(contract(),), "contract":(contract(obligation),*owed),
             "secret":(make(Kind.TYPE,bytes([12,8]),refs(bits)),bits),
         }
@@ -159,7 +160,8 @@ class OI27BootstrapDiversityTests(unittest.TestCase):
             "obligation requires nothing":(owes(8,0,0,0,0,1),function,graph),
             "empty range":(owes(8,0,0,0,1,0,2,1,1),function,graph),
             "range parameter 0":(owes(8,0,0,0,2,0,0,1,0,0,1,1),function,graph),
-            "scope 2":(owes(8,0,0,1,0,0,2),function,graph),
+            "scope 3":(owes(8,0,0,1,0,0,3),function,graph),
+            "evaluation without its arguments":(owes(8,0,0,1,0,1,0,3,4,2),function,graph),
             "reference of kind 4":(make(Kind.BUILD,bytes([8,0,0,1,0,0,1]),refs(bits)),bits),
             "evaluation steps 0":(contract(body=bytes([9,1,0,0,0,0,1,1,0])),),
             "evaluation memory 917505":(contract(body=bytes([9,1,0,0,0,1,1,0x81,0x80,0x38,0])),),

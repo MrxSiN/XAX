@@ -1,6 +1,7 @@
 """ADR-554 (issues #356, #460), step 1: the obligation (BuildForm 8) and the contract profile (BuildForm 9).
 
-No obligation can be proved yet, so ``build`` rejects every contract profile that names one; a profile that names none
+A contract (scope 1) cannot be proved yet, so ``build`` rejects a profile that names one (evaluations, scope 2, are in
+``test_native_evaluator.py``); a profile that names none
 builds the program as a plain profile does.  The forms are the native compiler's: this file states their bytes and has no
 reference decoder.  The pinned seed of a release before 0062 does not have them, so the tests then skip; ``XAXC`` names
 another compiler.
@@ -196,7 +197,11 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
             "empty range": obligation(subject, ranges=((0, 2, 1),)),
             "parameters not ascending": obligation(subject, ranges=((1, 0, 1), (0, 0, 1))),
             "parameter twice": obligation(subject, ranges=((0, 0, 1), (0, 0, 1))),
-            "unknown scope": obligation(subject, post=post, scope=2),
+            "unknown scope": obligation(subject, post=post, scope=3),
+            "evaluation with a precondition": obligation(subject, pre=pre, post=post, ranges=((0, 1, 1),), scope=2),
+            "evaluation without a postcondition": obligation(subject, ranges=((0, 1, 1),), scope=2),
+            "evaluation of a range": obligation(subject, post=post, ranges=((0, 1, 2),), scope=2),
+            "evaluation that skips a parameter": obligation(subject, post=post, ranges=((1, 1, 1),), scope=2),
             "no scope": obligation(subject, post=post, scope=0),
             "subject not a function": obligation(B32, post=post),
             "predicate not a function": obligation(subject, post=B1),
