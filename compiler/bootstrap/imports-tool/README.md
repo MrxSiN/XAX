@@ -31,6 +31,7 @@ A browser page is read through the one module it holds in base64. A static ELF f
 | Image XAX writes | Where its imports are | Listed by |
 |---|---|---|
 | Linux x86-64 and AArch64 executable, static | none: system calls are instructions | this tool (no lines) |
+| Board image `aarch64-qemu-virt-v1`, a static ELF file | none: the build refuses a foreign call or declaration ([ADR-552](../../../XAX_DECISIONS.md#adr-552--the-native-compiler-builds-board-images-and-keeps-device-addresses-out-of-the-images-memory-rows-18-and-25-of-issue-358-issue-462-release-0062-2026-12-27)) | this tool (no lines) |
 | Linux x86-64 and AArch64 executable, dynamic | `DT_NEEDED`, dynamic symbols | this tool; x86-64 also per call site by `build-report` |
 | Android AArch64 shared object, plain and packed | the same | this tool |
 | APK (unsigned, signed) | each DEX and each native library | this tool |
