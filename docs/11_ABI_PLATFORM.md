@@ -62,6 +62,7 @@
   - [17.7 Subsystem (ADR-486)](#177-subsystem-adr-486)
   - [17.8 Bounded stack (ADR-499)](#178-bounded-stack-adr-499)
   - [17.9 Proved termination (ADR-536)](#179-proved-termination-adr-536)
+  - [17.10 Budgets (ADR-547 amendment 1)](#1710-budgets-adr-547-amendment-1)
 - [18. wasm32 WASI slice (2026-10-02)](#18-wasm32-wasi-slice-2026-10-02)
 - [18a. wasm32 browser slice (`wasm32-browser-v1`, ADR-103)](#18a-wasm32-browser-slice-wasm32-browser-v1-adr-103)
 - [19. Linux x86-64 hosted slice (2026-10-02)](#19-linux-x86-64-hosted-slice-2026-10-02)
@@ -773,6 +774,14 @@ A foreign declaration may state its stack need, contract tag 3 at the end of its
 
 An `xax-terminates-v1` carrier is an identity-only TARGET, a module member like the one above. While a store holds one, `verify`, `resolve` and `build` reject every function for which the compiler finds no proof that each run of it ends (`XAX.BOUNDS.TERMINATION`): a recursion group, an indirect call, a cycle with two entries, or a loop without a counter that moves strictly toward a limit that stays the same. A rejection does not say that the function runs forever. Foreign calls and target operations are assumed to return. It holds for every target. The accepted loop forms and the assumptions are in [ADR-536](../XAX_DECISIONS.md#adr-536--proved-termination-a-program-can-declare-that-every-function-of-it-ends-issue-456-release-0062-2026-12-25).
 The size report gives the bound for x86-64 ([ADR-462](../XAX_DECISIONS.md#adr-462--the-size-report-gives-each-functions-stack-bound-issue-334-release-0055-2026-12-11)) and for static AArch64 ELF executables ([ADR-532](../XAX_DECISIONS.md#adr-532--the-size-report-gives-a-stack-bound-for-static-aarch64-elf-images-issue-352-release-0062-2026-12-25)). The other AArch64 outputs have none. The x86-64 bound counts the stated need of each import under the bounded-stack profile, in an image without a Windows export; in any other image, and for an import without a need, it is unknown.
+
+### 17.10 Budgets (ADR-547 amendment 1)
+
+An `xax-budget-v1` carrier is an identity-only TARGET, a module member like the ones above. While a store holds one,
+`verify`, `resolve` and `build` hold every graph outside the pinned library `xax.budget` to the rules of
+[`XAX_SPEC.md` §7](../XAX_SPEC.md) (`XAX.BUDGET`), and a build request names `x86_64-linux-elf-exec-v1` or
+`x86_64-linux-elf-dynexec-v1`. The library, the limits, the statuses and what is not bounded are in
+[ADR-547 amendment 1](../XAX_DECISIONS.md#adr-547-amendment-1--the-budget-profile-issue-358-rows-10-and-34-release-0062-2026-12-31).
 
 ## 18. wasm32 WASI slice (2026-10-02)
 

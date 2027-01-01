@@ -834,6 +834,24 @@ identity is `xax-bounded-stack-v1` ([ADR-499](XAX_DECISIONS.md#adr-499--bounded-
 declaration that states no stack need and that the compiler does not expand in place (`STACK-BOUND-FOREIGN`). A stated
 need is trusted. The profile alone states no byte limit.
 
+A program MAY declare the strict profile `budget-v1` by a module member: a `TARGET` object without references whose
+identity is `xax-budget-v1` ([ADR-547 amendment 1](XAX_DECISIONS.md#adr-547-amendment-1--the-budget-profile-issue-358-rows-10-and-34-release-0062-2026-12-31)). The host gives the limits for steps, heap
+bytes and output bytes at entry, to the library `xax.budget`. While a store declares the profile, every graph of it that
+is not a graph of that library, pinned by identity:
+
+- has no `call.group_member`, `call.foreign`, `call.indirect`, `function.address` or target operation, and no operation
+  numbered above 95 (`BUDGET-OPERATION`);
+- uses a value of the budget pointer type, `ptr<bits<64>, read-write, align 4096, space 2>`, only as an operand or result
+  of `call.direct` (`BUDGET-STATE`);
+- passes, on every cycle, a block with a direct call of the library's `step`, also where a termination proof exists
+  (`BUDGET-CYCLE`);
+- calls `step` in its entry block if it calls a function that is not of the library (`BUDGET-CALL`).
+
+A graph has at most 4096 blocks and the store at most 65536 objects (`BUDGET-CAPACITY`), and a build request names
+x86-64 Linux (`BUDGET-TARGET`). Another identity that starts with `xax-budget`, or the carrier with references, rejects
+(`BUDGET-CARRIER`). Exceeding the steps, the heap bytes or the output bytes ends the program with status 120, 121 or 122;
+123 means that the library could not start or could not keep its account. The program itself cannot give these statuses.
+
 ## 8. Compile-time execution, specialization, and metaprogramming
 
 ### 8.1 One semantic language
