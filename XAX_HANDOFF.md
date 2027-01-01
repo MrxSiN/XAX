@@ -6305,3 +6305,38 @@ Packages. Every branch is local. Results are the workers', EXECUTED on the drive
 - No new open issue since #568 (checked 2027-01-01). BBC and XAX-MCP are unchanged and level with their `main`; their pins follow the release.
 - NOT RUN: full suite, full ledger replay, fuzz run, Windows seed runs, the signed APK over 4 MiB and its install (#564), and the declared
   runs for #299 and #300. BBC's stores still lack `0062-walk-counts` and all later driver changes.
+
+## Release 0062 paused: call lending, contract proofs, board images and the budget profile landed, read shares in review — 2027-01-01, afternoon
+
+Work stopped at the owner's request. `release/0062` is at d060d6fc and holds #592 to #598. The pinned seed is unchanged and nothing is
+rotated. This section replaces the state and the package table of the section above; its rules, fixed numbers and the order of the release
+steps still apply.
+
+- Merged since the section above, each with both gates green: #592 (call sites of every image), #593 (ADR-548, third step), #594 (handoff),
+  [#595](https://github.com/MrxSiN/XAX/pull/595) (ADR-559: a received view is lent on),
+  [#596](https://github.com/MrxSiN/XAX/pull/596) (ADR-554, amendment 2: contract proofs),
+  [#597](https://github.com/MrxSiN/XAX/pull/597) (ADR-552: board images) and
+  [#598](https://github.com/MrxSiN/XAX/pull/598) (ADR-547, amendment 1: the budget profile).
+- Base for package batches: the driver of #598, compiler `66c4898d687f…`. The next free ADR number is ADR-561.
+- Open, tested, gates were still running: [#599](https://github.com/MrxSiN/XAX/pull/599) (ADR-545 step 3, read shares; driver). C2 = C3
+  `ba8e454f7788…`, 648 stores equal, 20 test files pass. After it is merged its driver and that compiler are the base.
+- The owner's limit stays: at most three workers at once, integer vector operations (#551, ADR-557) always one of them.
+
+Packages. Every branch is local. Results are the workers' and not reviewed, unless marked otherwise:
+
+| Package | State | Next |
+|---|---|---|
+| `simd` (fffdb8cf, WIP) | The cause of the declined vector programs is confirmed: programs with scalar code only are accepted after the fix. Four batches exist on the driver of #596; for functions with memory `test_xax_vector.py` has 7 passes and 4 failures, and the fix for them is written but not built | Build it, 11 passes expected, make the four batches again on the base, final C2 and C3, both walks of the closure tool, store comparison, land one by one, then the lowering step |
+| `threads` step 3 (8312bf9c) | Reviewed; see above | `secrets` step 3 again on it; then locks (design in ADR-545 step 4, four conditions); then row 8 |
+| `i568` (47cabaf1, WIP) | New design: `edit` rejects a candidate that names an object it does not hold (`EDIT-OBJECT-REFERENCE`). C2 = C3 on the base (`98f6b8f2…`). On the older base: new tests, 24,000 fuzz cases and the replay of 511 batches pass; three existing edit tests fail, two of them with the pinned seed too | The third failure, every check on the final build, store comparison, ADR-432 amendment, review |
+| `frame` (no commit) | Verifier hardening: stack probes for every target with a guarded stack. Only the existing emitter for Windows images is read | Read the other frame paths, then the batch, tests, ADR-561 |
+| `arith` step 2, `secrets` step 4, `realtime`, `contracts` points 2 and 4 of row 36 | As in the section above | As in the section above |
+
+- Rows of #358: the coordinator judges 16, 17, 22, 26 and 33 met. 10 and 34 (after #598), 18 and 25 (after #597) still have to be checked
+  against ADR-544. 4, 7, 8, 9, 15, 23, 24 and 36 are open. The table in #358 is not updated.
+- `test_full_selfhost_status` is expected to fail until the rotation. So is the `set-test` case of `test_xax_selfhost_general_build.py`: it
+  uses the pinned seed, which lacks ADR-543.
+- `test_xax_foreign_edges.py` fails on d060d6fc since #597 (the trust boundary's table has a ninth row). The read shares change corrects it.
+- NOT RUN: full suite, full ledger replay, fuzz run on the candidate, Windows seed runs, the signed APK over 4 MiB and its install (#564),
+  and the declared runs for #299 and #300. BBC's stores still lack all driver changes from `0062-walk-counts` on. BBC and XAX-MCP are
+  unchanged; their pins follow the release.
