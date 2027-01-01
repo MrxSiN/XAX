@@ -208,6 +208,9 @@ The suite MUST include positive/negative vectors for:
   under a secret heap view has no other use; a store with a secret type has no initialization waiver; in such a store, storage passed to foreign code is written
   first: an unwritten or partly written public stack block rejects on every way to foreign code, and so does an
   allocator that does not declare zeroed storage (ADR-546);
+- declassification: under `xax-no-declassify-v1` each one rejects, wherever it is, and another identity of that family
+  rejects; the closure record of a build lists every declassifying node and every declaration that takes a secret
+  pointer, and nothing else (ADR-546);
 - resource acquire/transfer/transition/release;
 - legal and illegal split/join;
 - affine discard only where resource kind permits it;

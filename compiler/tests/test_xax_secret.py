@@ -23,7 +23,7 @@ import xax_native
 from xax_build import ArtifactKind, build_profile, build_request, package, trust_policy
 from benchmarks.linux_qsort import ELEMENTS_READ, VIEW, sort_program
 from xax_compiler import (
-    AtomicOrder, AtomicScope, Block, EffectDomain, FloatFormat, Kind, Node, Operation, Permission, RecursionMember, SemanticObject,
+    AtomicOrder, AtomicScope, Block, EffectDomain, FloatFormat, Kind, Node, Operation, Permission, RecursionMember, SemanticObject, StoreReader,
     Terminator, ValueRef, ForeignAllocatorContract, ForeignDeallocatorContract, bits_type, call_contract, call_interface_pointer_type, call_interface_type, constant, effect_type,
     float_type, foreign_function_symbol, function, graph_fragment, heap_view_type, memory_effect_type, object_with_refs, pointer_type,
     recursion_group, stack_owner_type, sum_type, tuple_type, uleb, write_store, x86_64_linux_exec_target,
@@ -77,7 +77,7 @@ def node(operation, operands, results, **rest):
     return Node(operation, tuple(operands), tuple(results), **rest)
 
 
-def store(*functions) -> bytes:
+def store(*functions, carriers=()) -> bytes:
     reached: dict[bytes, SemanticObject] = {}
 
     def add(obj):
@@ -86,9 +86,9 @@ def store(*functions) -> bytes:
             for cid in obj.references:
                 add(OBJECTS[cid])
 
-    for item in functions:
+    for item in (*functions, *carriers):
         add(item)
-    module = object_with_refs(Kind.MODULE, functions)
+    module = object_with_refs(Kind.MODULE, (*functions, *carriers))
     root = object_with_refs(Kind.PROGRAM_ROOT, [module])
     return write_store(root.cid, [*reached.values(), module, root])
 
@@ -431,6 +431,40 @@ def memory_rejected():
     yield "stack block of secret pointers", "SECRET-MEMORY", [one((), [
         node(Operation.STACK_ALLOC, (), (secret_pointer(secret_pointer(S32, 4), 8), OWNER, MEM), attributes=(8, 8)),
         node(Operation.STACK_END, (R(0, 0, 1), R(0, 0, 2)), ())])]
+
+
+def public_release(pointer, view_type, memory_type):
+    """A release that declares a public pointer for the secret one it would be given."""
+    public = keep(pointer_type(B8, Permission.READ_WRITE, 1, space=2))
+    return keep(foreign_function_symbol(b"libc.so.6", b"give_back", (public, view_type, memory_type), (B64, memory_type),
+                                        abi=b"sysv-x86_64-c", deallocator=ForeignDeallocatorContract(0, 1)))
+
+
+def renamed():
+    """``(name, functions)``: a secret under a public type, so that it would leave with no declassification and no listed
+    release.  The rules for graphs and calls, older than secrets, reject each."""
+    def flow(items, results=(B32,)):
+        graph = keep(graph_fragment(items))
+        return keep(function(graph, (B32,), results))
+
+    identity = one((S32,), [], (P(0, 0),), (S32,))
+    takes = one((B32,), [])
+    hidden = conceal(P(0, 0), S32)
+    yield "release declared with a public pointer", [heap(S8, release=public_release)]
+    yield "edge to a public block parameter", [flow([Block((B32,), (hidden,), Terminator.branch(1, (R(0, 0),))),
+                                                     Block((B32,), (), Terminator.return_((P(1, 0),)))])]
+    yield "argument to a public parameter", [takes, one((B32,), [hidden, node(Operation.CALL_DIRECT, (R(0, 0),), (), entity=takes)])]
+    yield "returned as public", [one((B32,), [hidden], (R(0, 0),), (B32,))]
+    yield "result of a callee declared public", [identity, one((B32,), [
+        hidden, node(Operation.CALL_DIRECT, (R(0, 0),), (B32,), entity=identity)], (R(0, 1),), (B32,))]
+    for name, result, declared in (("group call declares a public result", S32, B32), ("member returns it as public", B32, B32)):
+        def member(callee):
+            nodes = (hidden, node(Operation.CALL_GROUP_MEMBER, (P(0, 0),), (declared,), member=callee))
+            graph = keep(graph_fragment([Block((B32,), nodes, Terminator.return_((R(0, 0),)))]))
+            return RecursionMember(graph, (B32,), (result,))
+
+        for order in ((1, 0), (0, 1)):
+            yield f"{name} {order}", [keep(recursion_group([member(callee) for callee in order]))]
 
 
 def plain_allocator(zeroed):
@@ -849,6 +883,67 @@ def _shift(nodes):
                  attributes=item.attributes) for item in nodes]
 
 
+NO_DECLASSIFY = b"xax-no-declassify-v1"
+# the accepted programs above that declassify
+DECLASSIFYING = {"conceal and declassify bits1", "conceal and declassify bits64", "conceal and declassify bits128",
+                 "compare, then declassify the result", "secret block parameters and a public branch",
+                 "secret result of a module function"}
+
+
+def profile(identity: bytes = NO_DECLASSIFY, *references: SemanticObject) -> SemanticObject:
+    return keep(SemanticObject.create(Kind.TARGET, uleb(len(identity)) + identity, tuple(item.cid for item in references)))
+
+
+def declassifying():
+    """``(name, functions)``: one declassification, wherever it is."""
+    out = one((B32,), [conceal(P(0, 0), S32), declassify(R(0, 0), B32)], (R(0, 1),), (B32,))
+    fine = one((B32,), [conceal(P(0, 0), S32), binary(Operation.BIT_XOR, R(0, 0), R(0, 0), S32)])
+    yield "alone", [out]
+    yield "beside a function without one", [fine, out]
+    yield "in a callee", [out, one((B32,), [node(Operation.CALL_DIRECT, (P(0, 0),), (B32,), entity=out)], (R(0, 0),), (B32,))]
+    yield "a byte read from secret storage", [one((B8,), [
+        node(Operation.STACK_ALLOC, (), (secret_pointer(S8, 8), OWNER, MEM), attributes=(1, 8)), conceal(P(0, 0), S8),
+        node(Operation.STORE_BITS_LE, (R(0, 0, 0), R(0, 1), R(0, 0, 2)), (MEM,), attributes=(1, 1)),
+        node(Operation.LOAD_BITS_LE, (R(0, 0, 0), R(0, 2)), (S8, MEM), attributes=(1, 1)), declassify(R(0, 3, 0), B8),
+        node(Operation.STACK_END, (R(0, 0, 1), R(0, 3, 1)), ())], (R(0, 4),), (B8,))]
+    unreached = keep(graph_fragment([Block((B32,), (), Terminator.return_(())),
+                                     Block((S32,), (declassify(P(1, 0), B32),), Terminator.return_(()))]))
+    yield "in a block nothing reaches", [keep(function(unreached, (B32,), ()))]
+    yield "of a comparison", [one((S32,), [compare(P(0, 0), P(0, 0), S1), declassify(R(0, 0), B1)], (R(0, 1),), (B1,))]
+
+
+def declassifying_pair():
+    """Both member orders of a two-member group whose first member declassifies (one order is rejected for its order)."""
+    def member(callee, out):
+        nodes = [conceal(P(0, 0), S32), declassify(R(0, 0), B32)] if out else []
+        nodes.append(node(Operation.CALL_GROUP_MEMBER, (P(0, 0),), (), member=callee))
+        return RecursionMember(keep(graph_fragment([Block((B32,), tuple(nodes), Terminator.return_(()))])), (B32,), ())
+
+    return [keep(recursion_group(list(members))) for members in
+            ((member(1, True), member(0, False)), (member(1, False), member(0, True)))]
+
+
+def silent_process():
+    """``(entry, target)`` of a process that keeps a secret word in secret memory, never declassifies, and exits with 61."""
+    (api, target), graph = process_api("x86_64"), GraphBuilder()
+    pointer = secret_pointer(S32, 4)
+    block = graph.block(api.process_effect, api.filesystem_effect)
+    process, filesystem = block.params
+    local_, owner, frame = block.op(Operation.STACK_ALLOC, (), (pointer, OWNER, MEM), attributes=(4, 4))
+    hidden = block.op1(Operation.INT_ZERO_EXTEND, (block.const(B32, 0x1234),), S32)
+    frame = block.op1(Operation.STORE_BITS_LE, (local_, block.op1(Operation.BIT_XOR, (hidden, hidden), S32), frame), MEM,
+                      attributes=(4, 1))
+    block.op(Operation.STACK_END, (owner, frame), ())
+    status = block.const(B32, 61)
+    process = block.op1(Operation.CALL_FOREIGN, (status, process), api.process_effect, entity=api.exit_group)
+    block.ret(status, process, filesystem)
+    entry = graph.function((api.process_effect, api.filesystem_effect), (B32, api.process_effect, api.filesystem_effect))
+    OBJECTS.update(graph.objects)
+    for item in (*api.types, api.exit_group, pointer, entry, target):
+        keep(item)
+    return entry, target
+
+
 def pinned_release() -> int:
     lines = (bootstrap_dir() / "RELEASES").read_text().splitlines()
     return max(int(line.split()[1].split("-")[0]) for line in lines if line.startswith("validated "))
@@ -872,7 +967,8 @@ class SecretTests(unittest.TestCase):
         path, output = self.directory / "store.xax", self.directory / "record.bin"
         path.write_bytes(data)
         output.unlink(missing_ok=True)
-        status = subprocess.run([self.xaxc, command, str(path), str(output)], capture_output=True, timeout=900).returncode
+        more = [str(self.directory / "provenance")] if command == "build" else []
+        status = subprocess.run([self.xaxc, command, str(path), str(output), *more], capture_output=True, timeout=900).returncode
         if status != 1:
             return {0: "accepted", 2: "declined"}.get(status, f"exit {status}"), None
         produced = output.read_bytes()
@@ -906,6 +1002,13 @@ class SecretTests(unittest.TestCase):
                     self.assertFalse(record.rule.startswith("SECRET-"), record)
                 else:
                     self.assertEqual(record.rule, rule, record)
+
+    def test_a_secret_takes_no_public_type(self):
+        for name, functions in renamed():
+            with self.subTest(name):
+                kind, record = self.verify(store(*functions))
+                self.assertEqual(kind, "rejected")
+                self.assertFalse(record.rule.startswith("SECRET-"), record)
 
     def test_storage_passed_to_foreign_code_is_written_first(self):
         unrelated = one((S32,), [])          # any secret type in the store turns the rule on
@@ -1142,6 +1245,118 @@ class SecretTests(unittest.TestCase):
             with self.subTest(name):
                 kind, record = self.verify(store(*functions))
                 self.assertEqual(kind, "accepted", record)
+
+    def rule(self, data: bytes, command: str = "verify"):
+        kind, record = self.verify(data, command)
+        return None if kind == "accepted" else record.rule
+
+    def test_the_profile_refuses_every_declassification_and_nothing_else(self):
+        seen = set()
+        for name, functions in (*accepted_cases(), *memory_accepted()):
+            with self.subTest(name):
+                seen.add(name)
+                self.assertEqual(self.rule(store(*functions, carriers=(profile(),))),
+                                 "SECRET-DECLASS" if name in DECLASSIFYING else None)
+        self.assertLessEqual(DECLASSIFYING, seen)
+
+    def test_the_profile_holds_in_every_function(self):
+        for name, functions in declassifying():
+            with self.subTest(name):
+                self.assertIsNone(self.rule(store(*functions)))
+                self.assertEqual(self.rule(store(*functions, carriers=(profile(),))), "SECRET-DECLASS")
+
+    def test_the_profile_holds_in_recursion_group_members(self):
+        groups = declassifying_pair()
+        self.assertIn(None, [self.rule(store(group)) for group in groups])
+        rules = [self.rule(store(group, carriers=(profile(),))) for group in groups]
+        self.assertNotIn(None, rules)
+        self.assertIn("SECRET-DECLASS", rules)
+
+    def test_another_identity_of_the_profile_family_is_refused(self):
+        secrets, public = one((S32,), []), one((B8,), [])
+        others = [(profile(identity),) for identity in (b"xax-no-declassify", b"xax-no-declassify-v2",
+                                                        b"xax-no-declassify-v10", b"xax-no-declassify-v1x",
+                                                        b"xax-no-declassify-v1" + b"x" * 120,
+                                                        b"xax-no-declassify-v1" + b"x" * 16380)]
+        others += [(profile(NO_DECLASSIFY, B8),), (profile(), profile(b"xax-no-declassify-v2"))]
+        for carriers in others:
+            for function_ in (secrets, public):
+                with self.subTest(carriers=[item.body for item in carriers], secret=function_ is secrets):
+                    self.assertEqual(self.rule(store(function_, carriers=carriers)), "SECRET-CARRIER")
+        for identity in (NO_DECLASSIFY, b"xax-no-declassif", b"xax-no-other-v1"):
+            with self.subTest(accepted=identity):
+                self.assertIsNone(self.rule(store(public, carriers=(profile(identity),))))
+        out = next(iter(declassifying()))[1]
+        self.assertIsNone(self.rule(store(*out, carriers=(profile(b"xax-no-declassif"),))))
+
+    def test_resolve_and_lower_refuse_under_the_profile(self):
+        for hidden in (False, True):
+            entry, target = process_entry(hidden)
+            with self.subTest(secret=hidden):
+                self.assertEqual(self.rule(requested(entry, target, carriers=(profile(),)), "resolve"),
+                                 "SECRET-DECLASS" if hidden else None)
+                status, _image = self.lower(store(entry, target, carriers=(profile(),)), "profiled")
+                self.assertEqual(status, 1 if hidden else 0)
+
+    def test_a_program_that_only_conceals_is_built_under_the_profile(self):
+        entry, target = silent_process()
+        image = self.built(requested(entry, target, carriers=(profile(),)), "silent")
+        self.assertEqual(subprocess.run([image], timeout=60).returncode, 61)
+        kept = [item.cid for item in StoreReader((self.directory / "snapshot.xax").read_bytes()).objects()]
+        self.assertIn(profile().cid, kept)                  # a host that requires the profile finds it in the snapshot
+
+    def test_build_refuses_under_the_profile_too(self):
+        entry, target = process_entry(True)
+        self.assertEqual(self.rule(requested(entry, target, carriers=(profile(),)), "build"), "SECRET-DECLASS")
+
+    def test_the_carrier_is_read_beside_groups_and_unused_graphs(self):
+        """The finding of a wrong identity is reported whatever graphs the store holds.  No store holds a graph that
+        no function or group uses, so none escapes the profile."""
+        bad = profile(b"xax-no-declassify-v2")
+        hidden = keep(graph_fragment([Block((B32,), (conceal(P(0, 0), S32), declassify(R(0, 0), B32)),
+                                            Terminator.return_((R(0, 1),)))]))
+        fine = one((B32,), [conceal(P(0, 0), S32)])
+        groups = [group for group in declassifying_pair() if self.rule(store(group)) is None]
+        self.assertEqual(len(groups), 1)
+        for name, functions in (("group alone", groups), ("group and function", [*groups, fine])):
+            with self.subTest(name):
+                self.assertEqual(self.rule(store(*functions, carriers=(bad,))), "SECRET-CARRIER")
+        for name, functions in (("beside a function", [fine]), ("alone", [])):
+            with self.subTest("unused graph " + name):
+                self.assertIn(self.rule(store(*functions, carriers=(profile(), hidden))), ("GRAPH-CHILD-KIND", "SECRET-DECLASS"))
+
+    def test_an_edit_keeps_the_profile(self):
+        def body(dirty):
+            extra = [declassify(R(0, 0), B32)] if dirty else [binary(Operation.BIT_XOR, R(0, 0), R(0, 0), S32)]
+            return one((B32,), [conceal(P(0, 0), S32), *extra], (R(0, 1) if dirty else P(0, 0),), (B32,))
+
+        def run(data, text):
+            path, batch, output = (self.directory / name for name in ("edit.xax", "edit.batch", "edit.out"))
+            path.write_bytes(data)
+            batch.write_text(text)
+            output.unlink(missing_ok=True)
+            status = subprocess.run([self.xaxc, "edit", path, batch, output], capture_output=True, timeout=900).returncode
+            return status, output.read_bytes()
+
+        def definition(function_):
+            data = store(function_)
+            status, view = run(data, "F0\n")
+            self.assertEqual(status, 0, view)
+            return "".join(line + "\n" for line in view.decode().splitlines()
+                           if not line.startswith(("R ", "F0 ")) and line != "end")
+
+        profiled = store(body(False), carriers=(profile(),))
+        root = StoreReader(profiled).root_cid.hex()
+        for dirty in (True, False):
+            with self.subTest(declassifies=dirty):
+                status, candidate = run(profiled, f"R {root}\nF0\ndefine @made\n{definition(body(dirty))}end\nreplace F0 @made\n")
+                self.assertEqual(status, 0, candidate)     # ``edit`` writes a candidate; ``verify`` publishes it
+                self.assertIn(profile().cid, [item.cid for item in StoreReader(candidate).objects()])
+                self.assertEqual(self.rule(candidate), "SECRET-DECLASS" if dirty else None)
+                status, produced = run(candidate, "F0\n")    # and ``edit`` takes no refused store as its input
+                self.assertEqual(status, 1 if dirty else 0, produced)
+                if dirty:
+                    self.assertIn(b"SECRET-DECLASS", produced)
 
 
 if __name__ == "__main__":

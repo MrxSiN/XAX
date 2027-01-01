@@ -67,7 +67,8 @@ A foreign contract can preserve, adapt, weaken or mark unknown each property it 
   closes it in another way (a guessed value, or a value that was closed before and was given out again) is trusted.
 - **Secrets:** a declaration that releases a heap view of secret memory is given its secret pointer and is trusted with
   the bytes; no other declaration is given secret memory. In a program with secrets, a declaration that allocates is
-  trusted to zero the storage it gives, and storage passed to foreign code is written first. Nothing erases ended secret storage
+  trusted to zero the storage it gives, and storage passed to foreign code is written first. The closure record lists each such declaration and each node that
+  declassifies; the profile `xax-no-declassify-v1` refuses declassification, not a release. Nothing erases ended secret storage
   ([ADR-546](../XAX_DECISIONS.md#adr-546--secret-memory-and-secret-results-rows-15-23-and-24-of-issue-358-issue-351-release-0062-2026-12-26)).
 
 A foreign function that breaks one of these can break every XAX guarantee, as a C library can for a Rust program.
