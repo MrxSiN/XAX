@@ -762,3 +762,26 @@ twice holds two, and an armed state disarmed through one leaves the other's writ
 fault, hang or power loss runs no disarm; operation 20 takes no state, so a program can also power the board off while
 the pins are armed. No type carries a unit: the limit is a bound on the number. A program that declares its own package over the same addresses gets none of
 this.
+
+## `xax.budget`
+
+Limits for steps, heap bytes and output bytes on Linux x86-64, for programs that declare `xax-budget-v1`
+([ADR-547 amendment 1](../../XAX_DECISIONS.md#adr-547-amendment-1--the-budget-profile-issue-358-rows-10-and-34-release-0062-2026-12-31)). Guarantee: the profile's verifier rules and this library, which
+the compiler pins by the identity of its graphs.
+
+| Export | Parameters after `(state pointer, state view, memory)` | Effect |
+|---|---|---|
+| `start` | `(process)` only; gives the state triple | reads three little-endian `u64` limits from descriptor 3, closes it, installs a seccomp filter |
+| `step` | `process` | takes one step; status 120 when none is left |
+| `block` | `process` | gives a zeroed 64 KiB heap view; status 121 when the heap limit is short |
+| `release` | block triple, `process` | unmaps the block and gives its bytes back |
+| `write` | block triple, `n`, `process` | writes `n` (at most 65,536) bytes to descriptor 1; status 122 when the output limit is short |
+| `exit` | `status` (32 bits), `process` | ends the program; a status whose low byte is 120 to 123 traps instead |
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| (not committed) | `xax.budget.allow.batch` on `xax.sandbox.seccomp.xax` | the template | the sandbox instance that allows `write`, `mmap` and `munmap` |
+| `xax.budget.xax` | `xax.budget.batch` on that instance | the instance | verify accepts |
+
+The compiler holds the graph identities of `xax.budget.xax`: a change of the store needs a new driver batch.
+`tests/test_native_budget.py` builds and runs programs with it.

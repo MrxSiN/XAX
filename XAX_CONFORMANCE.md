@@ -241,6 +241,9 @@ Required categories:
   for a declaration with a body over 127 bytes (ADR-547);
 - an x86-64 stack bound that counts a stated need under the bounded-stack profile, and is unknown with a Windows export
   or without the profile (ADR-547);
+- under the budget profile, an accepted program and a rejected one for each rule, a program run one below, at and one
+  above each of its three limits, and one run under the bounded-stack profile too, behind the library's seccomp filter
+  (ADR-547 amendment 1);
 - no implicit cleanup on return/trap/foreign edge.
 
 Current implementation-local M7/C6 evidence includes the earlier bounded single-pointer stack-memory direct-call contracts plus a general resource/effect operation layer. Operations cover acquire, transfer, declared state transition, release, affine discard, partitionable two-piece split/sibling join, and effect steps over distinct domain instances. Exact linear consumption is checked through same-block uses, block parameters, branches, conditional branches, returns, and traps.
