@@ -364,8 +364,9 @@ values and disarms; when the first is not written it disarms at once and exits w
 
 Limits: the hardware side is trusted, the device's interlock and watchdog included. A trap, fault, hang, process exit or
 power loss runs no disarm. A state is not tied to a descriptor, and `attach` may be called twice. A program that calls
-the package's declarations itself gets neither the states nor the limit. No actuator hardware has run it. The physical
-row of [`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md) stays not covered: there is no actuator target package.
+the package's declarations itself gets neither the states nor the limit. No actuator hardware has run it. This
+library has no target package; [`xax.board.actuator`](#xaxboardactuator) is the actuator package (the physical row of
+[`docs/SAFETY_SCOPE.md`](../../docs/SAFETY_SCOPE.md)).
 
 ## `xax.fs.dir`
 
@@ -719,3 +720,45 @@ a provider that always answers 0 looks like a cool machine.
 
 Other limits: joules, watts, temperatures and the heat of one unit are excluded. A caller that ignores the verdict, or
 names a counter that is not a thermal report, gets nothing. A path of another computer is not refused.
+
+## `xax.board.actuator`
+
+A board package of `aarch64-qemu-virt-v1` with one device contract and one actuator contract (rows 18 and 25 of issue
+#358, [ADR-552](../../XAX_DECISIONS.md#adr-552--the-native-compiler-builds-board-images-and-keeps-device-addresses-out-of-the-images-memory-rows-18-and-25-of-issue-358-issue-462-release-0062-2026-12-27), the physical subset of
+[ADR-493](../../XAX_DECISIONS.md#adr-493--safety-scope-energy-physical-distributed-and-gpu-domains-come-into-scope-issue-462-2026-12-23)). Both are contract-owned linear resources: only the package's operations make,
+move and end them. Every operation takes and returns the device effect.
+
+| Operation | Takes | Gives | Device |
+|---:|---|---|---|
+| 1 | none | transmitter off (5101, 1) | masks IRQ |
+| 2 | `bits<32>`, off | on (5101, 2) | writes PL011 `UARTCR` |
+| 3 | `bits<8>`, on | on | writes `UARTDR` |
+| 4 | on | off | writes 0 to `UARTCR` |
+| 5 | off | none | masks IRQ |
+| 11 | none | pins disarmed (5102, 1) | masks IRQ |
+| 12 | disarmed | armed (5102, 2) | PL061: all eight pins outputs |
+| 13 | `bits<32>`, armed | armed | writes the pins, unchecked |
+| 14 | armed | `bits<32>`, armed | reads the pins |
+| 15 | armed | disarmed | PL061: all eight pins inputs |
+| 16 | disarmed | none | masks IRQ |
+| 20 | none | none | PSCI `SYSTEM_OFF` |
+
+`pins_command(value, armed, device)` writes a value of at most 100 (operation 13) and returns status 0; a larger one is
+status 1 and nothing is written. The limit is a constant of the function; another limit is one batch that replaces it.
+The reset entry commands 65, then 200, and prints each status and the pins: `0A1A`.
+
+| Store | Made by | Parent root | Expected result |
+|---|---|---|---|
+| `xax.board.actuator.harness.xax` | `xax.board.actuator.batch` on `../bootstrap/evolution/request-tool/xax_request.xax` | `b3e6c029…` | `verify` accepts |
+
+The store's own request is the request tool's; `tests/test_xax_board_actuator.py` builds its reset entry for the board,
+runs it under QEMU with the values 100 (written), 101, 2^31 and 2^32 - 1 (refused) and 0, and checks the rejections: a
+command in the wrong state, a return that keeps the pins armed or the transmitter claimed, and the operations of both
+contracts on another target.
+
+Limits: the hardware side is trusted; QEMU's PL011 and PL061 stand for it, and no actuator hardware has run it. The limit
+holds only for a program that commands through `pins_command`. A state is not tied to one claim: a program that claims
+twice holds two, and an armed state disarmed through one leaves the other's writes to input pins without effect. A trap,
+fault, hang or power loss runs no disarm; operation 20 takes no state, so a program can also power the board off while
+the pins are armed. No type carries a unit: the limit is a bound on the number. A program that declares its own package over the same addresses gets none of
+this.
