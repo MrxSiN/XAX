@@ -1,7 +1,7 @@
 """ADR-554 (issues #356, #460), step 1: the obligation (BuildForm 8) and the contract profile (BuildForm 9).
 
-A contract (scope 1) cannot be proved yet, so ``build`` rejects a profile that names one (evaluations, scope 2, are in
-``test_native_evaluator.py``); a profile that names none
+``build`` proves every obligation that the profile names or rejects (contracts, scope 1, are in
+``test_native_contract_proofs.py``, evaluations, scope 2, in ``test_native_evaluator.py``); a profile that names none
 builds the program as a plain profile does.  The forms are the native compiler's: this file states their bytes and has no
 reference decoder.  The pinned seed of a release before 0062 does not have them, so the tests then skip; ``XAXC`` names
 another compiler.
@@ -43,6 +43,7 @@ def function(parameters, result, value=1):
 SUBJECT = function((B32,), B32, 7)
 POST = function((B32, B32), B1)
 PRE = function((B32,), B1)
+WRONG = function((B32, B32), B1, 0)  # a postcondition that never holds
 
 
 def obligation(subject, pre=None, post=None, ranges=(), scope=1, *, extra=(), tail=b""):
@@ -93,8 +94,9 @@ class Stores:
         self.app = package(b"app", (module,), build_entries=((b"image", entry),))
         self.request = build_request(self.app, b"image", self.target, profile)
         self.snapshot = snapshot(self.request, b"resolver-v1", self.policy, (self.app,))
-        self.objects = {item.cid: item for item in (*objects, *POST[1], *PRE[1], *more, *API.types, *API.symbols,
-                                                    B1, B32, B64, SUBJECT[0], POST[0], PRE[0], entry, module, self.app,
+        self.objects = {item.cid: item for item in (*objects, *POST[1], *PRE[1], *WRONG[1], *more, *API.types, *API.symbols,
+                                                    B1, B32, B64, SUBJECT[0], POST[0], PRE[0], WRONG[0], entry, module,
+                                                    self.app,
                                                     self.target, profile, self.policy, self.request, self.snapshot)}
 
     def store(self, root, *extra):
@@ -143,23 +145,22 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
             path.chmod(0o755)
             self.assertEqual(subprocess.run([path], timeout=60).returncode, 7)
 
-    def test_every_obligation_is_refused(self):
-        subject, post, pre = SUBJECT[0], POST[0], PRE[0]
-        for named in ((obligation(subject, post=post),),
-                      (obligation(subject, pre=pre, post=post),),
-                      (obligation(subject, ranges=((0, 0, 9),)),),
-                      (obligation(subject, post=post), obligation(subject, ranges=((0, 1, 1),)))):
+    def test_an_obligation_that_does_not_hold_is_refused(self):
+        subject, post, pre, wrong = SUBJECT[0], POST[0], PRE[0], WRONG[0]
+        for named, rule in (((obligation(subject, post=wrong),), "OBLIGATION-REFUTED"),
+                            ((obligation(subject, pre=pre, post=wrong),), "OBLIGATION-CALLER"),  # ``main`` calls it
+                            ((obligation(subject, ranges=((0, 0, 9),)),), "OBLIGATION-CALLER"),
+                            ((obligation(subject, post=post),), "META-STEP-BUDGET")):  # 2**32 inputs
             stores = Stores(contract(named), named)
             data = stores.store(stores.request)
             status, record = self.verify(data)
-            self.assertEqual(status, 0, record)  # the objects are well formed; only the build needs a proof
+            self.assertEqual(status, 0, record)  # the objects are well formed; only the build judges them
             status, (snapshot_data,) = self.run_compiler("resolve", data, "snapshot")
             self.assertEqual(status, 0, snapshot_data)
             status, (record, written) = self.build(snapshot_data)
             self.assertEqual(status, 1, record)
-            self.assertIn(b"XAX.BUILD.OBLIGATION", record)
-            self.assertIn(b"OBLIGATION-UNPROVEN", record)
-            self.assertEqual(C.CapabilityTests.record(record).entity, min(item.cid for item in named).hex())
+            decoded = C.CapabilityTests.record(record)
+            self.assertEqual((decoded.rule, decoded.entity), (rule, named[0].cid.hex()), record)
             self.assertIsNone(written)
 
     def test_malformed_contract_profiles(self):
@@ -226,7 +227,7 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
         self.assertEqual(status, 0, out)
 
     def test_build_report_keeps_the_gate(self):
-        named = (obligation(SUBJECT[0], post=POST[0]),)
+        named = (obligation(SUBJECT[0], post=WRONG[0]),)
         snapshot_path, artifact, written, report = (self.work / name for name in ("s.xax", "a", "p", "report"))
         for stores, expected in ((Stores(contract()), 0), (Stores(contract(named), named), 1)):
             snapshot_path.write_bytes(stores.store(stores.snapshot))
@@ -235,7 +236,7 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
             status = subprocess.run([R.COMPILER, "build-report", snapshot_path, artifact, written, report],
                                     timeout=60).returncode
             self.assertEqual((status, written.exists(), report.exists()), (expected, not expected, not expected))
-        self.assertIn(b"OBLIGATION-UNPROVEN", artifact.read_bytes())
+        self.assertIn(b"OBLIGATION-REFUTED", artifact.read_bytes())
 
     def test_build_signed_keeps_the_gate(self):
         """``build-signed`` of a signed APK: without obligations the plain profile's APK, with one no artifact."""
@@ -258,14 +259,14 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
         module = X.object_with_refs(Kind.MODULE, carried)
         app = package(b"android-app", (module,), build_entries=((b"apk", functions[0]),), capabilities=(capability,))
         plain = build_profile(grants=(CapabilityGrant(b"android-app", capability),))
-        named = (obligation(SUBJECT[0], post=POST[0]),)
+        named = (obligation(SUBJECT[0], post=WRONG[0]),)
         target, policy = X.android_arm64_shared_target(), trust_policy()
 
         def signed(profile, more=()):
             request = build_request(app, b"apk", target, profile, requested_artifacts=(ArtifactKind.ANDROID_SIGNED_APK,))
             record = snapshot(request, b"android-resolver-v1", policy, (app,), external_digests=(blake3(transport).digest(),))
-            objects = {item.cid: item for item in (*ui["reader"].objects(), *carried, *more, *SUBJECT[1], *POST[1],
-                                                    SUBJECT[0], POST[0], B1, B32, module, app, target, profile, policy,
+            objects = {item.cid: item for item in (*ui["reader"].objects(), *carried, *more, *SUBJECT[1], *WRONG[1],
+                                                    SUBJECT[0], WRONG[0], B1, B32, module, app, target, profile, policy,
                                                     request, record)}
             paths = [self.work / name for name in ("s.xax", "a", "p", "transport")]
             paths[0].write_bytes(closure(record.cid, objects))
@@ -280,7 +281,7 @@ class ContractFormTests(R.RestrictedProfileTests.__base__):
         self.assertEqual(signed(with_limits(plain)), (0, image, True))
         status, refusal, written = signed(with_limits(plain, named), named)
         self.assertEqual((status, written), (1, False), refusal)
-        self.assertIn(b"OBLIGATION-UNPROVEN", refusal)
+        self.assertIn(b"OBLIGATION-REFUTED", refusal)
 
     def test_the_fields_of_a_profile_read_the_same_in_both_forms(self):
         """Forms 1 and 9 with the same mode, levels and grants: accepted alike, with one artifact.  (A grant to nobody is declined in a profile and rejected in

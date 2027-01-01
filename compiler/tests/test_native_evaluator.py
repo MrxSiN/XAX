@@ -620,15 +620,9 @@ class EvaluatorTests(unittest.TestCase):
         self.assertIsNone(written)
 
     # -- refusals -----------------------------------------------------------------------------------------------------
-    def test_a_contract_is_not_proved_yet(self):
-        function, graph = summing()
-        post, post_objects = equals(10)
-        objects = [*graph.objects.values(), *post_objects, function, post]
-        self.refused("OBLIGATION-UNPROVEN", [obligation(function, post=post, ranges=((0, 5, 5),))], objects)
-
     def test_an_evaluation_covers_only_the_stated_arguments(self):
         """``f(x) = x / (x - 7)`` is proved at 8 and says nothing of another argument: a second obligation at 7 and a
-        contract on the one point 8 each refuse the build that holds the proved one."""
+        contract on 7 and 8 each refuse the build that holds the proved one."""
         function, objects = built((B32,), B32, lambda b, x: b.op1(Operation.UDIV, (
             x, b.op1(Operation.SUB_WRAP, (x, b.const(B32, 7)), B32)), B32))
         post, post_objects = equals(8)
@@ -637,8 +631,9 @@ class EvaluatorTests(unittest.TestCase):
         self.accepted([proved], objects)
         traps = evaluation(function, post, (7,))
         self.refused("OBLIGATION-TRAP", [proved, traps], objects, entity=traps)
-        contracted = obligation(function, post=post, ranges=((0, 8, 8),))
-        self.refused("OBLIGATION-UNPROVEN", [proved, contracted], objects, entity=contracted)
+        self.accepted([obligation(function, post=post, ranges=((0, 8, 8),))], objects)
+        contracted = obligation(function, post=post, ranges=((0, 7, 8),))
+        self.refused("OBLIGATION-TRAP", [proved, contracted], objects, entity=contracted)
 
     def test_trap_terminator_and_trapping_postcondition(self):
         post, post_objects = equals(0)
