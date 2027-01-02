@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -40,6 +41,21 @@ class ZeroedArrayTests(unittest.TestCase):
         array[0] = array[len(array) // 2] = array[-1] = 1
         self.assertLess(_resident_bytes() - before, 16 << 20)
         self.assertEqual(sum(array[k] for k in (0, 1, len(array) // 2, len(array) - 2, len(array) - 1)), 3)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "the kernel's commit accounting of Linux")
+    def test_views_reserve_no_commit(self):
+        """Counted views merge into an area larger than RAM plus swap, and then every ``os.fork`` is ENOMEM."""
+        array = xax_native.zeroed_array(ctypes.c_uint64, 1024)
+        address, inside = ctypes.addressof(array), False
+        for line in Path("/proc/self/smaps").read_text().splitlines():
+            head = line.split()[0]
+            if "-" in head:
+                low, high = (int(part, 16) for part in head.split("-"))
+                inside = low <= address < high
+            elif inside and head == "VmFlags:":
+                self.assertNotIn("ac", line.split()[1:])
+                return
+        self.fail("the view's mapping is not in /proc/self/smaps")
 
     @unittest.skipIf(xax_native._WINDOWS, "Windows views come from the reserved arena, which is never released")
     def test_the_array_keeps_its_mapping_alive(self):
