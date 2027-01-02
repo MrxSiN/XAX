@@ -247,6 +247,9 @@ def zeroed_array(element, count: int):
     if _WINDOWS:
         return (element * count).from_address(_arena_reserve(count * ctypes.sizeof(element)))
     flags = {"flags": mmap.MAP_PRIVATE | mmap.MAP_ANONYMOUS} if hasattr(mmap, "MAP_ANONYMOUS") else {}
+    if sys.platform.startswith("linux"):
+        # Neighbouring views merge into one kernel area; reserved, one larger than RAM plus swap makes every fork fail.
+        flags["flags"] |= getattr(mmap, "MAP_NORESERVE", 0x4000)  # <asm-generic/mman.h>; Python names it from 3.13
     mapping = mmap.mmap(-1, max(count * ctypes.sizeof(element), 1), **flags)
     array = (element * count).from_buffer(mapping)
     array._mapping = mapping
